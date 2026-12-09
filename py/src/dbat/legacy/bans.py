@@ -21,7 +21,7 @@ def loads(text: str) -> list[BanEntry]:
         s = scanf(line, _BAN)
         if s.read != 4:
             if line.strip():
-                mud_log("SYSERR: etc/badsites: passing over a line that isn't a ban: '{}'", line)
+                mud_log(f"SYSERR: etc/badsites: passing over a line that isn't a ban: '{line}'")
             continue
         kind, site, date, name = s
         node = BanEntry(site=site, name=name, date=date)

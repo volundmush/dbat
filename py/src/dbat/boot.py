@@ -33,7 +33,6 @@ from dbat.systems.shenron import load_shadow_dragons
 from dbat.systems.shop import assign_the_shopkeepers
 from dbat.systems.spec_assign import assign_mobiles, assign_objects, assign_rooms
 from dbat.systems.time import mud_time_passed
-from dbat.util.formatting import Char
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import dice
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum
@@ -128,14 +127,14 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
         try:
             boot_houses(g)
         except LoadError as e:
-            mud_log("SYSERR: {}", e.text())
+            mud_log(f"SYSERR: {e.text()}")
             raise SystemExit(1) from None
 
     if stop_at_first_reset:
         return
 
     for i in g.zones.all():
-        mud_log("Resetting #{:d}: {} (rooms {:d}-{:d}).", i.number, i.name, i.bot, i.top)
+        mud_log(f"Resetting #{i.number}: {i.name} (rooms {i.bot}-{i.top}).")
         i.reset()
 
     g.reset_q.clear()
@@ -166,8 +165,7 @@ def reset_time(g: GameWorld) -> None:
         w.sunlight = Sun.SET
     else:
         w.sunlight = Sun.DARK
-    mud_log("   Current Gametime: {:d}H {:d}D {:d}M {:d}Y.", g.time_info.hours, g.time_info.day, g.time_info.month,
-            g.time_info.year)  # fmt: skip
+    mud_log(f"   Current Gametime: {g.time_info.hours}H {g.time_info.day}D {g.time_info.month}M {g.time_info.year}Y.")
 
     w.pressure = 960
     if 7 <= g.time_info.month <= 12:
@@ -258,10 +256,15 @@ def renum_world(g: GameWorld) -> None:
 def log_zone_error(zone: Zone, cmd_no: int, message: str) -> None:
     """(reset.cpp)"""
     g = zone.world
-    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: zone file: {message}")
     cmd = zone.cmd[cmd_no]
-    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}",
-           cmd.command, zone.number, cmd.line)  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.NORMAL,
+        AdminLevel.GOD,
+        True,
+        f"SYSERR: ...offending cmd: '{cmd.command}' cmd in zone #{zone.number}, line {cmd.line}",
+    )
 
 
 def renum_zone_table(g: GameWorld) -> None:
@@ -278,11 +281,11 @@ def renum_zone_table(g: GameWorld) -> None:
 
     for zone in g.zones.all():
         cmd_no = 0
-        while str(zone.cmd[cmd_no].command) != "S":
+        while zone.cmd[cmd_no].command != "S":
             c = zone.cmd[cmd_no]
             a = b = cc = 0
             olda, oldb, oldc = c.arg1, c.arg2, c.arg3
-            match str(c.command):
+            match c.command:
                 case "M":
                     a = c.arg1 = mob(c.arg1)
                     cc = c.arg3 = room(c.arg3)
@@ -311,5 +314,5 @@ def renum_zone_table(g: GameWorld) -> None:
                 if not g.mini_mud:
                     bad = olda if a == NO_ARG else oldb if b == NO_ARG else oldc
                     log_zone_error(zone, cmd_no, f"Invalid vnum {bad:d}, cmd disabled")
-                c.command = Char.of("*")
+                c.command = "*"
             cmd_no += 1

@@ -339,22 +339,20 @@ def race_check_trans_unlock(ch: Character, tier: int) -> bool:
     rpp_cost = ch.race.unlock_rpp_cost(ch, tier)
     if rpp_cost and tier not in ch.bought_forms:
         if ch.rp < rpp_cost:
-            ch.send("You need {:d} RPP in order to unlock this transformation.\r\n", rpp_cost)
+            ch.send(f"You need {rpp_cost} RPP in order to unlock this transformation.\r\n")
             return False
         ch.rp = ch.rp - rpp_cost
         ch.bought_forms.add(tier)
-        ch.send("You pay {:d} RPP to permanently unlock this transformation!\r\n", rpp_cost)
+        ch.send(f"You pay {rpp_cost} RPP to permanently unlock this transformation!\r\n")
 
     ps_cost = ch.race.unlock_ps_cost(tier)  # Android upgrades cost PS instead of RPP; anything can
     if ps_cost and tier not in ch.bought_forms:
         if ch.practice_points < ps_cost:
-            ch.send(
-                "You need {:d} practice points in order to obtain a transformation for the first time.\r\n", ps_cost
-            )
+            ch.send(f"You need {ps_cost} practice points in order to obtain a transformation for the first time.\r\n")
             return False
         ch.practice_points = ch.practice_points - ps_cost
         ch.bought_forms.add(tier)
-        ch.send("You pay {:d} PS to permanently unlock this transformation!\r\n", ps_cost)
+        ch.send(f"You pay {ps_cost} PS to permanently unlock this transformation!\r\n")
 
     return True
 
@@ -377,7 +375,7 @@ def race_display_forms(ch: Character) -> None:
     ch.send(menu.header)
     ch.send(menu.divider)
     for tier, label in enumerate(menu.rows, 1):
-        ch.send(label + "@R-@G {} BPL Req\r\n", _bpl_req(ch, tier))
+        ch.send(f"{label}@R-@G {_bpl_req(ch, tier)} BPL Req\r\n")
     ch.send(menu.divider)
 
 

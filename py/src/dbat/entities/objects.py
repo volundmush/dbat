@@ -24,7 +24,6 @@ from dbat.entities import Character, Object, ObjectPrototype
 from dbat.entities.flags import set_flag
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.value_semantics import assign, reset
 from dbat.vnum import obj_vnum, raw_or_none
@@ -102,11 +101,8 @@ def _log_dupe_objects(obj1: Object, obj2: Object) -> None:
         LogLevel.BRIEF,
         AdminLevel.GOD,
         True,
-        "DUPE: Dupe object found: {} [{:d}] [{:d}:{:d}]",
-        obj1.short_description or "<No name>",
-        raw_or_none(obj1.item_number),
-        obj1.generation,
-        obj1.unique_id,
+        f"DUPE: Dupe object found: {obj1.short_description or '<No name>'} [{raw_or_none(obj1.item_number)}] "
+        f"[{obj1.generation}:{obj1.unique_id}]",
     )
     for which, o in (("First", obj1), ("Newer", obj2)):
         room = g.rooms.find(o.in_room) if o.in_room is not None else None
@@ -115,12 +111,11 @@ def _log_dupe_objects(obj1: Object, obj2: Object) -> None:
             LogLevel.BRIEF,
             AdminLevel.GOD,
             True,
-            "DUPE: " + which + ": In room: {:d} ({}), In object: {}, Carried by: {}, Worn by: {}",
-            raw_or_none(o.in_room),
-            "Nowhere" if o.in_room is None else (room.name if room is not None else ""),
-            o.in_obj.short_description if o.in_obj is not None else "None",
-            o.carried_by.display_name() if o.carried_by is not None else "Nobody",
-            o.worn_by.display_name() if o.worn_by is not None else "Nobody",
+            f"DUPE: {which}: In room: {raw_or_none(o.in_room)} "
+            f"({'Nowhere' if o.in_room is None else (room.name if room is not None else '')}), "
+            f"In object: {o.in_obj.short_description if o.in_obj is not None else 'None'}, "
+            f"Carried by: {o.carried_by.display_name() if o.carried_by is not None else 'Nobody'}, "
+            f"Worn by: {o.worn_by.display_name() if o.worn_by is not None else 'Nobody'}",
         )
 
 
@@ -183,11 +178,8 @@ def _vnum_listing(ch: Character, matches: Callable[[ObjectPrototype], bool]) -> 
         if matches(proto):
             found += 1
             ch.send(
-                "{:>3d}. [{:>5d}] {:<40} {}\r\n",
-                found,
-                raw_or_none(nn(g.obj_proto(nr)).vnum),
-                proto.short_description,
-                "[TRIG]" if proto.proto_script else "",
+                f"{found:>3}. [{raw_or_none(nn(g.obj_proto(nr)).vnum):>5}] {proto.short_description:<40} "
+                f"{'[TRIG]' if proto.proto_script else ''}\r\n"
             )
     return found
 
@@ -226,7 +218,7 @@ def sprintuniques(g: GameWorld, low: obj_vnum, high: obj_vnum) -> str:
     pools = unique_hash_pools(g) if g.obj_unique_hash_pools is not None else []
     if not any(pools):
         return "No objects in unique hash.\r\n"
-    out = str_format("Unique object hashes (vnums {:d} - {:d})\r\n", low.value, high.value)
+    out = f"Unique object hashes (vnums {low.value} - {high.value})\r\n"
     for i in range(NUM_OBJ_UNIQUE_POOLS):
         header = False
         q = pools[i]
@@ -235,13 +227,10 @@ def sprintuniques(g: GameWorld, low: obj_vnum, high: obj_vnum) -> str:
             if low.value <= v <= high.value:
                 if not header:
                     header = True
-                    out += str_format("|-Hash {:d}\r\n", i)
-                out += str_format(
-                    "| |- [@g{:>6d}@n] - [@y{:>10d}:{:<19d}@n] - {}\r\n",
-                    v,
-                    q.generation,
-                    q.unique_id,
-                    nn(q.obj).short_description or "<Unknown>",
+                    out += f"|-Hash {i}\r\n"
+                out += (
+                    f"| |- [@g{v:>6}@n] - [@y{q.generation:>10}:{q.unique_id:<19}@n] - "
+                    f"{nn(q.obj).short_description or '<Unknown>'}\r\n"
                 )
             q = q.next_e
     return out

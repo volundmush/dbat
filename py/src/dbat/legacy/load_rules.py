@@ -84,7 +84,7 @@ def mob_sensei(n: int, vnum: mob_vnum) -> Sensei:
     """A mob's sensei by their number: one there is, or a commoner (logged)."""
     sensei = Sensei.by_id(n)
     if sensei is None:
-        mud_log("SYSERR: Invalid class {:d} for mob #{:d}", n, vnum)
+        mud_log(f"SYSERR: Invalid class {n} for mob #{vnum}")
         return Sensei.COMMONER
     return sensei
 
@@ -93,7 +93,7 @@ def mob_race(n: int, vnum: mob_vnum) -> Race:
     """A mob's race by its number: one there is, or a human (logged)."""
     race = Race.by_id(n)
     if race is None:
-        mud_log("SYSERR: Invalid race {:d} for mob #{:d}", n, vnum)
+        mud_log(f"SYSERR: Invalid race {n} for mob #{vnum}")
         return Race.HUMAN
     return race
 
@@ -117,7 +117,7 @@ def autobalance_starts_bare(mob: Character) -> None:
 def not_dead_yet_cleared(mob: Character, vnum: mob_vnum) -> None:
     """mob_flag::notdeadyet marks a mob being extracted, so no prototype has it."""
     if mob.player_specials is None and MobFlag.NOTDEADYET in mob.mob_flags:
-        mud_log("SYSERR: Mob #{:d} has reserved bit MOB_NOTDEADYET set.", vnum)
+        mud_log(f"SYSERR: Mob #{vnum} has reserved bit MOB_NOTDEADYET set.")
         set_flag(mob, MobFlag.NOTDEADYET, False)
 
 
@@ -153,7 +153,7 @@ def suntzu_weapon_types(obj: ObjectTemplate) -> None:
     if obj.type_flag != ItemType.WEAPON or old <= 169:
         return
     now = _SUNTZU[old - 170] if old - 170 < len(_SUNTZU) else WeaponType.UNDEFINED
-    mud_log("Converted weapon from [{:d}] to [{:d}].", old, now.id)
+    mud_log(f"Converted weapon from [{old}] to [{now.id}].")
     obj.value[0] = now.id
 
 
@@ -172,5 +172,5 @@ def portal_timer(obj: ObjectTemplate) -> None:
 def object_charm_cleared(obj: ObjectTemplate, vnum: obj_vnum) -> None:
     """No object charms who wears it."""
     if AffFlag.CHARM in obj.bitvector:
-        mud_log("SYSERR: Object #{:d} has reserved bit AFF_CHARM set.", vnum)
+        mud_log(f"SYSERR: Object #{vnum} has reserved bit AFF_CHARM set.")
         set_flag(obj, AffFlag.CHARM, False)

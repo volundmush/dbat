@@ -89,10 +89,11 @@ class CharacterOwner(_HasScripts):
 
     def script_description(self: Character) -> str:
         """What a builder is told the script is on."""
-        from dbat.util.formatting import str_format
 
-        return str_format("mob '{}' #{:d} uid {:d} in room {:d}", self.display_name(), raw_or_none(self.mob_vnum()),
-                          self.id, raw_or_none(self.in_room))  # fmt: skip
+        return (
+            f"mob '{self.display_name()}' #{raw_or_none(self.mob_vnum())} uid {self.id} in room "
+            f"{raw_or_none(self.in_room)}"
+        )
 
     def execute_command(self: Character, line: str) -> None:
         """Runs a line as the character's command, as if typed: command triggers, specials and the checks first.
@@ -153,20 +154,19 @@ class CharacterOwner(_HasScripts):
         index = g.mob_prototypes.find(self.nr) if self.nr is not None else None
         assert index is not None
         mudlog(
-            g,
-            LogLevel.BRIEF,
-            AdminLevel.BUILDER,
-            True,
-            "SYSERR: trigger #{:d} non-existant, for mob #{:d}",
-            vnum,
-            index.vnum,
+            g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: trigger #{vnum} non-existant, for mob #{index.vnum}"
         )
 
     def log_missing_prototype_trigger(self: Character, vnum: trig_vnum) -> None:
         """A "T <vnum>" line of the mob file naming no trigger."""
-        mudlog(self.world, LogLevel.BRIEF, AdminLevel.BUILDER, True,
-               "SYSERR: dg_read_trigger: Trigger vnum #{:d} asked for but non-existant! (mob: {} - {:d})",
-               vnum, self.name, raw_or_none(self.nr))  # fmt: skip
+        mudlog(
+            self.world,
+            LogLevel.BRIEF,
+            AdminLevel.BUILDER,
+            True,
+            f"SYSERR: dg_read_trigger: Trigger vnum #{vnum} asked for but non-existant! (mob: {self.name} - "
+            f"{raw_or_none(self.nr)})",
+        )
 
     def cast_origin(self: Character) -> tuple[Character | None, Room | None]:
         """dg_cast's caster, or the room a stand-in caster is made in: the mob itself."""
@@ -203,11 +203,9 @@ class ObjectOwner(_HasScripts):
 
     def script_description(self: Object) -> str:
         from dbat.dg.diagnostics import obj_room
-        from dbat.util.formatting import str_format
 
         vnum = raw_or_none(self.item_number)
-        return str_format("obj '{}' #{:d} uid {:d} in room {:d}", self.short_description, vnum, self.id,
-                          raw_or_none(obj_room(self)))  # fmt: skip
+        return f"obj '{self.short_description}' #{vnum} uid {self.id} in room {raw_or_none(obj_room(self))}"
 
     def execute_command(self: Object, line: str) -> None:
         """Runs a line as the object's script command (oecho, oforce, ...)."""
@@ -240,12 +238,17 @@ class ObjectOwner(_HasScripts):
         g = self.world
         oindex = g.object_prototypes.find(self.item_number) if self.item_number is not None else None
         assert oindex is not None
-        mud_log("SYSERR: trigger #{:d} non-existant, for obj #{:d}", vnum, oindex.vnum)
+        mud_log(f"SYSERR: trigger #{vnum} non-existant, for obj #{oindex.vnum}")
 
     def log_missing_prototype_trigger(self: ObjectTemplate, vnum: trig_vnum) -> None:
-        mudlog(self.world, LogLevel.BRIEF, AdminLevel.BUILDER, True,
-               "SYSERR: Trigger vnum #{:d} asked for but non-existant! (Object: {} - {:d})",
-               vnum, self.short_description, raw_or_none(self.item_number))  # fmt: skip
+        mudlog(
+            self.world,
+            LogLevel.BRIEF,
+            AdminLevel.BUILDER,
+            True,
+            f"SYSERR: Trigger vnum #{vnum} asked for but non-existant! (Object: {self.short_description} - "
+            f"{raw_or_none(self.item_number)})",
+        )
 
     def cast_origin(self: Object) -> tuple[Character | None, Room | None]:
         """A stand-in caster, made in the object's room."""
@@ -283,9 +286,8 @@ class RoomOwner(_HasScripts):
         return self.name, self.number.value
 
     def script_description(self: Room) -> str:
-        from dbat.util.formatting import str_format
 
-        return str_format("room '{}' #{:d}", self.name, self.number)
+        return f"room '{self.name}' #{self.number}"
 
     def execute_command(self: Room, line: str) -> None:
         """Runs a line as the room's script command (wecho, wforce, ...)."""
@@ -320,15 +322,17 @@ class RoomOwner(_HasScripts):
             LogLevel.BRIEF,
             AdminLevel.BUILDER,
             True,
-            "SYSERR: trigger #{:d} non-existant, for room #{:d}",
-            vnum,
-            self.number,
+            f"SYSERR: trigger #{vnum} non-existant, for room #{self.number}",
         )
 
     def log_missing_prototype_trigger(self: Room, vnum: trig_vnum) -> None:
-        mudlog(self.world, LogLevel.BRIEF, AdminLevel.BUILDER, True,
-               "SYSERR: dg_read_trigger: Trigger vnum #{:d} asked for but non-existant! (room:{:d})",
-               vnum, self.number)  # fmt: skip
+        mudlog(
+            self.world,
+            LogLevel.BRIEF,
+            AdminLevel.BUILDER,
+            True,
+            f"SYSERR: dg_read_trigger: Trigger vnum #{vnum} asked for but non-existant! (room:{self.number})",
+        )
 
     def cast_origin(self: Room) -> tuple[Character | None, Room | None]:
         """A stand-in caster, made here."""

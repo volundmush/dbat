@@ -13,7 +13,6 @@ from dbat.entities import Character, Object, Room
 from dbat.structs import GameWorld
 from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int
 from dbat.vnum import raw_or_none, trig_vnum
@@ -60,7 +59,7 @@ def _detach_from(ch: Character, go: Character | Object | Room, trigger: str | No
     scripts = go.scripts
     if trigger is not None and trigger.lower() == "all":
         scripts.extract()
-        ch.send("All triggers removed from {}.\r\n", what)
+        ch.send(f"All triggers removed from {what}.\r\n")
     elif trigger is not None and scripts.detach(trigger):
         ch.send("Trigger removed.\r\n")
         if not scripts.triggers():
@@ -135,7 +134,7 @@ def do_attach(ch: Character, argument: str) -> None:
         trig = _attach_new(ch, victim, tn, loc)
         if trig is None:
             return
-        ch.send("Trigger {:d} ({}) attached to {} [{:d}].\r\n", tn, trig.name, victim.short_descr, raw_or_none(victim.mob_vnum()))  # fmt: skip
+        ch.send(f"Trigger {tn} ({trig.name}) attached to {victim.short_descr} [{raw_or_none(victim.mob_vnum())}].\r\n")
 
     elif is_abbrev(arg, "object") or is_abbrev(arg, "otr"):
         obj = get_obj_vis(ch, SearchTarget(targ_name))
@@ -152,7 +151,9 @@ def do_attach(ch: Character, argument: str) -> None:
         trig = _attach_new(ch, obj, tn, loc)
         if trig is None:
             return
-        ch.send("Trigger {:d} ({}) attached to {} [{:d}].\r\n", tn, trig.name, obj.short_description or obj.name, raw_or_none(obj.item_number))  # fmt: skip
+        ch.send(
+            f"Trigger {tn} ({trig.name}) attached to {obj.short_description or obj.name} [{raw_or_none(obj.item_number)}].\r\n"
+        )
 
     elif is_abbrev(arg, "room") or is_abbrev(arg, "wtr"):
         if "." in targ_name:
@@ -172,7 +173,7 @@ def do_attach(ch: Character, argument: str) -> None:
         trig = _attach_new(ch, room, tn, loc)
         if trig is None:
             return
-        ch.send("Trigger {:d} ({}) attached to room {:d}.\r\n", tn, trig.name, raw_or_none(rnum))
+        ch.send(f"Trigger {tn} ({trig.name}) attached to room {raw_or_none(rnum)}.\r\n")
 
     else:
         ch.send("Please specify 'mob', 'obj', or 'room'.\r\n")
@@ -290,30 +291,27 @@ def name_of_uid(g: GameWorld, uid: str) -> str:
     """find the name of what the uid points to"""
     ch = g.find_character(uid)
     if ch is not None:
-        return str_format("{}", ch.name)
+        return f"{ch.name}"
     obj = g.find_object(uid)
     if obj is not None:
-        return str_format("{}", obj.name)
-    return str_format("uid = {}, (not found)", uid)
+        return f"{obj.name}"
+    return f"uid = {uid}, (not found)"
 
 
 def _script_stat(ch: Character, sc: ScriptData) -> None:
     """general function to display stats on script sc"""
     g = ch.world
-    ch.send("Global Variables: {}\r\n", "None" if sc.global_vars.empty() else "")
-    ch.send("Global context: {:d}\r\n", sc.context)
+    ch.send(f"Global Variables: {'None' if sc.global_vars.empty() else ''}\r\n")
+    ch.send(f"Global context: {sc.context}\r\n")
 
     for tv in sc.global_vars:
-        namebuf = str_format("{}:{:d}", tv.name, tv.context)
+        namebuf = f"{tv.name}:{tv.context}"
         shown = name_of_uid(g, tv.value) if tv.value[:1] == chr(UID_CHAR) else tv.value
-        ch.send("    {:>15}:  {}\r\n", namebuf if tv.context else tv.name, shown)
+        ch.send(f"    {namebuf if tv.context else tv.name:>15}:  {shown}\r\n")
 
     for t in sc.triggers:
         ch.send(
-            "\r\n  Trigger: @y{}@n, VNum: [@y{:>5d}@n], RNum: [{:>5d}]\r\n",
-            t.name,
-            raw_or_none(t.vnum()),
-            g.trigger_prototypes.place(nn(t.vnum())),
+            f"\r\n  Trigger: @y{t.name}@n, VNum: [@y{raw_or_none(t.vnum()):>5}@n], RNum: [{g.trigger_prototypes.place(nn(t.vnum())):>5}]\r\n"
         )
         if t.attach_type == ScriptType.OBJECT:
             ch.send("  Trigger Intended Assignment: Objects\r\n")
@@ -322,21 +320,19 @@ def _script_stat(ch: Character, sc: ScriptData) -> None:
         else:
             ch.send("  Trigger Intended Assignment: Mobiles\r\n")
         buf1 = type_names(t.attach_type, t.trigger_type)
-        ch.send("  Trigger Type: {}, Numeric Arg: {:d}, Arg list: {}\r\n", buf1, t.narg, t.arglist or "None")
+        ch.send(f"  Trigger Type: {buf1}, Numeric Arg: {t.narg}, Arg list: {t.arglist or 'None'}\r\n")
 
         if t.wait_event is not None:
             run = t.run
             assert isinstance(run, RunState)
             next_line = run.next_line()
             ch.send(
-                "    Wait: {:d}, Current line: {}\r\n",
-                g.scheduler.time_left(g, t.wait_event),
-                next_line.text if next_line is not None else "End of Script",
+                f"    Wait: {g.scheduler.time_left(g, t.wait_event)}, Current line: {next_line.text if next_line is not None else 'End of Script'}\r\n"
             )
-            ch.send("  Variables: {}\r\n", "None" if t.var_list.empty() else "")
+            ch.send(f"  Variables: {'None' if t.var_list.empty() else ''}\r\n")
             for tv in t.var_list:
                 shown = name_of_uid(g, tv.value) if tv.value[:1] == chr(UID_CHAR) else tv.value
-                ch.send("    {:>15}:  {}\r\n", tv.name, shown)
+                ch.send(f"    {tv.name:>15}:  {shown}\r\n")
 
 
 def stat_room_scripts(ch: Character, rm: Room) -> None:
@@ -370,8 +366,7 @@ def _do_stat_trigger(ch: Character, trig: TriggerTemplate | None) -> None:
         return
 
     vnum = nn(trig.counted_as()).vnum
-    sb = str_format("Name: '@y{}@n',  VNum: [@g{:>5d}@n], RNum: [{:>5d}]\r\n", trig.name, vnum,
-                    g.trigger_prototypes.place(vnum))  # fmt: skip
+    sb = f"Name: '@y{trig.name}@n',  VNum: [@g{vnum:>5}@n], RNum: [{g.trigger_prototypes.place(vnum):>5}]\r\n"
 
     if trig.attach_type == ScriptType.OBJECT:
         sb += "Trigger Intended Assignment: Objects\r\n"
@@ -381,17 +376,17 @@ def _do_stat_trigger(ch: Character, trig: TriggerTemplate | None) -> None:
         sb += "Trigger Intended Assignment: Mobiles\r\n"
     buf = type_names(trig.attach_type, trig.trigger_type)
 
-    sb += str_format("Trigger Type: {}, Numeric Arg: {:d}, Arg list: {}\r\n", buf, trig.narg, trig.arglist or "None")
+    sb += f"Trigger Type: {buf}, Numeric Arg: {trig.narg}, Arg list: {trig.arglist or 'None'}\r\n"
     sb += "Commands:\r\n"
 
     prog = nn(trig.program)
     for ln in prog.lines:
-        sb += str_format("{}\r\n", ln.text)
+        sb += f"{ln.text}\r\n"
 
     if not prog.runs():
         sb += "@RIt does not run: its script has errors.@n\r\n"
         for e in prog.errors:
-            sb += str_format("  line {:d}: {}\r\n", prog.lines[e.line].number, e.message)
+            sb += f"  line {prog.lines[e.line].number}: {e.message}\r\n"
 
     ch.send(sb)
 
@@ -423,12 +418,12 @@ def _run_text(g: GameWorld, t: Trigger) -> str:
     out = "running"
     if t.wait_event is not None:
         left = g.scheduler.time_left(g, t.wait_event)
-        out = str_format("waiting, {:d} pulse{} left", left, "" if left == 1 else "s")
+        out = f"waiting, {left} pulse{'' if left == 1 else 's'} left"
     if run.prog is not t.program:
         out += ", on the script as it was before it was last saved"
     at = run.next_line()
     if at is not None:
-        out += str_format("\r\n      at line {:d}: {}", at.number, at.body())
+        out += f"\r\n      at line {at.number}: {at.body()}"
     else:
         out += "\r\n      at the end of the script"
 
@@ -436,7 +431,7 @@ def _run_text(g: GameWorld, t: Trigger) -> str:
     for f in run.frames:
         opened = run.opened_at(f)
         if opened is not None:
-            inside += str_format("{}{} at line {:d}", ", in " if inside else "", keyword_name(opened.kw), opened.number)
+            inside += f"{', in ' if inside else ''}{keyword_name(opened.kw)} at line {opened.number}"
     if inside:
         out += "\r\n      inside " + inside
     return out + "\r\n"
@@ -452,13 +447,13 @@ def _instances_text(g: GameWorld, rnum: TriggerPrototype) -> str:
             if t.prototype is rnum:
                 found += 1
                 if found <= most_shown:
-                    out += str_format("  #{:d} on {}: {}", t.id, _owner_text(go), _run_text(g, t))
+                    out += f"  #{t.id} on {_owner_text(go)}: {_run_text(g, t)}"
 
     if not found:
         return "Live instances: none\r\n"
     if found > most_shown:
-        out += str_format("  ... and {:d} more\r\n", found - most_shown)
-    return str_format("Live instances: {:d}\r\n", found) + out
+        out += f"  ... and {found - most_shown} more\r\n"
+    return f"Live instances: {found}\r\n" + out
 
 
 def do_vdelete(ch: Character, argument: str) -> None:
@@ -526,11 +521,11 @@ def do_tcheck(ch: Character, argument: str) -> None:
         proto = rnum
         prog = nn(proto.program)
         if prog.runs():
-            ch.send("Trigger #{:d} compiles.\r\n", rnum.vnum)
+            ch.send(f"Trigger #{rnum.vnum} compiles.\r\n")
             return
-        out = str_format("Trigger #{:d} '{}' does not run:\r\n", rnum.vnum, proto.name)
+        out = f"Trigger #{rnum.vnum} '{proto.name}' does not run:\r\n"
         for e in prog.errors:
-            out += str_format("  line {:d}: {}\r\n", prog.lines[e.line].number, e.message)
+            out += f"  line {prog.lines[e.line].number}: {e.message}\r\n"
         ch.send(out)
         return
 
@@ -543,11 +538,11 @@ def do_tcheck(ch: Character, argument: str) -> None:
             continue
         broken += 1
         first = prog.errors[0]
-        out += str_format("  #{:<6d} {:<30} line {:d}: {}{}\r\n", vnum, proto.name, prog.lines[first.line].number,
-                          first.message,
-                          str_format(" (and {:d} more)", len(prog.errors) - 1) if len(prog.errors) > 1 else "")  # fmt: skip
+        out += f"  #{vnum:<6} {proto.name:<30} line {prog.lines[first.line].number}: {first.message}{f' (and {len(prog.errors) - 1} more)' if len(prog.errors) > 1 else ''}\r\n"
 
     if not broken:
         ch.send("Every trigger compiles.\r\n")
         return
-    ch.send("{:d} of {:d} triggers do not compile, and never run:\r\n{}Use tcheck <vnum> for all of one's errors.\r\n", broken, g.trigger_prototypes.size(), out)  # fmt: skip
+    ch.send(
+        f"{broken} of {g.trigger_prototypes.size()} triggers do not compile, and never run:\r\n{out}Use tcheck <vnum> for all of one's errors.\r\n"
+    )

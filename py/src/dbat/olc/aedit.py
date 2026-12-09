@@ -17,7 +17,6 @@ from dbat.olc.editor import Editor
 from dbat.olc.fields import REFUSED, Field, FieldKind, fields
 from dbat.storage.text import save_socials
 from dbat.structs import GameWorld, SocialMessages
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import delete_doubledollar, is_abbrev
 from dbat.vnum import raw_or_none
@@ -104,26 +103,29 @@ class SocialEditor(Editor):
 
     def log_leave(self) -> None:
         ch, g = self.ch, self.world
-        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}",
-               ch.display_name(), -1, raw_or_none(ch.olc_zone))  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.BRIEF,
+            AdminLevel.IMMORTAL,
+            True,
+            f"OLC: {ch.display_name()} stops editing zone {-1} allowed zone {raw_or_none(ch.olc_zone)}",
+        )
 
     def menu(self) -> None:
         a = self.action
         messages = "".join(
-            str_format(
-                "@g{}@n) {}: @c{}\r\n", key, label, getattr(a, attr) if getattr(a, attr) is not None else "<Null>"
-            )
+            f"@g{key}@n) {label}: @c{getattr(a, attr) if getattr(a, attr) is not None else '<Null>'}\r\n"
             for key, label, _, attr in _MESSAGES
         )
         self.send(
             "@n-- Action editor\r\n"
-            "@gn@n) Command         : @y{:<15.15}@n @g1@n) Sort as Command  : @y{:<15.15}@n\r\n"
-            "@g2@n) Min Position[CH]: @c{:<8.8}        @g3@n) Min Position [VT]: @c{:<8.8}\r\n"
-            "@g4@n) Min Level   [CH]: @c{:<3d}             @g5@n) Show if Invisible: @c{}\r\n"
-            "{}@gq@n) Quit\r\nEnter Choice:",
-            a.command, a.sort_as, a.min_char_position.label, a.min_victim_position.label, a.min_level_char,
-            "HIDDEN" if a.hide else "NOT HIDDEN", messages,
-        )  # fmt: skip
+            f"@gn@n) Command         : @y{a.command:<15.15}@n @g1@n) Sort as Command  : @y{a.sort_as:<15.15}@n\r\n"
+            f"@g2@n) Min Position[CH]: @c{a.min_char_position.label:<8.8}        @g3@n) Min Position [VT]: "
+            f"@c{a.min_victim_position.label:<8.8}\r\n"
+            f"@g4@n) Min Level   [CH]: @c{a.min_level_char:<3}             @g5@n) Show if Invisible: "
+            f"@c{'HIDDEN' if a.hide else 'NOT HIDDEN'}\r\n"
+            f"{messages}@gq@n) Quit\r\nEnter Choice:"
+        )
         self.ask(self.main_choice)
 
     def find_from(self, first: int) -> bool:
@@ -142,9 +144,9 @@ class SocialEditor(Editor):
     def offer(self) -> None:
         """Asks whether to edit the social found, or to add a new one"""
         if self.adding():
-            self.ask(self.confirm_add, str_format("Do you wish to add the '{}' action? ", self.keyword))
+            self.ask(self.confirm_add, f"Do you wish to add the '{self.keyword}' action? ")
         else:
-            self.ask(self.confirm_edit, str_format("Do you wish to edit the '{}' action? ", self.found().command))
+            self.ask(self.confirm_edit, f"Do you wish to edit the '{self.found().command}' action? ")
 
     def found(self) -> SocialMessages:
         return self.world.soc_mess_list[self.index]
@@ -163,7 +165,7 @@ class SocialEditor(Editor):
                     return
                 self.offer()
             case _:
-                self.send("Invalid choice!\r\nDo you wish to edit the '{}' action? ", self.found().command)
+                self.send(f"Invalid choice!\r\nDo you wish to edit the '{self.found().command}' action? ")
 
     def confirm_add(self, line: str) -> None:
         match line[:1]:
@@ -177,15 +179,20 @@ class SocialEditor(Editor):
             case "n" | "N" | "q" | "Q":
                 self.leave()
             case _:
-                self.send("Invalid choice!\r\nDo you wish to add the '{}' action? ", self.keyword)
+                self.send(f"Invalid choice!\r\nDo you wish to add the '{self.keyword}' action? ")
 
     def confirm_save(self, line: str) -> None:
         match line[:1]:
             case "y" | "Y":
                 command = self.action.command
                 self.save()
-                mudlog(self.world, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, "OLC: {} edits action {}",
-                       self.ch.display_name(), command)  # fmt: skip
+                mudlog(
+                    self.world,
+                    LogLevel.COMPLETE,
+                    AdminLevel.IMPLEMENTOR,
+                    True,
+                    f"OLC: {self.ch.display_name()} edits action {command}",
+                )
                 self.leave()
                 self.send("Action saved to disk.\r\n")
             case "n" | "N":
@@ -224,10 +231,12 @@ class SocialEditor(Editor):
                 self.ask_field(_SORT_AS, "Enter sort info for this action (for the command listing): ")
             case "2" | "3":
                 whose = "Character" if answer == "2" else "Victim"
-                positions = "".join(str_format("   {:d}) {}\r\n", p.id, p.label) for p in Position)
-                self.ask_field(_MIN_CHAR_POS if answer == "2" else _MIN_VICT_POS, str_format(
-                    "Enter the minimum position the {} has to be in to activate social:\r\n{}Enter choice: ", whose,
-                    positions))  # fmt: skip
+                positions = "".join(f"   {p.id}) {p.label}\r\n" for p in Position)
+                self.ask_field(
+                    _MIN_CHAR_POS if answer == "2" else _MIN_VICT_POS,
+                    f"Enter the minimum position the {whose} has to be in to activate social:\r\n{positions}Enter "
+                    "choice: ",
+                )
             case "4":
                 self.ask_field(_MIN_LEVEL, "Enter new minimum level for social: ")
             case "5":
@@ -237,9 +246,7 @@ class SocialEditor(Editor):
             case _ if (row := _BY_KEY.get(answer.lower())) is not None:
                 prompt, field = row
                 old = field.get(self.action)
-                self.ask_field(
-                    field, str_format("{}\r\n[OLD]: {}\r\n[NEW]: ", prompt, old if old is not None else "NULL")
-                )
+                self.ask_field(field, f"{prompt}\r\n[OLD]: {old if old is not None else 'NULL'}\r\n[NEW]: ")
             case _:
                 self.menu()
 
@@ -266,9 +273,9 @@ def start_social_editor(d: GameSession, arg: str) -> None:
     if not editor.find_from(0):
         name = find_named_command(g, arg)
         if name is not None:
-            editor.ch.send("The '{}' command already exists ({}).\r\n", arg, name)
+            editor.ch.send(f"The '{arg}' command already exists ({name}).\r\n")
             editor.leave()
             return
     editor.offer()
     editor.open(ConnectionState.AEDIT)
-    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing actions.", editor.ch.display_name())
+    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, f"OLC: {editor.ch.display_name()} starts editing actions.")

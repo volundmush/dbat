@@ -115,6 +115,6 @@ def member_or[F: Family, D](family: type[F], n: int, fallback: D, where: str) ->
 
     m = family.by_id(n)
     if m is None:
-        mud_log("SYSERR: {}: there is no {} {:d}", where, family.__name__, n)
+        mud_log(f"SYSERR: {where}: there is no {family.__name__} {n}")
         return fallback
     return m

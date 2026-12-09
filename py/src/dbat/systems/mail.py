@@ -29,7 +29,6 @@ from dbat.net.messages import To, act
 from dbat.structs import GameWorld, MailLetter
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text
 lazy from dbat.net.session import GameSession
@@ -47,14 +46,14 @@ def _mail_recip_ok(g: GameWorld, name: str) -> bool:
 def _commit_mail(g: GameWorld) -> None:
     """Writes the letters to the mail file, or disables mail if it can't."""
     if not save_mail(g):
-        mud_log(str_format("SYSERR: Mail system disabled! Unable to write mail file '{}'.", MAIL_FILE))
+        mud_log(f"SYSERR: Mail system disabled! Unable to write mail file '{MAIL_FILE}'.")
         g.no_mail = True
 
 
 def store_mail(g: GameWorld, to: int, from_: int, message: str) -> None:
     """A letter from the player of idnum from_ (or -1337, the auctioneer) to the player of idnum to."""
     if (from_ < 0 and from_ != -1337) or to < 0 or not message:
-        mud_log(str_format("SYSERR: Mail system -- non-fatal error #5. (from == {:d}, to == {:d})", from_, to))
+        mud_log(f"SYSERR: Mail system -- non-fatal error #5. (from == {from_}, to == {to})")
         return
     g.mail.append(MailLetter(to=to, from_=from_, time=g.now(), text=message))
     _commit_mail(g)
@@ -63,7 +62,7 @@ def store_mail(g: GameWorld, to: int, from_: int, message: str) -> None:
 def _read_delete(g: GameWorld, recipient: int) -> str:
     """The first letter waiting for a player, as it reads, which is then discarded."""
     if recipient < 0:
-        mud_log(str_format("SYSERR: Mail system -- non-fatal error #6. (recipient: {:d})", recipient))
+        mud_log(f"SYSERR: Mail system -- non-fatal error #6. (recipient: {recipient})")
         return ""
     at = next((n for n, m in enumerate(g.mail) if m.to == recipient), None)
     if at is None:
@@ -80,10 +79,11 @@ def _read_delete(g: GameWorld, recipient: int) -> str:
     from_ = name_of(m.from_, "Unknown") if m.from_ != -1337 else "Auctioneer"
     to = name_of(recipient, "Unknown")
 
-    buf = str_format(
-        " @D* * * * @CGalactic Mail System @D* * * *\r\n@cDate@D:@w {}\r\n  @cTo@D:@G {}\r\n@cFrom@D:@R {}\r\n\r\n"
-        "@w{}@n",
-        stamp, to, from_, m.text)  # fmt: skip
+    buf = (
+        f" @D* * * * @CGalactic Mail System @D* * * *\r\n@cDate@D:@w {stamp}\r\n  @cTo@D:@G {to}\r\n@cFrom@D:@R "
+        f"{from_}\r\n\r\n"
+        f"@w{m.text}@n"
+    )
     _commit_mail(g)
     return buf
 
@@ -116,7 +116,7 @@ def postmaster(ch: Character, me: object, cmd: Match | None, argument: str) -> b
 def _postmaster_send_mail(ch: Character, mailman: Character, cmd: Match | None, arg: str) -> None:
     g = ch.world
     if ch.total_level() < MIN_MAIL_LEVEL and ch.admlevel < AdminLevel.IMMORTAL:
-        buf = str_format("$n tells you, 'Sorry, you have to be level {:d} to send mail!'", MIN_MAIL_LEVEL)
+        buf = f"$n tells you, 'Sorry, you have to be level {MIN_MAIL_LEVEL} to send mail!'"
         act(buf, mailman, vict=ch, to=To.VICT)
         return
     name, _ = take_arg(arg)
@@ -125,9 +125,7 @@ def _postmaster_send_mail(ch: Character, mailman: Character, cmd: Match | None, 
         act("$n tells you, 'You need to specify an addressee!'", mailman, vict=ch, to=To.VICT)
         return
     if ch.gold < STAMP_PRICE and not has_flag(ch, AdminFlag.MONEY):
-        buf = str_format(
-            "$n tells you, 'A stamp costs {:d} zenni.'\r\n$n tells you, '...which I see you can't afford.'", STAMP_PRICE
-        )
+        buf = f"$n tells you, 'A stamp costs {STAMP_PRICE} zenni.'\r\n$n tells you, '...which I see you can't afford.'"
         act(buf, mailman, vict=ch, to=To.VICT)
         return
     recipient = g.player_id(name)
@@ -135,10 +133,11 @@ def _postmaster_send_mail(ch: Character, mailman: Character, cmd: Match | None, 
         act("$n tells you, 'No one by that name is registered here!'", mailman, vict=ch, to=To.VICT)
         return
     act("$n starts to write some mail.", ch)
-    buf = str_format(
-        "$n tells you, 'I'll take {:d} zenni for the stamp.'\r\n$n tells you, 'Write your message. (/s saves /h for "
-        "help).'",
-        STAMP_PRICE)  # fmt: skip
+    buf = (
+        f"$n tells you, 'I'll take {STAMP_PRICE} zenni for the stamp.'\r\n$n tells you, 'Write your message. (/s saves "
+        "/h for "
+        "help).'"
+    )
     act(buf, mailman, vict=ch, to=To.VICT)
     act("@C$n@w starts writing a letter.@n", ch)
     ch.gold = ch.gold - STAMP_PRICE
@@ -216,12 +215,12 @@ def notify_if_playing(from_: Character, recipient_id: int) -> None:
     g = from_.world
     for d in g.each_connection():
         if desc_is_playing(d) and nn(d.character).idnum == recipient_id and has_mail(g, nn(d.character).idnum):
-            nn(d.character).send("\r\n\007\007\007@G@lYou have new mudmail from {}.@n\r\n", from_.display_name())
+            nn(d.character).send(f"\r\n\007\007\007@G@lYou have new mudmail from {from_.display_name()}.@n\r\n")
 
 
 def has_mail(g: GameWorld, recipient: int) -> bool:
     """(mail.cpp) Whether any letter waits for the player of that idnum."""
     if recipient < 0:
-        mud_log("SYSERR: Mail system -- non fatal error #1 (searchee == {:d}).", recipient)
+        mud_log(f"SYSERR: Mail system -- non fatal error #1 (searchee == {recipient}).")
         return False
     return any(m.to == recipient for m in g.mail)

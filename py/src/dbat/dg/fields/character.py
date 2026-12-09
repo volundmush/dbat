@@ -266,8 +266,7 @@ def _unknown(q: FieldQuery, c: Character, in_table: bool) -> str:
         if vd is not None:
             return vd.value
     assert q.trig is not None
-    script_log(q.g, "Trigger: {}, VNum {:d}. unknown char field: '{}'", q.trig.name, q.trig.vnum(),
-               q.field)  # fmt: skip
+    script_log(q.g, f"Trigger: {q.trig.name}, VNum {q.trig.vnum()}. unknown char field: '{q.field}'")
     return ""
 
 

@@ -208,7 +208,7 @@ def ascii_flags(word: str, first_letter_bit: int, who: str) -> int:
         elif "A" <= ch <= "F":
             flags |= 1 << (26 + ord(ch) - ord("A"))
         elif "A" <= ch <= "Z" and not warned:
-            mud_log("SYSERR: {}: ignoring out-of-range flag letter '{}' in \"{}\".", who, ch, word)
+            mud_log(f"SYSERR: {who}: ignoring out-of-range flag letter '{ch}' in \"{word}\".")
             warned = True
         if not (is_digit(ch) or ch == "-"):
             is_num = False

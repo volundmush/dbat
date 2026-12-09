@@ -11,7 +11,6 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 from dbat.util.ctype import is_alpha, is_digit, is_space
-from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int
 
 __all__ = [
@@ -334,7 +333,7 @@ def apply_operator(op: str, lhs_text: str, rhs_text: str) -> str:
         return _bool(parse_int(lhs) == parse_int(rhs)) if nums else _bool(not _compare_texts(lhs, rhs))
     if op == "!=":
         # quirk: two texts give the comparison itself, so -1 when lhs sorts first
-        return _bool(parse_int(lhs) != parse_int(rhs)) if nums else str_format("{:d}", _compare_texts(lhs, rhs))
+        return _bool(parse_int(lhs) != parse_int(rhs)) if nums else f"{_compare_texts(lhs, rhs)}"
     if op == "<=":
         return _bool(parse_int(lhs) <= parse_int(rhs)) if nums else _bool(_compare_texts(lhs, rhs) <= 0)
     if op == ">=":
@@ -365,8 +364,9 @@ def evaluate(g: GameWorld, e: Expression, go: owner_ptr, sc: ScriptData | None, 
 
     # each operator or bracket goes one deeper; real scripts reach about 40, and the stack is finite
     if g.dg_eval_depth >= MAX_EVAL_DEPTH:
-        script_log(g, "Trigger VNum {:d} has an expression nested too deeply.",
-                   trig.vnum().value if trig is not None else -1)  # fmt: skip
+        script_log(
+            g, f"Trigger VNum {trig.vnum().value if trig is not None else -1} has an expression nested too deeply."
+        )
         return ""
     g.dg_eval_depth += 1
     try:

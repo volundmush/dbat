@@ -42,13 +42,13 @@ def test_restart() -> None:
     [
         (0, 1, []),
         (4, 5, []),
-        (-3, 1, ["SYSERR: **BAD** MISSED_PULSES NONPOSITIVE ({:d}), TIME GOING BACKWARDS!!"]),
-        (1000, 300, ["SYSERR: Missed {:d} seconds worth of pulses."]),
+        (-3, 1, ["SYSERR: **BAD** MISSED_PULSES NONPOSITIVE (-2), TIME GOING BACKWARDS!!"]),
+        (1000, 300, ["SYSERR: Missed 100 seconds worth of pulses."]),
     ],
 )
 def test_owed(monkeypatch: pytest.MonkeyPatch, missed: int, owed: int, said: list[str]) -> None:
     logged: list[str] = []
-    monkeypatch.setattr(clock, "mud_log", lambda text, *args: logged.append(text))
+    monkeypatch.setattr(clock, "mud_log", lambda text: logged.append(text))
     assert PulseClock.owed(missed) == owed
     assert logged == said
 
@@ -56,7 +56,7 @@ def test_owed(monkeypatch: pytest.MonkeyPatch, missed: int, owed: int, said: lis
 def test_signals(monkeypatch: pytest.MonkeyPatch) -> None:
     g = game_world_create()
     done: list[str] = []
-    monkeypatch.setattr(game_loop, "mudlog", lambda g, level, adm, file, text, *args: done.append(text))
+    monkeypatch.setattr(game_loop, "mudlog", lambda g, level, adm, file, text: done.append(text))
     monkeypatch.setattr(game_loop, "reboot_wizlists", lambda g: done.append("wizlists"))
     monkeypatch.setattr(game_loop, "free_ban_list", lambda g: done.append("bans freed"))
     g.circle_restrict = 101

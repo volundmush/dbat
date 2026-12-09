@@ -47,7 +47,7 @@ def _read_trigger(g: GameWorld, reader: TextReader, vnum: trig_vnum) -> None:
     script = reader.tilde_string(what)
 
     if g.trigger_prototypes.find(vnum) is not None:
-        mud_log("SYSERR: trigger #{:d} is defined twice; ignoring the second one.", vnum.value)
+        mud_log(f"SYSERR: trigger #{vnum.value} is defined twice; ignoring the second one.")
         return
 
     trig = TriggerPrototype(vnum=vnum)
@@ -94,11 +94,17 @@ def read_trigger_line(line: str, proto: Character | ObjectTemplate | Room) -> No
     s = scanf(line, "%7s %d")
     if s.read != 2:
         if owner_type(proto) == ScriptType.OBJECT:
-            mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True,
-                   "SYSERR: dg_obj_trigger() : Error assigning trigger! - Line was:\n  {}", line)  # fmt: skip
+            mudlog(
+                g,
+                LogLevel.BRIEF,
+                AdminLevel.BUILDER,
+                True,
+                f"SYSERR: dg_obj_trigger() : Error assigning trigger! - Line was:\n  {line}",
+            )
         else:
-            mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, "SYSERR: Error assigning trigger! - Line was\n  {}",
-                   line)  # fmt: skip
+            mudlog(
+                g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: Error assigning trigger! - Line was\n  {line}"
+            )
         return
     vnum = trig_vnum(s[1])
     trigger = g.trigger_prototypes.find(vnum)

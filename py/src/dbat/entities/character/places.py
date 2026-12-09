@@ -160,7 +160,7 @@ class Places:
             if losschance >= 100:
                 psloss = rand_number(g, 100, 300)
                 self.practice_points = self.practice_points - psloss
-                self.send("@R...and a loss of @r{:d}@R PS!@n", psloss)
+                self.send(f"@R...and a loss of @r{psloss}@R PS!@n")
                 if self.practice_points < 0:
                     self.practice_points = 0
         self.deathtime = 0

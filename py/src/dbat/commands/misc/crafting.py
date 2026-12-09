@@ -98,7 +98,6 @@ from dbat.systems.songs import grouped_with
 from dbat.systems.spell_parser import mag_objectmagic
 from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, search_replace, trim
 from dbat.vnum import vnum_range
@@ -169,7 +168,7 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
     if bottle.value[(6)] + 4 >= 24:
         cost += int(ch.maximum_ki() * 0.5)
     if ch.current_ki() < cost:
-        ch.send("You do not have enough ki! @D[@rNeeded@D: @R{}@D]@n\r\n", add_commas(cost))
+        ch.send(f"You do not have enough ki! @D[@rNeeded@D: @R{add_commas(cost)}@D]@n\r\n")
         return
 
     ch.lose_ki(cost, 0)
@@ -294,40 +293,20 @@ def _write_rune(
     ch.lose_ki(cost, 0)
     if vict is ch:
         act(
-            str_format(
-                "@BYou dip your brush into the ink and infuse your ki skillfully into it. You pull the brush out and paint the @D'@C{}@D'@B rune on your skin!{}@n",
-                effect.name,
-                flash,
-            ),
+            f"@BYou dip your brush into the ink and infuse your ki skillfully into it. You pull the brush out and paint the @D'@C{effect.name}@D'@B rune on your skin!{flash}@n",
             ch,
             to=To.ACTOR,
         )
         act(
-            str_format(
-                "@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e then writes the @D'@C{}@D'@B rune on $s skin.{}@n",
-                effect.name,
-                flash,
-            ),
+            f"@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e then writes the @D'@C{effect.name}@D'@B rune on $s skin.{flash}@n",
             ch,
         )
     else:
-        to_char = str_format(
-            "@BYou dip your brush into the ink and infuse your ki skillfully into it. You pull the brush out and paint the @D'@C{}@D'@B rune on @b$N's@B skin!{}@n",
-            effect.name,
-            flash,
-        )
-        to_vict = str_format(
-            "@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e then writes the @D'@C{}@D'@B rune on @RYOUR@B skin.{}@n",
-            effect.name,
-            flash,
-        )
-        to_room = str_format(
-            "@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e then writes the @D'@C{}@D'@B rune on @b$N's@B skin.{}@n",
-            r.room_name or effect.name,
-            flash,
-        )
+        to_char = f"@BYou dip your brush into the ink and infuse your ki skillfully into it. You pull the brush out and paint the @D'@C{effect.name}@D'@B rune on @b$N's@B skin!{flash}@n"
+        to_vict = f"@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e then writes the @D'@C{effect.name}@D'@B rune on @RYOUR@B skin.{flash}@n"
+        to_room = f"@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e then writes the @D'@C{r.room_name or effect.name}@D'@B rune on @b$N's@B skin.{flash}@n"
         act_triple(ActMessages(to_char, to_vict, to_room, True), ch, None, vict)
-    ch.send("@D[@B{:d}@b ink used.@D]@n\r\n", inkcost)
+    ch.send(f"@D[@B{inkcost}@b ink used.@D]@n\r\n")
 
     if effect.affect == AffFlag.DONTUSE:
         vict.practice_points = vict.practice_points + 125
@@ -337,10 +316,10 @@ def _write_rune(
     else:
         duration = int(skill * effect.per_skill)
         if vict is not ch and r.shows_unclamped:
-            vict.send("{} @D(@WLasts@D: @w{:d}@D)@n\r\n", effect.gained, duration)
+            vict.send(f"{effect.gained} @D(@WLasts@D: @w{duration}@D)@n\r\n")
         duration = max(duration, 1)
         if vict is ch or not r.shows_unclamped:
-            vict.send("{} @D(@WLasts@D: @w{:d}@D)@n\r\n", effect.gained, duration)
+            vict.send(f"{effect.gained} @D(@WLasts@D: @w{duration}@D)@n\r\n")
         vict.assign_affect(effect.affect, effect.spell, duration, 0, 0, 0, 0, 0, 0)
 
     bottle.value[(6)] = bottle.value[(6)] - inkcost
@@ -587,13 +566,7 @@ def _gather_ingredients(ch: Character, d: _dish, use_up: bool) -> bool:
 
     for k, (_, name, plural, after) in enumerate(_INGREDIENT_KINDS):
         if needed[k] > 0:
-            ch.send(
-                "@WYou need @m{:d}@W {}{}{} for this recipe.@n\r\n",
-                needed[k],
-                name,
-                plural if needed[k] > 1 else "",
-                after,
-            )
+            ch.send(f"@WYou need @m{needed[k]}@W {name}{plural if needed[k] > 1 else ''}{after} for this recipe.@n\r\n")
     return False
 
 
@@ -730,7 +703,7 @@ class CmdRunic(Command):
             return
         inkcost += r.ink
         if r.ink_checked and amount < inkcost:
-            ch.send("You do not have a bottle with enough ink. @D[@bInkcost@D: @R{:d}@D]@n\r\n", inkcost)
+            ch.send(f"You do not have a bottle with enough ink. @D[@bInkcost@D: @R{inkcost}@D]@n\r\n")
             return
         effect = r.on_self if vict is ch else r.on_other
         if effect is not None:
@@ -753,7 +726,7 @@ def _runic_syntax(ch: Character, skill: int, laguz: bool) -> None:
         "@rpurisaz" if skill >= 80 else "",
         "@mgebo" if skill >= 100 else "",
     ]
-    ch.send("@Rkenaz\n" + "\n".join("{}" for _ in runes) + "@n\n", *runes)
+    ch.send("@Rkenaz\n" + "\n".join(runes) + "@n\n")
 
 
 def _fullest_ink(ch: Character) -> tuple[Object | None, int]:
@@ -1165,9 +1138,9 @@ class CmdDecapitate(Command):
         for word in ("headless", "corpse", "half", "burnt", "chunks", "beaten", "bloody"):
             part = search_replace(part, word, "")
         part = trim(part)
-        head.name = str_format("bloody head {}", part)
-        head.description = str_format("@wThe bloody head of {}@w is lying here@n", part)
-        head.short_description = str_format("@wThe bloody head of {}@w@n", part)
+        head.name = f"bloody head {part}"
+        head.description = f"@wThe bloody head of {part}@w is lying here@n"
+        head.short_description = f"@wThe bloody head of {part}@w@n"
 
         head.type_flag = ItemType.OTHER
         set_flag(head, WearFlag.TAKE, True)

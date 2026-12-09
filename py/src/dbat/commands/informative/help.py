@@ -30,7 +30,7 @@ from dbat.structs import GameWorld
 from dbat.systems.disabled import check_disabled
 from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.formatting import printf_digits, str_format
+from dbat.util.formatting import printf_digits
 from dbat.util.log import mudlog
 from dbat.util.screen import COLOR_LEV
 from dbat.util.stringutils import levenshtein_distance, search_block
@@ -78,12 +78,9 @@ class CmdTime(Command):
         weekday = day % 6  # 30 days in a month, 6 days a week
 
         ch.send(
-            "It is {:d} o'clock {}, on {}.\r\n",
-            12 if t.hours % 12 == 0 else t.hours % 12,
-            "PM" if t.hours >= 12 else "AM",
-            weekdays[weekday],
+            f"It is {12 if t.hours % 12 == 0 else t.hours % 12} o'clock {'PM' if t.hours >= 12 else 'AM'}, on {weekdays[weekday]}.\r\n"
         )
-        ch.send("The {:d}{} Day of the {}, Year {:d}.\r\n", day, _ordinal_suffix(day), month_name[t.month], t.year)
+        ch.send(f"The {day}{_ordinal_suffix(day)} Day of the {month_name[t.month]}, Year {t.year}.\r\n")
 
 
 class CmdWeather(Command):
@@ -95,12 +92,10 @@ class CmdWeather(Command):
         w = g.weather_info
         if ch.is_outside():
             ch.send(
-                "The sky is {} and {}.\r\n",
-                w.sky.look,
-                "you feel a warm wind from south" if w.change >= 0 else "your foot tells you bad weather is due",
+                f"The sky is {w.sky.look} and {'you feel a warm wind from south' if w.change >= 0 else 'your foot tells you bad weather is due'}.\r\n"
             )
             if has_flag(ch, AdminFlag.KNOWWEATHER):
-                ch.send("Pressure: {:d} (change: {:d}), Sky: {:d} ({})\r\n", w.pressure, w.change, w.sky.id, w.sky.look)
+                ch.send(f"Pressure: {w.pressure} (change: {w.change}), Sky: {w.sky.id} ({w.sky.look})\r\n")
         else:
             ch.send("You have no feeling about the weather at all.\r\n")
 
@@ -163,9 +158,7 @@ class CmdHelp(Command):
                     LogLevel.NORMAL,
                     max(AdminLevel.IMPLEMENTOR, 0 if ch.is_npc() else ch.invis_level),
                     True,
-                    "{} tried to get help on {}",
-                    ch.display_name(),
-                    text,
+                    f"{ch.display_name()} tried to get help on {text}",
                 )
             # the entries ch may read that start with the same letter and are within two edits of it
             found = False
@@ -177,7 +170,7 @@ class CmdHelp(Command):
                 if not found:
                     ch.send("\r\nDid you mean:\r\n")
                 found = True
-                ch.send("  {}\r\n", entry.keywords)
+                ch.send(f"  {entry.keywords}\r\n")
             return
         if g.help_table[topic].min_level > ch.admlevel:
             ch.send("There is no help on that word.\r\n")
@@ -186,7 +179,7 @@ class CmdHelp(Command):
         buf += g.help_table[topic].entry
         buf += "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
         if ch.admlevel >= AdminLevel.IMMORTAL:
-            buf += str_format("@WHelp File Level@w: @D(@R{:d}@D)@n\n", g.help_table[topic].min_level)
+            buf += f"@WHelp File Level@w: @D(@R{g.help_table[topic].min_level}@D)@n\n"
         ch.send(buf)
 
 
@@ -253,7 +246,7 @@ class CmdWhoami(TextPage):
     names = ("whoami",)
 
     def execute(self) -> None:
-        self.ch.send("{}\r\n", self.ch.display_name())
+        self.ch.send(f"{self.ch.display_name()}\r\n")
 
 
 _CTYPES = NameTable(("off", "on"))  # by C_OFF and C_ON
@@ -271,7 +264,7 @@ class CmdColor(Command):
             ch.send("Usage: color [ off | on ]\r\n")
             return
         set_flag(ch, PrefFlag.COLOR, tp == C_ON)
-        ch.send("Your color is now @o{}@n.\r\n", _CTYPES[tp])
+        ch.send(f"Your color is now @o{_CTYPES[tp]}@n.\r\n")
 
 
 def _onoff(a: bool) -> str:
@@ -293,52 +286,22 @@ class CmdToggle(Command):
         def on(flag: PrefFlag) -> bool:
             return has_flag(ch, flag)
 
-        wimp = "OFF" if ch.wimp_level == 0 else str_format("{:<3}", printf_digits(ch.wimp_level, 3))
+        wimp = "OFF" if ch.wimp_level == 0 else f"{printf_digits(ch.wimp_level, 3):<3}"
 
         if ch.admlevel:
             ch.send(
-                "      Buildwalk: {:<3}    Clear Screen in OLC: {:<3}\r\n",
-                _onoff(on(PrefFlag.BUILDWALK)),
-                _onoff(on(PrefFlag.CLS)),
+                f"      Buildwalk: {_onoff(on(PrefFlag.BUILDWALK)):<3}    Clear Screen in OLC: {_onoff(on(PrefFlag.CLS)):<3}\r\n"
             )
             ch.send(
-                "      No Hassle: {:<3}          Holylight: {:<3}         Room Flags: {:<3}\r\n",
-                _onoff(on(PrefFlag.NOHASSLE)),
-                _onoff(on(PrefFlag.HOLYLIGHT)),
-                _onoff(on(PrefFlag.ROOMFLAGS)),
+                f"      No Hassle: {_onoff(on(PrefFlag.NOHASSLE)):<3}          Holylight: {_onoff(on(PrefFlag.HOLYLIGHT)):<3}         Room Flags: {_onoff(on(PrefFlag.ROOMFLAGS)):<3}\r\n"
             )
 
         ch.send(
-            "Hit Pnt Display: {:<3}         Brief Mode: {:<3}     Summon Protect: {:<3}\r\n   Move Display: {:<3}       Compact Mode: {:<3}           On Quest: {:<3}\r\n    Exp Display: {:<3}             NoTell: {:<3}       Repeat Comm.: {:<3}\r\n     Ki Display: {:<3}               Deaf: {:<3}         Wimp Level: {:<3}\r\n Gossip Channel: {:<3}    Auction Channel: {:<3}      Grats Channel: {:<3}\r\n      Auto Loot: {:<3}          Auto Gold: {:<3}        Color Level: {}\r\n     Auto Split: {:<3}           Auto Sac: {:<3}           Auto Mem: {:<3}\r\n     View Order: {:<3}        Auto Assist: {:<3}     Auto Show Exit: {:<3}\r\n    TNL Display: {:<3}    ",
-            _onoff(on(PrefFlag.DISPHP)),
-            _onoff(on(PrefFlag.BRIEF)),
-            _onoff(not on(PrefFlag.SUMMONABLE)),
-            _onoff(on(PrefFlag.DISPMOVE)),
-            _onoff(on(PrefFlag.COMPACT)),
-            _yesno(on(PrefFlag.QUEST)),
-            _onoff(on(PrefFlag.DISPEXP)),
-            _onoff(on(PrefFlag.NOTELL)),
-            _yesno(not on(PrefFlag.NOREPEAT)),
-            _onoff(on(PrefFlag.DISPKI)),
-            _yesno(on(PrefFlag.DEAF)),
-            wimp,
-            _onoff(not on(PrefFlag.NOGOSS)),
-            _onoff(not on(PrefFlag.NOAUCT)),
-            _onoff(not on(PrefFlag.NOGRATZ)),
-            _onoff(on(PrefFlag.AUTOLOOT)),
-            _onoff(on(PrefFlag.AUTOGOLD)),
-            _CTYPES[COLOR_LEV(ch)],
-            _onoff(on(PrefFlag.AUTOSPLIT)),
-            _onoff(on(PrefFlag.AUTOSAC)),
-            _onoff(on(PrefFlag.AUTOMEM)),
-            _onoff(on(PrefFlag.VIEWORDER)),
-            _onoff(on(PrefFlag.AUTOASSIST)),
-            _onoff(on(PrefFlag.AUTOEXIT)),
-            _onoff(on(PrefFlag.DISPTNL)),
+            f"Hit Pnt Display: {_onoff(on(PrefFlag.DISPHP)):<3}         Brief Mode: {_onoff(on(PrefFlag.BRIEF)):<3}     Summon Protect: {_onoff(not on(PrefFlag.SUMMONABLE)):<3}\r\n   Move Display: {_onoff(on(PrefFlag.DISPMOVE)):<3}       Compact Mode: {_onoff(on(PrefFlag.COMPACT)):<3}           On Quest: {_yesno(on(PrefFlag.QUEST)):<3}\r\n    Exp Display: {_onoff(on(PrefFlag.DISPEXP)):<3}             NoTell: {_onoff(on(PrefFlag.NOTELL)):<3}       Repeat Comm.: {_yesno(not on(PrefFlag.NOREPEAT)):<3}\r\n     Ki Display: {_onoff(on(PrefFlag.DISPKI)):<3}               Deaf: {_yesno(on(PrefFlag.DEAF)):<3}         Wimp Level: {wimp:<3}\r\n Gossip Channel: {_onoff(not on(PrefFlag.NOGOSS)):<3}    Auction Channel: {_onoff(not on(PrefFlag.NOAUCT)):<3}      Grats Channel: {_onoff(not on(PrefFlag.NOGRATZ)):<3}\r\n      Auto Loot: {_onoff(on(PrefFlag.AUTOLOOT)):<3}          Auto Gold: {_onoff(on(PrefFlag.AUTOGOLD)):<3}        Color Level: {_CTYPES[COLOR_LEV(ch)]}\r\n     Auto Split: {_onoff(on(PrefFlag.AUTOSPLIT)):<3}           Auto Sac: {_onoff(on(PrefFlag.AUTOSAC)):<3}           Auto Mem: {_onoff(on(PrefFlag.AUTOMEM)):<3}\r\n     View Order: {_onoff(on(PrefFlag.VIEWORDER)):<3}        Auto Assist: {_onoff(on(PrefFlag.AUTOASSIST)):<3}     Auto Show Exit: {_onoff(on(PrefFlag.AUTOEXIT)):<3}\r\n    TNL Display: {_onoff(on(PrefFlag.DISPTNL)):<3}    "
         )
 
         if g.config_info.play.enable_compression:
-            ch.send("    Compression: {:<3}\r\n", _onoff(not on(PrefFlag.NOCOMPRESS)))
+            ch.send(f"    Compression: {_onoff(not on(PrefFlag.NOCOMPRESS)):<3}\r\n")
 
 
 class CommandList(Command):
@@ -367,10 +330,7 @@ class CommandList(Command):
         wizhelp = self.wizhelp
 
         ch.send(
-            "The following {}{} are available to {}:\r\n",
-            "privileged " if wizhelp else "",
-            "socials" if socials else "commands",
-            "you" if vict is ch else vict.display_name(),
+            f"The following {'privileged ' if wizhelp else ''}{'socials' if socials else 'commands'} are available to {'you' if vict is ch else vict.display_name()}:\r\n"
         )
 
         no = 1
@@ -384,8 +344,8 @@ class CommandList(Command):
             if not wizhelp and socials != (e.data is not None):
                 continue
 
-            label = str_format("({})", e.name) if check_disabled(g, e) else e.name
-            ch.send("{:<11}{}", label, "\r\n" if no % 7 == 0 else "")
+            label = f"({e.name})" if check_disabled(g, e) else e.name
+            ch.send(f"{label:<11}{'\r\n' if no % 7 == 0 else ''}")
             no += 1
 
         if no % 7 != 1:
@@ -421,7 +381,7 @@ class CmdHistory(Command):
             for i in History:
                 shown = i is not History.WIZNET or ch.admlevel >= AdminLevel.IMMORTAL
                 if shown:
-                    ch.send(" {} ", i.label)
+                    ch.send(f" {i.label} ")
                 if i is list(History)[-1]:
                     ch.send(">\r\n")
                 elif shown:
@@ -445,7 +405,7 @@ def add_history(ch: Character, text: str, type_: History) -> None:
         return
     history = ch.player_specials.comm_hist.setdefault(type_, [])
     now = time.localtime(g.now())
-    history.append(str_format("{:02d}:{:02d} {}", now.tm_hour, now.tm_min, text))
+    history.append(f"{now.tm_hour:02}:{now.tm_min:02} {text}")
     while len(history) > HIST_LENGTH:
         history.pop(0)
     # add this history message to ALL

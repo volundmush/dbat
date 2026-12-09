@@ -40,7 +40,6 @@ from dbat.structs import GameWorld
 from dbat.systems.class_ import birth_age, do_start
 from dbat.systems.player_index import create_entry
 from dbat.systems.rent import save_belongings
-from dbat.util.formatting import str_format
 from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum
 lazy from dbat.net.session import GameSession
@@ -95,7 +94,7 @@ def _write_surface_map() -> None:
     """The real one is 240KB of real rooms, so write one that's all the same room."""
     with open("surface.map", "w", encoding="utf-8") as fl:
         for _ in range(MAP_ROWS + 1):
-            fl.write("".join(str_format("{:d} ", MAP_ROOM) for _ in range(MAP_COLS + 1)) + "\n")
+            fl.write("".join(f"{MAP_ROOM} " for _ in range(MAP_COLS + 1)) + "\n")
 
 
 def _read_surface_map(g: GameWorld) -> None:
@@ -338,23 +337,23 @@ def _saved_text(text: str, full: bool) -> str:
     h = 14695981039346656037
     for c in data:
         h = ((h ^ c) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
-    return str_format("{:d} bytes, hash {:x}\n", len(data), h)
+    return f"{len(data)} bytes, hash {h:x}\n"
 
 
 def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> str:
     """For a transcript of cases: the generator's state, what each of chars was sent, the files each saves (as a hash
     of each unless full), and who and what is in the fixture's rooms."""
-    out = [str_format("rng {:d}\n", g.rng_seed)]
+    out = [f"rng {g.rng_seed}\n"]
     for ch in chars:
-        out.append(str_format("== {} sees:\n{}\n", ch.display_name(), th_output(ch)))
+        out.append(f"== {ch.display_name()} sees:\n{th_output(ch)}\n")
         save_belongings(ch)
         save_player(ch)
         path = player_path(PLR_FILE, ch.display_name())
         if path is not None:
-            out.append(str_format("== {} saved: {}", ch.display_name(), _saved_text(th_file_text(path), full)))
+            out.append(f"== {ch.display_name()} saved: {_saved_text(th_file_text(path), full)}")
         path = player_path(NEW_OBJ_FILES, ch.display_name())
         if path is not None:
-            out.append(str_format("== {} carries: {}", ch.display_name(), _saved_text(th_file_text(path), full)))
+            out.append(f"== {ch.display_name()} carries: {_saved_text(th_file_text(path), full)}")
     for n in range(300, 400):
         v = room_vnum(n)
         r = g.room(v)
@@ -366,22 +365,17 @@ def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> st
             if who is None:
                 continue
             fighting = who.fighting
-            line += str_format(
-                " {}({:d}/{:d}/{:d} pos {:d}{}{})",
-                who.display_name(),
-                who.current_power_level(),
-                who.current_ki(),
-                who.current_stamina(),
-                who.position.id,
-                " fighting " if fighting is not None else "",
-                fighting.display_name() if fighting is not None else "",
+            line += (
+                f" {who.display_name()}({who.current_power_level()}/{who.current_ki()}/{who.current_stamina()} pos "
+                f"{who.position.id}{' fighting ' if fighting is not None else ''}"
+                f"{fighting.display_name() if fighting is not None else ''})"
             )
         for id_ in r.contents.ids():
             obj = g.objects.find(id_)
             if obj is not None:
-                line += str_format(" #{:d}", obj.item_number.value if obj.item_number is not None else -1)
+                line += f" #{obj.item_number.value if obj.item_number is not None else -1}"
         if line:
-            out.append(str_format("== room {:d}:{}\n", v, line))
+            out.append(f"== room {v}:{line}\n")
     return "".join(out)
 
 

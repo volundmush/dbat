@@ -133,7 +133,7 @@ def combo_goes_on(ch: Character, vict: Character) -> bool:
         kind = _ask(ch, _FIRST)
         if kind is None:
             return False
-        ch.send("@GYou have a chance for a COMBO! Try {}@R {} @Gnext!@n\r\n", "an" if kind in _AN else "a", kind.label)
+        ch.send(f"@GYou have a chance for a COMBO! Try {'an' if kind in _AN else 'a'}@R {kind.label} @Gnext!@n\r\n")
         return False
     if last is not ch.combo:
         if ch.combo is not None:
@@ -142,14 +142,14 @@ def combo_goes_on(ch: Character, vict: Character) -> bool:
         return False
     ch.combhits += 1
     if ch.combhits > combo_mastery(ch):
-        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Combo FINISHED for massive damage@G!@n\r\n", ch.combhits)
+        ch.send(f"@D(@GC-c-combo Bonus @gx{ch.combhits}@G!@D)@C Combo FINISHED for massive damage@G!@n\r\n")
         return False
     _, asks = next(row for row in _NEXT if ch.combhits >= row[0])
     kind = _ask(ch, asks)
     if kind is None:
         _end(ch)
         return False
-    ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try {}@G!@n\r\n", ch.combhits, _named(kind))
+    ch.send(f"@D(@GC-c-combo Bonus @gx{ch.combhits}@G!@D)@C Next try {_named(kind)}@G!@n\r\n")
     return True
 
 

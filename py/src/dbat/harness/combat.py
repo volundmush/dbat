@@ -496,7 +496,7 @@ class Fight:
                 f"{o.worn_on.id if o.worn_on is not None else -1}:{o.value[VAL_ALL_HEALTH]}" for o in ch.equipment
             )
             out.append(
-                f"-- {ch.name} in {ch.in_room} pl {ch.current_health()}/{ch.maximum_health()} ki {ch.current_ki()} "
+                f"-- {ch.name} in {ch.in_room!r} pl {ch.current_health()}/{ch.maximum_health()} ki {ch.current_ki()} "
                 f"st {ch.current_stamina()} lf {ch.current_life_force()} charge {ch.charge} barrier {ch.barrier} "
                 f"exp {ch.exp} gold {ch.gold} level {ch.level} ps {ch.practice_points} up {ch.upgrade} wait {ch.wait} "
                 f"fury {ch.fury} rage {ch.rage_meter} cool {ch.cooldown} mobcharge {ch.mobcharge} alt {ch.altitude} "
@@ -507,7 +507,7 @@ class Fight:
         for _, obj in g.objects.visit():
             if obj.kicharge or obj.target is not None or obj.fellow_wall is not None or obj.in_room == ARENA:
                 out.append(
-                    f"++ {obj.short_description} in {obj.in_room} ki {obj.kicharge} distance {obj.distance} weight "
+                    f"++ {obj.short_description} in {obj.in_room!r} ki {obj.kicharge} distance {obj.distance} weight "
                     f"{obj.weight} values {[obj.value[i] for i in range(8)]} flags {obj.extra_flags.value:x}\n"
                 )
         room = g.room(ARENA)

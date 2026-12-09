@@ -33,7 +33,6 @@ from dbat.util.asserts import nn
 from dbat.util.cint import INT32_MAX
 from dbat.util.cscan import c_strtod, strtof_prefix
 from dbat.util.ctype import is_digit, is_space
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int
 from dbat.value_semantics import assign
@@ -894,7 +893,7 @@ def config_load_option(g: GameWorld, tag: str, value: str, read_text: Callable[[
     if o is None:
         for old in ("auto_level", "immort_level_ok"):
             if tag.lower() == old.lower():
-                mud_log("Ignoring obsolete config option {}", old)
+                mud_log(f"Ignoring obsolete config option {old}")
         return
 
     c = g.config_info
@@ -939,7 +938,7 @@ def save_config(g: GameWorld, zone: Zone | None = None) -> bool:
     first = True
     for o in CEDIT_OPTIONS:
         if o.section:
-            out.print("{}* [ {} ]\n", "" if first else "\n\n\n", o.section)
+            out.print(f"{'' if first else '\n\n\n'}* [ {o.section} ]\n")
         first = False
         v = o.get(c)
         if o.is_string() and not v:
@@ -948,21 +947,21 @@ def save_config(g: GameWorld, zone: Zone | None = None) -> bool:
             out.write(o.comment)
         match o.type:
             case OptionType.BOOL:
-                out.print("{} = {:d}\n", o.key, int(bool(v)))
+                out.print(f"{o.key} = {int(bool(v))}\n")
             case OptionType.ROOM:
-                out.print("{} = {:d}\n", o.key, o.room_number(c))
+                out.print(f"{o.key} = {o.room_number(c)}\n")
             case OptionType.INT | OptionType.METHOD | OptionType.PORT:
                 assert isinstance(v, int)
-                out.print("{} = {:d}\n", o.key, v)
+                out.print(f"{o.key} = {v}\n")
             case OptionType.FLOAT:
                 assert isinstance(v, float)
-                out.print("{} = {:.2f}\n", o.key, v)
+                out.print(f"{o.key} = {v:.2f}\n")
             case OptionType.MSG | OptionType.STR:
                 assert isinstance(v, str)
-                out.print("{} = {}\n", o.key, v.replace("\r", ""))
+                out.print(f"{o.key} = {v.replace('\r', '')}\n")
             case OptionType.TEXT:
                 assert isinstance(v, str)
-                out.write(str_format("{} = \n{}~\n", o.key, v.replace("\r", "")))
+                out.write(f"{o.key} = \n{v.replace('\r', '')}~\n")
         if not o.noblank:
             out.write("\n")
 
@@ -1032,8 +1031,13 @@ class ConfigEditor(Editor):
         self.option: ConfigOption | None = None  # the option being asked for
 
     def log_leave(self) -> None:
-        mudlog(self.world, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing the game configuration",
-               self.ch.display_name())  # fmt: skip
+        mudlog(
+            self.world,
+            LogLevel.BRIEF,
+            AdminLevel.IMMORTAL,
+            True,
+            f"OLC: {self.ch.display_name()} stops editing the game configuration",
+        )
 
     def install(self) -> None:
         """Puts the edited copy in place of the configuration"""
@@ -1074,20 +1078,20 @@ class ConfigEditor(Editor):
             # the operation options always showed YES/NO
             value = ("YES" if v else "NO") if o.menu == "O" else ("Yes" if v else "No")
         elif o.type in (CT_INT, CT_PORT):
-            value = str_format("{:d}", v)  # type: ignore[arg-type]
+            value = f"{v:d}"
         elif o.type == CT_ROOM:
-            value = str_format("{:d}", o.room_number(c))
+            value = f"{o.room_number(c)}"
         elif o.type == CT_METHOD:
             assert isinstance(v, int)
-            value = str_format("{:d} \r\n   {}", v, CreationMethod.label_of(v))
+            value = f"{v} \r\n   {CreationMethod.label_of(v)}"
         elif o.type == CT_FLOAT:
-            value = str_format("{:.2f}", v)  # type: ignore[arg-type]
+            value = f"{v:.2f}"
         else:
             value = str(v) or "<None>"
         if o.type == CT_TEXT:
-            self.send("@W{}@B) @C{}: \r\n@n{}@n\r\n", o.choice, o.label, value)
+            self.send(f"@W{o.choice}@B) @C{o.label}: \r\n@n{value}@n\r\n")
         else:  # a message ends in its own newline
-            self.send("@W{}@B) @C{}: @c{}{}{}", o.choice, o.label, value, o.suffix, "" if o.type == CT_MSG else "\r\n")
+            self.send(f"@W{o.choice}@B) @C{o.label}: @c{value}{o.suffix}{'' if o.type == CT_MSG else '\r\n'}")
 
     def show_submenu(self, which: str) -> None:
         """A submenu lists its options by key, letters first"""
@@ -1125,7 +1129,7 @@ class ConfigEditor(Editor):
         if o.type == CT_METHOD:
             self.clear_screen()
             for m in CreationMethod:
-                self.send("@W{:d}@B) @C{}@n\r\n", m.id, m.label)
+                self.send(f"@W{m.id}@B) @C{m.label}@n\r\n")
             self.send("Choose character creation type: ")
         elif o.type == CT_TEXT:
             holder, name = o._holder(self.config)  # pyright: ignore[reportPrivateUsage]
@@ -1168,9 +1172,9 @@ class ConfigEditor(Editor):
             if read is not None:
                 if o.range and (read < o.min or read > o.max):
                     if o.max == INT_MAX:
-                        self.send("Please enter a number {:d} or higher.\r\n", o.min)
+                        self.send(f"Please enter a number {o.min} or higher.\r\n")
                     else:
-                        self.send("Please enter a number between {:d} - {:d}.\r\n", o.min, o.max)
+                        self.send(f"Please enter a number between {o.min} - {o.max}.\r\n")
                     self.ask_option(o)
                     return False
                 if o.type == CT_ROOM and g.room(room_vnum(read)) is None:
@@ -1201,8 +1205,13 @@ class ConfigEditor(Editor):
             return
         ch = self.ch
         self.install()
-        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True,
-               "OLC: {} modifies the game configuration.", ch.display_name())  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.COMPLETE,
+            max(AdminLevel.BUILDER, ch.invis_level),
+            True,
+            f"OLC: {ch.display_name()} modifies the game configuration.",
+        )
         self.leave()
         if g.config_info.operation.auto_save_olc:
             save_config(g, None)
@@ -1218,5 +1227,10 @@ def start_config_editor(d: GameSession) -> None:
     editor.attach()
     editor.menu()
     editor.open(ConnectionState.CEDIT)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing the game configuration.",
-           editor.ch.display_name())  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.BRIEF,
+        AdminLevel.IMMORTAL,
+        True,
+        f"OLC: {editor.ch.display_name()} starts editing the game configuration.",
+    )

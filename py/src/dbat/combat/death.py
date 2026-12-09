@@ -27,7 +27,6 @@ from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
@@ -157,13 +156,13 @@ def _out_of_the_arena(ch: Character, killer: Character | None) -> None:
     if killer is not None:
         _unwatch(killer)
         g.send_to_all(
-            str_format("@R{}@r manages to defeat @R{}@r in the Arena!@n\r\n", killer.display_name(), ch.display_name()),
+            f"@R{killer.display_name()}@r manages to defeat @R{ch.display_name()}@r in the Arena!@n\r\n",
         )
         _let_go(killer)
         _let_go(ch)
         killer.teleport_to(ARENA_LOBBY)
     else:
-        g.send_to_all(str_format("@R{}@r dies in the water of the Arena and is disqualified!@n\r\n", ch.display_name()))
+        g.send_to_all(f"@R{ch.display_name()}@r dies in the water of the Arena and is disqualified!@n\r\n")
     ch.leave()
     char_to_room(ch, ARENA_LOBBY)
     ch.lose_health_percent(1, 1)
@@ -246,7 +245,7 @@ def _mob_dies(ch: Character, killer: Character | None) -> None:
     if dragon is not None:
         _, home, ball, vnum = dragon
         setattr(g, home, None)
-        g.send_to_room(ch.in_room, str_format("@YThe {} star dragon ball falls to the ground!@n\r\n", ball))
+        g.send_to_room(ch.in_room, f"@YThe {ball} star dragon ball falls to the ground!@n\r\n")
         obj_to_room(nn(g.read_object(vnum)), ch.in_room)
     make_corpse(ch, killer)
     ch.purge_homing()
@@ -310,7 +309,7 @@ def _player_dies(ch: Character) -> None:
     ):
         loss = ch.upgrade // 5
         ch.upgrade -= loss
-        ch.send("@rYou lose @R{}@r upgrade points!@n\r\n", add_commas(loss))
+        ch.send(f"@rYou lose @R{add_commas(loss)}@r upgrade points!@n\r\n")
     delete_if_crash(ch)
     save_player(ch)
     ch.wait = g.config_info.ticks.pulse_violence * PASSES_PER_SEC

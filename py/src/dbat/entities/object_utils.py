@@ -44,7 +44,7 @@ _PILES: tuple[tuple[int, str], ...] = (
 
 def money_desc(amount: int) -> str:
     if amount <= 0:
-        mud_log("SYSERR: Try to create negative or 0 money ({:d}).", amount)
+        mud_log(f"SYSERR: Try to create negative or 0 money ({amount}).")
         return ""  # every caller has checked amount > 0 already
     return next((desc for limit, desc in _PILES if amount <= limit), "an absolutely colossal mountain of zenni")
 

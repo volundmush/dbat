@@ -106,20 +106,18 @@ class GuildEditor(Editor):
         self.clear_screen()
         master = nn(g.mob_proto(guild.gm)) if guild.gm is not None else None
         self.send(
-            "-- Guild Number: [@c{:d}@n]\r\n"
-            "@g 0@n) Guild Master : [@c{:d}@n] @y{}\r\n"
-            "@g 1@n) Doesn't know skill:\r\n @y{}\r\n"
-            "@g 2@n) Player no gold:\r\n @y{}\r\n"
-            "@g 3@n) Open   :  [@c{:d}@n]\r\n"
-            "@g 4@n) Close  :  [@c{:d}@n]\r\n"
-            "@g 5@n) Charge :  [@c{:>3.1f}@n]\r\n"
-            "@g 6@n) Minlvl :  [@c{:d}@n]\r\n"
-            "@g 7@n) Who to Train:  @c{}\r\n"
-            "@g 8@n) Feats Menu\r\n@g 9@n) Skills Menu\r\n@g B@n) Languages Menu\r\n@g Q@n) Quit\r\nEnter Choice : ",
-            self.number, master.vnum.value if master is not None else -1,
-            master.short_descr if master is not None else "None", guild.no_such_skill, guild.not_enough_gold,
-            guild.open, guild.close, guild.charge, guild.minlvl, (guild.with_who.label_list() or "None "),
-        )  # fmt: skip
+            f"-- Guild Number: [@c{self.number}@n]\r\n"
+            f"@g 0@n) Guild Master : [@c{master.vnum.value if master is not None else -1}@n] "
+            f"@y{master.short_descr if master is not None else 'None'}\r\n"
+            f"@g 1@n) Doesn't know skill:\r\n @y{guild.no_such_skill}\r\n"
+            f"@g 2@n) Player no gold:\r\n @y{guild.not_enough_gold}\r\n"
+            f"@g 3@n) Open   :  [@c{guild.open}@n]\r\n"
+            f"@g 4@n) Close  :  [@c{guild.close}@n]\r\n"
+            f"@g 5@n) Charge :  [@c{guild.charge:>3.1f}@n]\r\n"
+            f"@g 6@n) Minlvl :  [@c{guild.minlvl}@n]\r\n"
+            f"@g 7@n) Who to Train:  @c{guild.with_who.label_list() or 'None '}\r\n"
+            "@g 8@n) Feats Menu\r\n@g 9@n) Skills Menu\r\n@g B@n) Languages Menu\r\n@g Q@n) Quit\r\nEnter Choice : "
+        )
         self.ask(self.main_choice, help=ContextHelp.GEDIT_MAIN_MENU)
 
     def main_choice(self, line: str) -> None:
@@ -166,13 +164,18 @@ class GuildEditor(Editor):
             ch.send("Saving Guild to memory.\r\n")
             self.guild.vnum = self.number
             self.world.put_guild(self.guild)
-            mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits guild {:d}",
-                   ch.display_name(), self.number)  # fmt: skip
+            mudlog(
+                g,
+                LogLevel.COMPLETE,
+                max(AdminLevel.BUILDER, ch.invis_level),
+                True,
+                f"OLC: {ch.display_name()} edits guild {self.number}",
+            )
             if g.config_info.operation.auto_save_olc:
                 save_guilds(g, g.zone_holding(self.number.value))
-                self.send("Guild {:d} saved to disk.\r\n", self.number)
+                self.send(f"Guild {self.number} saved to disk.\r\n")
             else:
-                self.send("Guild {:d} saved to memory.\r\n", self.number)
+                self.send(f"Guild {self.number} saved to memory.\r\n")
         self.leave()
 
     def set_message(self, field: Field) -> Answer:
@@ -223,9 +226,10 @@ class GuildEditor(Editor):
     def no_train_menu(self) -> None:
         self.clear_screen()
         for i in range(NUM_TRADERS):
-            self.send("@g{:>2d}@n) {:<20.20}   {}", i + 1, TradeFlag.labels()[i], "" if (i + 1) % 2 else "\r\n")
-        self.send("\r\nCurrent train flags: @c{}@n\r\nEnter choice, 0 to quit : ",
-                  (self.guild.with_who.label_list() or "None "))  # fmt: skip
+            self.send(f"@g{i + 1:>2}@n) {TradeFlag.labels()[i]:<20.20}   {'' if (i + 1) % 2 else '\r\n'}")
+        self.send(
+            f"\r\nCurrent train flags: @c{self.guild.with_who.label_list() or 'None '}@n\r\nEnter choice, 0 to quit : "
+        )
         self.ask_number(self.toggle_trader, help=_WITH_WHO.help)
 
     def toggle_trader(self, line: str) -> None:
@@ -245,7 +249,7 @@ class GuildEditor(Editor):
 
         def show(i: int, taught: bool, name: str) -> None:
             nonlocal shown
-            self.send("@n[@c{:<3}@n] {:<3d} {:<20.20}  ", "YES" if taught else "NO", i, name)
+            self.send(f"@n[@c{'YES' if taught else 'NO':<3}@n] {i:<3} {name:<20.20}  ")
             shown += 1
             if shown % 3 == 0:
                 self.send("\r\n")
@@ -288,5 +292,11 @@ def start_guild_editor(d: GameSession, editor: GuildEditor, number: int) -> None
         editor.edit_new()
     editor.menu()
     editor.open(ConnectionState.GEDIT)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}",
-           ch.display_name(), nn(editor.zone).number, raw_or_none(ch.olc_zone))  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.BRIEF,
+        AdminLevel.IMMORTAL,
+        True,
+        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
+        f"{raw_or_none(ch.olc_zone)}",
+    )

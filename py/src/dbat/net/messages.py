@@ -360,4 +360,4 @@ def show_help(t: GameSession, entry: str) -> None:
     lo = bisect_left(table, want, key=lambda h: h.keywords[: len(want)].lower())
     if lo == len(table) or table[lo].keywords[: len(want)].lower() != want:
         return
-    t.send("\r\n{}\r\n", table[lo].entry)
+    t.send(f"\r\n{table[lo].entry}\r\n")

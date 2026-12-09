@@ -23,12 +23,12 @@ def loads(reader: TextReader, commands: CommandTable) -> tuple[list[DisabledComm
             break
         s = scanf(line, "%s %d %d %s")
         if s.read != 4:
-            mud_log("WARNING: load_disabled(): Skipping a malformed line - '{}'!", line)
+            mud_log(f"WARNING: load_disabled(): Skipping a malformed line - '{line}'!")
             continue
         name, subcmd, level, by = s
         entry = next((e for e in commands.commands() if e.name.lower() == name.lower()), None)
         if entry is None:  # a command the game no longer has: kept as it is
-            mud_log("WARNING: load_disabled(): Keeping unknown disabled command - '{}'!", name)
+            mud_log(f"WARNING: load_disabled(): Keeping unknown disabled command - '{name}'!")
             unknown.append(line)
         else:
             disabled.append(DisabledCommand(command=entry, disabled_by=by, level=level, subcmd=subcmd))

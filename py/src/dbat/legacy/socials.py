@@ -98,7 +98,7 @@ class _SocialReader:
 def loads(g: GameWorld, reader: TextReader, new_form: bool) -> None:
     """The socials, into g.soc_mess_list; LoadError if the file is damaged."""
     g.top_of_socialt += _count_socials(reader.text, new_form)
-    mud_log("Social table contains {:d} socials.", g.top_of_socialt)
+    mud_log(f"Social table contains {g.top_of_socialt} socials.")
     if g.top_of_socialt < 0:  # a game with no socials can still run
         return
     g.soc_mess_list = [SocialMessages() for _ in range(g.top_of_socialt + 1)]
@@ -108,7 +108,7 @@ def loads(g: GameWorld, reader: TextReader, new_form: bool) -> None:
     while True:
         word = r.word()
         if word is None:
-            mud_log("SYSERR: {}: the file ends without the '$' that should end it.", reader.name)
+            mud_log(f"SYSERR: {reader.name}: the file ends without the '$' that should end it.")
             break
         if word.startswith("$"):
             break

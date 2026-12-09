@@ -28,7 +28,6 @@ from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.skills import UNUSED_LABEL, Ability, Skill, Spell, ability_by_id
 from dbat.util.args import take_arg
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 lazy from dbat.dg import events
 lazy from dbat.net.messages import To, act
@@ -157,7 +156,7 @@ def mag_objectmagic(ch: Character, obj: Object, argument: str) -> None:
         case ItemType.SENSU:
             _use_sensu(ch, obj)
         case _:
-            mud_log(str_format("SYSERR: Unknown object_type {:d} in mag_objectmagic.", kind.id))
+            mud_log(f"SYSERR: Unknown object_type {kind.id} in mag_objectmagic.")
 
 
 def _use_staff(ch: Character, obj: Object) -> None:

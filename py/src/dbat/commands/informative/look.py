@@ -37,7 +37,6 @@ from dbat.name_table import NameTable
 from dbat.races import Race
 from dbat.structs import ExtraDescription
 from dbat.systems.boards import board_display_msg, board_vnum_of, show_board
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import fname
 from dbat.vnum import raw_or_none, room_vnum
@@ -84,7 +83,7 @@ _FORELOCK_LENGTHS: _feature_words = ((HairLength.BALD, "Tiny.         "), (HairL
 
 
 def _feature_line(ch: Character, label: str, word: str) -> None:
-    ch.send("            @D[@c{:<11} @D: @W{}@D]@n\r\n", label, word)
+    ch.send(f"            @D[@c{label:<11} @D: @W{word}@D]@n\r\n")
 
 
 def _feature_value(ch: Character, label: str, words: _feature_words, value: GameEnum) -> None:
@@ -183,27 +182,19 @@ def _exit_seen_by_immortal(ch: Character, exit_: Exit, dir_: str, door: Directio
     g = ch.world
     from dbat.entities.room_utils import room_get_name
 
-    line[0] = str_format("@c{:<9} @D- [@Y{:>5d}@D]@w {}.\r\n", dir_, raw_or_none(exit_.to_room),
-                         room_get_name(g, exit_.to_room))  # fmt: skip
+    line[0] = f"@c{dir_:<9} @D- [@Y{raw_or_none(exit_.to_room):>5}@D]@w {room_get_name(g, exit_.to_room)}.\r\n"
     if ExitFlag.ISDOOR not in exit_.exit_info and ExitFlag.SECRET not in exit_.exit_info:
         return True
     # This exit has a door - tell all about it, if it has a keyword to name it by
     kw = _exit_keyword(exit_)
     if not kw:
-        ch.send("@RREPORT THIS ERROR IMMEADIATLY FOR DIRECTION {}@n\r\n", door.name)
-        mud_log("ERROR: {} found error direction {} at room {:d}", ch.display_name(), door.name,
-                raw_or_none(ch.in_room))  # fmt: skip
+        ch.send(f"@RREPORT THIS ERROR IMMEADIATLY FOR DIRECTION {door.name}@n\r\n")
+        mud_log(f"ERROR: {ch.display_name()} found error direction {door.name} at room {raw_or_none(ch.in_room)}")
         return False
     named = fname(kw) if fname(kw).lower() != "undefined" else "opening"
-    argh = str_format("{} ", named)
-    line[0] += str_format(
-        "                    The {}{} {} {} {}{}.\r\n",
-        "@rsecret@w " if ExitFlag.SECRET in exit_.exit_info else "",
-        fname(kw) if kw and fname(kw).lower() != "undefined" else "opening",
-        "are" if "s " in argh else "is",
-        "closed" if ExitFlag.CLOSED in exit_.exit_info else "open",
-        "and locked" if ExitFlag.LOCKED in exit_.exit_info else "and unlocked",
-        " (pickproof)" if ExitFlag.PICKPROOF in exit_.exit_info else "",
+    argh = f"{named} "
+    line[0] += (
+        f"                    The {'@rsecret@w ' if ExitFlag.SECRET in exit_.exit_info else ''}{fname(kw) if kw and fname(kw).lower() != 'undefined' else 'opening'} {'are' if 's ' in argh else 'is'} {'closed' if ExitFlag.CLOSED in exit_.exit_info else 'open'} {'and locked' if ExitFlag.LOCKED in exit_.exit_info else 'and unlocked'}{' (pickproof)' if ExitFlag.PICKPROOF in exit_.exit_info else ''}.\r\n"
     )
     return True
 
@@ -215,12 +206,10 @@ def _exit_seen_by_mortal(ch: Character, exit_: Exit, dir_: str, has_light: bool)
 
     if ExitFlag.CLOSED not in exit_.exit_info:
         dark = room_is_dark(g, exit_.to_room) and not ch.can_see_in_dark() and not has_light
-        return str_format(
-            "@c{:<9} @D-@w {}\r\n", dir_, "@bToo dark to tell.@w" if dark else room_get_name(g, exit_.to_room)
-        )
+        return f"@c{dir_:<9} @D-@w {'@bToo dark to tell.@w' if dark else room_get_name(g, exit_.to_room)}\r\n"
     if g.config_info.play.disp_closed_doors and ExitFlag.SECRET not in exit_.exit_info:
         kw = _exit_keyword(exit_)
-        return str_format("@c{:<9} @D-@w The {} appears @rclosed.@n\r\n", dir_, "opening" if not kw else fname(kw))
+        return f"@c{dir_:<9} @D-@w The {'opening' if not kw else fname(kw)} appears @rclosed.@n\r\n"
     return ""
 
 
@@ -314,11 +303,11 @@ def _do_auto_exits(target_room: room_vnum | None, ch: Character, exit_mode: Exit
         garden1 = has_flag(g.room(target_room), c.RoomFlag.GARDEN1)
         garden2 = has_flag(g.room(target_room), c.RoomFlag.GARDEN2)
         if not garden1 and not garden2:
-            ch.send("@D[@GItems Stored@D: @g{:d}@D]@n\r\n", check_saveroom_count(ch, None))
+            ch.send(f"@D[@GItems Stored@D: @g{check_saveroom_count(ch, None)}@D]@n\r\n")
         elif garden1 and not garden2:
-            ch.send("@D[@GPlants Planted@D: @g{:d}@W, @GMAX@D: @R8@D]@n\r\n", check_saveroom_count(ch, None))
+            ch.send(f"@D[@GPlants Planted@D: @g{check_saveroom_count(ch, None)}@W, @GMAX@D: @R8@D]@n\r\n")
         elif not garden1 and garden2:
-            ch.send("@D[@GPlants Planted@D: @g{:d}@W, @GMAX@D: @R20@D]@n\r\n", check_saveroom_count(ch, None))
+            ch.send(f"@D[@GPlants Planted@D: @g{check_saveroom_count(ch, None)}@W, @GMAX@D: @R20@D]@n\r\n")
     _buoys_here(ch, target_room)
 
 
@@ -332,9 +321,9 @@ def _do_auto_exits2(target_room: room_vnum | None, ch: Character) -> None:
         exit_ = room_get_dir_option(g, target_room, door)
         if exit_ is None or exit_.to_room is None or ExitFlag.CLOSED in exit_.exit_info:
             continue
-        ch.send("{} ", door.abbr)
+        ch.send(f"{door.abbr} ")
         shown += 1
-    ch.send("{}\r\n", "" if shown else "None!")
+    ch.send(f"{'' if shown else 'None!'}\r\n")
 
 
 class CmdExits(Command):
@@ -364,7 +353,7 @@ class CmdAutoexit(Command):
             return
         arg, _ = take_arg(argument)
         if not arg:
-            ch.send("Your current autoexit level is {}.\r\n", ch.exit_display_level().label)
+            ch.send(f"Your current autoexit level is {ch.exit_display_level().label}.\r\n")
             return
         tp = ExitDisplay.find(arg)
         if tp is None:
@@ -373,7 +362,7 @@ class CmdAutoexit(Command):
         if tp is not ExitDisplay.NA:  # "n/a" changes nothing
             set_flag(ch, PrefFlag.AUTOEXIT, tp != ExitDisplay.OFF)
             set_flag(ch, PrefFlag.FULL_EXIT, tp == ExitDisplay.COMPLETE)
-        ch.send("Your @rautoexit level@n is now {}.\r\n", ch.exit_display_level().label)
+        ch.send(f"Your @rautoexit level@n is now {ch.exit_display_level().label}.\r\n")
 
 
 def _places() -> tuple[tuple[object, str], ...]:
@@ -474,24 +463,25 @@ def _room_header(ch: Character, target_room: room_vnum | None) -> None:
         sector = rm.sector_type.label
         if decorated:
             ch.send("\r\n@wO----------------------------------------------------------------------O@n\r\n")
-        ch.send("@wLocation: @G{:<70}@w\r\n", room_get_name(g, target_room))
+        ch.send(f"@wLocation: @G{room_get_name(g, target_room):<70}@w\r\n")
         if rm.script is not None:
             ch.send("@D[@GTriggers")
             for t in rm.script.triggers:
-                ch.send(" {:d}", t.vnum())
+                ch.send(f" {t.vnum()}")
             ch.send("@D] ")
-        ch.send("@wFlags: {:<70}@w\r\n", str_format("@D[ @G{}@D] @wSector: @D[ @G{} @D] @wVnum: @D[@G{:>5d}@D]@n",
-                                                              flags, sector, raw_or_none(target_room)))  # fmt: skip
+        ch.send(
+            f"@wFlags: {f'@D[ @G{flags}@D] @wSector: @D[ @G{sector} @D] @wVnum: @D[@G{raw_or_none(target_room):>5}@D]@n':<70}@w\r\n"
+        )
         if decorated:
             ch.send("@wO----------------------------------------------------------------------O@n\r\n")
         return
 
     if decorated:
         ch.send("@wO----------------------------------------------------------------------O@n\r\n")
-    ch.send("@wLocation: {:<70}@n\r\n", room_get_name(g, target_room))
+    ch.send(f"@wLocation: {room_get_name(g, target_room):<70}@n\r\n")
     place = next((says for is_, says in _places()
                   if (has_flag(g.room(target_room), is_) if isinstance(is_, RoomFlag) else is_(g, target_room))), None)  # type: ignore[operator]  # fmt: skip
-    ch.send("@w{}@n\r\n", "Planet: @WUNKNOWN" if place is None else place)
+    ch.send(f"@w{'Planet: @WUNKNOWN' if place is None else place}@n\r\n")
     r = g.room(target_room)
     gravity = r.gravity if r is not None else 0
     if gravity <= 0:
@@ -499,7 +489,7 @@ def _room_header(ch: Character, target_room: room_vnum | None) -> None:
     else:
         told = next((says for v, says in _GRAVITIES if v == gravity), None)
         if told is not None:
-            ch.send("@wGravity: @W{}@n\r\n", told)
+            ch.send(f"@wGravity: @W{told}@n\r\n")
     if has_flag(g.room(target_room), RoomFlag.REGEN):
         ch.send("@CA feeling of calm and relaxation fills this room.@n\r\n")
     if has_flag(g.room(target_room), RoomFlag.AURA):
@@ -519,10 +509,10 @@ def _room_description(ch: Character, target_room: room_vnum | None) -> None:
     sect = room_sect(g, target_room)
     description = r.description if r is not None else ""
     if dmg <= 99:
-        ch.send("@w{}@n", description)
+        ch.send(f"@w{description}@n")
     if dmg == 100 and (sect == Sector.SHALLOWS or room_sunken(g, target_room) or sect == Sector.FLYING
                        or sect == Sector.SHOP or sect == Sector.IMPORTANT):  # fmt: skip
-        ch.send("@w{}@n", description)
+        ch.send(f"@w{description}@n")
     shown = _damage_shown(sect)
     if shown and dmg > 0:
         step = next((k for k, most in enumerate(_DAMAGE_STEPS) if dmg <= most), len(_DAMAGE_STEPS))
@@ -570,11 +560,11 @@ def look_at_room(target_room: room_vnum | None, ch: Character, ignore_brief: int
 
     # now list characters & objects
     if has_flag(g.room(target_room), c.RoomFlag.GARDEN1):
-        ch.send("@D[@GPlants Planted@D: @g{:d}@W, @GMAX@D: @R8@D]@n\r\n", check_saveroom_count(ch, None))
+        ch.send(f"@D[@GPlants Planted@D: @g{check_saveroom_count(ch, None)}@W, @GMAX@D: @R8@D]@n\r\n")
     elif has_flag(g.room(target_room), c.RoomFlag.GARDEN2):
-        ch.send("@D[@GPlants Planted@D: @g{:d}@W, @GMAX@D: @R20@D]@n\r\n", check_saveroom_count(ch, None))
+        ch.send(f"@D[@GPlants Planted@D: @g{check_saveroom_count(ch, None)}@W, @GMAX@D: @R20@D]@n\r\n")
     elif has_flag(g.room(target_room), c.RoomFlag.HOUSE):
-        ch.send("@D[@GItems Stored@D: @g{:d}@D]@n\r\n", check_saveroom_count(ch, None))
+        ch.send(f"@D[@GItems Stored@D: @g{check_saveroom_count(ch, None)}@D]@n\r\n")
     r = g.room(target_room)
     list_obj_to_char(r.contents if r is not None else IdList(), ch, ObjectDisplay.LONG, False)
     list_char_to_char(r.people if r is not None else IdList(), ch)
@@ -589,16 +579,16 @@ def _look_in_direction(ch: Character, dir_: Direction) -> None:
         ch.send("Nothing special there...\r\n")
         return
     if exit_.general_description:
-        ch.send("{}", exit_.general_description)
+        ch.send(f"{exit_.general_description}")
     elif next((o for o in ch.inventory if o.item_number == obj_vnum(17)), None) is None:
         ch.send("You were unable to discern anything about that direction. Try looking again...\r\n")
         ch.inventory.add(g.read_object(obj_vnum(17)))
     kw = _exit_keyword(exit_)
     if ExitFlag.ISDOOR in exit_.exit_info and kw:
         if ExitFlag.SECRET not in exit_.exit_info and ExitFlag.CLOSED in exit_.exit_info:
-            ch.send("The {} is closed.\r\n", fname(kw))
+            ch.send(f"The {fname(kw)} is closed.\r\n")
         elif ExitFlag.CLOSED not in exit_.exit_info:
-            ch.send("The {} is open.\r\n", fname(kw))
+            ch.send(f"The {fname(kw)} is open.\r\n")
 
 
 def _look_through_portal(ch: Character, obj: Object) -> None:
@@ -611,8 +601,7 @@ def _look_through_portal(ch: Character, obj: Object) -> None:
     if appear >= 0:
         # the appearance it has, or a default we shouldn't really get
         ch.send(
-            "{}\r\n",
-            _portal_appearance[appear] if appear < MAX_PORTAL_TYPES else "All you can see is the glow of the portal.",
+            f"{_portal_appearance[appear] if appear < MAX_PORTAL_TYPES else 'All you can see is the glow of the portal.'}\r\n"
         )
         return
     portal_dest = room_vnum(obj.value[VAL_PORTAL_DEST])
@@ -620,7 +609,7 @@ def _look_through_portal(ch: Character, obj: Object) -> None:
                                            and not has_flag(ch, PlayerFlag.AURALIGHT)):  # fmt: skip
         ch.send("You see nothing but infinite darkness...\r\n")
     else:
-        ch.send("After seconds of concentration you see the image of {}.\r\n", room_get_name(g, portal_dest))
+        ch.send(f"After seconds of concentration you see the image of {room_get_name(g, portal_dest)}.\r\n")
 
 
 def _look_in_vehicle(ch: Character, obj: Object) -> None:
@@ -652,7 +641,7 @@ def _look_in_container(ch: Character, obj: Object, bits: object | None) -> None:
     if has_flag(obj, ContainerFlag.CLOSED):
         ch.send("It is closed.\r\n")
         return
-    ch.send("{}", obj.short_description)
+    ch.send(f"{obj.short_description}")
     v = obj.item_number
     if obj.type_flag == ItemType.CONTAINER and v is not None and v.value in _WATCHED_CONTAINERS:
         act("$n looks in $p.", ch, obj)
@@ -680,15 +669,15 @@ def _look_in_drink(ch: Character, obj: Object) -> None:
         return
     liquid = type_name([q.color for q in Liquid], obj.value[VAL_DRINKCON_LIQUID])
     if capacity < 0 or leftin == capacity:
-        ch.send("It's full of a {} liquid.\r\n", liquid)
+        ch.send(f"It's full of a {liquid} liquid.\r\n")
     elif leftin >= capacity * 0.8:
-        ch.send("It's almost full of a {} liquid.\r\n", liquid)
+        ch.send(f"It's almost full of a {liquid} liquid.\r\n")
     elif leftin >= capacity * 0.5:
-        ch.send("It's about half full of a {} liquid.\r\n", liquid)
+        ch.send(f"It's about half full of a {liquid} liquid.\r\n")
     elif leftin >= capacity * 0.2:
-        ch.send("It's less than half full of a {} liquid.\r\n", liquid)
+        ch.send(f"It's less than half full of a {liquid} liquid.\r\n")
     elif leftin > 0:
-        ch.send("It's barely filled with a {} liquid.\r\n", liquid)
+        ch.send(f"It's barely filled with a {liquid} liquid.\r\n")
     else:
         ch.send("It's empty.\r\n")
 
@@ -703,7 +692,7 @@ def _look_in_obj(ch: Character, arg: str) -> None:
         return
     bits, _, obj = generic_find(arg, c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.OBJ_EQUIP, ch)
     if bits is None or obj is None:
-        ch.send("There doesn't seem to be {} {} here.\r\n", AN(arg), arg)
+        ch.send(f"There doesn't seem to be {AN(arg)} {arg} here.\r\n")
         return
     type_ = obj.type_flag
     if type_ == ItemType.PORTAL and not has_flag(obj, c.ContainerFlag.CLOSEABLE):
@@ -739,9 +728,7 @@ def _tell_of_item(ch: Character, obj: Object, with_weight: bool) -> None:
 
     if obj.type_flag == ItemType.WEAPON:
         ch.send(
-            "The weapon type of {} is a {}.\r\n",
-            obj.short_description,
-            WeaponType.label_of(obj.value[VAL_WEAPON_SKILL]),
+            f"The weapon type of {obj.short_description} is a {WeaponType.label_of(obj.value[VAL_WEAPON_SKILL])}.\r\n"
         )
     if obj.type_flag == ItemType.SPELLBOOK:
         display_spells(ch, obj)
@@ -749,9 +736,9 @@ def _tell_of_item(ch: Character, obj: Object, with_weight: bool) -> None:
         display_scroll(ch, obj)
     diag_obj_to_char(obj, ch)
     if with_weight:
-        ch.send("It appears to be made of {}, and weights {}", Material.label_of(obj.value[7]), add_commas(obj.weight))
+        ch.send(f"It appears to be made of {Material.label_of(obj.value[7])}, and weights {add_commas(obj.weight)}")
     else:  # quirk: worn things don't say what they weigh
-        ch.send("It appears to be made of {}", Material.label_of(obj.value[7]))
+        ch.send(f"It appears to be made of {Material.label_of(obj.value[7])}")
 
 
 def _hatch_syntax(ch: Character, last: str) -> None:
@@ -776,11 +763,13 @@ def _tell_of_thing(ch: Character, thing: Object) -> None:
         look_out_window(ch, thing.name)
     if thing.type_flag == ItemType.CONTROL:
         fuel = thing.value[2]
-        ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel))
+        ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else '@Y' if fuel >= 100 else '@r'}{add_commas(fuel)}@n\r\n")
     if thing.type_flag == ItemType.WEAPON:
-        ch.send("The weapon type of {} is a {}.\r\n", thing.short_description, WeaponType.label_of(thing.value[c.VAL_WEAPON_SKILL]))  # fmt: skip
+        ch.send(
+            f"The weapon type of {thing.short_description} is a {WeaponType.label_of(thing.value[c.VAL_WEAPON_SKILL])}.\r\n"
+        )
     diag_obj_to_char(thing, ch)
-    ch.send("It appears to be made of {}, and weights {}", Material.label_of(thing.value[7]), add_commas(thing.weight))
+    ch.send(f"It appears to be made of {Material.label_of(thing.value[7])}, and weights {add_commas(thing.weight)}")
 
 
 def _read_board(ch: Character, arg: str) -> None:
@@ -853,7 +842,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
     if desc is not None:
         i += 1
         if i == fnum:
-            ch.send("{}", desc)
+            ch.send(f"{desc}")
             return
 
     found = False
@@ -868,7 +857,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
         i += 1
         if i != fnum:
             continue
-        ch.send("{}", desc)
+        ch.send(f"{desc}")
         if isname(arg, eq.name):
             _tell_of_item(ch, eq, False)
         found = True
@@ -886,7 +875,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
         if item.type_flag == ItemType.BOARD:
             show_board(board_vnum_of(item), ch)
         else:
-            ch.send("{}", desc)
+            ch.send(f"{desc}")
             if isname(arg, item.name):
                 _tell_of_item(ch, item, True)
         found = True
@@ -904,7 +893,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
         if thing.type_flag == ItemType.BOARD:
             show_board(board_vnum_of(thing), ch)
         else:
-            ch.send("{}", desc)
+            ch.send(f"{desc}")
             _tell_of_thing(ch, thing)
         found = True
 
@@ -1060,7 +1049,7 @@ class LookBase(Command):
             for i in exdescs:
                 if i.keyword[:1] == ".":
                     continue
-                ch.send("{}{}:\r\n{}", "\r\n" if found else "", i.keyword, i.description)
+                ch.send(f"{'\r\n' if found else ''}{i.keyword}:\r\n{i.description}")
                 found = True
             if not found:
                 ch.send("You couldn't find anything noticeable.\r\n")

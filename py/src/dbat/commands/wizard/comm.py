@@ -35,7 +35,6 @@ from dbat.storage.text import news_entry, news_list, next_news_number
 from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
-from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import log_level_of, mud_log
 from dbat.util.stringutils import (
     CAP,
@@ -75,11 +74,11 @@ def _named_in(ch: Character, text: str) -> tuple[Character | None, str]:
     for vict in g.room_people(ch.in_room):
         if vict is ch:
             continue
-        name = CAP(str_format("*{}", vict.display_name()))
+        name = CAP(f"*{vict.display_name()}")
         if name in text:
             return vict, name
         if not vict.is_npc() and intro_known(ch, vict) == 1:
-            name = CAP(str_format("*{}", ch.introduced_name(vict)))
+            name = CAP(f"*{ch.introduced_name(vict)}")
             if name in text:
                 return vict, name
     return None, name
@@ -104,11 +103,11 @@ def _announce(ch: Character, argument: str, before: str, after: str) -> None:
         return
     for pt in g.each_connection():
         if desc_is_playing(pt) and pt.character is not None and pt.character is not ch:
-            pt.character.send("{}{}{}\r\n", before, text, after)
+            pt.character.send(f"{before}{text}{after}\r\n")
     if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
         ch.send(g.config_info.play.OK)
     else:
-        ch.send("{}{}{}\r\n", before, text, after)
+        ch.send(f"{before}{text}{after}\r\n")
 
 
 class CmdNews(Command):
@@ -140,7 +139,7 @@ class CmdNews(Command):
             if buf is None:
                 ch.send("That news entry does not exist.\r\n")
                 return
-            ch.send("{}\r\n", buf)
+            ch.send(f"{buf}\r\n")
             ch.lastpl = g.now()
             ch.wait = PULSE_1SEC
             return
@@ -228,9 +227,7 @@ class EchoBase(Command):
             ch.send(g.config_info.play.OK)
         if self.unnamed and "#" not in text:
             act(
-                str_format(
-                    "@D(@GOOC@W: @gSmote by user {}@D)@n", ch.display_name() if ch.is_npc() else ch.account_name()
-                ),
+                f"@D(@GOOC@W: @gSmote by user {ch.display_name() if ch.is_npc() else ch.account_name()}@D)@n",
                 ch,
                 hide_invisible=False,
             )
@@ -288,11 +285,11 @@ class CmdSend(Command):
         vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
         if self.reject(vict):
             return
-        vict.send("{}\r\n", buf)
+        vict.send(f"{buf}\r\n")
         if has_flag(ch, PrefFlag.NOREPEAT):
             ch.send("Sent.\r\n")
         else:
-            ch.send("You send '{}' to {}.\r\n", buf, vict.display_name())
+            ch.send(f"You send '{buf}' to {vict.display_name()}.\r\n")
 
 
 class CmdSyslog(Command):
@@ -303,10 +300,7 @@ class CmdSyslog(Command):
         ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
         if not arg:
-            ch.send(
-                "Your syslog is currently {}.\r\n",
-                log_level_of(ch.preferences()).label,
-            )
+            ch.send(f"Your syslog is currently {log_level_of(ch.preferences()).label}.\r\n")
             return
         tp = LogLevel.find(arg)
         if tp is None:
@@ -314,7 +308,7 @@ class CmdSyslog(Command):
             return
         set_flag(ch, PrefFlag.LOG1, tp in (LogLevel.BRIEF, LogLevel.COMPLETE))
         set_flag(ch, PrefFlag.LOG2, tp >= LogLevel.NORMAL)
-        ch.send("Your syslog is now {}.\r\n", tp.label)
+        ch.send(f"Your syslog is now {tp.label}.\r\n")
 
 
 class CmdGecho(Command):
@@ -406,7 +400,9 @@ class CmdWiznet(Command):
                     or not ch.can_see(d.character)
                 ):
                     continue
-                ch.send("  {}{}{}{}\r\n", printf_width(d.character.display_name(), MAX_NAME_LENGTH, True), " (Writing)" if has_flag(d.character, PlayerFlag.WRITING) else "", " (Writing mail)" if has_flag(d.character, PlayerFlag.MAILING) else "", " (Offline)" if has_flag(d.character, PrefFlag.NOWIZ) else "")  # fmt: skip
+                ch.send(
+                    f"  {d.character.display_name():<{MAX_NAME_LENGTH}}{' (Writing)' if has_flag(d.character, PlayerFlag.WRITING) else ''}{' (Writing mail)' if has_flag(d.character, PlayerFlag.MAILING) else ''}{' (Offline)' if has_flag(d.character, PrefFlag.NOWIZ) else ''}\r\n"
+                )
             return
         elif msg[0] == "\\":
             msg = msg[1:]
@@ -418,9 +414,9 @@ class CmdWiznet(Command):
             ch.send("Don't bother the gods like that!\r\n")
             return
 
-        level_tag = str_format("<@C{:d}@D> ", level) if level > AdminLevel.IMMORTAL else ""
-        seen = str_format("@c{}@D: {}@G{}{}@n\r\n", ch.display_name(), level_tag, "<--- " if emote else "", said)
-        unseen = str_format("@cSomeone@D: {}@G{}{}@n\r\n", level_tag, "<--- " if emote else "", said)
+        level_tag = f"<@C{level}@D> " if level > AdminLevel.IMMORTAL else ""
+        seen = f"@c{ch.display_name()}@D: {level_tag}@G{'<--- ' if emote else ''}{said}@n\r\n"
+        unseen = f"@cSomeone@D: {level_tag}@G{'<--- ' if emote else ''}{said}@n\r\n"
 
         for d in g.each_connection():
             who = d.character

@@ -31,7 +31,7 @@ def obj_to_room(object_: Object | None, room: room_vnum | None) -> None:
 def obj_to_char(object_: Object | None, ch: Character | None) -> None:
     """Gives an object to a character."""
     if ch is None:
-        mud_log("SYSERR: NULL obj ({}) or char ({}) passed to obj_to_char.", "obj", "ch")
+        mud_log(f"SYSERR: NULL obj ({'obj'}) or char ({'ch'}) passed to obj_to_char.")
         return
     ch.inventory.add(object_)
 

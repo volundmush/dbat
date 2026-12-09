@@ -16,7 +16,7 @@ def _assign_mob(g: GameWorld, mob: mob_vnum, fn: SPECIAL) -> None:
     if g.mob_prototypes.find(mob) is not None and index is not None:
         index.func = fn
     elif not g.mini_mud:
-        mud_log("SYSERR: Attempt to assign spec to non-existant mob #{:d}", mob)
+        mud_log(f"SYSERR: Attempt to assign spec to non-existant mob #{mob}")
 
 
 def _assign_obj(g: GameWorld, obj: obj_vnum, fn: SPECIAL) -> None:
@@ -24,7 +24,7 @@ def _assign_obj(g: GameWorld, obj: obj_vnum, fn: SPECIAL) -> None:
     if g.object_prototypes.find(obj) is not None and index is not None:
         index.func = fn
     elif not g.mini_mud:
-        mud_log("SYSERR: Attempt to assign spec to non-existant obj #{:d}", obj)
+        mud_log(f"SYSERR: Attempt to assign spec to non-existant obj #{obj}")
 
 
 def assign_mobiles(g: GameWorld) -> None:
@@ -46,7 +46,7 @@ def _assign_room(g: GameWorld, room: room_vnum, fn: SPECIAL) -> None:
     if r is not None:
         r.func = fn
     elif not g.mini_mud:
-        mud_log("SYSERR: Attempt to assign spec to non-existant room #{:d}", room)
+        mud_log(f"SYSERR: Attempt to assign spec to non-existant room #{room}")
 
 
 def assign_rooms(g: GameWorld) -> None:

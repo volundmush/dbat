@@ -6,7 +6,6 @@ from __future__ import annotations
 from dbat.legacy.text import TextReader, scanf
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_digit
-from dbat.util.formatting import str_format
 
 __all__ = ["entry", "headings", "next_number"]
 
@@ -39,16 +38,16 @@ def entry(reader: TextReader, lookup: int) -> str | None:
             continue
         nr, title = heading
         rule = "@w--------------------------------------------------------------\n"
-        buf = str_format(rule + "@cNum@W: @D(@G{:>3d}@D)                @cTitle@W: @g{:<50}@n\n", nr, title)
+        buf = f"{rule}@cNum@W: @D(@G{nr:>3}@D)                @cTitle@W: @g{title:<50}@n\n"
         while not done and (line := next(lines, None)) is not None:
             if line[:1] == "#":
                 done = True
             elif first:
                 first = False
-                buf += str_format("{}\n@w--------------------------------------------------------------\n", line)
+                buf += f"{line}\n@w--------------------------------------------------------------\n"
                 lastline = line
             elif line.lower() != lastline.lower():
-                buf += str_format("{}\n", line)
+                buf += f"{line}\n"
                 lastline = line
     return buf
 
@@ -67,7 +66,7 @@ def headings(reader: TextReader) -> tuple[int, str]:
         nr, title = heading
         if not buf:
             buf = "@wNews Entries (Newest at the bottom, to read an entry use 'news (number)')\n"
-        buf += str_format("@D[@cNum@W: @D(@G{:>3d}@D) @cTitle@W: @g{:<50}@D]@n\n", nr, title)
+        buf += f"@D[@cNum@W: @D(@G{nr:>3}@D) @cTitle@W: @g{title:<50}@D]@n\n"
     return entries, buf
 
 

@@ -62,7 +62,7 @@ from dbat.systems.races import get_size, wield_type
 from dbat.systems.spell_parser import skill_name
 from dbat.systems.spells import roll_resisted
 from dbat.util.asserts import nn
-from dbat.util.formatting import as_pointer, str_format
+from dbat.util.formatting import as_pointer
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import AN, add_commas, upper_first
@@ -98,13 +98,13 @@ def _see_plant(obj: Object, ch: Character) -> None:
     if water >= 0:
         maturity = obj.value[VAL_MATURITY]
         if 0 <= maturity < len(_GROWING):
-            ch.send(_GROWING[maturity] + " @D(@C{:d} Water Hours@D)@n\r\n", obj.short_description, water)
+            ch.send(_GROWING[maturity].format(obj.short_description) + f" @D(@C{water} Water Hours@D)@n\r\n")
     elif water > -4:
-        ch.send("@yA @G{}@y that is looking a bit @rdry@y, is here.@n\r\n", obj.short_description)
+        ch.send(f"@yA @G{obj.short_description}@y that is looking a bit @rdry@y, is here.@n\r\n")
     elif water > -10:
-        ch.send("@yA @G{}@y that is looking extremely @rdry@y, is here.@n\r\n", obj.short_description)
+        ch.send(f"@yA @G{obj.short_description}@y that is looking extremely @rdry@y, is here.@n\r\n")
     else:
-        ch.send("@yA @G{}@y that is completely @rdead@y and @rwithered@y, is here.@n\r\n", obj.short_description)
+        ch.send(f"@yA @G{obj.short_description}@y that is completely @rdead@y and @rwithered@y, is here.@n\r\n")
 
 
 # A crafted thing's quality, by its value 0
@@ -128,13 +128,13 @@ def display_spells(ch: Character, obj: Object) -> None:
         if spell.spellname != 0:
             if spell.spellname > MAX_SPELLS:
                 continue
-            ch.send("@y{:<20}@n					[@R{:>2d}@n]\r\n", label_of(spell.spellname), spell.pages)
+            ch.send(f"@y{label_of(spell.spellname):<20}@n					[@R{spell.pages:>2}@n]\r\n")
 
 
 def display_scroll(ch: Character, obj: Object) -> None:
     ch.send("The scroll contains the following spell:\r\n")
     ch.send("@c---@wSpell Name@c---------------------------------------------------@n\r\n")
-    ch.send("@y{:<20}@n\r\n", skill_name(obj.value[VAL_SCROLL_SPELL1]))
+    ch.send(f"@y{skill_name(obj.value[VAL_SCROLL_SPELL1]):<20}@n\r\n")
     return
 
 
@@ -164,7 +164,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
     """obj shown to ch: as it lies in the room (LONG), as a line of a list (SHORT), or looked at closely (ACTION)."""
     g = obj.world
     if not obj or not ch:
-        mud_log("SYSERR: NULL pointer in show_obj_to_char(): obj={} ch={}", as_pointer(obj), as_pointer(ch))
+        mud_log(f"SYSERR: NULL pointer in show_obj_to_char(): obj={as_pointer(obj)} ch={as_pointer(ch)}")
         return
     spotted = ch.skill(Skill.SPOT) > rand_number(g, 20, 110)
     match mode:
@@ -200,12 +200,10 @@ def _show_obj_long(obj: Object, ch: Character, spotted: bool) -> bool:
         _show_buried(obj, ch, spotted)
         return False
     if obj.item_number == obj_vnum(11):
-        ch.send("@wA gravity generator, set to {}x gravity, is built here", add_commas(obj.weight))
+        ch.send(f"@wA gravity generator, set to {add_commas(obj.weight)}x gravity, is built here")
     elif obj.item_number == obj_vnum(79):
         ch.send(
-            "@wA @cG@Cl@wa@cc@Ci@wa@cl @wW@ca@Cl@wl @D[@C{}@D]@w is blocking access to the @G{}@w direction",
-            add_commas(obj.weight),
-            Direction.label_of(obj.cost),
+            f"@wA @cG@Cl@wa@cc@Ci@wa@cl @wW@ca@Cl@wl @D[@C{add_commas(obj.weight)}@D]@w is blocking access to the @G{Direction.label_of(obj.cost)}@w direction"
         )
     else:
         return _show_obj_lying(obj, ch)
@@ -220,9 +218,9 @@ def _show_buried(obj: Object, ch: Character, spotted: bool) -> None:
     else:
         bury = next((mound for under, mound in _MOUNDS if obj.weight < under), "gigantic mound of")
     if spotted and room_sect(g, obj.in_room) != Sector.DESERT:
-        ch.send("@yA {} soft dirt is here.@n\r\n", bury)
+        ch.send(f"@yA {bury} soft dirt is here.@n\r\n")
     elif spotted:
-        ch.send("@YA {} soft sand is here.@n\r\n", bury)
+        ch.send(f"@YA {bury} soft sand is here.@n\r\n")
 
 
 def _show_obj_lying(obj: Object, ch: Character) -> bool:
@@ -230,15 +228,15 @@ def _show_obj_lying(obj: Object, ch: Character) -> bool:
     locked or eaten; False for a posting on something else (nothing more shown)."""
     ch.send("@w")
     if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS) and (obj.posted_to is None or obj.posttype <= 0):
-        ch.send("@D[@G{:d}@D]@w ", raw_or_none(obj.item_number))
+        ch.send(f"@D[@G{raw_or_none(obj.item_number)}@D]@w ")
         if obj.script and obj.proto_script:
-            ch.send("@D[@wT{:d}@D]@w ", obj.proto_script[0])
+            ch.send(f"@D[@wT{obj.proto_script[0]}@D]@w ")
     if obj.posttype > 0:
         if obj.posted_to:
             return False
-        ch.send("{}@w, has been posted here.@n", obj.short_description)
+        ch.send(f"{obj.short_description}@w, has been posted here.@n")
     else:
-        ch.send("{}@n", obj.description)
+        ch.send(f"{obj.description}@n")
     closed = has_flag(obj, ContainerFlag.CLOSED)
     if obj.type_flag == ItemType.VEHICLE and not closed:
         if obj.item_number is not None and obj.item_number > _VEHICLE_HATCHES:
@@ -258,23 +256,23 @@ def _show_obj_lying(obj: Object, ch: Character) -> bool:
 def _show_obj_short(obj: Object, ch: Character) -> None:
     """obj as a line of a list: its name, with tags for its state."""
     if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
-        ch.send("[{:d}] ", raw_or_none(obj.item_number))
+        ch.send(f"[{raw_or_none(obj.item_number)}] ")
         if obj.script and obj.proto_script:
-            ch.send("[T{:d}] ", obj.proto_script[0])
+            ch.send(f"[T{obj.proto_script[0]}] ")
     if has_flag(ch, PrefFlag.IHEALTH):
-        ch.send("@D<@gH@D: @C{:d}@D>@w {}", obj.value[VAL_ALL_HEALTH], obj.short_description)
+        ch.send(f"@D<@gH@D: @C{obj.value[VAL_ALL_HEALTH]}@D>@w {obj.short_description}")
     else:
-        ch.send("{}", obj.short_description)
+        ch.send(f"{obj.short_description}")
     if obj.type_flag == ItemType.FOOD and obj.value[VAL_FOOD_FOODVAL] < obj.foob:
         ch.send(", and it has been ate on.@n")
     if obj.item_number == obj_vnum(255):
         quality = obj.value[0]
         if 0 <= quality < len(_QUALITY):
-            ch.send(" @D[@wQuality {}@D]@n", _QUALITY[quality])
+            ch.send(f" @D[@wQuality {_QUALITY[quality]}@D]@n")
     if obj.item_number == obj_vnum(3424):
-        ch.send(" @D[@bInk Remaining@D: @w{:d}@D]@n", obj.value[(6)])
+        ch.send(f" @D[@bInk Remaining@D: @w{obj.value[(6)]}@D]@n")
     if obj.item_number == obj_vnum(3423):
-        ch.send(" @D[@B{:d}@D/@B24 Inks@D]@n", obj.value[(6)])
+        ch.send(f" @D[@B{obj.value[(6)]}@D/@B24 Inks@D]@n")
     if has_flag(obj, ExtraFlag.THROW):
         ch.send(" @D[@RThrow Only@D]@n")
     if obj.type_flag == ItemType.PLANT and not has_flag(obj, ExtraFlag.MATURE):
@@ -296,7 +294,7 @@ def _show_obj_closely(obj: Object, ch: Character) -> bool:
     match obj.type_flag:
         case ItemType.NOTE:
             if obj.action_description:
-                ch.send(str_format("There is something written on it:\r\n\r\n{}", obj.action_description))
+                ch.send(f"There is something written on it:\r\n\r\n{obj.action_description}")
             else:
                 ch.send("There appears to be nothing written on it.\r\n")
             return False
@@ -304,14 +302,14 @@ def _show_obj_closely(obj: Object, ch: Character) -> bool:
             show_board(board_vnum_of(obj), ch)
         case ItemType.CONTROL:
             fuel = obj.value[(2)]
-            ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else ("@Y" if fuel >= 100 else "@r"), add_commas(fuel))
+            ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else ('@Y' if fuel >= 100 else '@r')}{add_commas(fuel)}@n\r\n")
         case ItemType.DRINK_CONTAINER:
             ch.send("It looks like a drink container.\r\n")
         case ItemType.LIGHT:
             if obj.value[VAL_LIGHT_HOURS] == -1:
                 ch.send("Light Cycles left: Infinite\r\n")
             else:
-                ch.send("Light Cycles left: [{:d}]\r\n", obj.value[VAL_LIGHT_HOURS])
+                ch.send(f"Light Cycles left: [{obj.value[VAL_LIGHT_HOURS]}]\r\n")
         case ItemType.FOOD:
             _show_food_condition(obj, ch)
         case ItemType.SPELLBOOK:
@@ -342,10 +340,10 @@ def _show_obj_closely(obj: Object, ch: Character) -> bool:
                 ch.send("You see nothing special..\r\n")
     if obj.type_flag == ItemType.WEAPON:
         kind = _WEAPON_KINDS.get(obj.attack_type(), "Brawling")
-        ch.send("The weapon type of {}@n is '{}'.\r\n", obj.short_description, kind)
-        ch.send("You could wield it {}.\r\n", wield_type(get_size(ch), obj).label)
+        ch.send(f"The weapon type of {obj.short_description}@n is '{kind}'.\r\n")
+        ch.send(f"You could wield it {wield_type(get_size(ch), obj).label}.\r\n")
     diag_obj_to_char(obj, ch)
-    ch.send("It appears to be made of {}, and weighs {}", Material.label_of(obj.value[(7)]), add_commas(obj.weight))
+    ch.send(f"It appears to be made of {Material.label_of(obj.value[(7)])}, and weighs {add_commas(obj.weight)}")
     return True
 
 
@@ -432,12 +430,12 @@ def show_obj_modifiers(obj: Object, ch: Character) -> bool:
         found = True
     if obj.kicharge > 0:
         num = (obj.distance * 20) + rand_number(g, 1, 5)
-        ch.send(" {:d} meters away", num)
+        ch.send(f" {num} meters away")
         found = True
     if has_flag(obj, ExtraFlag.CUSTOM):
         ch.send(" @D(@YCUSTOM@D)@n")
     if has_flag(obj, ExtraFlag.RESTRING):
-        ch.send(" @D(@R{}@D)@n", obj.name if ch.admlevel >= AdminLevel.IMMORTAL else "*")
+        ch.send(f" @D(@R{obj.name if ch.admlevel >= AdminLevel.IMMORTAL else '*'}@D)@n")
     if has_flag(obj, ExtraFlag.BROKEN):
         if obj.material() is Material.STEEL or obj.material() is Material.MITHRIL or obj.material() is Material.METAL:
             ch.send(", and appears to be twisted and broken.")
@@ -457,11 +455,9 @@ def show_obj_modifiers(obj: Object, ch: Character) -> bool:
             if not ch.is_npc() and obj.posted_to and obj.posttype <= 0:
                 obj2 = obj.posted_to
                 dvnum = ""
-                dvnum = str_format("@D[@G{:d}@D] @w", raw_or_none(obj2.item_number))
+                dvnum = f"@D[@G{raw_or_none(obj2.item_number)}@D] @w"
                 ch.send(
-                    "\n...{}{} has been posted to it.",
-                    dvnum if has_flag(ch, PrefFlag.ROOMFLAGS) else "",
-                    nn(obj2).short_description,
+                    f"\n...{dvnum if has_flag(ch, PrefFlag.ROOMFLAGS) else ''}{nn(obj2).short_description} has been posted to it."
                 )
         found = True
     return found
@@ -514,7 +510,7 @@ def list_obj_to_char(list_: IdList, ch: Character, mode: ObjectDisplay, show: bo
                                              and not d.short_description.startswith("."))
                                             or has_flag(ch, PrefFlag.HOLYLIGHT))) or d.type_flag == ItemType.LIGHT:  # fmt: skip
             if num > 1:
-                ch.send("@D(@Rx@Y{:>2d}@D)@n ", num)
+                ch.send(f"@D(@Rx@Y{num:>2}@D)@n ")
             show_obj_to_char(d, ch, mode)
             found = True
     if not found and show:
@@ -542,7 +538,7 @@ def diag_obj_to_char(obj: Object, ch: Character) -> None:
         if percent >= _OBJ_DIAGNOSIS[ar_index][0]:
             break
         ar_index += 1
-    ch.send("\r\n{} {}\r\n", upper_first(objs), _OBJ_DIAGNOSIS[ar_index][1])
+    ch.send(f"\r\n{upper_first(objs)} {_OBJ_DIAGNOSIS[ar_index][1]}\r\n")
 
 
 _CHAR_DIAGNOSIS = (
@@ -566,7 +562,7 @@ def diag_char_to_char(i: Character, ch: Character) -> None:
     ar_index = 0
     while _CHAR_DIAGNOSIS[ar_index][0] >= 0:
         if percent >= _CHAR_DIAGNOSIS[ar_index][0]:
-            ch.send("{}\r\n", _CHAR_DIAGNOSIS[ar_index][1])
+            ch.send(f"{_CHAR_DIAGNOSIS[ar_index][1]}\r\n")
             return
         ar_index += 1
 
@@ -606,7 +602,7 @@ def look_at_char(i: Character, ch: Character) -> None:
     if not ch.desc:
         return
     if i.description:
-        ch.send("{}", i.description)
+        ch.send(f"{i.description}")
     if not has_flag(i, MobFlag.JUSTDESC):
         from dbat.commands.informative.look import bringdesc
 
@@ -616,7 +612,7 @@ def look_at_char(i: Character, ch: Character) -> None:
         _look_body(i, ch)
     ch.send("\r\n")
     if not i.is_npc():
-        ch.send("            @D[@mClan        @D: @W{:<20}@D]@n\r\n", "None.")
+        ch.send(f"            @D[@mClan        @D: @W{'None.':<20}@D]@n\r\n")
         ch.send("\r\n         @D----------------------------------------@n\r\n")
         from dbat.commands.informative.status import trans_check
 
@@ -625,7 +621,7 @@ def look_at_char(i: Character, ch: Character) -> None:
     ch.send("\r\n")
     _look_appears(i, ch)
     if i.is_npc():
-        ch.send("is {} sized, and\r\n", get_size(i).label)
+        ch.send(f"is {get_size(i).label} sized, and\r\n")
     else:
         _look_size(i, ch)
         _look_age(i, ch)
@@ -642,11 +638,11 @@ def _look_body(i: Character, ch: Character) -> None:
         line = "            @D[@c" + label + "@D: "
         health = i.limb(limb)
         if health >= 50 and not has_flag(i, whole_unless):
-            ch.send(line + "@G{:>2d}{}@D/@g100{}        @D]@n\r\n", health, "%", "%")
+            ch.send(f"{line}@G{health:>2}%@D/@g100%        @D]@n\r\n")
         elif health > 0 and not has_flag(i, cybernetic):
-            ch.send(line + "@rBroken @y{:>2d}{}@D/@g100{} @D]@n\r\n", health, "%", "%")
+            ch.send(f"{line}@rBroken @y{health:>2}%@D/@g100% @D]@n\r\n")
         elif health > 0:
-            ch.send(line + "@cCybernetic @G{:>2d}{}@D/@G100{}@D]@n\r\n", health, "%", "%")
+            ch.send(f"{line}@cCybernetic @G{health:>2}%@D/@G100%@D]@n\r\n")
         else:
             ch.send(line + "@rMissing." + padding + "@D]@n\r\n")
     head = _BODY_HAS if has_flag(i, PlayerFlag.HEAD) else _BODY_MISSING
@@ -669,9 +665,9 @@ def _look_appears(i: Character, ch: Character) -> None:
     else:
         who = "Appears"
     if i.sex == Sex.NEUTRAL:
-        ch.send("{} to be {} {}, ", who, AN(i.apparent_race_name(True)), i.apparent_race_name(False))
+        ch.send(f"{who} to be {AN(i.apparent_race_name(True))} {i.apparent_race_name(False)}, ")
     else:
-        ch.send("{} to be {} {} {}, ", who, AN(i.male_female()), i.male_female(), i.apparent_race_name(False))
+        ch.send(f"{who} to be {AN(i.male_female())} {i.male_female()} {i.apparent_race_name(False)}, ")
 
 
 def _look_size(i: Character, ch: Character) -> None:
@@ -690,11 +686,9 @@ def _look_size(i: Character, ch: Character) -> None:
     else:
         return
     tall, heavy = factors
+    # quirk S2: a float height can't take ":d", and raises
     ch.send(
-        "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,",
-        get_size(i).label,
-        i.pc_height() * tall,
-        i.pc_weight() * heavy,
+        f"is {get_size(i).label} sized, about {i.pc_height() * tall:d}cm tall,\r\nabout {i.pc_weight() * heavy:d}kg heavy,"
     )
 
 
@@ -703,11 +697,11 @@ def _look_age(i: Character, ch: Character) -> None:
     if i == ch:
         ch.send(" and ")
     elif (gap := _age_gap(ch.age_years(), i.age_years())) is not None:
-        ch.send(" appears to be {} younger than you, and ", gap)
+        ch.send(f" appears to be {gap} younger than you, and ")
     elif ch.age_years() == i.age_years():
         ch.send(" appears to be the same age as you, and ")
     if (gap := _age_gap(i.age_years(), ch.age_years())) is not None:
-        ch.send(" appears to be {} older than you, and ", gap)
+        ch.send(f" appears to be {gap} older than you, and ")
 
 
 def _look_equipment(i: Character, ch: Character) -> None:
@@ -722,7 +716,7 @@ def _look_equipment(i: Character, ch: Character) -> None:
         if eq is None or not ch.can_see_object(eq):
             continue
         if slot not in (WearSlot.WIELD, WearSlot.OFFHAND) or not has_flag(i, PlayerFlag.THANDW):
-            ch.send("{}", slot.shown)
+            ch.send(f"{slot.shown}")
             show_obj_to_char(eq, ch, ObjectDisplay.SHORT)
             if has_flag(eq, ExtraFlag.SHEATH):
                 for thing in eq.inventory:
@@ -821,14 +815,14 @@ def _opponent_name(ch: Character, opponent: Character | None) -> str:
 def _list_one_char(i: Character, ch: Character) -> None:
     """i, as a line of ch's look at the room: who and what i is doing, then what surrounds i."""
     if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS) and i.is_npc():
-        ch.send("@D[@G{:d}@D]@w {}", raw_or_none(i.mob_vnum()), "[TRIG] " if i.script else "")
+        ch.send(f"@D[@G{raw_or_none(i.mob_vnum())}@D]@w {'[TRIG] ' if i.script else ''}")
     if i.is_npc() and i.long_descr and i.position == i.mob_specials.default_pos and not i.fighting:
         _list_mob_at_rest(i, ch)
         return
     if i.is_npc():
         _list_mob_doing(i, ch)
     elif i.race is Race.MAJIN and has_flag(i, AffFlag.LIQUEFIED):
-        ch.send("@wSeveral blobs of {} colored goo spread out here.@n\n", i.skin.label)
+        ch.send(f"@wSeveral blobs of {i.skin.label} colored goo spread out here.@n\n")
         return
     else:
         _list_player_name(i, ch)
@@ -841,16 +835,14 @@ def _list_one_char(i: Character, ch: Character) -> None:
 
 def _list_mob_at_rest(i: Character, ch: Character) -> None:
     """A mob in its usual position, not fighting: its long description and what it shows."""
-    ch.send("{}", i.long_descr)
+    ch.send(f"{i.long_descr}")
     wounds = next((text for most, text in _WOUNDS if i.health <= most), None)
     if wounds is None and i.health < 1.0:
         wounds = "@R...Some slight wounds on $s body.@w"
     if wounds is not None:
         act(wounds, i, vict=ch, to=To.VICT)
     if i.listenroom is not None and i.listenroom > room_vnum(0):
-        eaves = str_format(
-            "@w...$e is spying on everything to the @c{}@w.", i.eavesdir.label if i.eavesdir is not None else "\n"
-        )
+        eaves = f"@w...$e is spying on everything to the @c{i.eavesdir.label if i.eavesdir is not None else '\n'}@w."
         act(eaves, i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.FLYING) and i.altitude == 1:
         act("...$e is in the air!", i, vict=ch, to=To.VICT)
@@ -875,7 +867,7 @@ def _list_mob_at_rest(i: Character, ch: Character) -> None:
     if i.is_affected_by(Spell.FAERIE_FIRE):
         act("@m...$e @mis outlined with purple fire!@m", i, vict=ch, to=To.VICT)
     if i.feature:
-        woo = str_format("@C{}@n", i.feature)
+        woo = f"@C{i.feature}@n"
         act(woo, i, vict=ch, to=To.VICT)
 
 
@@ -884,41 +876,41 @@ def _list_mob_doing(i: Character, ch: Character) -> None:
     name = upper_first(i.short_descr)
     up = i.position != Position.SITTING and i.position != Position.SLEEPING
     if not i.fighting and up:
-        ch.send("@w{}", name)
+        ch.send(f"@w{name}")
     elif i.grappled and i.grappled == ch:
-        ch.send("@w{} is being grappled with by YOU!", name)
+        ch.send(f"@w{name} is being grappled with by YOU!")
     elif i.grappled and i.grappled != ch:
         grappler = _seen_as(ch, i.grappled, lambda c: AN(c.apparent_race_name(True)))
-        ch.send("@w{} is being absorbed from by {}!", name, grappler)
+        ch.send(f"@w{name} is being absorbed from by {grappler}!")
     elif i.absorbby and i.absorbby == ch:
-        ch.send("@w{} is being absorbed from by YOU!", name)
+        ch.send(f"@w{name} is being absorbed from by YOU!")
     elif i.absorbby and i.absorbby != ch:
         absorber = _seen_as(ch, i.absorbby, lambda c: AN(c.apparent_race_name(True)))
-        ch.send("@w{} is being absorbed from by {}!", name, absorber)
+        ch.send(f"@w{name} is being absorbed from by {absorber}!")
     elif i.fighting and i.fighting != ch and up and i.is_sparring():
-        ch.send("@w{} is sparring with {}!", name, _opponent_name(ch, i.fighting))
+        ch.send(f"@w{name} is sparring with {_opponent_name(ch, i.fighting)}!")
     elif i.fighting and i.is_sparring() and i.fighting == ch and up:
-        ch.send("@w{} is sparring with you!", name)
+        ch.send(f"@w{name} is sparring with you!")
     elif i.fighting and i.fighting != ch and up:
-        ch.send("@w{} is fighting {}!", name, _opponent_name(ch, i.fighting))
+        ch.send(f"@w{name} is fighting {_opponent_name(ch, i.fighting)}!")
     elif i.fighting and i.fighting == ch and up:
-        ch.send("@w{} is fighting YOU!", name)
+        ch.send(f"@w{name} is fighting YOU!")
     elif i.fighting and i.position == Position.SITTING:
-        ch.send("@w{} is sitting here.", name)
+        ch.send(f"@w{name} is sitting here.")
     elif i.fighting and i.position == Position.SLEEPING:
-        ch.send("@w{} is sleeping here.", name)
+        ch.send(f"@w{name} is sleeping here.")
     else:
-        ch.send("@w{}", name)
+        ch.send(f"@w{name}")
 
 
 def _list_player_name(i: Character, ch: Character) -> None:
     """A player as ch knows them: by name, or by what stands out about them, or disguised."""
     if (ch.admlevel >= AdminLevel.IMMORTAL or i.admlevel >= AdminLevel.IMMORTAL) or ch.is_npc():
-        ch.send("@w{}", i.name)
+        ch.send(f"@w{i.name}")
     elif has_flag(i, PlayerFlag.DISGUISED):
-        ch.send("@wA disguised {} {}", i.male_female(), i.apparent_race_name(False))
+        ch.send(f"@wA disguised {i.male_female()} {i.apparent_race_name(False)}")
     elif intro_known(ch, i) == 1:
-        ch.send("@w{}", ch.introduced_name(i))
+        ch.send(f"@w{ch.introduced_name(i)}")
     else:
         _list_player_feature(i, ch)
 
@@ -927,11 +919,11 @@ def _list_player_feature(i: Character, ch: Character) -> None:
     """A player ch doesn't know, by their distinguishing feature."""
     match i.distfea:
         case DistinguishingFeature.EYE:
-            ch.send("@wA {} eyed {} {}", i.eye.label, i.male_female(), i.apparent_race_name(False))
+            ch.send(f"@wA {i.eye.label} eyed {i.male_female()} {i.apparent_race_name(False)}")
         case DistinguishingFeature.HAIR:
             _list_player_hair(i, ch)
         case DistinguishingFeature.SKIN:
-            ch.send("@wA {} skinned {} {}", i.skin.label, i.male_female(), i.apparent_race_name(False))
+            ch.send(f"@wA {i.skin.label} skinned {i.male_female()} {i.apparent_race_name(False)}")
         case DistinguishingFeature.HEIGHT:
             if i.race is Race.TRUFFLE:
                 height = _rung(i.pc_height(), _HEIGHTS_TRUFFLE)
@@ -939,7 +931,7 @@ def _list_player_feature(i: Character, ch: Character) -> None:
                 height = _rung(i.pc_height() * 10, _HEIGHTS_GIANT)
             else:
                 height = _rung(i.pc_height(), _HEIGHTS)
-            ch.send("@wA {} {} {}", height, i.male_female(), i.apparent_race_name(False))
+            ch.send(f"@wA {height} {i.male_female()} {i.apparent_race_name(False)}")
         case DistinguishingFeature.WEIGHT:
             if i.race is Race.TRUFFLE:
                 weight = _rung(i.pc_weight(), _WEIGHTS_TRUFFLE)
@@ -947,27 +939,24 @@ def _list_player_feature(i: Character, ch: Character) -> None:
                 weight = _rung(i.pc_weight() * 50, _WEIGHTS_GIANT)
             else:
                 weight = _rung(i.pc_weight(), _WEIGHTS)
-            ch.send("@wA {} {} {}", weight, i.male_female(), i.apparent_race_name(False))
+            ch.send(f"@wA {weight} {i.male_female()} {i.apparent_race_name(False)}")
         case _:
             pass
 
 
 def _list_player_hair(i: Character, ch: Character) -> None:
     if i.race is Race.MAJIN:
-        ch.send("@wA {} majin, with a {} forelock,", i.male_female(), i.hairl.feature)
+        ch.send(f"@wA {i.male_female()} majin, with a {i.hairl.feature} forelock,")
     elif i.race is Race.NAMEK:
-        ch.send("@wA namek, with {} antennae,", i.hairl.feature)
+        ch.send(f"@wA namek, with {i.hairl.feature} antennae,")
     elif i.race is Race.ARLIAN:
-        ch.send("@wA arlian, with {} antennae,", i.hairl.feature)
+        ch.send(f"@wA arlian, with {i.hairl.feature} antennae,")
     elif i.race is Race.ICER or i.race is Race.DEMON:
-        ch.send("@wA {} {}, with {} horns", i.male_female(), i.apparent_race_name(False), i.hairl.feature)
+        ch.send(f"@wA {i.male_female()} {i.apparent_race_name(False)}, with {i.hairl.feature} horns")
     else:
-        hair = str_format("{} {} hair {}", i.hairl.label, i.hairc.label, i.hairs.label)
+        hair = f"{i.hairl.label} {i.hairc.label} hair {i.hairs.label}"
         ch.send(
-            "@wA {} {}, with {}",
-            i.male_female(),
-            i.apparent_race_name(False),
-            "a bald head" if i.hairl is HairLength.BALD else hair,
+            f"@wA {i.male_female()} {i.apparent_race_name(False)}, with {'a bald head' if i.hairl is HairLength.BALD else hair}"
         )
 
 
@@ -997,17 +986,17 @@ def _list_states(i: Character, ch: Character) -> bool:
         ch.send(", is buildwalking")
         count = True
     if i.absorbing and i.absorbing != ch:
-        ch.send(", is absorbing from {}", nn(i.absorbing).display_name())
+        ch.send(f", is absorbing from {nn(i.absorbing).display_name()}")
         count = True
     if i.grappling and i.grappling != ch:
-        ch.send(", is grappling with {}", _seen_as(ch, i.grappling, lambda c: c.unintroduced_description()))
+        ch.send(f", is grappling with {_seen_as(ch, i.grappling, lambda c: c.unintroduced_description())}")
         count = True
     if i.carried_character() and i.carried_character() != ch:
         carried = _seen_as(ch, i.carried_character(), lambda c: c.unintroduced_description())
-        ch.send(", is carrying {}", carried)
+        ch.send(f", is carrying {carried}")
         count = True
     if i.carrier() and i.carrier() != ch:
-        ch.send(", is being carried by {}", _seen_as(ch, i.carrier(), lambda c: c.unintroduced_description()))
+        ch.send(f", is being carried by {_seen_as(ch, i.carrier(), lambda c: c.unintroduced_description())}")
         count = True
     if i.grappling and i.grappling == ch:
         ch.send(", is grappling with YOU")
@@ -1041,7 +1030,7 @@ def _list_fight(i: Character, ch: Character) -> bool:
         ch.send("@rYOU@w")
         return True
     if i.in_room == opponent.in_room:
-        ch.send("{}", _opponent_name(ch, i.fighting))
+        ch.send(f"{_opponent_name(ch, i.fighting)}")
         return True
     ch.send("someone who has already left!")
     return False
@@ -1053,14 +1042,14 @@ def _list_position(i: Character, ch: Character, count: bool) -> None:
         if has_flag(i, PlayerFlag.HEALT):
             ch.send("@w is floating inside a healing tank.")
         elif count:
-            ch.send(",@w and{} on {}.", _POSITIONS[i.position.id], nn(i.sits).short_description)
+            ch.send(f",@w and{_POSITIONS[i.position.id]} on {nn(i.sits).short_description}.")
         else:
-            ch.send("@w{} on {}.", _POSITIONS[i.position.id], nn(i.sits).short_description)
+            ch.send(f"@w{_POSITIONS[i.position.id]} on {nn(i.sits).short_description}.")
     elif not has_flag(i, PlayerFlag.PILOTING) and (not i.is_npc() or not i.fighting):
         if count:
-            ch.send("@w, and{}.", _POSITIONS[i.position.id])
+            ch.send(f"@w, and{_POSITIONS[i.position.id]}.")
         else:
-            ch.send("@w{}.", _POSITIONS[i.position.id])
+            ch.send(f"@w{_POSITIONS[i.position.id]}.")
     elif has_flag(i, PlayerFlag.PILOTING):
         ch.send("@w, is sitting in the pilot's chair.\r\n")
     elif i.fighting and not ch.is_npc() and not i.is_npc():
@@ -1071,7 +1060,7 @@ def _list_position(i: Character, ch: Character, count: bool) -> None:
         if i.fighting == ch:
             ch.send("@rYOU@w!")
         elif i.in_room == nn(i.fighting).in_room:
-            ch.send("{}!", _opponent_name(ch, i.fighting))
+            ch.send(f"{_opponent_name(ch, i.fighting)}!")
         else:
             ch.send("someone who has already left!")
     elif not i.is_npc():
@@ -1094,14 +1083,12 @@ def _list_tags(i: Character, ch: Character) -> None:
 def _list_surroundings(i: Character, ch: Character) -> None:
     """What surrounds i, a line each."""
     if i.listenroom is not None and i.listenroom > room_vnum(0):
-        eaves = str_format(
-            "@w...$e is spying on everything to the @c{}@w.", i.eavesdir.label if i.eavesdir is not None else "\n"
-        )
+        eaves = f"@w...$e is spying on everything to the @c{i.eavesdir.label if i.eavesdir is not None else '\n'}@w."
         act(eaves, i, vict=ch, to=To.VICT)
     if not i.is_npc() and has_flag(i, PlayerFlag.FISHING):
         act("@w...$e is @Cfishing@w.@n", i, vict=ch, to=To.VICT)
     if has_flag(i, PlayerFlag.AURALIGHT):
-        bloom = str_format("...is surrounded by a bright {} aura.@n", i.aura.label)
+        bloom = f"...is surrounded by a bright {i.aura.label} aura.@n"
         act(bloom, i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.SANCTUARY) and not i.skill(Skill.AQUA_BARRIER):
         act("@w...$e has a @bbarrier@w around $s body!", i, vict=ch, to=To.VICT)
@@ -1123,10 +1110,10 @@ def _list_surroundings(i: Character, ch: Character) -> None:
         act("@w...$e is spinning in a vortex!", i, vict=ch, to=To.VICT)
     _list_power_surroundings(i, ch)
     if i.feature:
-        woo = str_format("@C{}@n", i.feature)
+        woo = f"@C{i.feature}@n"
         act(woo, i, vict=ch, to=To.VICT)
     if i.rdisplay and i.rdisplay != "Empty":
-        rdis = str_format("...{}", i.rdisplay)
+        rdis = f"...{i.rdisplay}"
         act(rdis, i, vict=ch, to=To.VICT)
 
 
@@ -1137,12 +1124,12 @@ def _list_power_surroundings(i: Character, ch: Character) -> None:
     if i.is_transformed() and i.race is not Race.ANDROID and not saiyan:
         act("@w...$e has energy crackling around $s body!", i, vict=ch, to=To.VICT)
     if i.charge and not saiyan:
-        aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", i.aura.label)
+        aura = f"@w...$e has a @Ybright@w {i.aura.label} aura around $s body!"
         act(aura, i, vict=ch, to=To.VICT)
     if not oozaru and i.charge and i.is_transformed() and saiyan:
         act("@w...$e has a @Ybright @Yg@yo@Yl@yd@Ye@yn@w aura around $s body!", i, vict=ch, to=To.VICT)
     if not oozaru and i.charge and not i.is_transformed() and saiyan:
-        aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", i.aura.label)
+        aura = f"@w...$e has a @Ybright@w {i.aura.label} aura around $s body!"
         act(aura, i, vict=ch, to=To.VICT)
     if not oozaru and not i.charge and i.is_transformed() and saiyan:
         act("@w...$e has energy crackling around $s body!", i, vict=ch, to=To.VICT)
@@ -1202,7 +1189,7 @@ def list_char_to_char(list_: IdList, ch: Character) -> None:
             # Now show this mob's name and other stuff
             ch.send("@w")
             if num > 1:
-                ch.send("@D(@Rx@Y{:>2d}@D)@n ", num)
+                ch.send(f"@D(@Rx@Y{num:>2}@D)@n ")
             _list_one_char(i, ch)
             ch.send("@n")
         elif room_is_dark(g, ch.in_room) and not ch.can_see_in_dark() and has_flag(i, AffFlag.INFRAVISION):

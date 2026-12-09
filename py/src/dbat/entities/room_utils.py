@@ -72,7 +72,7 @@ def room_is_dark(g: GameWorld, room: room_vnum | None) -> bool:
     if r is None:
         from dbat.util.log import mud_log
 
-        mud_log("room_is_dark: Invalid room {:d}.", raw_or_none(room))
+        mud_log(f"room_is_dark: Invalid room {raw_or_none(room)}.")
         return False
     return r.is_dark()
 

@@ -53,7 +53,7 @@ def _read_message(reader: TextReader, vnum: guild_vnum, field: str, fallback: st
         return fallback
     problem = npc_msg_format_problem(until_nul(text), False)
     if problem is not None:
-        mud_log("SYSERR: Guild #{:d} {}: {}; using the default.", vnum, field, problem)
+        mud_log(f"SYSERR: Guild #{vnum} {field}: {problem}; using the default.")
         return fallback
     return text
 
@@ -74,12 +74,12 @@ def _read_teachings(reader: TextReader, guild: Guild, vnum: guild_vnum) -> None:
             if skill is not None:
                 guild.set_teaches(skill, True)
             else:  # (not kept)
-                mud_log("SYSERR: Guild #{:d} teaches impossible skill {:d}", vnum, t[0])
+                mud_log(f"SYSERR: Guild #{vnum} teaches impossible skill {t[0]}")
         elif count == 2 and t[1] == 2:
             if t[0] < NUM_FEATS_DEFINED:
                 guild.set_teaches_feat(t[0], True)
             else:
-                mud_log("SYSERR: Guild #{:d} teaches impossible feat {:d}", vnum, t[0])
+                mud_log(f"SYSERR: Guild #{vnum} teaches impossible feat {t[0]}")
         elif count == 2:
             raise reader.fail(
                 f"guild #{vnum.value:d}: {t[1]:d} after skill {t[0]:d} is neither 1 (a skill) nor 2 (a feat)"
@@ -125,7 +125,7 @@ def _read_guild(g: GameWorld, reader: TextReader, vnum: guild_vnum) -> str:
     while slot < FLAG_WORDS and at < len(with_who):
         (n,) = scanf(with_who[at:], "%d")
         if n is None:
-            mud_log("SYSERR: Can't parse GM_WITH_WHO line in {}: '{}'", context, with_who)
+            mud_log(f"SYSERR: Can't parse GM_WITH_WHO line in {context}: '{with_who}'")
             break
         guild.with_who = guild.with_who.with_word(slot, uint32(n))
         while at < len(with_who) and (is_digit(with_who[at]) or with_who[at] == "-"):
@@ -139,7 +139,7 @@ def _read_guild(g: GameWorld, reader: TextReader, vnum: guild_vnum) -> str:
     following = reader.tilde_string(context)
 
     if g.guilds.find(vnum) is not None:
-        mud_log("SYSERR: Guild #{:d} is defined twice; ignoring the second one.", vnum)
+        mud_log(f"SYSERR: Guild #{vnum} is defined twice; ignoring the second one.")
     else:
         g.guilds.insert(vnum, guild)
     return following

@@ -109,11 +109,11 @@ def _bind_address(ip: str) -> str:
         try:
             addr = _socket.inet_ntoa(_socket.inet_aton(ip))
         except OSError:
-            mud_log("SYSERR: DFLT_IP of {} appears to be an invalid IP address", ip)
+            mud_log(f"SYSERR: DFLT_IP of {ip} appears to be an invalid IP address")
     if addr == "0.0.0.0":
         mud_log("Binding to all IP interfaces on this host.")
     else:
-        mud_log("Binding only to IP address {}", addr)
+        mud_log(f"Binding only to IP address {addr}")
     return addr
 
 

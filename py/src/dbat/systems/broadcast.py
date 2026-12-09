@@ -45,9 +45,9 @@ def fly_zone(zone: Zone, messg: str, ch: Character) -> None:
             and tch is not ch
         ):
             if has_flag(tch, PlayerFlag.DISGUISED):
-                i.send("A disguised figure {}", messg)
+                i.send(f"A disguised figure {messg}")
             else:
-                i.send("{}{} {}", "" if intro_known(tch, ch) == 1 else "A ", tch.introduced_name(ch), messg)
+                i.send(f"{'' if intro_known(tch, ch) == 1 else 'A '}{tch.introduced_name(ch)} {messg}")
 
 
 def _stronger_or_weaker(ch: Character, tch: Character) -> str:
@@ -120,17 +120,17 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
             continue
         if type_ == 0:
             if ch.effective_maximum_power_level() > tch.effective_maximum_power_level():
-                i.send("{} who is stronger than you. They are nearby.\r\n", messg)
+                i.send(f"{messg} who is stronger than you. They are nearby.\r\n")
             elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.9:
-                i.send("{} who is near your strength. They are nearby.\r\n", messg)
+                i.send(f"{messg} who is near your strength. They are nearby.\r\n")
             elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.6:
-                i.send("{} who is a good bit weaker than you. They are nearby.\r\n", messg)
+                i.send(f"{messg} who is a good bit weaker than you. They are nearby.\r\n")
             elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.4:
-                i.send("{} who is a lot weaker than you. They are nearby.\r\n", messg)
+                i.send(f"{messg} who is a lot weaker than you. They are nearby.\r\n")
             else:
                 continue
             if intro_known(tch, ch) == 1:
-                i.send("@YYou recognise this signal as @y{}@Y!@n\r\n", tch.introduced_name(ch))
+                i.send(f"@YYou recognise this signal as @y{tch.introduced_name(ch)}@Y!@n\r\n")
             elif sensed(ch, tch):
                 i.send("@YYou recognise this signal, but don't seem to know their name.@n\r\n")
         elif planet_check(ch, tch):
@@ -139,11 +139,9 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
             align = _aura(ch)
             who = tch.introduced_name(ch) if intro_known(tch, ch) == 1 else "someone"
             if "land" in messg:
-                i.send(
-                    "@YYou sense {}{}{} {}! They appear to have landed at...@G{}@n\r\n", who, power, align, messg, blah
-                )
+                i.send(f"@YYou sense {who}{power}{align} {messg}! They appear to have landed at...@G{blah}@n\r\n")
             else:
-                i.send("@YYou sense {}{}{} {}!@n\r\n", who, power, align, messg)
+                i.send(f"@YYou sense {who}{power}{align} {messg}!@n\r\n")
 
 
 # The planets a scouter's signal doesn't leave: one on any of them is unseen from off it
@@ -217,26 +215,23 @@ def send_to_scouter(messg: str, ch: Character, num: int, type_: int) -> None:
                 if hidden:
                     i.send("@D[@GBlip@D]@r Rising Powerlevel Detected@D:@Y ??????????\r\n")
                 else:
-                    i.send("{}@n", messg)
+                    i.send(f"{messg}@n")
             elif hidden:
                 i.send("@D[@GBlip@D]@r Nearby Powerlevel Detected@D:@Y ??????????\r\n")
             else:
-                i.send("{}\r\n", messg)
+                i.send(f"{messg}\r\n")
         elif type_ == 1 and tch.skill(Skill.SENSE) < 20:
             if hidden:
-                i.send("@D[@GBlip@D]@w {}. @RPL@D:@Y ??????????\r\n", messg)
+                i.send(f"@D[@GBlip@D]@w {messg}. @RPL@D:@Y ??????????\r\n")
             else:
-                i.send("@D[Blip@D]@w {}. @RPL@D:@Y {}@n\r\n\r\n", messg, add_commas(ch.current_power_level()))
+                i.send(f"@D[Blip@D]@w {messg}. @RPL@D:@Y {add_commas(ch.current_power_level())}@n\r\n\r\n")
         elif type_ == 2 and tch.skill(Skill.SENSE) < 20:
             blah = ch.sense_location()
             if hidden:
-                i.send("@D[@GBlip@D]@w {} at... @G{}. @RPL@D:@Y ??????????\r\n", messg, blah)
+                i.send(f"@D[@GBlip@D]@w {messg} at... @G{blah}. @RPL@D:@Y ??????????\r\n")
             else:
                 i.send(
-                    "@D[Blip@D]@w {} at... @G{}. @RPL@D:@Y {}@n\r\n\r\n",
-                    messg,
-                    blah,
-                    add_commas(ch.current_power_level()),
+                    f"@D[Blip@D]@w {messg} at... @G{blah}. @RPL@D:@Y {add_commas(ch.current_power_level())}@n\r\n\r\n"
                 )
 
 

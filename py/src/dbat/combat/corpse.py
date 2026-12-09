@@ -33,7 +33,6 @@ from dbat.net.messages import act
 from dbat.skills import Skill
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.vnum import obj_vnum
 lazy from dbat.dg import events
@@ -72,17 +71,17 @@ def leave_part(vict: Character, part: Severed) -> None:
     obj.in_room = None
     match part:
         case Severed.HEAD:
-            obj.name = str_format("{} bloody head", vict.display_name())
-            obj.short_description = str_format("@C{}@w's bloody head@n", vict.display_name())
-            obj.description = str_format("{}@w is lying here@n", obj.short_description)
+            obj.name = f"{vict.display_name()} bloody head"
+            obj.short_description = f"@C{vict.display_name()}@w's bloody head@n"
+            obj.description = f"{obj.short_description}@w is lying here@n"
         case Severed.TAIL:
             obj.name = part.label
-            obj.short_description = str_format("@wA {} tail@n", vict.true_race_name())
-            obj.description = str_format("@wA {} is lying here@n", obj.short_description)
+            obj.short_description = f"@wA {vict.true_race_name()} tail@n"
+            obj.description = f"@wA {obj.short_description} is lying here@n"
         case _:
             obj.name = part.label
-            obj.short_description = str_format("@w{} {}@n", vict.true_race_name(), part.label)
-            obj.description = str_format("@wA {} is lying here@n", obj.short_description)
+            obj.short_description = f"@w{vict.true_race_name()} {part.label}@n"
+            obj.description = f"@wA {obj.short_description} is lying here@n"
             if part.cybernetic is not None and has_flag(vict, part.cybernetic):
                 set_flag(vict, part.cybernetic, False)
     obj.type_flag = ItemType.OTHER
@@ -130,9 +129,9 @@ def _body(ch: Character) -> Object:
     corpse.item_number = None
     corpse.in_room = None
     name, description, short = _LOOKS[ch.death_type]
-    corpse.name = str_format(name, ch.display_name())
-    corpse.description = str_format(description, ch.display_name())
-    corpse.short_description = str_format(short, ch.display_name())
+    corpse.name = name.format(ch.display_name())
+    corpse.description = description.format(ch.display_name())
+    corpse.short_description = short.format(ch.display_name())
     corpse.value[VAL_CORPSE_HEAD] = 0 if ch.death_type == DeathType.HEAD else 1
     for limb, value in _LEFT.items():
         corpse.value[value] = 1
@@ -225,9 +224,9 @@ def _carve(ch: Character, killer: Character | None) -> None:
     killer.send("The choice edible meat is preserved because of your skill.\r\n")
     meat = nn(g.read_object(STEAK))
     ch.inventory.add(meat)
-    meat.short_description = str_format("@RRaw {}@R Steak@n", ch.display_name())
-    meat.name = str_format("Raw {} Steak", ch.name)
-    meat.description = str_format("@wA @Rraw {}@R steak@w is lying here@n", ch.display_name())
+    meat.short_description = f"@RRaw {ch.display_name()}@R Steak@n"
+    meat.name = f"Raw {ch.name} Steak"
+    meat.description = f"@wA @Rraw {ch.display_name()}@R steak@w is lying here@n"
     meat.value[7] = Material.ORGANIC.id
 
 

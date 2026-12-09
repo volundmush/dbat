@@ -150,7 +150,6 @@ def test_a_gap_bit_is_held() -> None:
 
 
 def test_vnums() -> None:
-    from dbat.util.formatting import str_format
     from dbat.vnum import mob_vnum, raw_or_none, room_vnum, vnum_or_none, vnum_range
 
     assert room_vnum(3001) == room_vnum(3001)
@@ -161,4 +160,4 @@ def test_vnums() -> None:
     assert vnum_or_none(room_vnum, -1) is None
     assert raw_or_none(vnum_or_none(room_vnum, 5)) == 5
     assert vnum_range(10, 20).holds(room_vnum(15))
-    assert str_format("[{:5d}]", room_vnum(42)) == "[   42]"
+    assert f"[{room_vnum(42):5}]" == "[   42]"

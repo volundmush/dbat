@@ -63,7 +63,7 @@ def _no_idling(g: GameWorld) -> None:
 
 
 def _report(ch: Character, label: str) -> None:
-    ch.send("{}: pl {:d} ki {:d} st {:d}\r\n", label, ch.current_power_level(), ch.current_ki(), ch.current_stamina())
+    ch.send(f"{label}: pl {ch.current_power_level()} ki {ch.current_ki()} st {ch.current_stamina()}\r\n")
 
 
 def _sweep(ch: Character, states: Iterable[tuple[str, Callable[[], None]]], times: int = 1) -> None:
@@ -314,7 +314,7 @@ def gains(att: Character) -> None:
     from dbat.consts import WearSlot
 
     def tell(label: str) -> None:
-        att.send("{}: level {:d} exp {:d}\r\n", label, att.total_level(), att.exp)
+        att.send(f"{label}: level {att.total_level()} exp {att.exp}\r\n")
 
     gain_exp(att, 1000)
     tell("1000 gained")
@@ -430,7 +430,7 @@ def upkeep_idling(att: Character) -> None:
     idler.timer = play.idle_rent_time
     idler.was_in_room = idler.in_room  # in the void already
     point_update(g)
-    att.send("after the void: in {}; Idler {}\r\n", str(att.in_room), "gone" if idler.desc is None else "here")
+    att.send(f"after the void: in {att.in_room!s}; Idler {'gone' if idler.desc is None else 'here'}\r\n")
 
 
 def upkeep_characters(att: Character) -> None:
@@ -443,7 +443,7 @@ def upkeep_characters(att: Character) -> None:
     att.restore_vitals(False)
     att.charge = 0
     point_update(g)
-    att.send("charge: {:d}\r\n", att.charge)
+    att.send(f"charge: {att.charge}\r\n")
     for hours in (2, 1, 5):
         kit.stock(g, [obj_vnum(19094)])
         light = g.read_object(obj_vnum(19094))
@@ -453,7 +453,7 @@ def upkeep_characters(att: Character) -> None:
         light.value[VAL_LIGHT_TIME] = 0 if hours != 5 else 2
         att.equipment.equip(light, WearSlot.LIGHT)
         point_update(g)
-        att.send("light: {:d} hours {:d} time\r\n", light.value[VAL_LIGHT_HOURS], light.value[VAL_LIGHT_TIME])
+        att.send(f"light: {light.value[VAL_LIGHT_HOURS]} hours {light.value[VAL_LIGHT_TIME]} time\r\n")
         light.leave()
         light.extract()
     timed = g.read_object(obj_vnum(19094))
@@ -461,14 +461,14 @@ def upkeep_characters(att: Character) -> None:
     timed.timer = 3
     att.inventory.add(timed)
     point_update(g)
-    att.send("carried timer: {:d}\r\n", timed.timer)
+    att.send(f"carried timer: {timed.timer}\r\n")
     att.position = Position.INCAPACITATED
     point_update(g)
     att.position = Position.STANDING
     att.admlevel = AdminLevel.IMPLEMENTOR
     att.timer = 0
     point_update(g)
-    att.send("staff timer: {:d}\r\n", att.timer)
+    att.send(f"staff timer: {att.timer}\r\n")
 
 
 def upkeep_objects(att: Character) -> None:
@@ -550,7 +550,7 @@ def upkeep_objects(att: Character) -> None:
     for _ in range(3):
         _no_idling(g)
         point_update(g)
-    att.send("tank charge: {:d}, hatch at {:d}\r\n", tank.healcharge, hatch.value[3])
+    att.send(f"tank charge: {tank.healcharge}, hatch at {hatch.value[3]}\r\n")
 
 
 def weather_days(att: Character) -> None:
@@ -572,13 +572,13 @@ def weather_days(att: Character) -> None:
             weather_and_time(g, True)
             if has_flag(att, PlayerFlag.OOZARU) != oozaru:
                 oozaru = not oozaru
-                att.send("oozaru {} at {:d}:00 on day {:d}\r\n", oozaru, t.hours, t.day)
-        att.send("day {:d} month {:d} year {:d}\r\n", t.day, t.month, t.year)
+                att.send(f"oozaru {'true' if oozaru else 'false'} at {t.hours}:00 on day {t.day}\r\n")
+        att.send(f"day {t.day} month {t.month} year {t.year}\r\n")
     att.race = Race.HOSHIJIN
     for day in (0, 10, 18, 25):
         t.day, t.hours = day, 4
         weather_and_time(g, True)
-        att.send("star phase at day {:d}: {:d}\r\n", day, att.starphase)
+        att.send(f"star phase at day {day}: {att.starphase}\r\n")
     t.hours = 3
     weather_and_time(g, False)  # an hour that passes without the sky's turn
     att.race = Race.HUMAN
@@ -598,8 +598,7 @@ def weather_skies(att: Character) -> None:
                 for _ in range(3):
                     w.sky, w.pressure, w.change, t.month, t.hours = sky, pressure, 0, month, 10
                     weather_and_time(g, True)
-                    att.send("{} at {:d} in month {:d}: {} at {:d}\r\n", sky.name, pressure, month, w.sky.name,
-                             w.pressure)  # fmt: skip
+                    att.send(f"{sky.name} at {pressure} in month {month}: {w.sky.name} at {w.pressure}\r\n")
 
 
 def weather_plants(att: Character) -> None:
@@ -630,8 +629,9 @@ def weather_plants(att: Character) -> None:
     for _ in range(2):
         weather_and_time(g, False)
     for p in plants:
-        att.send("plant: water {:d} growth {:d} maturity {:d}\r\n", p.value[VAL_WATERLEVEL], p.value[VAL_GROWTH],
-                 p.value[VAL_MATURITY])  # fmt: skip
+        att.send(
+            f"plant: water {p.value[VAL_WATERLEVEL]} growth {p.value[VAL_GROWTH]} maturity {p.value[VAL_MATURITY]}\r\n"
+        )
     kit.room_set_flag(g, ARENA, RoomFlag.GARDEN1, False)
 
 
@@ -644,7 +644,6 @@ def zone_resets(att: Character) -> None:
     from dbat.consts import ScriptType, Sector
     from dbat.entities.room_utils import room_set_geffect, room_set_sector_type
     from dbat.entities.zone import ResetCommand
-    from dbat.util.formatting import Char
     from dbat.vnum import zone_vnum
 
     zone = g.zone(zone_vnum(4))
@@ -653,7 +652,7 @@ def zone_resets(att: Character) -> None:
 
     def c(letter: str, if_flag: int, a1: int, a2: int = 0, a3: int = 0, a4: int = 0, a5: int = 0, s1: str = "",
           s2: str = "") -> ResetCommand:  # fmt: skip
-        return ResetCommand(Char.of(letter), bool(if_flag), a1, a2, a3, a4, a5, 0, s1, s2)
+        return ResetCommand(letter, bool(if_flag), a1, a2, a3, a4, a5, 0, s1, s2)
 
     zone.cmd = [
         c("G", 0, 302, 5, -1),  # no mob yet: disabled
@@ -705,9 +704,11 @@ def zone_resets(att: Character) -> None:
     room_set_sector_type(g, room_vnum(305), Sector.LAVA)
     for _ in range(3):
         zone.reset()
-        att.send("reset: {:d} characters, {:d} objects; damage {:d} {:d} {:d} {:d}\r\n", len(list(g.each_character())),
-                 len(list(g.each_object())), r2.dmg, r3.dmg, r4.dmg, r5.dmg)  # fmt: skip
-    att.send("disabled: {}\r\n", "".join(chr(cmd.command.code) for cmd in zone.cmd))
+        att.send(
+            f"reset: {len(list(g.each_character()))} characters, {len(list(g.each_object()))} objects; damage {r2.dmg} "
+            f"{r3.dmg} {r4.dmg} {r5.dmg}\r\n"
+        )
+    att.send(f"disabled: {''.join(cmd.command for cmd in zone.cmd)}\r\n")
     zone.bot, zone.top = old
 
 
@@ -730,8 +731,7 @@ def zone_updates(att: Character) -> None:
         set_flag(att, PrefFlag.NOHASSLE, staff)
         for _ in range(60 // max(every, 1) + 2):
             zone_update(g)
-        att.send("mode {:d}{}: age {:d}, queued {}\r\n", mode, " (staff)" if staff else "", zone.age,
-                 len(g.reset_q))  # fmt: skip
+        att.send(f"mode {mode}{' (staff)' if staff else ''}: age {zone.age}, queued {len(g.reset_q)}\r\n")
         g.reset_q.clear()
     zone.age, zone.lifespan, zone.reset_mode, zone.cmd = old
     att.admlevel = AdminLevel.MORTAL
@@ -779,7 +779,7 @@ def mob_behaviours(att: Character) -> None:
     set_flag(att, AffFlag.HIDE, False)
     set_flag(att, AffFlag.FLYING, False)
     proto.func = old_func
-    att.send("mobs: {}\r\n", ", ".join(m.display_name() for m in (gone, keeper, angry, held, memory)))
+    att.send(f"mobs: {', '.join(m.display_name() for m in (gone, keeper, angry, held, memory))}\r\n")
 
 
 def wishes(att: Character) -> None:
@@ -798,11 +798,11 @@ def wishes(att: Character) -> None:
     g.DRAGONC = 301
     for _ in range(302):
         shenron_tick(g)
-    att.send("count {:d}, shenron {}\r\n", g.DRAGONC, g.SHENRON)
+    att.send(f"count {g.DRAGONC}, shenron {'true' if g.SHENRON else 'false'}\r\n")
     k.before_shenron(att, dragon, 2)
     g.DRAGONC = 100
     shenron_tick(g)
-    att.send("both wishes made: count {:d}\r\n", g.DRAGONC)
+    att.send(f"both wishes made: count {g.DRAGONC}\r\n")
     for v in range(7):
         k.mob_stock(g, mob_vnum(SHADOW_DRAGON1_VNUM.value + v))
     for v in (302, 303, 304):
@@ -810,7 +810,7 @@ def wishes(att: Character) -> None:
     k.before_shenron(att, dragon)
     g.SELFISHMETER = 10
     shenron_tick(g)
-    att.send("scattered: {}\r\n", ", ".join(str(getattr(g, f"SHADOW_DRAGON{n}")) for n in range(1, 8)))
+    att.send(f"scattered: {', '.join(str(getattr(g, f'SHADOW_DRAGON{n}')) for n in range(1, 8))}\r\n")
 
 
 def broken_machines(att: Character) -> None:
@@ -834,7 +834,7 @@ def broken_machines(att: Character) -> None:
         broken_update(g)
     room = g.room(ARENA)
     assert room is not None
-    att.send("gravity {:d}\r\n", room.gravity)
+    att.send(f"gravity {room.gravity}\r\n")
 
 
 def affects_wearing_off(att: Character) -> None:
@@ -854,7 +854,7 @@ def affects_wearing_off(att: Character) -> None:
     att.assign_affect(AffFlag.SANCTUARY, None, -1, 0, 0, 0, 0, 0, 0)
     for _ in range(4):
         affect_update(g)
-        att.send("affects: {:d}, speed boost {:d}\r\n", len(list(att.affected)), att.speedboost)
+        att.send(f"affects: {len(list(att.affected))}, speed boost {att.speedboost}\r\n")
     del Apply
 
 
@@ -874,7 +874,7 @@ def auction_lots(att: Character) -> None:
         lot.aucTime = started
         obj_to_room(lot, AUCTION_ROOM)
     expire_auction_lots(g)
-    att.send("lots left: {:d}\r\n", len(list(g.room_contents(AUCTION_ROOM))))
+    att.send(f"lots left: {len(list(g.room_contents(AUCTION_ROOM)))}\r\n")
 
 
 def player_ticks(att: Character) -> None:
@@ -888,7 +888,7 @@ def player_ticks(att: Character) -> None:
 
     def tick(label: str) -> None:
         tick_players(g)
-        att.send("{}\r\n", label)
+        att.send(f"{label}\r\n")
 
     g.INTERESTTIME = g.now() - 1
     att.bank_gold = 1000
@@ -957,7 +957,7 @@ def heartbeat_all(att: Character) -> None:
     g.houses.append(House(vnum=ARENA, owner=att.idnum))
     _no_idling(g)
     HEARTBEAT.run(g, 0)
-    att.send("autosaved: {}\r\n", g.mins_since_crashsave == 0)
+    att.send(f"autosaved: {'true' if g.mins_since_crashsave == 0 else 'false'}\r\n")
 
 
 PARTS: dict[str, Callable[..., object]] = {

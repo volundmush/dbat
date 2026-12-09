@@ -221,7 +221,6 @@ class Driver:
         from dbat.entities.relocate import char_to_room
         from dbat.harness.scene_kit import ARENA
         from dbat.systems.search import SearchTarget, get_char_room_vis
-        from dbat.util.formatting import str_format
         from dbat.util.rng import circle_srandom
         from dbat.vnum import mob_vnum
 
@@ -258,11 +257,11 @@ class Driver:
             target = ""
         if beast is not None and target == "namek":  # a mob knows players by name
             target = "victim"
-        line = str_format("{} {} {}", attack.command, target, charge)
+        line = f"{attack.command} {target} {charge}"
         if beast is not None:
             from dbat.harness.legacy_api import command_function
 
-            command_function("do_" + attack.command)(att, str_format("{} {}", target, charge), 0, 0)
+            command_function("do_" + attack.command)(att, f"{target} {charge}", 0, 0)
         else:
             th.th_type(att, line)
         th.th_pulses(g, 1)
@@ -316,7 +315,6 @@ def _int8(v: int) -> int:
 def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tally:
     """Shard `shard` of `shards`, as the C++ ran it, compared with that part's transcript."""
     from dbat.harness.scene_kit import cast
-    from dbat.util.formatting import str_format
 
     theirs = read_transcripts([transcript])
     gr = load_grid()
@@ -332,9 +330,10 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
 
         def what_of(a: int, att: Character, level: int, perf: int, defence: int, target: str, charge: str,
                     sit: situation | None, seed: int) -> str:  # fmt: skip
-            return str_format("{} {} {} by {} at skill {:d} perfection {:d} against defence {:d}{}{}, seed {:d}",
-                              gr.attacks[a].command, target, charge, att.name, level, perf, defence,
-                              ", " if sit is not None else "", sit.name if sit is not None else "", seed)  # fmt: skip
+            return (
+                f"{gr.attacks[a].command} {target} {charge} by {att.name} at skill {level} perfection {perf} "
+                f"against defence {defence}{f', {sit.name}' if sit is not None else ''}, seed {seed}"
+            )
 
         for a, attack in enumerate(gr.attacks):
             if a % shards != shard or (only and attack.command != only):
@@ -370,7 +369,7 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
                 att = d.att[who]
                 for seed in range(sc.seeds or gr.scene_seeds):
                     cast.helper = d.att[(who + 1) % n_attackers]
-                    what = str_format("{} by {}, {}, seed {:d}", sc.line, att.name, sc.name, seed)
+                    what = f"{sc.line} by {att.name}, {sc.name}, seed {seed}"
                     case(what, lambda out, part=part, att=att, sc=sc, w=what: d.play_scene(
                         out, part, att, sc, seed_for(w)))  # fmt: skip
     finally:

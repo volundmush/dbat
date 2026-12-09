@@ -27,7 +27,7 @@ def register_character(ch: Character) -> None:
         return
     if g.characters.find(id_) is ch:
         return
-    mud_log("SYSERR: char_register: uid {:d} already maps to another character; replacing it with this character.", id_)
+    mud_log(f"SYSERR: char_register: uid {id_} already maps to another character; replacing it with this character.")
     other = g.characters.find(id_)
     assert other is not None
     g.characters.remove(id_, other)
@@ -47,7 +47,7 @@ def register_object(obj: Object) -> None:
         return
     if g.objects.find(id_) is obj:
         return
-    mud_log("SYSERR: obj_register: uid {:d} already maps to another object; replacing it with this object.", id_)
+    mud_log(f"SYSERR: obj_register: uid {id_} already maps to another object; replacing it with this object.")
     other = g.objects.find(id_)
     assert other is not None
     g.objects.remove(id_, other)
@@ -65,19 +65,19 @@ def _next_uid(g: GameWorld, counter: str, base: int, max_: int, what: str) -> in
     the C++ takes the address of.)"""
     warned = "warned_mob_lookup" if base == MOB_ID_BASE else "warned_obj_lookup"
     if not getattr(g, warned) and getattr(g, counter) - base >= (max_ - base) // 10 * 9:
-        mud_log("SYSERR: {} UIDs are 90% used (next {:d} of {:d}..{:d}).", what, getattr(g, counter), base, max_)
+        mud_log(f"SYSERR: {what} UIDs are 90% used (next {getattr(g, counter):d} of {base}..{max_}).")
         setattr(g, warned, True)
 
     for _ in range(max_ - base + 1):
         if getattr(g, counter) < base or getattr(g, counter) > max_:
-            mud_log("SYSERR: {} UID range exhausted; wrapping to {:d} and reusing free UIDs.", what, base)
+            mud_log(f"SYSERR: {what} UID range exhausted; wrapping to {base} and reusing free UIDs.")
             setattr(g, counter, base)
         uid = getattr(g, counter)
         setattr(g, counter, uid + 1)
         if g.characters.find(uid) is None and g.objects.find(uid) is None:
             return uid
 
-    mud_log("SYSERR: no free {} UIDs left!", what)
+    mud_log(f"SYSERR: no free {what} UIDs left!")
     return base
 
 
@@ -98,7 +98,9 @@ def contains_nocase(cs: str, ct: str) -> bool:
 
 
 def log_id_stats(g: GameWorld) -> None:
-    mud_log("DG UIDs: next mob {:d} ({:.4f}% used), next obj {:d} ({:.4f}% used), lookup entries {:d}", g.max_mob_id,
-            100.0 * (g.max_mob_id - MOB_ID_BASE) / (float(MOB_ID_MAX) - MOB_ID_BASE), g.max_obj_id,
-            100.0 * (g.max_obj_id - OBJ_ID_BASE) / (float(OBJ_ID_MAX) - OBJ_ID_BASE),
-            len(g.characters) + len(g.objects))  # fmt: skip
+    mud_log(
+        f"DG UIDs: next mob {g.max_mob_id} "
+        f"({100.0 * (g.max_mob_id - MOB_ID_BASE) / (float(MOB_ID_MAX) - MOB_ID_BASE):.4f}% used), next obj "
+        f"{g.max_obj_id} ({100.0 * (g.max_obj_id - OBJ_ID_BASE) / (float(OBJ_ID_MAX) - OBJ_ID_BASE):.4f}% used), "
+        f"lookup entries {len(g.characters) + len(g.objects)}"
+    )

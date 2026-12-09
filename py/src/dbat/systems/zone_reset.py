@@ -38,7 +38,6 @@ from dbat.entities.room_utils import room_get_dir_option, room_sect
 from dbat.entities.zone import ResetCommand
 from dbat.structs import GameWorld
 from dbat.systems.search import get_obj_in_list_num, get_obj_num
-from dbat.util.formatting import Char
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum_or_none, zone_vnum
@@ -94,8 +93,8 @@ def _reset_queued(g: GameWorld) -> None:
         del g.reset_q[n]
         if zone is not None:
             zone.reset()
-            said = "Auto zone reset: {} (Zone {:d})"
-            mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, False, said, zone.name, zone.number)
+            said = f"Auto zone reset: {zone.name} (Zone {zone.number})"
+            mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, False, said)
         return
 
 
@@ -140,13 +139,13 @@ _GAUNTLET_MOBS = tuple((room_vnum(2403 + 2 * i), mob_vnum(2400 + i)) for i in ra
 
 def prereset_gauntlet_zone(g: GameWorld) -> int:
     """The Gauntlet: a normal reset if no player is in it; otherwise only its empty rooms' mobs come back."""
-    mud_log("Special Reset: zone {:d}: Resetting Gauntlet", RESET_GAUNTLET)
+    mud_log(f"Special Reset: zone {RESET_GAUNTLET}: Resetting Gauntlet")
     gauntlet_players = sum(g.players_in_room(vroom) for vroom, _ in _GAUNTLET_MOBS)
     if gauntlet_players == 0:
-        mud_log("Special Reset: zone {:d}: No players in Gauntlet - executing normal reset", RESET_GAUNTLET)
+        mud_log(f"Special Reset: zone {RESET_GAUNTLET}: No players in Gauntlet - executing normal reset")
         return PERFORM_NORMAL_RESET
 
-    mud_log("Special Reset: zone {:d}: {:d} players in Gauntlet - special reset only", RESET_GAUNTLET, gauntlet_players)
+    mud_log(f"Special Reset: zone {RESET_GAUNTLET}: {gauntlet_players} players in Gauntlet - special reset only")
     for vroom, vmob in _GAUNTLET_MOBS:
         # its mob gone from a room with no players in it: the mob comes back
         if (
@@ -158,8 +157,7 @@ def prereset_gauntlet_zone(g: GameWorld) -> int:
             mob = g.read_mobile(vmob)
             if mob is not None:
                 char_to_room(mob, vroom)
-                said = "Special Reset: zone {:d}: Gauntlet mob reset ({:d}, {})"
-                mud_log(said, RESET_GAUNTLET, vmob, mob.display_name())
+                mud_log(f"Special Reset: zone {RESET_GAUNTLET}: Gauntlet mob reset ({vmob}, {mob.display_name()})")
     return BLOCK_NORMAL_RESET
 
 
@@ -176,7 +174,7 @@ def reset_zone(zone: Zone) -> None:
 
     run = _ResetRun(zone)
     for cmd in zone.cmd:
-        letter = chr(cmd.command.code)
+        letter = cmd.command
         if letter == "S":
             break
         if cmd.if_flag and not run.last_cmd and not run.mob_load and not run.obj_load:
@@ -223,12 +221,12 @@ class _ResetRun:
 
 def log_zone_error(zone: Zone, cmd: ResetCommand, message: str) -> None:
     g = zone.world
-    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
-    offending = "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}"
-    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, offending, cmd.command, zone.number, cmd.line)
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: zone file: {message}")
+    offending = f"SYSERR: ...offending cmd: '{cmd.command}' cmd in zone #{zone.number}, line {cmd.line}"
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, offending)
 
 
-DISABLED = Char.of("*")
+DISABLED = "*"
 
 
 def attach(owner: Character | Object | Room, vnum: int) -> None:

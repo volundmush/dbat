@@ -82,7 +82,6 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
     """Shard `shard` of `shards`, as the C++ ran it, compared with that part's transcript."""
     from dbat.entities.relocate import char_to_room
     from dbat.entities.world_audit import world_audit
-    from dbat.util.formatting import str_format
     from dbat.util.rng import circle_srandom
     from dbat.vnum import obj_vnum, room_vnum
 
@@ -128,8 +127,8 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
                 for s, state in enumerate(gr.states):
                     for a, argument in enumerate(gr.arguments):
                         seed = seed_for(command, p, s, a)
-                        line = str_format("{} {}", command, argument)
-                        what = str_format("'{}' level {:d} {}", line, ch.admlevel, state.name)
+                        line = f"{command} {argument}"
+                        what = f"'{line}' level {ch.admlevel} {state.name}"
                         outcome = fork_case(lambda out, ch=ch, s=s, line=line, seed=seed: play_case(
                             out, ch, s, line, seed))  # fmt: skip
                         tally.add(what, outcome, theirs.pop(what, None))

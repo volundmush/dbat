@@ -35,7 +35,6 @@ from dbat.consts import (
     Sector,
     WearSlot,
 )
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
@@ -168,10 +167,8 @@ def _check_registered(obj: Object, where: str) -> None:
 
     if g.objects.find(obj.id) is not obj:
         mud_log(
-            "SYSERR: {}: object {:d} (id {:d}) isn't registered, so it can't be listed there.",
-            where,
-            raw_or_none(obj.item_number),
-            obj.id,
+            f"SYSERR: {where}: object {raw_or_none(obj.item_number)} (id {obj.id}) isn't registered, so it can't be "
+            "listed there."
         )
 
 
@@ -209,7 +206,7 @@ class CarriedInventory(Inventory):
 
         ch = self._owner
         if obj is None:
-            mud_log("SYSERR: NULL obj ({}) or char ({}) passed to obj_to_char.", "obj", "ch")
+            mud_log(f"SYSERR: NULL obj ({'obj'}) or char ({'ch'}) passed to obj_to_char.")
             return
         _check_registered(obj, "obj_to_char")
         ch.carrying.add(obj.id)
@@ -268,11 +265,8 @@ class ContainerInventory(Inventory):
         g = self._world
         if obj is None or obj is obj_to:
             mud_log(
-                "SYSERR: NULL object ({}) or same source ({}) and target ({} VNUM: {:d}) obj passed to obj_to_obj.",
-                "obj",
-                "obj",
-                "obj",
-                raw_or_none(obj_to.item_number),
+                f"SYSERR: NULL object ({'obj'}) or same source ({'obj'}) and target ({'obj'} VNUM: "
+                f"{raw_or_none(obj_to.item_number)}) obj passed to obj_to_obj."
             )
             return
         _check_registered(obj, "obj_to_obj")
@@ -333,9 +327,9 @@ class RoomInventory(Inventory):
         posted = obj.posted_to
         if posted is not None and obj.in_obj is None:
             if obj.posttype <= 0:
-                text = str_format("{}@W shakes loose from {}@W.@n\r\n", posted.short_description, obj.short_description)
+                text = f"{posted.short_description}@W shakes loose from {obj.short_description}@W.@n\r\n"
             else:
-                text = str_format("{}@W comes loose from {}@W.@n\r\n", obj.short_description, posted.short_description)
+                text = f"{obj.short_description}@W comes loose from {posted.short_description}@W.@n\r\n"
             g.send_to_room(posted.in_room, text)
             posted.posted_to = None
             posted.posttype = 0
@@ -366,9 +360,8 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
     r = obj.world.room(room) if obj is not None else None
     if obj is None or r is None:
         mud_log(
-            "SYSERR: Illegal value(s) passed to obj_to_room. (Room #{:d}, obj {})",
-            raw_or_none(room),
-            "(nil)" if obj is None else "obj",
+            f"SYSERR: Illegal value(s) passed to obj_to_room. (Room #{raw_or_none(room)}, obj "
+            f"{'(nil)' if obj is None else 'obj'})"
         )
         return
     g = obj.world
@@ -376,10 +369,10 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
     if (has_flag(r, RoomFlag.GARDEN1) or has_flag(r, RoomFlag.GARDEN2)) and obj.type_flag != ItemType.PLANT:
         g.send_to_room(
             room,
-            str_format(
-                "{} @wDisappears in a puff of smoke! It seems the room was designed to vaporize anything not plant "
-                "related. Strange...@n\r\n",
-                obj.short_description,
+            (
+                f"{obj.short_description} @wDisappears in a puff of smoke! It seems the room was designed to vaporize "
+                "anything not plant "
+                "related. Strange...@n\r\n"
             ),
         )
         obj.extract()
@@ -414,23 +407,21 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
                     nick = nick2 = ""
                     vv = vehicle.item_number
                     if _vnum_between(vv, 46000, 46099):
-                        nick = str_format("Saiyan Pod {}", obj.action_description)
-                        nick2 = str_format(
-                            "@wA @Ys@ya@Yi@yy@Ya@yn @Dp@Wo@Dd@w named @D(@C{}@D)@w", obj.action_description
-                        )
+                        nick = f"Saiyan Pod {obj.action_description}"
+                        nick2 = f"@wA @Ys@ya@Yi@yy@Ya@yn @Dp@Wo@Dd@w named @D(@C{obj.action_description}@D)@w"
                     elif _vnum_between(vv, 46100, 46199):
-                        nick = str_format("EDI Xenofighter MK. II {}", obj.action_description)
-                        nick2 = str_format(
-                            "@wAn @YE@yD@YI @CX@ce@Wn@Do@Cf@ci@Wg@Dh@Wt@ce@Cr @RMK. II @wnamed @D(@C{}@D)@w",
-                            obj.action_description,
+                        nick = f"EDI Xenofighter MK. II {obj.action_description}"
+                        nick2 = (
+                            "@wAn @YE@yD@YI @CX@ce@Wn@Do@Cf@ci@Wg@Dh@Wt@ce@Cr @RMK. II @wnamed "
+                            f"@D(@C{obj.action_description}@D)@w"
                         )
-                    nick3 = str_format("{} is resting here@w", nick2)
+                    nick3 = f"{nick2} is resting here@w"
                     vehicle.name = nick
                     vehicle.short_description = nick2
                     vehicle.description = nick3
                 obj.set_container_flags(obj.container_flags() | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
             else:
-                mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj.item_number))
+                mud_log(f"Hatch load: Hatch with no vehicle load room: #{raw_or_none(obj.item_number)}!")
     down = obj.exit(Direction.DOWN)
     if down is not None and room_sect(g, obj.in_room) in (Sector.UNDERWATER, Sector.WATER):
         act("$p @Bsinks to deeper waters.@n", None, obj)
@@ -476,14 +467,12 @@ def character_to_room(ch: Character | None, room: room_vnum | None) -> None:
 
     r = ch.world.room(room) if ch is not None else None
     if ch is None or r is None:
-        mud_log("SYSERR: Illegal value(s) passed to char_to_room. (Room: {:d} Ch: {}", raw_or_none(room), "ch")
+        mud_log(f"SYSERR: Illegal value(s) passed to char_to_room. (Room: {raw_or_none(room)} Ch: {'ch'}")
         return
     g = ch.world
     if g.characters.find(ch.id) is not ch:
         mud_log(
-            "SYSERR: char_to_room: {} (id {:d}) isn't registered, so the room can't list them.",
-            ch.display_name(),
-            ch.id,
+            f"SYSERR: char_to_room: {ch.display_name()} (id {ch.id}) isn't registered, so the room can't list them."
         )
     r.people.add(ch.id)
     ch.in_room = room
@@ -556,7 +545,7 @@ class Equipment:
         ch = self._owner
         g = ch.world
         if pos in ch.worn:
-            mud_log("SYSERR: Char is already equipped: {}, {}", ch.display_name(), obj.short_description)
+            mud_log(f"SYSERR: Char is already equipped: {ch.display_name()}, {obj.short_description}")
             return
         if obj.carried_by is not None:
             mud_log("SYSERR: EQUIP: Obj is carried_by when equip.")
@@ -579,7 +568,7 @@ class Equipment:
             if obj.type_flag == ItemType.LIGHT and obj.value[VAL_LIGHT_HOURS]:  # if light is ON
                 room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) + 1)
         else:
-            mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when equipping char {}.", ch.display_name())
+            mud_log(f"SYSERR: IN_ROOM(ch) = NOWHERE when equipping char {ch.display_name()}.")
         ch.modify_object_affects(obj, True)
         ch.affect_total()
 
@@ -600,7 +589,7 @@ class Equipment:
             if obj.type_flag == ItemType.LIGHT and obj.value[VAL_LIGHT_HOURS]:  # if light is ON
                 room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
         else:
-            mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when unequipping char {}.", ch.display_name())
+            mud_log(f"SYSERR: IN_ROOM(ch) = NOWHERE when unequipping char {ch.display_name()}.")
         ch.worn.pop(pos, None)
         ch.modify_object_affects(obj, False)
         ch.affect_total()
@@ -657,7 +646,7 @@ def character_leave(ch: Character) -> None:
 
     g = ch.world
     if ch.in_room is None:
-        mud_log("SYSERR: NULL character or NOWHERE in {}, char_from_room", "relocate.cpp")
+        mud_log(f"SYSERR: NULL character or NOWHERE in {'relocate.cpp'}, char_from_room")
         return
     if ch.fighting is not None and not has_flag(ch, AffFlag.PURSUIT):
         stop_fighting(ch)
@@ -686,4 +675,4 @@ def object_leave(obj: Object) -> None:
         assert r is not None
         r.inventory.remove(obj)
     else:
-        mud_log("SYSERR: NULL object ({}) or obj not in a room ({:d}) passed to obj_from_room", "obj", -1)
+        mud_log(f"SYSERR: NULL object ({'obj'}) or obj not in a room ({-1}) passed to obj_from_room")

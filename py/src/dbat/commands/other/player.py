@@ -49,7 +49,6 @@ from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.ctype import lower
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import (
     add_commas,
@@ -162,8 +161,7 @@ class CmdQuit(Command):
                 LogLevel.NORMAL,
                 max(AdminLevel.IMMORTAL, ch.invis_level),
                 True,
-                "{} has quit the game.",
-                ch.display_name(),
+                f"{ch.display_name()} has quit the game.",
             )
             ch.send("Goodbye, friend.. Come back soon!\r\n")
             if ch.follower_ids or ch.master is not None:
@@ -273,10 +271,10 @@ class CmdTitle(Command):
         elif "(" in text or ")" in text:
             ch.send("Titles can't contain the ( or ) characters.\r\n")
         elif len(text) > MAX_TITLE_LENGTH:
-            ch.send("Sorry, titles can't be longer than {:d} characters.\r\n", MAX_TITLE_LENGTH)
+            ch.send(f"Sorry, titles can't be longer than {MAX_TITLE_LENGTH} characters.\r\n")
         else:
             set_title(ch, text)
-            ch.send("Okay, you're now {} {}.\r\n", ch.display_name(), ch.display_title())
+            ch.send(f"Okay, you're now {ch.display_name()} {ch.display_title()}.\r\n")
 
 
 def _perform_group(ch: Character, vict: Character) -> bool:
@@ -315,18 +313,7 @@ def _kicked_out(ch: Character, vict: Character) -> None:
 
 def _group_line(k: Character, role: str, low: bool) -> str:
     """A member's line in the group list: L for the leader, F for a follower; red powerlevel when they're low."""
-    return str_format(
-        "@g{}@D: @w$N @W- @D[@RPL@Y: @{}{} @CKi@Y: @c{} @GST@Y: @c{}@D] [@w{:>2d} {} {}@D]{}",
-        role,
-        "r" if low else "c",
-        add_commas(k.current_power_level()),
-        add_commas(k.current_ki()),
-        add_commas(k.current_stamina()),
-        k.total_level(),
-        k.sensei_abbreviation(),
-        k.race_abbreviation(),
-        "@n" if role == "L" else "",
-    )
+    return f"@g{role}@D: @w$N @W- @D[@RPL@Y: @{'r' if low else 'c'}{add_commas(k.current_power_level())} @CKi@Y: @c{add_commas(k.current_ki())} @GST@Y: @c{add_commas(k.current_stamina())}@D] [@w{k.total_level():>2} {k.sensei_abbreviation()} {k.race_abbreviation()}@D]{'@n' if role == 'L' else ''}"
 
 
 def _print_group(ch: Character) -> None:
@@ -472,25 +459,20 @@ class CmdSplit(Command):
         share, rest = amount // num, amount % num
         ch.gold = ch.gold + share
 
-        msg = str_format("{} splits {:d} zenni; you receive {:d}.\r\n", ch.display_name(), amount, share)
+        msg = f"{ch.display_name()} splits {amount} zenni; you receive {share}.\r\n"
         if rest:
-            msg += str_format(
-                "{:d} zenni {} not splitable, so {} keeps the money.\r\n",
-                rest,
-                "was" if rest == 1 else "were",
-                ch.display_name(),
-            )
+            msg += f"{rest} zenni {'was' if rest == 1 else 'were'} not splitable, so {ch.display_name()} keeps the money.\r\n"
         if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room and not k.is_npc() and k is not ch:
             k.gold = k.gold + share
-            k.send("{}", msg)
+            k.send(f"{msg}")
         for foll in k.followers:
             if not shares_here(foll):
                 continue
             foll.gold = foll.gold + share
-            foll.send("{}", msg)
-        ch.send("You split {:d} zenni among {:d} members -- {:d} zenni each.\r\n", amount, num, share)
+            foll.send(f"{msg}")
+        ch.send(f"You split {amount} zenni among {num} members -- {share} zenni each.\r\n")
         if rest:
-            ch.send("{:d} zenni {} not splitable, so you keep the money.\r\n", rest, "was" if rest == 1 else "were")
+            ch.send(f"{rest} zenni {'was' if rest == 1 else 'were'} not splitable, so you keep the money.\r\n")
             ch.gold = ch.gold + rest
 
 
@@ -552,7 +534,7 @@ class Report(Command):
         if not text:
             ch.send("That must be a mistake...\r\n")
             return
-        g.send_to_imm(str_format("[A new {} has been filed by: {}]\r\n", self.name, ch.display_name()))
+        g.send_to_imm(f"[A new {self.name} has been filed by: {ch.display_name()}]\r\n")
 
         try:
             size = file_size(self.filename)
@@ -562,14 +544,7 @@ class Report(Command):
         if size >= g.config_info.operation.max_filesize:
             ch.send("Sorry, the file is full right now.. try again later.\r\n")
             return
-        entry = str_format(
-            "@D[@WUser: @c{:<10}@D] [@WChar: @C{:<10}@D] [@WRoom: @G{:<4d}@D] [@WDate: @Y{:>6.6}@D]@b \n-----------@w\n{}\n@D-------------------------------@n\n",
-            ch.account_name(),
-            ch.display_name(),
-            raw_or_none(ch.in_room),
-            tmp[4:],
-            text,
-        )
+        entry = f"@D[@WUser: @c{ch.account_name():<10}@D] [@WChar: @C{ch.display_name():<10}@D] [@WRoom: @G{raw_or_none(ch.in_room):<4}@D] [@WDate: @Y{tmp[4:]:>6.6}@D]@b \n-----------@w\n{text}\n@D-------------------------------@n\n"
         if not append_file(self.filename, entry):
             print("SYSERR: do_gen_write", file=sys.stderr)
             ch.send("Could not open the file.  Sorry.\r\n")
@@ -625,7 +600,7 @@ class CmdFile(Command):
             buf = "USAGE: file <option> <num lines>\r\n\r\nFile options:\r\n"
             for name, level, path in _FILES[1:]:  # quirk: listed by level, not admin level
                 if level <= ch.total_level():
-                    buf += str_format("{:<15}{}\r\n", name, path)
+                    buf += f"{name:<15}{path}\r\n"
             ch.send(buf)
             return
         field_, rest = take_arg(argument)
@@ -642,8 +617,13 @@ class CmdFile(Command):
 
         buf = last_lines(f[2], req_lines)
         if buf is None:
-            mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, "SYSERR: Error opening file {} using 'file' command.",
-                   f[2])  # fmt: skip
+            mudlog(
+                g,
+                LogLevel.BRIEF,
+                AdminLevel.IMPLEMENTOR,
+                True,
+                f"SYSERR: Error opening file {f[2]} using 'file' command.",
+            )
             return
         ch.send(buf)
 

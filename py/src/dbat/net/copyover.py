@@ -39,7 +39,6 @@ from dbat.storage.houses import save_all_houses
 from dbat.storage.players import load_player, save_player
 from dbat.structs import GameWorld, room_vnum
 from dbat.systems.rent import rent_out, save_belongings
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 lazy from dbat.net.session import GameSession
 
@@ -74,10 +73,9 @@ def copyover_check(g: GameWorld) -> None:
     # Each minute, then every ten seconds of the last minute, then every five of the last thirty
     if left > 59:
         if left % 60 == 0:
-            game_info(g, str_format("A copyover will be performed in {:d} minute{}.", left // 60,
-                                    "s" if left // 60 > 1 else ""))  # fmt: skip
+            game_info(g, f"A copyover will be performed in {left // 60} minute{'s' if left // 60 > 1 else ''}.")
     elif left % (10 if left > 29 else 5) == 0:
-        game_info(g, str_format("A copyover will be performed in {:d} seconds.", left))
+        game_info(g, f"A copyover will be performed in {left} seconds.")
 
 
 def _close_orphaned_sockets(g: GameWorld) -> None:
@@ -92,13 +90,13 @@ def _close_orphaned_sockets(g: GameWorld) -> None:
             platform.close(h)
             closed += 1
     if closed:
-        mud_log("SYSERR: copyover_recover: closed {:d} connections that weren't in the copyover file.", closed)
+        mud_log(f"SYSERR: copyover_recover: closed {closed} connections that weren't in the copyover file.")
 
 
 def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, loadroom: room_vnum, user: str) -> None:
     """Brings one player back from a line of the copyover file."""
     if not platform.is_socket(sock):
-        mud_log("SYSERR: copyover_recover: descriptor {:d} for {} isn't a connection.", sock, name)
+        mud_log(f"SYSERR: copyover_recover: descriptor {sock} for {name} isn't a connection.")
         return
     # Write something, and check if it goes error-free
     transport = SocketTransport(sock)
@@ -146,7 +144,7 @@ def copyover_recover(g: GameWorld) -> None:
         lines = read_copyover()  # (the file is deleted in case this crashes, which doesn't prevent reading it)
     except LoadError as e:
         # Carry on: anyone already connected gets told below, and everyone else can still log in.
-        mud_log("SYSERR: copyover_recover: can't open {}: {}", COPYOVER_FILE, str(e))
+        mud_log(f"SYSERR: copyover_recover: can't open {COPYOVER_FILE}: {e!s}")
         _close_orphaned_sockets(g)
         return
     for line in lines:
@@ -154,7 +152,7 @@ def copyover_recover(g: GameWorld) -> None:
             case CopyoverRestrict(level):
                 g.circle_restrict = level
             case CopyoverMalformed():
-                mud_log("SYSERR: copyover_recover: skipping a malformed line in {}.", COPYOVER_FILE)
+                mud_log(f"SYSERR: copyover_recover: skipping a malformed line in {COPYOVER_FILE}.")
             case CopyoverPlayer(sock, name, host, loadroom, user):
                 _copyover_recover_player(g, sock, name, host, loadroom, user)
     _close_orphaned_sockets(g)
@@ -208,8 +206,7 @@ def execute_copyover(g: GameWorld) -> None:
             LogLevel.BRIEF,
             AdminLevel.IMMORTAL,
             True,
-            "SYSERR: Copyover aborted: can't run the server binary: {}",
-            "not executable",
+            f"SYSERR: Copyover aborted: can't run the server binary: {'not executable'}",
         )
         return
     if not _write_copyover_file(g):
@@ -218,9 +215,7 @@ def execute_copyover(g: GameWorld) -> None:
             LogLevel.BRIEF,
             AdminLevel.IMMORTAL,
             True,
-            "SYSERR: Copyover aborted: can't write {}: {}",
-            COPYOVER_FILE,
-            "write failed",
+            f"SYSERR: Copyover aborted: can't write {COPYOVER_FILE}: {'write failed'}",
         )
         return
 

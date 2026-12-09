@@ -55,7 +55,6 @@ from dbat.systems.spells import roll_skill
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, large_rand, rand_number
 from dbat.util.stringutils import AN, add_commas, parse_int
 from dbat.vnum import raw_or_none, vnum_range
@@ -115,7 +114,7 @@ class _FormRequest:
 def _has_ki_for(ch: Character, req: _FormRequest, cost: int) -> bool:
     if ch.current_ki() >= cost:
         return True
-    ch.send("You do not have enough ki to create {}\r\n", req.what)
+    ch.send(f"You do not have enough ki to create {req.what}\r\n")
     return False
 
 
@@ -143,8 +142,7 @@ _WEAPON_GRADES = (("mid", 30), ("high", 50), ("higher", 75), ("highest", 100))
 def _pick_grade(ch: Character, word: str, skill: int, grades: tuple[tuple[str, int], ...], syntax: str) -> int:
     if not word:
         ch.send(
-            "Making lowest quality version of object. To make a higher quality use, Syntax: create (type) ({})\r\n",
-            syntax,
+            f"Making lowest quality version of object. To make a higher quality use, Syntax: create (type) ({syntax})\r\n"
         )
         ch.send("If you are capable you will make it. If not you will make a low quality version.\r\n")
         return 0
@@ -288,10 +286,10 @@ def _elixir(ch: Character, req: _FormRequest) -> None:
     if not _has_ki_for(ch, req, cost):
         return
     if ch.current_power_level() < ch.effective_maximum_power_level():
-        ch.send("You need to be at full powerlevel to create {}\r\n", req.what)
+        ch.send(f"You need to be at full powerlevel to create {req.what}\r\n")
         return
     if ch.practice_points < 10:
-        ch.send("You do not have enough PS to create {}, you need at least 10.\r\n", req.what)
+        ch.send(f"You do not have enough PS to create {req.what}, you need at least 10.\r\n")
         return
 
     obj = _conjure(g, obj_vnum(86))
@@ -309,16 +307,16 @@ def _senzu(ch: Character, req: _FormRequest) -> None:
     cost2 = ch.effective_maximum_power_level() - 1
 
     if ch.current_ki() < cost:
-        ch.send("You do not have enough ki to create {}, you need full ki.\r\n", req.what)
+        ch.send(f"You do not have enough ki to create {req.what}, you need full ki.\r\n")
         return
     if ch.current_power_level() <= cost2:
-        ch.send("You do not have enough powerlevel to create {}, you need to be at full.\r\n", req.what)
+        ch.send(f"You do not have enough powerlevel to create {req.what}, you need to be at full.\r\n")
         return
     if ch.current_stamina() < ch.maximum_stamina():
-        ch.send("You do not have enough stamina to create {}, you need to be at full.\r\n", req.what)
+        ch.send(f"You do not have enough stamina to create {req.what}, you need to be at full.\r\n")
         return
     if ch.practice_points < 50:
-        ch.send("You do not have enough PS to create {}, you need at least 50.\r\n", req.what)
+        ch.send(f"You do not have enough PS to create {req.what}, you need at least 50.\r\n")
         return
 
     obj = _conjure(g, obj_vnum(1))
@@ -375,7 +373,7 @@ class CmdCreate(Command):
 
         if not arg:
             menu = "".join(f.menu for f in _FORMS if skill >= f.skill)
-            ch.send("What do you want to create?\r\n@GCreation @WMenu@n\r\n@D---------------@n\r\n@w{}\r\n", menu)
+            ch.send(f"What do you want to create?\r\n@GCreation @WMenu@n\r\n@D---------------@n\r\n@w{menu}\r\n")
             return
         ch.reveal_hiding(0)
 
@@ -526,10 +524,10 @@ def _augment(ch: Character, what: str) -> None:
         return
     kit.leave()
     kit.extract()
-    act(str_format("@WYou install the circuits and upgrade your maximum {}.@n", u.name), ch, to=To.ACTOR)
+    act(f"@WYou install the circuits and upgrade your maximum {u.name}.@n", ch, to=To.ACTOR)
     act("@C$n@W installs some circuits and upgrades $s systems.@n", ch)
     u.gain(ch, gain, True)
-    ch.send("@gGain @D[@G+{}@D]\r\n", add_commas(gain))
+    ch.send(f"@gGain @D[@G+{add_commas(gain)}@D]\r\n")
 
 
 class CmdUpgrade(Command):
@@ -550,8 +548,7 @@ class CmdUpgrade(Command):
                     "@c--------@D[@rUpgrade Menu@D]@c--------\r\n@cUpgrade @RPowerlevel@D: @Y75 @WPoints\r\n@cUpgrade @CKi        @D: @Y40 @WPoints\r\n@cUpgrade @GStamina   @D: @Y50 @WPoints\r\n@D            -----------\r\n"
                 )
             ch.send(
-                "@cAugment @RPowerlevel\r\n@cAugment @CKi\r\n@cAugment @GStamina\r\n@WCurrent Upgrade Points @D[@y{}@D]@n\r\n",
-                add_commas(ch.upgrade),
+                f"@cAugment @RPowerlevel\r\n@cAugment @CKi\r\n@cAugment @GStamina\r\n@WCurrent Upgrade Points @D[@y{add_commas(ch.upgrade)}@D]@n\r\n"
             )
             return
         if arg.lower() == "augment":
@@ -568,7 +565,7 @@ class CmdUpgrade(Command):
             ch.send("That is not a valid upgrade option.\r\n")
             return
         if not arg2:
-            ch.send("How many times do you want to increase {}?", arg)
+            ch.send(f"How many times do you want to increase {arg}?")
             return
         count = parse_int(arg2)
         if count <= 0 or count > 1000:
@@ -578,13 +575,13 @@ class CmdUpgrade(Command):
         bonus = count * ch.total_level() * u.bonus[tier]
         cost = count * u.cost
         if cost > ch.upgrade:
-            ch.send("You need {} upgrade points, and only have {}.\r\n", add_commas(cost), add_commas(ch.upgrade))
+            ch.send(f"You need {add_commas(cost)} upgrade points, and only have {add_commas(ch.upgrade)}.\r\n")
             return
         if ch.at_soft_cap(bonus, 1.0):
             ch.send("@mYou can't spend that much UGP on it as it will go over your softcap.@n\r\n")
             return
         ch.upgrade = ch.upgrade - cost
-        ch.send("You upgrade your system and gain {} {}!", add_commas(bonus), arg)
+        ch.send(f"You upgrade your system and gain {add_commas(bonus)} {arg}!")
         u.gain(ch, bonus, True)
 
 
@@ -612,10 +609,10 @@ def _takes_after(ch: Character, vict: Character) -> None:
     """What ingesting vict changes about ch's looks: one thing, each in turn a one in three chance"""
     g = ch.world
     if rand_number(g, 1, 3) == 3:
-        ch.send("You get {}'s eye color.\r\n", vict.display_name())
+        ch.send(f"You get {vict.display_name()}'s eye color.\r\n")
         ch.eye = vict.eye
     elif rand_number(g, 1, 3) == 3:
-        ch.send("{} changes your height.\r\n", vict.display_name())
+        ch.send(f"{vict.display_name()} changes your height.\r\n")
         mine, theirs = ch.pc_height(), vict.pc_height()
         if mine > theirs:
             ch.height = ch.height - (mine - theirs) // 2
@@ -624,7 +621,7 @@ def _takes_after(ch: Character, vict: Character) -> None:
         else:
             ch.height = theirs
     elif rand_number(g, 1, 3) == 3:
-        ch.send("{} changes your weight.\r\n", vict.display_name())
+        ch.send(f"{vict.display_name()} changes your weight.\r\n")
         mine, theirs = ch.pc_weight(), vict.pc_weight()
         if mine > theirs:
             ch.weight = ch.weight - (mine - theirs) // 2
@@ -633,7 +630,7 @@ def _takes_after(ch: Character, vict: Character) -> None:
         else:
             ch.weight = theirs
     else:
-        ch.send("Your forelock length changes because of {}.\r\n", vict.display_name())
+        ch.send(f"Your forelock length changes because of {vict.display_name()}.\r\n")
         ch.hairl = vict.hairl
 
 
@@ -657,7 +654,7 @@ class CmdIngest(Command):
             return
         absorbby = vict.absorbby
         if absorbby is not None:
-            ch.send("{} is already absorbing from them!", absorbby.display_name())
+            ch.send(f"{absorbby.display_name()} is already absorbing from them!")
             return
         why = _cannot_ingest(ch, vict)
         if why:
@@ -711,19 +708,11 @@ class CmdIngest(Command):
         ch.gain_base_ki(ki, True)
         if not vict.is_npc() and not ch.is_npc():
             g.send_to_imm(
-                str_format(
-                    "[PK] {} killed {} at room [{:d}]\r\n",
-                    ch.display_name(),
-                    vict.display_name(),
-                    raw_or_none(vict.in_room),
-                ),
+                f"[PK] {ch.display_name()} killed {vict.display_name()} at room [{raw_or_none(vict.in_room)}]\r\n",
             )
             set_flag(vict, PlayerFlag.ABSORBED, True)
         ch.send(
-            "@D[@mINGEST@D] @rPL@W: @D(@y{}@D) @cKi@W: @D(@y{}@D) @gSt@W: @D(@y{}@D)@n\r\n",
-            add_commas(pl),
-            add_commas(ki),
-            add_commas(stam),
+            f"@D[@mINGEST@D] @rPL@W: @D(@y{add_commas(pl)}@D) @cKi@W: @D(@y{add_commas(ki)}@D) @gSt@W: @D(@y{add_commas(stam)}@D)@n\r\n"
         )
         _takes_after(ch, vict)
         handle_ingest_learn(ch, vict)
@@ -858,11 +847,7 @@ class CmdForgery(Command):
             return
         if has_flag(original, ExtraFlag.FORGED) or has_flag(original, ExtraFlag.BROKEN):
             ch.send(
-                "{} is {}\r\n",
-                original.short_description,
-                "forgery, there is no reason to make a fake of a fake!"
-                if has_flag(original, ExtraFlag.FORGED)
-                else "broken, there is no reason to make a fake of this mess!",
+                f"{original.short_description} is {'forgery, there is no reason to make a fake of a fake!' if has_flag(original, ExtraFlag.FORGED) else 'broken, there is no reason to make a fake of this mess!'}\r\n"
             )
             ch.wait = PULSE_2SEC
             return
@@ -877,15 +862,13 @@ class CmdForgery(Command):
         if ch.skill(Skill.FORGERY) < axion_dice(g, 0):
             if rand_number(g, 1, 10) >= 9:  # Uh oh
                 ch.send(
-                    "In the middle of creating a forgery of {} you screw up. The fabrication unit built into the forgery kit melts and bonds with the original. You clumsy mistake with the Estex Titanium drill has broken both.\r\n",
-                    original.short_description,
+                    f"In the middle of creating a forgery of {original.short_description} you screw up. The fabrication unit built into the forgery kit melts and bonds with the original. You clumsy mistake with the Estex Titanium drill has broken both.\r\n"
                 )
                 kit.extract()
                 original.extract()
                 return
             ch.send(
-                "You start to make a forgery of {} but screw up and waste your forgery kit..\r\n",
-                original.short_description,
+                f"You start to make a forgery of {original.short_description} but screw up and waste your forgery kit..\r\n"
             )
             act("@c$n@w tried to duplicate $p but screws up somehow.@n", ch, original)
             kit.leave()
@@ -901,7 +884,7 @@ class CmdForgery(Command):
         ch.inventory.add(fake)
         kit.leave()
         kit.extract()
-        ch.send("You make an excellent forgery of {}@n!\r\n", original.short_description)
+        ch.send(f"You make an excellent forgery of {original.short_description}@n!\r\n")
         act("@c$n@w makes a perfect forgery of $p.@n", ch, original)
         ch.wait = PULSE_2SEC
 
@@ -933,21 +916,15 @@ def _appraise_bonuses(ch: Character, obj: Object) -> None:
         if not aff.modifier:
             continue
         percent = aff.location in (Apply.REGENERATION, Apply.AUTO_TRAIN, Apply.LIFEFORCE)
-        ch.send(
-            "{} {:+d}{} to {}",
-            "," if found else "",
-            aff.modifier,
-            "%" if percent else "",
-            aff.location.label,
-        )
+        ch.send(f"{',' if found else ''} {aff.modifier:+}{'%' if percent else ''} to {aff.location.label}")
         found = True
         if aff.location == Apply.FEAT:
-            ch.send(" ({})", g.feat_list[aff.specific].name)
+            ch.send(f" ({g.feat_list[aff.specific].name})")
         elif aff.location == Apply.SKILL:
-            ch.send(" ({})", label_of(aff.specific))
+            ch.send(f" ({label_of(aff.specific)})")
     if not found:
         ch.send(" None")
-    ch.send("\nSpecial: {}\r\n", obj.bitvector.label_list() or "None ")
+    ch.send(f"\nSpecial: {obj.bitvector.label_list() or 'None '}\r\n")
 
 
 class CmdAppraise(Command):
@@ -983,19 +960,19 @@ class CmdAppraise(Command):
             after = " is fake and worthless!"
             look = "@c$n@w looks at $p with an angry face.@n"
         if after:
-            ch.send("{}{}{}\r\n", before, obj.short_description, after)
+            ch.send(f"{before}{obj.short_description}{after}\r\n")
             act(look, ch, obj)
             ch.wait = PULSE_2SEC
             return
 
         weapon = obj.type_flag == ItemType.WEAPON
         displevel = 20 if weapon and has_flag(obj, ExtraFlag.CUSTOM) else obj.level
-        ch.send("{} is worth: {}\r\nMin Lvl: {:d}\r\n", obj.short_description, add_commas(obj.cost), displevel)
+        ch.send(f"{obj.short_description} is worth: {add_commas(obj.cost)}\r\nMin Lvl: {displevel}\r\n")
         if weapon:
             line = next((line for flag, line in _WEAPON_LEVELS if has_flag(obj, flag)), None)
             if line is not None:
                 ch.send(line)
-        ch.send("Size: {}\r\n", obj.size.label)
+        ch.send(f"Size: {obj.size.label}\r\n")
         slots = _token_slots(obj)
         if slots:
             ch.send(slots)
@@ -1121,13 +1098,13 @@ class UseBase(Command):
         buf = skip_spaces(rest)
 
         if not arg:
-            ch.send("What do you want to {}?\r\n", self.name)
+            ch.send(f"What do you want to {self.name}?\r\n")
             return
         t = SearchTarget(arg)
         mag_item = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name  # the finder took off any "2."
         if mag_item is None:
-            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+            ch.send(f"You don't seem to have {AN(arg)} {arg}.\r\n")
             return
         self.use(mag_item, buf)
 
@@ -1179,7 +1156,7 @@ class CmdWimpy(Command):
 
         if not arg:
             if ch.wimp_level:
-                ch.send("Your current wimp level is {:d} powerlevel.\r\n", ch.wimp_level)
+                ch.send(f"Your current wimp level is {ch.wimp_level} powerlevel.\r\n")
             else:
                 ch.send("At the moment, you're not a wimp.  (sure, sure...)\r\n")
             return
@@ -1200,7 +1177,7 @@ class CmdWimpy(Command):
         elif value_lev > ch.effective_maximum_power_level() * 0.5:
             ch.send("You can't set your wimp level above half your powerlevel.\r\n")
         else:
-            ch.send("Okay, you'll wimp out if you drop below {:d} powerlevel.\r\n", value_lev)
+            ch.send(f"Okay, you'll wimp out if you drop below {value_lev} powerlevel.\r\n")
             ch.wimp_level = value_lev
 
 
@@ -1263,7 +1240,7 @@ class CmdBreak(Command):
         if has_flag(obj, ExtraFlag.BROKEN):
             ch.send("Seems like it's already broken!\r\n")
             return
-        ch.send("You ruin {}.\r\n", obj.short_description)
+        ch.send(f"You ruin {obj.short_description}.\r\n")
         act("$n ruins $p.", ch, obj, hide_invisible=False)
         obj.value[VAL_ALL_HEALTH] = 0
         toggle_flag(obj, ExtraFlag.BROKEN)
@@ -1291,11 +1268,11 @@ def _fix_thing(ch: Character, obj: Object, kit: Object) -> None:
         ch.wait = PULSE_2SEC
         return
     if obj.value[VAL_ALL_HEALTH] + ch.skill(Skill.FIX) < 100:
-        ch.send("You repair {} a bit.\r\n", obj.short_description)
+        ch.send(f"You repair {obj.short_description} a bit.\r\n")
         act("$n repairs $p a bit.", ch, obj, hide_invisible=False)
         obj.value[VAL_ALL_HEALTH] = obj.value[VAL_ALL_HEALTH] + ch.skill(Skill.FIX)
     else:
-        ch.send("You repair {} completely.\r\n", obj.short_description)
+        ch.send(f"You repair {obj.short_description} completely.\r\n")
         act("$n repairs $p completely.", ch, obj, hide_invisible=False)
         obj.value[VAL_ALL_HEALTH] = 100
     set_flag(obj, ExtraFlag.BROKEN, False)
@@ -1306,7 +1283,7 @@ def _fix_thing(ch: Character, obj: Object, kit: Object) -> None:
         and (level_exp(ch, ch.total_level() + 1) - ch.exp > 0 or ch.total_level() >= 100)
     ):
         gain = int((level_exp(ch, ch.total_level() + 1) * 0.0003) * ch.skill(Skill.FIX))
-        ch.send("@mYou've learned a bit from repairing it. @D[@gEXP@W: @G+{}@D]@n\r\n", add_commas(gain))
+        ch.send(f"@mYou've learned a bit from repairing it. @D[@gEXP@W: @G+{add_commas(gain)}@D]@n\r\n")
         set_flag(ch, PlayerFlag.REPLEARN, True)
         gain_exp(ch, gain)
     elif rand_number(g, 2, 12) >= 10 and has_flag(ch, PlayerFlag.REPLEARN):

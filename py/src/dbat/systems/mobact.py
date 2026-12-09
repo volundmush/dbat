@@ -37,7 +37,6 @@ from dbat.systems.shop import ok_shop_room, shop_producing
 from dbat.systems.spec_procs import npc_steal, shop_keeper
 from dbat.systems.spells import roll_skill
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.vnum import raw_or_none
@@ -74,8 +73,10 @@ def _busy(ch: Character) -> bool:
     if has_flag(ch, MobFlag.SPEC) and not g.no_specials:
         index = nn(g.mob_proto(ch.nr))
         if index.func is None:
-            missing = "SYSERR: {} (#{:d}): Attempting to call non-existing mob function."
-            mud_log(str_format(missing, ch.display_name(), raw_or_none(ch.mob_vnum())))
+            mud_log(
+                f"SYSERR: {ch.display_name()} (#{raw_or_none(ch.mob_vnum())}): Attempting to call non-existing mob "
+                "function."
+            )
             set_flag(ch, MobFlag.SPEC, False)
         elif index.func(ch, ch, None, ""):  # type: ignore[operator]
             return True

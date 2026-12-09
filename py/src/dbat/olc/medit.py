@@ -37,7 +37,6 @@ from dbat.storage.world import save_mobiles
 from dbat.structs import mob_vnum
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int
@@ -108,14 +107,14 @@ type _list_menu = Callable[[MobEditor], None]
 def _sex_menu(e: MobEditor) -> None:
     e.clear_screen()
     for i in Sex:
-        e.send(str_format("@g{:>2d}@n) {}\r\n", i.id, i.label))
+        e.send(f"@g{i.id:>2}@n) {i.label}\r\n")
     e.send("Enter gender number : ")
 
 
 def _positions_menu(e: MobEditor) -> None:
     e.clear_screen()
     for i in Position:
-        e.send(str_format("@g{:>2d}@n) {}\r\n", i.id, i.label))
+        e.send(f"@g{i.id:>2}@n) {i.label}\r\n")
     e.send("Enter position number : ")
 
 
@@ -123,16 +122,14 @@ def _personality_menu(e: MobEditor) -> None:
     e.send("@GPersonalities\n")
     e.send("@D--------------@n\n")
     for i in range(MAX_PERSONALITIES):
-        e.send(str_format("@w{:d}@D) @W{}@n\n", i + 1, npc_personality[i]))
+        e.send(f"@w{i + 1}@D) @W{npc_personality[i]}@n\n")
 
 
 def _npc_flags_menu(e: MobEditor) -> None:
     e.clear_screen()
     list_columns(e, MobFlag.labels(), MobFlag.count(), 1, "  ", 2)
     e.send(
-        str_format(
-            "\r\nCurrent flags : @c{}@n\r\nEnter mob flags (0 to quit) : ", (e.mob.mob_flags.label_list() or "None ")
-        ),
+        f"\r\nCurrent flags : @c{e.mob.mob_flags.label_list() or 'None '}@n\r\nEnter mob flags (0 to quit) : ",
     )
 
 
@@ -140,24 +137,21 @@ def _aff_flags_menu(e: MobEditor) -> None:
     e.clear_screen()
     list_columns(e, AffFlag.labels().names[1:], AffFlag.count(), 1, "  ", 2)
     e.send(
-        str_format(
-            "\r\nCurrent flags   : @c{}@n\r\nEnter aff flags (0 to quit) : ",
-            (e.mob.affected_by.label_list() or "None "),
-        ),
+        f"\r\nCurrent flags   : @c{e.mob.affected_by.label_list() or 'None '}@n\r\nEnter aff flags (0 to quit) : ",
     )
 
 
 def _class_menu(e: MobEditor) -> None:
     e.clear_screen()
     for s in Sensei.all():
-        e.send(str_format("@g{:>2d}@n) {}\r\n", s.id, s.name))
+        e.send(f"@g{s.id:>2}@n) {s.name}\r\n")
     e.send("Enter class number : ")
 
 
 def _race_menu(e: MobEditor) -> None:
     e.clear_screen()
     for r in Race.all():
-        e.send(str_format("@g{:>2d}@n) {:<20.20}  {}", r.id, r.name, "" if (r.id + 1) % 2 else "\r\n"))
+        e.send(f"@g{r.id:>2}@n) {r.name:<20.20}  {'' if (r.id + 1) % 2 else '\r\n'}")
     e.send("Enter race number : ")
 
 
@@ -165,12 +159,7 @@ def _size_menu(e: MobEditor) -> None:
     e.clear_screen()
     for i in range(-1, len(Size)):
         e.send(
-            str_format(
-                "@g{:>2d}@n) {:<20.20}  {}",
-                i,
-                "DEFAULT" if i == -1 else Size.label_of(i),
-                "" if (i + 2) % 2 else "\r\n",
-            ),
+            f"@g{i:>2}@n) {'DEFAULT' if i == -1 else Size.label_of(i):<20.20}  {'' if (i + 2) % 2 else '\r\n'}",
         )
     e.send("Enter size number (-1 for default): ")
 
@@ -303,34 +292,32 @@ class MobEditor(Editor):
         m = self.mob
         self.clear_screen()
         self.send(
-            "-- Mob Number:  [@c{:d}@n]\r\n"
-            "@g1@n) Sex: @y{:<7.7}@n\t         @g2@n) Alias: @y{}\r\n"
-            "@g3@n) S-Desc: @y{}\r\n"
-            "@g4@n) L-Desc:-\r\n@y{}"
-            "@g5@n) D-Desc:-\r\n@y{}"
-            "@g6@n) Level:       [@c{:>4d}@n],  @g7@n) Alignment:    [@c{:>5d}@n]\r\n"
-            "@g8@n) Accuracy Mod:[@c{:>4d}@n],  @g9@n) Damage Mod:   [@c{:>5d}@n]\r\n"
-            "@gA@n) NumDamDice:  [@c{:>4d}@n],  @gB@n) SizeDamDice:  [@c{:>5d}@n]\r\n"
-            "@gC@n) Num HP Dice: [@c{:>4d}@n],  @gD@n) Size HP Dice: [@c{:>5d}@n],  @gE@n) HP Bonus: [@c{:>5d}@n]\r\n"
-            "@gF@n) Armor Class: [@c{:>4d}@n],  @gG@n) Exp:      [@c{:d}@n],  @gH@n) Gold:  [@c{:>8d}@n]\r\n",
-            self.vnum, m.sex.label, m.name, m.short_descr, m.long_descr, m.description, m.race_level,
-            m.alignment, m.accuracy_mod, 0, m.mob_specials.damnodice, m.mob_specials.damsizedice,
-            m.current_power_level(), m.current_ki(), m.current_stamina(), m.armor, m.exp, m.gold,
-        )  # fmt: skip
+            f"-- Mob Number:  [@c{self.vnum}@n]\r\n"
+            f"@g1@n) Sex: @y{m.sex.label:<7.7}@n\t         @g2@n) Alias: @y{m.name}\r\n"
+            f"@g3@n) S-Desc: @y{m.short_descr}\r\n"
+            f"@g4@n) L-Desc:-\r\n@y{m.long_descr}"
+            f"@g5@n) D-Desc:-\r\n@y{m.description}"
+            f"@g6@n) Level:       [@c{m.race_level:>4}@n],  @g7@n) Alignment:    [@c{m.alignment:>5}@n]\r\n"
+            f"@g8@n) Accuracy Mod:[@c{m.accuracy_mod:>4}@n],  @g9@n) Damage Mod:   [@c{0:>5}@n]\r\n"
+            f"@gA@n) NumDamDice:  [@c{m.mob_specials.damnodice:>4}@n],  @gB@n) SizeDamDice:  "
+            f"[@c{m.mob_specials.damsizedice:>5}@n]\r\n"
+            f"@gC@n) Num HP Dice: [@c{m.current_power_level():>4}@n],  @gD@n) Size HP Dice: [@c{m.current_ki():>5}@n], "
+            f" @gE@n) HP Bonus: [@c{m.current_stamina():>5}@n]\r\n"
+            f"@gF@n) Armor Class: [@c{m.armor:>4}@n],  @gG@n) Exp:      [@c{m.exp}@n],  @gH@n) Gold:  "
+            f"[@c{m.gold:>8}@n]\r\n"
+        )
         self.send(
-            "@gI@n) Position   : @y{:<10}@n,\t @gJ@n) Default   : @y{:<10}\r\n"
-            "@gK@n) Personality: @Y{}@n\r\n"
-            "@gL@n) NPC Flags  : @c{}\r\n"
-            "@gM@n) AFF Flags  : @c{}\r\n"
-            "@gN@n) Class      : @y{:<10}@n,\t @gO@n) Race      : @y{:<10}\r\n"
-            "@gS@n) Script     : @c{}\r\n"
+            f"@gI@n) Position   : @y{m.position.label:<10}@n,\t @gJ@n) Default   : "
+            f"@y{m.mob_specials.default_pos.label:<10}\r\n"
+            f"@gK@n) Personality: @Y{npc_personality[m.personality]}@n\r\n"
+            f"@gL@n) NPC Flags  : @c{m.mob_flags.label_list() or 'None '}\r\n"
+            f"@gM@n) AFF Flags  : @c{m.affected_by.label_list() or 'None '}\r\n"
+            f"@gN@n) Class      : @y{m.sensei_name():<10}@n,\t @gO@n) Race      : @y{m.true_race_name():<10}\r\n"
+            f"@gS@n) Script     : @c{'Set.' if self.script.triggers else 'Not Set.'}\r\n"
             "@gW@n) Copy mob              ,\t @gX@n) Delete mob\r\n"
-            "@gY@n) Size       : @y{}\r\n"
-            "@gZ@n) Wiznet     :\r\n@gQ@n) Quit\r\nEnter choice : ",
-            m.position.label, m.mob_specials.default_pos.label, npc_personality[m.personality],
-            (m.mob_flags.label_list() or "None "), (m.affected_by.label_list() or "None "), m.sensei_name(),
-            m.true_race_name(), "Set." if self.script.triggers else "Not Set.", get_size(m).label,
-        )  # fmt: skip
+            f"@gY@n) Size       : @y{get_size(m).label}\r\n"
+            "@gZ@n) Wiznet     :\r\n@gQ@n) Quit\r\nEnter choice : "
+        )
         self.ask(self.main_choice, help=ContextHelp.MEDIT_MAIN_MENU)
 
     def main_choice(self, line: str) -> None:
@@ -404,8 +391,13 @@ class MobEditor(Editor):
                         continue
                     live.scripts.extract()
                     live.scripts.assign_from_prototype(proto)
-            mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits mob {:d}",
-                   ch.display_name(), self.vnum)  # fmt: skip
+            mudlog(
+                g,
+                LogLevel.COMPLETE,
+                max(AdminLevel.BUILDER, ch.invis_level),
+                True,
+                f"OLC: {ch.display_name()} edits mob {self.vnum}",
+            )
             if g.config_info.operation.auto_save_olc:
                 save_mobiles(g, g.zone(nn(g.zone_holding(self.vnum.value)).number))
                 self.send("Mobile saved to disk.\r\n")
@@ -522,5 +514,11 @@ def start_mob_editor(d: GameSession, editor: MobEditor, number: int) -> None:
         editor.edit_new()
     editor.menu()
     editor.open(ConnectionState.MEDIT)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}",
-           ch.display_name(), nn(editor.zone).number, raw_or_none(ch.olc_zone))  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.BRIEF,
+        AdminLevel.IMMORTAL,
+        True,
+        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
+        f"{raw_or_none(ch.olc_zone)}",
+    )

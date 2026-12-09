@@ -51,11 +51,11 @@ def loads(g: GameWorld, text: str, beginning: int) -> int:
     """The file's text read into g; returns the beginning of the game's time (beginning, if the file doesn't say)."""
     lines = text.removesuffix("\n").split("\n") if text else []
     if len(lines) < len(FIELDS):
-        mud_log("SYSERR: etc/time: has {:d} of its {:d} lines; leaving the rest as they were.", len(lines), len(FIELDS))
+        mud_log(f"SYSERR: etc/time: has {len(lines)} of its {len(FIELDS)} lines; leaving the rest as they were.")
     for i, ((name, kind), line) in enumerate(zip(FIELDS, lines, strict=False)):
         (n,) = scanf(line, "%lld")
         if n is None:
-            mud_log("SYSERR: etc/time: line {:d} ({}) isn't a number; leaving it as it was.", i + 1, name or "the time")
+            mud_log(f"SYSERR: etc/time: line {i + 1} ({name or 'the time'}) isn't a number; leaving it as it was.")
             continue
         match kind:
             case "begin":

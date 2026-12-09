@@ -103,7 +103,7 @@ def _catch_fish(ch: Character, quality: int) -> None:
     obj_to_room(fish, ch.in_room)
     fish_weight = fish.weight  # before the get, whose triggers may take the fish
     CmdGet.run(ch, "fish")
-    ch.send("@D[@cFish Weight@D: @G{:d}@D]@n\r\n", fish_weight)
+    ch.send(f"@D[@cFish Weight@D: @G{fish_weight}@D]@n\r\n")
     _stop_fishing(ch)
 
 
@@ -132,7 +132,7 @@ def _fish_tick(ch: Character) -> None:
             ch.accuracy_mod = ch.accuracy_mod - rand_number(g, 1, 4)
         act("@CYou reel the line on your pole some.@n", ch, to=To.ACTOR)
         act("@c$n@C reels the line on $s pole slowly.@n", ch)
-        ch.send("@D[@wDistance@D: @Y{:d}@D]@n\r\n", ch.accuracy_mod if ch.accuracy_mod > 0 else 0)
+        ch.send(f"@D[@wDistance@D: @Y{ch.accuracy_mod if ch.accuracy_mod > 0 else 0}@D]@n\r\n")
     elif state == FishState.REELING and rand_number(g, 1, 58) <= 55:
         act("@CYou struggle as the fish fights against your attempts to reel it in!@n", ch, to=To.ACTOR)
         act("@c$n@C struggles with the fish on the end of $s pole!@n", ch)
@@ -195,7 +195,7 @@ def fish_cast(ch: Character) -> None:
     )
     ch.accuracy_mod = rand_number(g, 30, 80)
     set_flag(ch, PlayerFlag.FISHING, True)
-    ch.send("@D[@wDistance@D: @Y{:d}@D]@n\r\n", ch.accuracy_mod)
+    ch.send(f"@D[@wDistance@D: @Y{ch.accuracy_mod}@D]@n\r\n")
 
 
 def fish_hook(ch: Character) -> None:

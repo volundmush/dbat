@@ -32,7 +32,6 @@ from dbat.races import Race
 from dbat.structs import IdList, mob_vnum, obj_vnum, room_vnum
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas, parse_int
@@ -125,7 +124,7 @@ def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
             # No, you can't have the Implementor as a pet if he's in there.
             if not tch.is_npc():
                 continue
-            ch.send("{:>8d} - {}\r\n", _pet_price(tch), tch.display_name())
+            ch.send(f"{_pet_price(tch):>8} - {tch.display_name()}\r\n")
         return True
     if cmd_is(cmd, "buy"):
         which, rest = take_arg(argument)
@@ -146,9 +145,10 @@ def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
         set_flag(pet, AffFlag.CHARM, True)
 
         if pet_name:
-            pet.name = str_format("{} {}", pet.name, pet_name)
-            pet.description = str_format("{}A small sign on a chain around the neck says 'My name is {}'\r\n",
-                                           pet.description, pet_name)  # fmt: skip
+            pet.name = f"{pet.name} {pet_name}"
+            pet.description = (
+                f"{pet.description}A small sign on a chain around the neck says 'My name is {pet_name}'\r\n"
+            )
         char_to_room(pet, ch.in_room)
         pet.follow(ch)
         pet.master_id = ch.idnum
@@ -216,12 +216,15 @@ def _auction_cancel(ch: Character) -> None:
             day = remain % 604800 // 86400
             hour = remain % 86400 // 3600
             minu = remain % 3600 // 60
-            ch.send("Time Till License Expiration: {:d} day{}, {:d} hour{}, {:d} minute{}.\r\n", day, _plural(day), hour, _plural(hour), minu, _plural(minu))  # fmt: skip
+            ch.send(
+                f"Time Till License Expiration: {day} day{_plural(day)}, {hour} hour{_plural(hour)}, {minu} minute{_plural(minu)}.\r\n"
+            )
             continue
 
-        ch.send("@wYou cancel the auction of {}@w and it is returned to you.@n\r\n", obj.short_description)  # fmt: skip
-        _scouter_news(ch, str_format("@RScouter Auction News@D: @GThe auction of @w{}@G has been canceled.\r\n",
-                                        obj.short_description))  # fmt: skip
+        ch.send(f"@wYou cancel the auction of {obj.short_description}@w and it is returned to you.@n\r\n")
+        _scouter_news(
+            ch, f"@RScouter Auction News@D: @GThe auction of @w{obj.short_description}@G has been canceled.\r\n"
+        )
         obj.leave()
         ch.inventory.add(obj)
         save_auction(g)
@@ -244,19 +247,21 @@ def _auction_pickup(ch: Character) -> None:
         if obj.aucter <= 0:
             continue
         if obj.bid > ch.gold:
-            ch.send("Unable to purchase {}, you don't have enough money on hand.\r\n", obj.short_description)  # fmt: skip
+            ch.send(f"Unable to purchase {obj.short_description}, you don't have enough money on hand.\r\n")
             continue
         if obj.aucTime + 86400 > g.now():
             remain = (obj.aucTime + 86400) - g.now()
             hour = remain % 86400 // 3600
             minu = remain % 3600 // 60
-            ch.send("Unable to purchase {}, minimum time to bid is 24 hours. {:d} hour{} and {:d} minute{} remain.\r\n", obj.short_description, hour, _plural(hour), minu, _plural(minu))  # fmt: skip
+            ch.send(
+                f"Unable to purchase {obj.short_description}, minimum time to bid is 24 hours. {hour} hour{_plural(hour)} and {minu} minute{_plural(minu)} remain.\r\n"
+            )
             continue
 
         ch.gold = ch.gold - obj.bid
         obj.leave()
         ch.inventory.add(obj)
-        ch.send("You pay {} zenni and receive the item.\r\n", add_commas(obj.bid))
+        ch.send(f"You pay {add_commas(obj.bid)} zenni and receive the item.\r\n")
         save_auction(g)
 
         for d in g.each_connection():
@@ -269,9 +274,13 @@ def _auction_pickup(ch: Character) -> None:
                 founded = True
                 other.bank_gold = other.bank_gold + obj.bid
                 if other.equipment[WearSlot.EYE] is not None:
-                    other.send("@RScouter Auction News@D: @GSomeone has purchased your @w{}@G and you had the money put in your bank account.\r\n", obj.short_description)  # fmt: skip
+                    other.send(
+                        f"@RScouter Auction News@D: @GSomeone has purchased your @w{obj.short_description}@G and you had the money put in your bank account.\r\n"
+                    )
             elif other.equipment[WearSlot.EYE] is not None:
-                other.send("@RScouter Auction News@D: @GSomeone has purchased the @w{}@G that was on auction.\r\n", obj.short_description)  # fmt: skip
+                other.send(
+                    f"@RScouter Auction News@D: @GSomeone has purchased the @w{obj.short_description}@G that was on auction.\r\n"
+                )
 
         if not founded:
             vict = Character(g)
@@ -331,12 +340,12 @@ def _auction_place(ch: Character, argument: str) -> None:
     obj2.leave()
     obj_to_room(obj2, auct_room)
     save_auction(g)
-    ch.send("You place {} on auction for {} zenni.\r\n", obj2.short_description, add_commas(obj2.bid))  # fmt: skip
-    mud_log(str_format("AUCTION: {} places {} on auction for {}", ch.display_name(),
-                       obj2.short_description, add_commas(obj2.bid)))  # fmt: skip
-    _scouter_news(ch, str_format(
-        "@RScouter Auction News@D: @GThe item, @w{}@G, has been placed on auction for @Y{}@G zenni.@n\r\n",
-        obj2.short_description, add_commas(obj2.bid)))  # fmt: skip
+    ch.send(f"You place {obj2.short_description} on auction for {add_commas(obj2.bid)} zenni.\r\n")
+    mud_log(f"AUCTION: {ch.display_name()} places {obj2.short_description} on auction for {add_commas(obj2.bid)}")
+    _scouter_news(
+        ch,
+        f"@RScouter Auction News@D: @GThe item, @w{obj2.short_description}@G, has been placed on auction for @Y{add_commas(obj2.bid)}@G zenni.@n\r\n",
+    )
 
 
 # ********************************************************************
@@ -422,7 +431,7 @@ def healtank(ch: Character, me: object, cmd: Match | None, argument: str) -> boo
     if arg.lower() == "check":
         charge = htank.healcharge
         if 0 < charge < 20:
-            ch.send("The healing tank has {:d} bars of energy displayed on its meter.\r\n", charge)
+            ch.send(f"The healing tank has {charge} bars of energy displayed on its meter.\r\n")
         elif charge <= 0:
             ch.send("The healing tank has no energy displayed on its meter.\r\n")
         else:
@@ -457,7 +466,9 @@ def augmenter(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
         for label, field in (("@RStrength    ", "str"), ("@BIntelligence", "intel"), ("@CWisdom      ", "wis"),
                              ("@GConstitution", "con"), ("@mAgility     ", "dex"), ("@YSpeed       ", "cha")):  # fmt: skip
             stat = getattr(r, field)
-            ch.send(label + "@y: @WCurrently measured at @w{:d}@W, cost to augment @Y{}@W.@n\r\n", stat, add_commas(stat * 1200))  # fmt: skip
+            ch.send(
+                f"{label}@y: @WCurrently measured at @w{stat}@W, cost to augment @Y{add_commas(stat * 1200)}@W.@n\r\n"
+            )
         ch.send("\r\n")
         return True
 
@@ -575,7 +586,7 @@ def bank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
 def _bank_balance(ch: Character, argument: str) -> None:
     """How much ch has in the bank."""
     if ch.bank_gold > 0:
-        ch.send("Your current balance is {:d} zenni.\r\n", ch.bank_gold)
+        ch.send(f"Your current balance is {ch.bank_gold} zenni.\r\n")
     else:
         ch.send("You currently have no money deposited.\r\n")
 
@@ -591,7 +602,7 @@ def _bank_wire(ch: Character, argument: str) -> None:
         return
     fee = amount + amount // 100
     if ch.bank_gold < fee:
-        ch.send("You don't have that much zenni in the bank (plus 1{} charge)!\r\n", "%")
+        ch.send(f"You don't have that much zenni in the bank (plus 1{'%'} charge)!\r\n")
         return
     if not arg2:
         ch.send("You want to transfer it to who?!\r\n")
@@ -618,16 +629,20 @@ def _bank_wire(ch: Character, argument: str) -> None:
         vict.bank_gold = vict.bank_gold + amount
         ch.bank_gold = ch.bank_gold - fee
         vict.pfilepos = player_i
-        mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMPLEMENTOR, ch.invis_level), True,
-               "EXCHANGE: {} gave {} zenni to user {}", ch.display_name(), add_commas(amount),
-               vict.display_name())  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.NORMAL,
+            max(AdminLevel.IMPLEMENTOR, ch.invis_level),
+            True,
+            f"EXCHANGE: {ch.display_name()} gave {add_commas(amount)} zenni to user {vict.display_name()}",
+        )
         save_player(vict)
         vict.free()
     else:
         vict.bank_gold = vict.bank_gold + amount
         ch.bank_gold = ch.bank_gold - fee
-        vict.send("@WYou have just had @Y{}@W zenni wired into your bank account.@n\r\n", add_commas(amount))  # fmt: skip
-    ch.send("You transfer {} zenni to them.\r\n", add_commas(amount))
+        vict.send(f"@WYou have just had @Y{add_commas(amount)}@W zenni wired into your bank account.@n\r\n")
+    ch.send(f"You transfer {add_commas(amount)} zenni to them.\r\n")
     act("$n makes a bank transaction.", ch)
 
 
@@ -642,7 +657,7 @@ def _bank_deposit(ch: Character, argument: str) -> None:
         return
     ch.gold = ch.gold - amount
     ch.bank_gold = ch.bank_gold + amount
-    ch.send("You deposit {:d} zenni.\r\n", amount)
+    ch.send(f"You deposit {amount} zenni.\r\n")
     act("$n makes a bank transaction.", ch)
 
 
@@ -658,10 +673,10 @@ def _bank_withdraw(ch: Character, argument: str) -> None:
         return
     if ch.bank_gold - (amount + (1 + amount // 100)) < 0:
         amount = amount + amount // 100 if amount >= 100 else amount + 1
-        ch.send("You need at least {} in the bank with the 1 percent withdraw fee.\r\n", add_commas(amount))  # fmt: skip
+        ch.send(f"You need at least {add_commas(amount)} in the bank with the 1 percent withdraw fee.\r\n")
         return
     if ch.gold + amount > ch.maximum_gold():
-        ch.send("You can only carry {} zenni, you left the rest.\r\n", add_commas(ch.maximum_gold()))
+        ch.send(f"You can only carry {add_commas(ch.maximum_gold())} zenni, you left the rest.\r\n")
         diff = (ch.gold + amount) - ch.maximum_gold()
         ch.gold = ch.maximum_gold()
         amount -= diff
@@ -670,7 +685,7 @@ def _bank_withdraw(ch: Character, argument: str) -> None:
             ch.bank_gold = ch.bank_gold - (amount + num)
         else:
             ch.bank_gold = ch.bank_gold - (amount + 1)
-        ch.send("You withdraw {} zenni,  and pay {} in withdraw fees.\r\n.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
+        ch.send(f"You withdraw {add_commas(amount)} zenni,  and pay {add_commas(num)} in withdraw fees.\r\n.\r\n")
         act("$n makes a bank transaction.", ch)
         return
     ch.gold = ch.gold + amount
@@ -679,7 +694,7 @@ def _bank_withdraw(ch: Character, argument: str) -> None:
         ch.bank_gold = ch.bank_gold - (amount + num)
     else:
         ch.bank_gold = ch.bank_gold - (amount + 1)
-    ch.send("You withdraw {} zenni, and pay {} in withdraw fees.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
+    ch.send(f"You withdraw {add_commas(amount)} zenni, and pay {add_commas(num)} in withdraw fees.\r\n")
     act("$n makes a bank transaction.", ch)
 
 

@@ -28,7 +28,6 @@ lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.senseis import Sensei
 lazy from dbat.systems.aliases import Alias
 lazy from dbat.systems.search import is_name
-lazy from dbat.util.formatting import Formattable, str_format
 lazy from dbat.util.log import mud_log, mudlog
 lazy from dbat.vnum import mob_vnum, raw_or_none
 
@@ -60,10 +59,8 @@ class Status:
         # always access if you're assigned to this zone
         return self.world.zones.find(own) is zone
 
-    def send(self: Character, fmt: str, *args: Formattable) -> int:
-        """Sends ch the text (formatted as str_format() formats it, if there are args): nothing for a character with no
-        session."""
-        text = str_format(fmt, *args) if args else fmt
+    def send(self: Character, text: str) -> int:
+        """Sends ch the text: nothing for a character with no session."""
         if self.desc is not None and text:
             return self.desc.send(text)
         return 0
@@ -134,8 +131,13 @@ class Status:
         if self.admlevel == value:
             return
         if self.admlevel < value:  # Promotion
-            mudlog(g, LogLevel.BRIEF, max(AdminLevel.IMMORTAL, self.invis_level), True, "{} promoted from {} to {}",
-                   self.display_name(), self.admlevel.label, value.label)  # fmt: skip
+            mudlog(
+                g,
+                LogLevel.BRIEF,
+                max(AdminLevel.IMMORTAL, self.invis_level),
+                True,
+                f"{self.display_name()} promoted from {self.admlevel.label} to {value.label}",
+            )
             while self.admlevel < value:
                 self.admlevel = AdminLevel(self.admlevel + 1)
                 for f in DEFAULT_ADMIN_FLAGS[self.admlevel]:
@@ -150,8 +152,13 @@ class Status:
                 set_flag(self, PrefFlag.HOLYLIGHT, True)
             return
         # Demotion
-        mudlog(g, LogLevel.BRIEF, max(AdminLevel.IMMORTAL, self.invis_level), True, "{} demoted from {} to {}",
-               self.display_name(), self.admlevel.label, value.label)  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.BRIEF,
+            max(AdminLevel.IMMORTAL, self.invis_level),
+            True,
+            f"{self.display_name()} demoted from {self.admlevel.label} to {value.label}",
+        )
         while self.admlevel > value:
             for f in DEFAULT_ADMIN_FLAGS[self.admlevel]:
                 set_flag(self, f, False)
@@ -188,9 +195,7 @@ class StatusTemplate:
             ("short_descr", "short description"),
         ):
             if not getattr(self, field):
-                mudlog(
-                    g, LogLevel.BRIEF, AdminLevel.GOD, True, "GenOLC: Mob #{:d} has an invalid {}.", index.vnum, what
-                )
+                mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, f"GenOLC: Mob #{index.vnum} has an invalid {what}.")
                 setattr(self, field, "An undefined string.")
 
     def is_npc(self: MobTemplate) -> bool:
@@ -215,7 +220,7 @@ class StatusTemplate:
         backtrace too)."""
         if self.player_specials is not None:
             return self.player_specials
-        mud_log("SYSERR: player-only field '{}' used on NPC {} (#{:d})", field, self.short_descr, raw_or_none(self.nr))
+        mud_log(f"SYSERR: player-only field '{field}' used on NPC {self.short_descr} (#{raw_or_none(self.nr)})")
         return None
 
     def has_bonus(self: Character, trait: BonusTrait) -> bool:

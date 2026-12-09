@@ -83,7 +83,7 @@ class Lifecycle:
         """ch out of the world completely, leaving their things behind in their room."""
         g = self.world
         if self.in_room is None:
-            mud_log("SYSERR: NOWHERE extracting char {}. ({}, extract_char_final)", self.display_name(), "extract.cpp")
+            mud_log(f"SYSERR: NOWHERE extracting char {self.display_name()}. ({'extract.cpp'}, extract_char_final)")
             raise SystemExit(1)
         self._return_switched()
         self._release_ties()
@@ -328,7 +328,7 @@ class Lifecycle:
             self.idnum = g.top_idnum
             g.player_table[i].id = self.idnum
         else:
-            mud_log("SYSERR: init_char: Character '{}' not found in player table.", self.display_name())
+            mud_log(f"SYSERR: init_char: Character '{self.display_name()}' not found in player table.")
 
         for i in Skill:
             self.set_skill_base(i, 0 if self.admlevel < AdminLevel.IMPLEMENTOR else 100)

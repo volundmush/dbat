@@ -135,7 +135,7 @@ class MobRunner(Runner["Character"]):
 
     def log(self, text: str) -> None:
         ch = self.owner
-        script_log(self.g, "Mob ({}, VNum {:d}):: {}", ch.short_descr, raw_or_none(ch.mob_vnum()), text)
+        script_log(self.g, f"Mob ({ch.short_descr}, VNum {raw_or_none(ch.mob_vnum())}):: {text}")
 
     def room(self) -> room_vnum | None:
         return self.owner.in_room
@@ -171,8 +171,7 @@ class ObjectRunner(Runner["Object"]):
     def log(self, text: str) -> None:
 
         obj = self.owner
-        script_log(self.g, "Obj ({}, VNum {:d}):: {}", obj.short_description, raw_or_none(obj.item_number),
-                   text)  # fmt: skip
+        script_log(self.g, f"Obj ({obj.short_description}, VNum {raw_or_none(obj.item_number)}):: {text}")
 
     def room(self) -> room_vnum | None:
         return obj_room(self.owner)
@@ -254,7 +253,7 @@ class RoomRunner(Runner["Room"]):
     letter: ClassVar[str] = "w"
 
     def log(self, text: str) -> None:
-        script_log(self.g, "Room {:d} :: {}", self.owner.number, text)
+        script_log(self.g, f"Room {self.owner.number} :: {text}")
 
     def room(self) -> room_vnum | None:
         return self.owner.number

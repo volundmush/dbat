@@ -249,7 +249,7 @@ def test_open_missing(tmp_path: Path) -> None:
 def test_writer(tmp_path: Path) -> None:
     path = str(tmp_path / "f.txt")
     out = TextFile(path)
-    out.print("#{:d}\r\n", 3001)
+    out.print(f"#{3001}\r\n")
     out.write("café \udcff~\n")  # a stray byte, kept as its surrogate escape, goes back as that byte
     assert out.commit()
     assert Path(path).read_bytes() == b"#3001\r\ncaf\xc3\xa9 \xff~\n"

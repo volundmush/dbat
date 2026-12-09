@@ -32,7 +32,7 @@ def finish_extractions(g: GameWorld) -> None:
 
 def _finish_character_extractions(g: GameWorld) -> None:
     if g.extractions_pending < 0:
-        mud_log("SYSERR: Negative ({:d}) extractions pending.", g.extractions_pending)
+        mud_log(f"SYSERR: Negative ({g.extractions_pending}) extractions pending.")
 
     for _, vict in list(g.characters.visit()):
         if not g.extractions_pending:
@@ -48,5 +48,5 @@ def _finish_character_extractions(g: GameWorld) -> None:
         g.extractions_pending -= 1
 
     if g.extractions_pending > 0:
-        mud_log("SYSERR: Couldn't find {:d} extractions as counted.", g.extractions_pending)
+        mud_log(f"SYSERR: Couldn't find {g.extractions_pending} extractions as counted.")
     g.extractions_pending = 0

@@ -15,7 +15,6 @@ lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.room_utils import room_is_light
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
-lazy from dbat.util.formatting import str_format
 
 if TYPE_CHECKING:
     pass
@@ -124,7 +123,7 @@ class Senses:
                 race = "human"
             elif self.racial_preference() == 3:
                 race = "robotic-humanoid"
-        return str_format("{} {} {}", AN(sex), sex, race)
+        return f"{AN(sex)} {sex} {race}"
 
     def name_seen_by(self: Character, vict: Character) -> str:
         """What vict sees ch as: its true race through a disguise, Someone, how it looks before an introduction, the

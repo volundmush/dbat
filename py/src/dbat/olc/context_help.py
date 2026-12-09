@@ -34,7 +34,7 @@ def context_help(d: GameSession, arg: str) -> bool:
         if help_[0] == FIND_HELP_CHAR:
             CmdHelp.run(nn(d.character), help_[1 : 1 + most])
         else:
-            d.send("\r\n{}\r\n>  ", help_)
+            d.send(f"\r\n{help_}\r\n>  ")
         return True
     CmdHelp.run(nn(d.character), topic[:most])
     return True

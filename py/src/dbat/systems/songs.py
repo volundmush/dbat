@@ -19,7 +19,6 @@ from dbat.entities.relocate import char_to_room
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum, room_vnum
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice
 
 __all__ = ["DESTINATIONS", "NO_KI", "TUNES", "UNSKILLED", "grouped_with", "handle_songs", "held_instrument"]
@@ -182,8 +181,8 @@ def _play_shielding(ch: Character, vict: Character, skill: int) -> None:
 def _teleport_listener(ch: Character, vict: Character, to: _destination) -> None:
     act_triple(
         ActMessages(
-            str_format("@CYour Teleportation Melody has transported @c$N@C to {} in a flash!@n", to.planet),
-            str_format("@c$n's@C Teleportation Melody has transported you to {} in a flash!@n", to.planet),
+            f"@CYour Teleportation Melody has transported @c$N@C to {to.planet} in a flash!@n",
+            f"@c$n's@C Teleportation Melody has transported you to {to.planet} in a flash!@n",
             "@c$n's@C Teleportation Melody has transported @c$N@C away in a flash!@n",
             True,
         ),
@@ -213,7 +212,7 @@ def _resolve_song(ch: Character) -> None:
         act("@c$n@C messes up a portion of $s song, but continues to play.@n", ch)
         return
     act("@CYou continue playing your song.@n", ch, to=To.ACTOR)
-    act(str_format("@c$n@C continues playing @y'@Y{}@y'@C.@n", _song_name(song)), ch)
+    act(f"@c$n@C continues playing @y'@Y{_song_name(song)}@y'@C.@n", ch)
 
     teleport = _destination_of(song)
     for vict in g.room_people(ch.in_room):
@@ -245,10 +244,9 @@ def _resolve_song(ch: Character) -> None:
     char_to_room(ch, room_vnum(teleport.room))
     ch.song = None
     act(
-        str_format(
-            "@CFinally as the last of your comrades has been teleported you teleport yourself to {} "
-            "and stop your song.@n",
-            teleport.planet,
+        (
+            f"@CFinally as the last of your comrades has been teleported you teleport yourself to {teleport.planet} "
+            "and stop your song.@n"
         ),
         ch,
         to=To.ACTOR,

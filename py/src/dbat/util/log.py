@@ -8,7 +8,6 @@ import time
 from typing import TYPE_CHECKING, TextIO
 
 from dbat.consts import AdminLevel, ConnectionState, LogLevel, PrefFlag
-from dbat.util.formatting import Formattable, str_format
 
 if TYPE_CHECKING:
     from dbat.entities import Character
@@ -31,11 +30,8 @@ def set_logfile(f: TextIO) -> None:
     _logfile = f
 
 
-def mud_log(text: str, *args: Formattable) -> None:
-    """The text (formatted as str_format() does, when there are args) on a line of its own, after the time:
-    "Nov 27 09:43:00 :: text"."""
-    if args:
-        text = str_format(text, *args)
+def mud_log(text: str) -> None:
+    """The text on a line of its own, after the time: "Nov 27 09:43:00 :: text"."""
     stamp = asctime_text(int(time.time()))[4:]
     _logfile.write(f"{stamp[:15]:<15} :: {text}\n")
     _logfile.flush()
@@ -50,13 +46,11 @@ def log_level_of(pref: PrefFlag) -> LogLevel:
     return LogLevel.BRIEF if PrefFlag.LOG1 in pref else LogLevel.OFF
 
 
-def mudlog(g: object, type_: LogLevel, level: int, file: bool, text: str, *args: Formattable) -> None:
+def mudlog(g: object, type_: LogLevel, level: int, file: bool, text: str) -> None:
     """mud_log() if file, and the text to the immortals playing at level or above whose log setting takes type_."""
     from dbat.consts import PlayerFlag
     from dbat.structs import GameWorld
 
-    if args:
-        text = str_format(text, *args)
     if file:
         mud_log(text)
     assert isinstance(g, GameWorld)
@@ -70,7 +64,7 @@ def mudlog(g: object, type_: LogLevel, level: int, file: bool, text: str, *args:
             continue
         if type_ > log_level_of(ps.pref):
             continue
-        ch.send("@g[ {} ]\r\n@n", text)
+        ch.send(f"@g[ {text} ]\r\n@n")
 
 
 def log_death_trap(ch: Character) -> None:
@@ -84,10 +78,7 @@ def log_death_trap(ch: Character) -> None:
         LogLevel.BRIEF,
         AdminLevel.IMMORTAL,
         True,
-        "{} hit death trap #{:d} ({})",
-        ch.display_name(),
-        raw_or_none(ch.in_room),
-        room_get_name(g, ch.in_room),
+        f"{ch.display_name()} hit death trap #{raw_or_none(ch.in_room)} ({room_get_name(g, ch.in_room)})",
     )
 
 

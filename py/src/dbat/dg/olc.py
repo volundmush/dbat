@@ -30,7 +30,6 @@ from dbat.storage.world import save_triggers
 from dbat.structs import trig_vnum
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
@@ -76,8 +75,8 @@ class TriggerEditor(Editor):
         self.changed = False
         self.types = FlagMenu(
             self, (), NUM_TRIG_TYPE_FLAGS, 2,
-            footer=lambda: str_format("\r\nCurrent types : @c{}@n\r\nEnter type (0 to quit) : ",
-                                      type_names(self.trig.attach_type, self.trig.trigger_type)),
+            footer=lambda: f"\r\nCurrent types : @c{type_names(self.trig.attach_type, self.trig.trigger_type)}@n\r\n"
+            "Enter type (0 to quit) : ",
             toggle=self.toggle_type, then=self.menu, invalid=None, help=ContextHelp.TRIGEDIT_TYPES, gap="  ",
         )  # fmt: skip
 
@@ -104,17 +103,15 @@ class TriggerEditor(Editor):
         attach = {ScriptType.OBJECT: "Objects", ScriptType.ROOM: "Rooms"}.get(trig.attach_type, "Mobiles")
         self.clear_screen()
         self.send(
-            "Trigger Editor [@c{:d}@n]\r\n\r\n"
-            "@g1@n) Name         : @y{}\r\n"
-            "@g2@n) Intended for : @y{}\r\n"
-            "@g3@n) Trigger types: @y{}\r\n"
-            "@g4@n) Numeric Arg  : @y{:d}\r\n"
-            "@g5@n) Arguments    : @y{}\r\n"
-            "@g6@n) Commands:\r\n@c{}\r\n"
-            "@gW@n) Copy Trigger\r\n@gZ@n) Wiznet\r\n@gQ@n) Quit\r\nEnter Choice :",
-            self.vnum, trig.name, attach, type_names(trig.attach_type, trig.trigger_type), trig.narg, trig.arglist,
-            self.script,
-        )  # fmt: skip
+            f"Trigger Editor [@c{self.vnum}@n]\r\n\r\n"
+            f"@g1@n) Name         : @y{trig.name}\r\n"
+            f"@g2@n) Intended for : @y{attach}\r\n"
+            f"@g3@n) Trigger types: @y{type_names(trig.attach_type, trig.trigger_type)}\r\n"
+            f"@g4@n) Numeric Arg  : @y{trig.narg}\r\n"
+            f"@g5@n) Arguments    : @y{trig.arglist}\r\n"
+            f"@g6@n) Commands:\r\n@c{self.script}\r\n"
+            "@gW@n) Copy Trigger\r\n@gZ@n) Wiznet\r\n@gQ@n) Quit\r\nEnter Choice :"
+        )
         self.ask(self.main_choice, help=ContextHelp.TRIGEDIT_MAIN_MENU)
 
     def show_types(self) -> None:
@@ -168,7 +165,7 @@ class TriggerEditor(Editor):
                 ch = self.ch
                 self.save()
                 level = max(AdminLevel.BUILDER, ch.invis_level)
-                mudlog(g, LogLevel.COMPLETE, level, True, "OLC: {} edits trigger {:d}", ch.display_name(), self.vnum)
+                mudlog(g, LogLevel.COMPLETE, level, True, f"OLC: {ch.display_name()} edits trigger {self.vnum}")
                 self.leave()
             case "n":
                 self.leave()
@@ -262,9 +259,14 @@ def start_trigger_editor(d: GameSession, editor: TriggerEditor, number: trig_vnu
         editor.edit_new()
     editor.menu()
     editor.open(ConnectionState.TRIGEDIT)
-    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True,
-           "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", ch.display_name(), nn(editor.zone).number,
-           raw_or_none(ch.olc_zone))  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.COMPLETE,
+        AdminLevel.IMMORTAL,
+        True,
+        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} [trigger](allowed zone "
+        f"{raw_or_none(ch.olc_zone)})",
+    )
 
 
 def format_script(ed: TextEditor) -> bool:
@@ -289,26 +291,26 @@ def format_script(ed: TextEditor) -> bool:
             indent_next = True
         elif _begins(t, "end") or _begins(t, "done"):
             if not indent:
-                ed.send(str_format("Unmatched 'end' or 'done' (line {:d})!\r\n", line_num))
+                ed.send(f"Unmatched 'end' or 'done' (line {line_num})!\r\n")
                 return False
             indent -= 1
             indent_next = False
         elif _begins(t, "else"):
             if not indent:
-                ed.send(str_format("Unmatched 'else' (line {:d})!\r\n", line_num))
+                ed.send(f"Unmatched 'else' (line {line_num})!\r\n")
                 return False
             indent -= 1
             indent_next = True
         elif _begins(t, "case") or _begins(t, "default"):
             if not indent:
-                ed.send(str_format("Case/default outside switch (line {:d})!\r\n", line_num))
+                ed.send(f"Case/default outside switch (line {line_num})!\r\n")
                 return False
             if not found_case:  # so we don't indent multiple case statements without a break
                 indent_next = True
             found_case = True
         elif _begins(t, "break"):
             if not found_case or not indent:
-                ed.send(str_format("Break not in case (line {:d})!\r\n", line_num))
+                ed.send(f"Break not in case (line {line_num})!\r\n")
                 return False
             found_case = False
             indent -= 1

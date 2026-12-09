@@ -12,7 +12,6 @@ from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.systems.races import race_current_trans_tier
-from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas
 lazy from dbat.commands.other.abilities import CmdKaioken, CmdTransform
@@ -128,7 +127,7 @@ def _stop(ch: Character, why: str) -> None:
     act(why, ch, to=To.ACTOR)
     _room_sees(ch, "@R$n stops powering up in a flash of light!@n")
     send_to_sense(0, "You sense someone stop powering up", ch)
-    reading = str_format("@D[@GBlip@D]@r Rising Powerlevel Final@D: [@Y{}@D]", add_commas(ch.current_power_level()))
+    reading = f"@D[@GBlip@D]@r Rising Powerlevel Final@D: [@Y{add_commas(ch.current_power_level())}@D]"
     send_to_scouter(reading, ch, 1, 0)
     set_flag(ch, PlayerFlag.POWERUP, False)
 
@@ -144,7 +143,7 @@ def _rise(ch: Character, cost: int) -> None:
     _room_sees(ch, to_room)
     send_to_sense(0, "You sense someone powering up", ch)
     send_to_worlds(ch)
-    reading = str_format("@D[@GBlip@D]@r Rising Powerlevel Detected@D: [@Y{}@D]", add_commas(ch.current_power_level()))
+    reading = f"@D[@GBlip@D]@r Rising Powerlevel Detected@D: [@Y{add_commas(ch.current_power_level())}@D]"
     send_to_scouter(reading, ch, 1, 0)
     ch.dispel_ash()
 

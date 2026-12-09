@@ -79,17 +79,16 @@ def cast(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cmd:
     # get: blank, spell name, target name
     blank, rest = _take_quote_piece(cmd)
     if blank is None:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_cast needs spell name.", trig.name, trig.vnum())
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. dg_cast needs spell name.")
         return
     spell, rest = _take_quote_piece(rest)
     if spell is None:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_cast needs spell name in `'s.", trig.name, trig.vnum())
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. dg_cast needs spell name in `'s.")
         return
 
     sinfo = Spell.find(spell)
     if sinfo is None:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_cast: invalid spell name ({})", trig.name, trig.vnum(),
-                   cmd)  # fmt: skip
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. dg_cast: invalid spell name ({cmd})")
         return
 
     # Find the target
@@ -112,13 +111,11 @@ def cast(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cmd:
             if tobj is not None:
                 target = True
         if not target:
-            script_log(g, "Trigger: {}, VNum {:d}. dg_cast: target not found ({})", trig.name,
-                       trig.vnum(), cmd)  # fmt: skip
+            script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. dg_cast: target not found ({cmd})")
             return
 
     if MagRoutine.GROUPS in sinfo.routines:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_cast: group spells not permitted ({})", trig.name,
-                   trig.vnum(), cmd)  # fmt: skip
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. dg_cast: group spells not permitted ({cmd})")
         return
 
     arg = victim if victim is not None else ""
@@ -156,15 +153,16 @@ def affect(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cm
 
     # make sure all parameters are present
     if not charname or not property_ or not value_p or not duration_p:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_affect usage: <target> <property> <value> <duration>", trig.name,
-                   trig.vnum())  # fmt: skip
+        script_log(
+            g, f"Trigger: {trig.name}, VNum {trig.vnum()}. dg_affect usage: <target> <property> <value> <duration>"
+        )
         return
 
     value = parse_int(value_p)
     duration = parse_int(duration_p)
     if duration <= 0:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_affect: need positive duration!", trig.name, trig.vnum())
-        script_log(g, "Line was: dg_affect {} {} {} {} ({:d})", charname, property_, value_p, duration_p, duration)
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. dg_affect: need positive duration!")
+        script_log(g, f"Line was: dg_affect {charname} {property_} {value_p} {duration_p} ({duration})")
         return
 
     # find the property -- first search apply_types
@@ -173,14 +171,13 @@ def affect(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cm
     if apply is None:  # search affect_types now
         flag = next((f for f in AffFlag if AffFlag.labels()[f.bit].lower() == property_.lower()), None)
     if apply is None and flag is None:  # property not found
-        script_log(g, "Trigger: {}, VNum {:d}. dg_affect: unknown property '{}'!", trig.name, trig.vnum(),
-                   property_)  # fmt: skip
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. dg_affect: unknown property '{property_}'!")
         return
 
     # locate the target
     ch = g.find_character(charname)
     if ch is None:
-        script_log(g, "Trigger: {}, VNum {:d}. dg_affect: cannot locate target!", trig.name, trig.vnum())
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. dg_affect: cannot locate target!")
         return
 
     if value_p.lower() == "off":
@@ -237,9 +234,7 @@ def damage(vict: Character, dam: int) -> None:
                 LogLevel.BRIEF,
                 0,
                 True,
-                "{} killed by script at {}",
-                vict.display_name(),
-                room_get_name(g, vict.in_room),
+                f"{vict.display_name()} killed by script at {room_get_name(g, vict.in_room)}",
             )
         die(vict, None)
 

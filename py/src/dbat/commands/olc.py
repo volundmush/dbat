@@ -50,12 +50,11 @@ from dbat.systems.maputils import update_space
 from dbat.systems.search import SearchTarget, get_obj_in_equip_vis, get_obj_in_list_vis, get_obj_vis
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import (
-    count_color_chars,
     is_abbrev,
     is_number,
+    pad_coloured,
     parse_int,
 )
 from dbat.vnum import raw_or_none, vnum, vnum_or_none, vnum_range
@@ -79,20 +78,17 @@ REMODEL_DROID = obj_vnum(19094)  # the R.A.D. a mortal remodels a room with
 
 def send_cannot_edit(ch: Character, zone: zone_vnum | None) -> None:
     g = ch.world
-    ch.send("You do not have permission to edit zone {:d}.", raw_or_none(zone))
+    ch.send(f"You do not have permission to edit zone {raw_or_none(zone)}.")
     own = ch.olc_zone
     if own is not None:
-        ch.send("  Try zone {:d}.", own)
+        ch.send(f"  Try zone {own}.")
     ch.send("\r\n")
     mudlog(
         g,
         LogLevel.BRIEF,
         AdminLevel.IMPLEMENTOR,
         True,
-        "OLC: {} tried to edit zone {:d} allowed zone {:d}",
-        ch.display_name(),
-        raw_or_none(zone),
-        raw_or_none(ch.olc_zone),
+        f"OLC: {ch.display_name()} tried to edit zone {raw_or_none(zone)} allowed zone {raw_or_none(ch.olc_zone)}",
     )
 
 
@@ -129,9 +125,14 @@ def zone_to_edit(ch: Character, number: int, by_zone_number: bool) -> Zone | Non
 def save_zone_files(ch: Character, zone: Zone, things: str, info: str,
                     save: Callable[[GameWorld, Zone], bool]) -> None:  # fmt: skip
     g = ch.world
-    ch.send("Saving all {} in zone {:d}.\r\n", things, zone.number)
-    mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves {} for zone {:d}.",
-           ch.display_name(), info, zone.number)  # fmt: skip
+    ch.send(f"Saving all {things} in zone {zone.number}.\r\n")
+    mudlog(
+        g,
+        LogLevel.COMPLETE,
+        max(AdminLevel.BUILDER, ch.invis_level),
+        True,
+        f"OLC: {ch.display_name()} saves {info} for zone {zone.number}.",
+    )
     save(g, zone)
 
 
@@ -195,7 +196,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
             and isinstance(session, RoomEditor)
             and session.vnum == room_vnum(number)
         ):
-            ch.send("That room is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
+            ch.send(f"That room is currently being edited by {nn(dd.character).name_seen_by(ch)}.\r\n")
             return
 
     d = nn(ch.desc)
@@ -235,7 +236,7 @@ def do_oasis_oedit(ch: Character, argument: str) -> None:
     for dd in g.each_connection():
         session = dd.olc
         if dd.state == ConnectionState.OEDIT and isinstance(session, ObjectEditor) and session.vnum == obj_vnum(number):
-            ch.send("That object is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
+            ch.send(f"That object is currently being edited by {nn(dd.character).name_seen_by(ch)}.\r\n")
             return
 
     d = nn(ch.desc)
@@ -290,7 +291,7 @@ def do_oasis_medit(ch: Character, argument: str) -> None:
     for dd in g.each_connection():
         session = dd.olc
         if dd.state == ConnectionState.MEDIT and isinstance(session, MobEditor) and session.vnum == mob_vnum(number):
-            ch.send("That mobile is currently being edited by {}.\r\n", nn(dd.character).display_name())
+            ch.send(f"That mobile is currently being edited by {nn(dd.character).display_name()}.\r\n")
             return
 
     d = nn(ch.desc)
@@ -351,7 +352,7 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
             and isinstance(session, ZoneEditor)
             and session.room == room_vnum(number)
         ):
-            ch.send("That zone is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
+            ch.send(f"That zone is currently being edited by {nn(dd.character).name_seen_by(ch)}.\r\n")
             return
 
     d = nn(ch.desc)
@@ -362,9 +363,14 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
         d.olc = None
         return
     if save:
-        ch.send("Saving all zone information for zone {:d}.\r\n", zone.number)
-        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True,
-               "OLC: {} saves zone information for zone {:d}.", ch.display_name(), zone.number)  # fmt: skip
+        ch.send(f"Saving all zone information for zone {zone.number}.\r\n")
+        mudlog(
+            g,
+            LogLevel.COMPLETE,
+            max(AdminLevel.BUILDER, ch.invis_level),
+            True,
+            f"OLC: {ch.display_name()} saves zone information for zone {zone.number}.",
+        )
         save_zone(g, zone)
         d.olc = None
         return
@@ -391,7 +397,7 @@ def do_oasis_sedit(ch: Character, argument: str) -> None:
             and isinstance(session, ShopEditor)
             and session.number == shop_vnum(number)
         ):
-            ch.send("That shop is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
+            ch.send(f"That shop is currently being edited by {nn(dd.character).name_seen_by(ch)}.\r\n")
             return
 
     d = nn(ch.desc)
@@ -428,7 +434,7 @@ def do_oasis_gedit(ch: Character, argument: str) -> None:
             and isinstance(session, GuildEditor)
             and session.number == guild_vnum(number)
         ):
-            ch.send("That guild is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
+            ch.send(f"That guild is currently being edited by {nn(dd.character).name_seen_by(ch)}.\r\n")
             return
 
     d = nn(ch.desc)
@@ -461,8 +467,13 @@ def do_oasis_hedit(ch: Character, argument: str) -> None:
         ch.send("Please specify a help entry to edit.\r\n")
         return
     if arg.lower() == "save":
-        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves help files.",
-               ch.display_name())  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.COMPLETE,
+            max(AdminLevel.BUILDER, ch.invis_level),
+            True,
+            f"OLC: {ch.display_name()} saves help files.",
+        )
         if save_help(g):  # otherwise still listed as unsaved
             g.mark_saved(HEDIT_PERMISSION, SaveKind.HLP)
             # Reboot the help files.
@@ -504,7 +515,7 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
             and isinstance(session, HouseEditor)
             and session.number == room_vnum(number)
         ):
-            ch.send("That house is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
+            ch.send(f"That house is currently being edited by {nn(dd.character).name_seen_by(ch)}.\r\n")
             return
 
     d = nn(ch.desc)
@@ -518,27 +529,25 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
         return
     # Everyone but IMPLs can only edit zones they have been assigned.
     if not ch.can_edit_zone(zone):
-        ch.send(
-            " You do not have permission to edit zone {:d}. Try zone {:d}.\r\n",
-            zone.number,
-            raw_or_none(ch.olc_zone),
-        )
+        ch.send(f" You do not have permission to edit zone {zone.number}. Try zone {raw_or_none(ch.olc_zone)}.\r\n")
         mudlog(
             g,
             LogLevel.BRIEF,
             AdminLevel.BUILDER,
             True,
-            "OLC: {} tried to edit zone {:d} allowed zone {:d}",
-            ch.display_name(),
-            zone.number,
-            raw_or_none(ch.olc_zone),
+            f"OLC: {ch.display_name()} tried to edit zone {zone.number} allowed zone {raw_or_none(ch.olc_zone)}",
         )
         d.olc = None
         return
     if save:
-        ch.send("Saving all houses in zone {:d}.\r\n", zone.number)
-        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True,
-               "OLC: {} saves house info for zone {:d}.", ch.display_name(), zone.number)  # fmt: skip
+        ch.send(f"Saving all houses in zone {zone.number}.\r\n")
+        mudlog(
+            g,
+            LogLevel.COMPLETE,
+            max(AdminLevel.BUILDER, ch.invis_level),
+            True,
+            f"OLC: {ch.display_name()} saves house info for zone {zone.number}.",
+        )
         save_house_control(g)
         d.olc = None
         return
@@ -565,8 +574,13 @@ def do_oasis_aedit(ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     if arg.lower() == "save":
-        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves socials.",
-               ch.display_name())  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.COMPLETE,
+            max(AdminLevel.BUILDER, ch.invis_level),
+            True,
+            f"OLC: {ch.display_name()} saves socials.",
+        )
         ch.send("Writing social file..\r\n")
         if save_socials(g):  # otherwise still listed as unsaved
             g.mark_saved(AEDIT_PERMISSION, SaveKind.ACT)
@@ -614,19 +628,14 @@ def do_astat(ch: Character, argument: str) -> None:
     messages = ""
     for key, label, field in _MESSAGES:
         text: str | None = getattr(social, field)
-        messages += str_format("{}) {}: @c{}@n\r\n", key, label, text if text is not None else "")
+        messages += f"{key}) {label}: @c{text if text is not None else ''}@n\r\n"
     ch.send(
-        "n) Command         : @y{:<15.15}@n 1) Sort as Command : @y{:<15.15}@n\r\n"
-        "2) Min Position[CH]: @c{:<8.8}@n        3) Min Position[VT]: @c{:<8.8}@n\r\n"
-        "4) Min Level   [CH]: @c{:<3d}@n             5) Show if Invis   : @c{}@n\r\n"
-        "{}",
-        social.command,
-        social.sort_as,
-        social.min_char_position.label,
-        social.min_victim_position.label,
-        social.min_level_char,
-        "HIDDEN" if social.hide else "NOT HIDDEN",
-        messages,
+        f"n) Command         : @y{social.command:<15.15}@n 1) Sort as Command : @y{social.sort_as:<15.15}@n\r\n"
+        f"2) Min Position[CH]: @c{social.min_char_position.label:<8.8}@n        3) Min Position[VT]: "
+        f"@c{social.min_victim_position.label:<8.8}@n\r\n"
+        f"4) Min Level   [CH]: @c{social.min_level_char:<3}@n             5) Show if Invis   : "
+        f"@c{'HIDDEN' if social.hide else 'NOT HIDDEN'}@n\r\n"
+        f"{messages}"
     )
 
 
@@ -641,7 +650,7 @@ def do_oasis_trigedit(ch: Character, argument: str) -> None:
     for dd in g.each_connection():
         session = dd.olc
         if dd.state == ConnectionState.TRIGEDIT and isinstance(session, TriggerEditor) and session.vnum == number:
-            ch.send("That trigger is currently being edited by {}.\r\n", nn(dd.character).display_name())
+            ch.send(f"That trigger is currently being edited by {nn(dd.character).display_name()}.\r\n")
             return
 
     d = nn(ch.desc)
@@ -669,8 +678,13 @@ def do_oasis_cedit(ch: Character, argument: str) -> None:
         return
 
     ch.send("Saving the game configuration.\r\n")
-    mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves the game configuration.",
-           ch.display_name())  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.COMPLETE,
+        max(AdminLevel.BUILDER, ch.invis_level),
+        True,
+        f"OLC: {ch.display_name()} saves the game configuration.",
+    )
     save_config(g, None)
 
 
@@ -738,7 +752,7 @@ def do_tedit(ch: Character, argument: str) -> None:
         i = 0
         for name, level in fields:
             if ch.admlevel >= level:
-                ch.send("{:<11.11} ", name)
+                ch.send(f"{name:<11.11} ")
                 i += 1
                 if not i % 7:
                     ch.send("\r\n")
@@ -769,7 +783,7 @@ def do_helpcheck(ch: Character, argument: str) -> None:
     for e in sorted(g.commands.commands(), key=lambda e: e.name):  # not the socials
         if e.min_level >= 0 and search_help(g, e.name, AdminLevel.IMPLEMENTOR) is None:
             count += 1
-            buf += str_format("{:<20.20}{}", e.name, "" if count % 3 else "\r\n")
+            buf += f"{e.name:<20.20}{'' if count % 3 else '\r\n'}"
     if count % 3:
         buf += "\r\n"
     if ch.desc is not None:
@@ -782,22 +796,26 @@ def do_hindex(ch: Character, argument: str) -> None:
     if not text:
         ch.send("Usage: hindex <string>\r\n")
         if g.help_table and ch.admlevel >= AdminLevel.IMMORTAL:
-            ch.send("\r\n@D[@Y{:d}@y Help files in index.@D]@n\r\n", len(g.help_table))
+            ch.send(f"\r\n@D[@Y{len(g.help_table)}@y Help files in index.@D]@n\r\n")
         return
 
     count = 0
-    buf = str_format("Help index entries based on '{}':\r\n", text)
+    buf = f"Help index entries based on '{text}':\r\n"
     for entry in g.help_table:
         if is_abbrev(text, entry.keywords) and ch.admlevel >= entry.min_level:
             count += 1
-            buf += str_format("{:<20.20}{}", entry.keywords, "" if count % 3 else "\r\n")
+            buf += f"{entry.keywords:<20.20}{'' if count % 3 else '\r\n'}"
     if count % 3:
         buf += "\r\n"
     if not count:
         buf += "  None.\r\n"
     if count > 0 and ch.admlevel >= AdminLevel.IMMORTAL:
-        buf += str_format("  {:d} Help files in index.\r\n", count)
+        buf += f"  {count} Help files in index.\r\n"
     ch.send(buf)
+
+
+# A zone's reset mode as print_zone() words it (any other mode resets normally)
+_RESET_MODES = {0: "Never reset", 1: "Reset when no players are in zone."}
 
 
 def print_zone(ch: Character, vnum: zone_vnum) -> None:
@@ -805,7 +823,7 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
     g = ch.world
     zone = g.zone(vnum)
     if zone is None:
-        ch.send("Zone #{:d} does not exist in the database.\r\n", raw_or_none(vnum))
+        ch.send(f"Zone #{raw_or_none(vnum)} does not exist in the database.\r\n")
         return
 
     bottom, top = zone.bot, zone.top
@@ -816,43 +834,25 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
     triggers = sum(1 for trig in g.trigger_prototypes.all() if in_zone.holds(trig.vnum))
 
     ch.send(
-        "@gVirtual Number = @c{:d}\r\n"
-        "@gName of zone   = @c{}\r\n"
-        "@gBuilders       = @c{}\r\n"
-        "@gLifespan       = @c{:d}\r\n"
-        "@gAge            = @c{:d}\r\n"
-        "@gBottom of Zone = @c{:d}\r\n"
-        "@gTop of Zone    = @c{:d}\r\n"
-        "@gReset Mode     = @c{}\r\n"
-        "@gMin Level      = @c{:d}\r\n"
-        "@gMax Level      = @c{:d}\r\n"
-        "@gZone Flags     = @c{}\r\n"
+        f"@gVirtual Number = @c{raw_or_none(zone.number)}\r\n"
+        f"@gName of zone   = @c{zone.name}\r\n"
+        f"@gBuilders       = @c{zone.builders}\r\n"
+        f"@gLifespan       = @c{zone.lifespan}\r\n"
+        f"@gAge            = @c{zone.age}\r\n"
+        f"@gBottom of Zone = @c{zone.bot}\r\n"
+        f"@gTop of Zone    = @c{zone.top}\r\n"
+        "@gReset Mode     = "
+        f"@c{_RESET_MODES.get(zone.reset_mode, 'Normal reset.')}\r\n"
+        f"@gMin Level      = @c{zone.min_level}\r\n"
+        f"@gMax Level      = @c{zone.max_level}\r\n"
+        f"@gZone Flags     = @c{zone.zone_flags.label_list() or 'None '}\r\n"
         "@gSize\r\n"
-        "@g   Rooms       = @c{:d}\r\n"
-        "@g   Objects     = @c{:d}\r\n"
-        "@g   Mobiles     = @c{:d}\r\n"
-        "@g   Shops       = @c{:d}\r\n"
-        "@g   Triggers    = @c{:d}\r\n"
-        "@g   Guilds      = @c{:d}@n\r\n",
-        raw_or_none(zone.number),
-        zone.name,
-        zone.builders,
-        zone.lifespan,
-        zone.age,
-        zone.bot,
-        zone.top,
-        ("Reset when no players are in zone." if zone.reset_mode == 1 else "Normal reset.")
-        if zone.reset_mode
-        else "Never reset",
-        zone.min_level,
-        zone.max_level,
-        zone.zone_flags.label_list() or "None ",
-        rooms,
-        objects,
-        mobiles,
-        g.shop_count(vnum_range(bottom, top)),
-        triggers,
-        g.guild_count(vnum_range(bottom, top)),
+        f"@g   Rooms       = @c{rooms}\r\n"
+        f"@g   Objects     = @c{objects}\r\n"
+        f"@g   Mobiles     = @c{mobiles}\r\n"
+        f"@g   Shops       = @c{g.shop_count(vnum_range(bottom, top))}\r\n"
+        f"@g   Triggers    = @c{triggers}\r\n"
+        f"@g   Guilds      = @c{g.guild_count(vnum_range(bottom, top))}@n\r\n"
     )
 
 
@@ -904,7 +904,7 @@ def do_oasis_list(ch: Character, argument: str, list_: Callable[[Character, _Lis
             ch.send("Really? Over 500?! You need to view that many at once? Come on...\r\n")
             return
         if range_.asked_min > range_.asked_max:
-            ch.send("List from {:d} to {:d} - Aren't we funny today!\r\n", range_.asked_min, range_.asked_max)
+            ch.send(f"List from {range_.asked_min} to {range_.asked_max} - Aren't we funny today!\r\n")
             return
 
     list_(ch, range_)
@@ -928,7 +928,7 @@ def do_oasis_links(ch: Character, argument: str) -> None:
     last = room_vnum(zrnum.top)
     first = room_vnum(zrnum.bot)
 
-    ch.send("Zone {:d} is linked to the following zones:\r\n", zvnum)
+    ch.send(f"Zone {zvnum} is linked to the following zones:\r\n")
     for nr in g.rooms.vnums_in(first, last):
         for j in Direction:
             exit_ = room_get_dir_option(g, nr, j)
@@ -937,12 +937,8 @@ def do_oasis_links(ch: Character, argument: str) -> None:
                 if to_room is not None and zrnum is not room_utils.room_get_zone(g, to_room):
                     other = nn(room_utils.room_get_zone(g, to_room))
                     ch.send(
-                        "{:>3d} {:<30} at {:>5d} ({:<5}) ---> {:>5d}\r\n",
-                        other.number,
-                        other.name,
-                        nr,
-                        j.label,
-                        raw_or_none(to_room),
+                        f"{other.number:>3} {other.name:<30} at {nr:>5} ({j.label:<5}) ---> "
+                        f"{raw_or_none(to_room):>5}\r\n"
                     )
 
 
@@ -957,11 +953,7 @@ def list_rooms(ch: Character, range_: _Listing) -> None:
         counter += 1
         room = nn(g.room(i))
         ch.send(
-            "{:>4d}) [@g{:<5d}@n] @[1]{}@n {}",
-            counter,
-            i,
-            printf_width(room.name, count_color_chars(room.name) + 44, True),
-            "[TRIG] " if room.proto_script else "",
+            f"{counter:>4}) [@g{i:<5}@n] @[1]{pad_coloured(room.name, 44)}@n {'[TRIG] ' if room.proto_script else ''}"
         )
         for j in Direction:  # the exits out of the zone
             exit_ = room_get_dir_option(g, i, j)
@@ -970,7 +962,7 @@ def list_rooms(ch: Character, range_: _Listing) -> None:
                 and exit_.to_room is not None
                 and room_utils.room_get_zone(g, exit_.to_room) is not room_utils.room_get_zone(g, i)
             ):
-                ch.send("(@y{:d}@n)", raw_or_none(exit_.to_room))
+                ch.send(f"(@y{raw_or_none(exit_.to_room)}@n)")
         ch.send("\r\n")
     if counter == 0:
         ch.send("No rooms found for zone/range specified.\r\n")
@@ -991,14 +983,10 @@ def list_mobiles(ch: Character, range_: _Listing) -> None:
         mob = nn(g.mob_proto(i))
         counter += 1
         ch.send(
-            "@g{:>4d}@n) [@g{:<5d}@n] @[3]{} @C{:<9} @c{:<9} @y[{:>4d}]@n {}\r\n",
-            counter,
-            i,
-            printf_width(mob.short_descr, count_color_chars(mob.short_descr) + 30, True),
-            mob.true_race_name(),
-            mob.sensei_name(),
-            mob.level + mob.level_adj + mob.race_level,
-            " [TRIG]" if mob.proto_script else "",
+            f"@g{counter:>4}@n) [@g{i:<5}@n] "
+            f"@[3]{pad_coloured(mob.short_descr, 30)} "
+            f"@C{mob.true_race_name():<9} @c{mob.sensei_name():<9} "
+            f"@y[{mob.level + mob.level_adj + mob.race_level:>4}]@n {' [TRIG]' if mob.proto_script else ''}\r\n"
         )
     if counter == 0:
         ch.send("None found.\r\n")
@@ -1019,12 +1007,9 @@ def list_objects(ch: Character, range_: _Listing) -> None:
         obj = nn(g.obj_proto(i))
         counter += 1
         ch.send(
-            "@g{:>4d}@n) [@g{:<5d}@n] @[2]{} @y[{}]@n{}\r\n",
-            counter,
-            i,
-            printf_width(obj.short_description, count_color_chars(obj.short_description) + 44, True),
-            obj.type_flag.label,
-            " [TRIG]" if obj.proto_script else "",
+            f"@g{counter:>4}@n) [@g{i:<5}@n] "
+            f"@[2]{pad_coloured(obj.short_description, 44)} "
+            f"@y[{obj.type_flag.label}]@n{' [TRIG]' if obj.proto_script else ''}\r\n"
         )
     if counter == 0:
         ch.send("None found.\r\n")
@@ -1038,10 +1023,10 @@ def list_shops(ch: Character, range_: _Listing) -> None:
         if not range_.holds(shop.vnum):
             continue
         counter += 1
-        ch.send("@g{:>4d}@n) [@g{:<5d}@n]", counter, shop.vnum)
+        ch.send(f"@g{counter:>4}@n) [@g{shop.vnum:<5}@n]")
         rooms = shop.in_room
         for j, r in enumerate(rooms):  # eight to a line
-            ch.send("{}@c[@y{:d}@c]@n", "\r\n              " if j > 0 and j % 8 == 0 else " ", r)
+            ch.send(f"{'\r\n              ' if j > 0 and j % 8 == 0 else ' '}@c[@y{r}@c]@n")
         if not rooms:
             ch.send("@cNone.@n")
         ch.send("\r\n")
@@ -1057,12 +1042,7 @@ def list_zones(ch: Character) -> None:
         "----- ------------------------------ --------------------------------------\r\n"
     )
     for zone in g.zones.all():
-        ch.send(
-            "[@g{:>3d}@n] @c{} @y{:<1}@n\r\n",
-            zone.number,
-            printf_width(zone.name, count_color_chars(zone.name) + 30, True),
-            zone.builders,
-        )
+        ch.send(f"[@g{zone.number:>3}@n] @c{pad_coloured(zone.name, 30)} @y{zone.builders:<1}@n\r\n")
 
 
 def list_triggers(ch: Character, range_: _Listing) -> None:
@@ -1078,17 +1058,17 @@ def list_triggers(ch: Character, range_: _Listing) -> None:
             continue
         trig = index
         counter += 1
-        ch.send("{:>4d}) [@g{:>5d}@n] @[1]{:<45.45} ", counter, index.vnum, trig.name)
+        ch.send(f"{counter:>4}) [@g{index.vnum:>5}@n] @[1]{trig.name:<45.45} ")
         if trig.attach_type == ScriptType.OBJECT:
-            ch.send("obj @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))
+            ch.send(f"obj @y{type_names(trig.attach_type, trig.trigger_type)}@n\r\n")
         elif trig.attach_type == ScriptType.ROOM:
-            ch.send("wld @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))
+            ch.send(f"wld @y{type_names(trig.attach_type, trig.trigger_type)}@n\r\n")
         else:
-            ch.send("mob @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))
+            ch.send(f"mob @y{type_names(trig.attach_type, trig.trigger_type)}@n\r\n")
     if counter == 0 and range_.zone is not None:
-        ch.send("No triggers found in zone {:d}.\r\n", range_.zone.number)
+        ch.send(f"No triggers found in zone {range_.zone.number}.\r\n")
     elif counter == 0:
-        ch.send("No triggers found from {:d} to {:d}.\r\n", range_.asked_min, range_.asked_max)
+        ch.send(f"No triggers found from {range_.asked_min} to {range_.asked_max}.\r\n")
 
 
 def list_guilds_in(ch: Character, range_: _Listing) -> None:
@@ -1119,7 +1099,7 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
         else:
             room = Room(g)
             room.name = "New BuildWalk Room"
-            room.description = str_format("This unfinished room was created by {}.\r\n", ch.display_name())
+            room.description = f"This unfinished room was created by {ch.display_name()}.\r\n"
             redit_save_internally(room, vnum, here_zone, [])  # a free one was found
             # Link rooms
             room_set_dir_option(g, ch.in_room, dir_, Exit())  # char_set_exit()
@@ -1127,7 +1107,7 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
             room_set_dir_option(g, vnum, dir_.reverse(), Exit())
             nn(room_get_dir_option(g, vnum, dir_.reverse())).to_room = ch.in_room
             # Report room creation to user
-            ch.send("@yRoom #{:d} created by BuildWalk.@n\r\n", raw_or_none(vnum))
+            ch.send(f"@yRoom #{raw_or_none(vnum)} created by BuildWalk.@n\r\n")
             update_space(g)
             return True
     return False
@@ -1157,7 +1137,7 @@ def do_dig(ch: Character, argument: str) -> None:
     zone = room_get_zone(g, here)
 
     if dir_ is None:
-        ch.send("Cannot create an exit to the '{}'.\r\n", sdir)
+        ch.send(f"Cannot create an exit to the '{sdir}'.\r\n")
         return
     # Make sure that the builder has access to the zone he's in.
     if zone is None or not ch.can_edit_zone(zone):
@@ -1172,13 +1152,13 @@ def do_dig(ch: Character, argument: str) -> None:
         if room_get_dir_option(g, here, dir_) is not None:
             room_set_dir_option(g, here, dir_, None)
             g.mark_unsaved(nn(room_get_zone(g, here)).number, SaveKind.WLD)
-            ch.send("You remove the exit to the {}.\r\n", dir_.label)
+            ch.send(f"You remove the exit to the {dir_.label}.\r\n")
             return
-        ch.send("There is no exit to the {}.\r\nNo exit removed.\r\n", dir_.label)
+        ch.send(f"There is no exit to the {dir_.label}.\r\nNo exit removed.\r\n")
         return
     # Can't dig in a direction, if it's already a door.
     if room_get_dir_option(g, here, dir_) is not None:
-        ch.send("There already is an exit to the {}.\r\n", dir_.label)
+        ch.send(f"There already is an exit to the {dir_.label}.\r\n")
         return
 
     # Make sure that the builder has access to the zone he's linking to.
@@ -1195,7 +1175,7 @@ def do_dig(ch: Character, argument: str) -> None:
         room.name = new_room_name or "An unfinished room"
         room.description = "You are in an unfinished room.\r\n"
         redit_save_internally(room, nn(rvnum), zone, [])  # a number was given
-        ch.send("New room ({:d}) created.\r\n", raw_or_none(rvnum))
+        ch.send(f"New room ({raw_or_none(rvnum)}) created.\r\n")
         update_space(g)
         rrnum = rvnum  # update rrnum to the correct room rnum after adding the room
 
@@ -1207,19 +1187,13 @@ def do_dig(ch: Character, argument: str) -> None:
     exit_.to_room = rrnum
     g.mark_unsaved(nn(room_get_zone(g, here)).number, SaveKind.WLD)
     save_rooms(g, room_get_zone(g, rrnum))
-    ch.send(
-        "You make an exit {} to room {:d} ({}).\r\n",
-        dir_.label,
-        raw_or_none(rvnum),
-        room_get_name(g, rrnum),
-    )
+    ch.send(f"You make an exit {dir_.label} to room {raw_or_none(rvnum)} ({room_get_name(g, rrnum)}).\r\n")
 
     # check if we can dig from there to here.
     if room_get_dir_option(g, rrnum, dir_.reverse()) is not None:
         ch.send(
-            "You cannot dig from {:d} to here. The target room already has an exit to the {}.\r\n",
-            raw_or_none(rvnum),
-            dir_.reverse().label,
+            f"You cannot dig from {raw_or_none(rvnum)} to here. The target room already has an exit to the "
+            f"{dir_.reverse().label}.\r\n"
         )
     else:
         room_set_dir_option(g, rrnum, dir_.reverse(), Exit())
@@ -1261,11 +1235,11 @@ def do_rcopy(ch: Character, argument: str) -> None:
     trnum = tvnum
     rrnum = rvnum
     if g.room(trnum) is None:
-        ch.send("Could not find base room: {:d}\r\n", tvnum)
+        ch.send(f"Could not find base room: {tvnum}\r\n")
         return
     target = g.room(rrnum)
     if target is None:
-        ch.send("Could not find target room: {:d}\r\n", raw_or_none(rvnum))
+        ch.send(f"Could not find target room: {raw_or_none(rvnum)}\r\n")
         return
 
     zone = room_get_zone(g, rrnum)
@@ -1284,11 +1258,10 @@ def do_rcopy(ch: Character, argument: str) -> None:
     target.ex_description = [copy.copy(e) for e in base.ex_description]
     # Finally copy over room flags
     target.room_flags = base.room_flags
-    g.send_to_imm(str_format("Log: {} has copied room [{:d}] to room [{:d}].", ch.display_name(), tvnum,
-                              raw_or_none(rvnum)))  # fmt: skip
+    g.send_to_imm(f"Log: {ch.display_name()} has copied room [{tvnum}] to room [{raw_or_none(rvnum)}].")
     g.mark_unsaved(nn(room_get_zone(g, rrnum)).number, SaveKind.WLD)
     save_rooms(g, room_get_zone(g, rrnum))
-    ch.send("Room [{:d}] copied to room [{:d}].\r\n", tvnum, raw_or_none(rvnum))
+    ch.send(f"Room [{tvnum}] copied to room [{raw_or_none(rvnum)}].\r\n")
 
 
 class OasisCommand(Command):

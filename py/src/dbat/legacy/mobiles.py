@@ -80,11 +80,11 @@ def _affect(mob: Character, value: str, number: int) -> None:
     if bit is not None and apply is not None and affect_is_loadable(af):
         mob.add_affect(af)
     else:
-        mud_log("SYSERR: mob {} has an impossible affect: {}", mob.display_name(), value)
+        mud_log(f"SYSERR: mob {mob.display_name()} has an impossible affect: {value}")
 
 
 def _str_add(mob: Character, value: str, number: int) -> None:
-    mud_log("mob #{:d} trying to set StrAdd, rebalance its strength.", raw_or_none(mob.nr))
+    mud_log(f"mob #{raw_or_none(mob.nr)} trying to set StrAdd, rebalance its strength.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,7 +165,7 @@ def _read_espec(mob: Character, vnum: mob_vnum, line: str) -> None:
                 if e.read is not None:
                     e.read(mob, value, c_atol(value))
                 return
-    mud_log("SYSERR: Warning: unrecognized espec keyword {} in mob #{:d}", keyword, vnum)
+    mud_log(f"SYSERR: Warning: unrecognized espec keyword {keyword} in mob #{vnum}")
 
 
 def _read_mob_numbers(reader: TextReader, mob: Character, vnum: mob_vnum) -> None:

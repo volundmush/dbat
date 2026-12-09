@@ -111,17 +111,16 @@ from dbat.systems.vehicles import find_control
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit, lower
-from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import (
     AN,
     CAP,
     add_commas,
-    count_color_chars,
     fname,
     is_abbrev,
     is_number,
+    pad_coloured,
     parse_int,
     search_block,
     search_replace,
@@ -174,7 +173,7 @@ def name_to_drinkcon(obj: Object | None, liquid: Liquid | None) -> None:
         return
     if liquid is None:
         return
-    obj.name = str_format("{} {}", obj.name, liquid.word)
+    obj.name = f"{obj.name} {liquid.word}"
 
 
 def check_insidebag(cont: Object, mult: float) -> int:
@@ -248,7 +247,7 @@ def find_eq_pos(ch: Character, obj: Object, arg: str) -> WearSlot | None:
     if at < 0:
         # lowercased, unless it starts with '!' (which search_block() refuses before lowercasing)
         said = arg if arg[:1] == "!" else lower(arg)
-        ch.send("'{}'?  What part of your body is THAT?\r\n", said)
+        ch.send(f"'{said}'?  What part of your body is THAT?\r\n")
         return None
     return list(WearSlot)[at]
 
@@ -391,9 +390,7 @@ def _harvest_plant(ch: Character, plant: Object) -> None:
     h = _find_harvest(plant)
     if h is None:
         g.send_to_imm(
-            str_format(
-                "ERROR: Harvest plant called for illegitimate plant, VNUM {:d}.", raw_or_none(plant.item_number)
-            ),
+            f"ERROR: Harvest plant called for illegitimate plant, VNUM {raw_or_none(plant.item_number)}.",
         )
         return
     if h.plant == obj_vnum(250):
@@ -410,13 +407,11 @@ def _harvest_plant(ch: Character, plant: Object) -> None:
         fruit = g.read_object(h.fruit)
         if fruit is None:
             g.send_to_imm(
-                str_format(
-                    "ERROR: Harvest plant {:d} yields missing object {:d}.", raw_or_none(h.plant), raw_or_none(h.fruit)
-                ),
+                f"ERROR: Harvest plant {raw_or_none(h.plant)} yields missing object {raw_or_none(h.fruit)}.",
             )
             return
         ch.inventory.add(fruit)
-    ch.send("@YYou harvest @D[@G{:d}@D]@Y @g{}@Y!@n\r\n", reward, nn(fruit).short_description)
+    ch.send(f"@YYou harvest @D[@G{reward}@D]@Y @g{nn(fruit).short_description}@Y!@n\r\n")
 
     if h.kills:
         ch.send("@wThe harvesting process has killed the plant. Do not worry, this is normal for that type.@n\r\n")
@@ -483,11 +478,11 @@ def _collect_soil(ch: Character) -> None:
     soil = nn(g.read_object(_SOIL))
     ch.inventory.add(soil)
     act(
-        str_format("@yYou sink your shovel into the soft ground and manage to dig up a pile of {}!@n", kind),
+        f"@yYou sink your shovel into the soft ground and manage to dig up a pile of {kind}!@n",
         ch,
         to=To.ACTOR,
     )
-    act(str_format("@w$n@y sinks $s shovel into the soft ground and manages to dig up a pile of {}!@n", kind), ch)
+    act(f"@w$n@y sinks $s shovel into the soft ground and manages to dig up a pile of {kind}!@n", ch)
     soil.value[(0)] = lo if lo == hi else rand_number(g, lo, hi)
     ch.wait = PULSE_4SEC
 
@@ -720,7 +715,7 @@ class CmdGarden(Command):
             g, ch, obj, int((ch.maximum_stamina() * 0.005) + rand_number(g, 50, 150)), ch.skill(Skill.GARDENING)
         )
         if ch.current_stamina() < t.cost:
-            ch.send("@WYou need at least @G{}@W stamina to garden.\r\n", add_commas(t.cost))
+            ch.send(f"@WYou need at least @G{add_commas(t.cost)}@W stamina to garden.\r\n")
             return
 
         action = next((tend for word, tend in _GARDEN_ACTIONS if arg2.lower() == word.lower()), None)
@@ -863,7 +858,7 @@ def _deploy_furniture(ch: Character, capsule: Object) -> None:
     g = ch.world
     unpacked = next((furniture for cap, furniture in _FURNITURE if cap == capsule.item_number), None)
     if unpacked is None:
-        g.send_to_imm(str_format("ERROR: Furniture failed to deploy at {:d}.", raw_or_none(ch.in_room)))
+        g.send_to_imm(f"ERROR: Furniture failed to deploy at {raw_or_none(ch.in_room)}.")
         return
     furniture = g.read_object(unpacked)
     _tell_both(
@@ -1014,7 +1009,7 @@ def do_auction(ch: Character, argument: str) -> None:
     obj = get_obj_in_list_vis(ch, t, ch.carrying)
     arg1 = t.name  # the finder takes off a "2."
     if obj is None:
-        ch.send("You don't seem to have {} {}.\r\n", AN(arg1), arg1)
+        ch.send(f"You don't seem to have {AN(arg1)} {arg1}.\r\n")
         return
     if not arg2:
         ch.send("What should be the minimum bid?\r\n")
@@ -1026,10 +1021,7 @@ def do_auction(ch: Character, argument: str) -> None:
     if g.aucstat != AuctionState.NULL_STATE:
         # quirk: tells of the bid asked for, not the one standing
         ch.send(
-            "Sorry, but {} is already auctioning {} at @Y{:d}@W zenni!\r\n",
-            nn(auction_seller(g)).display_name(),
-            nn(auction_obj(g)).short_description,
-            bid,
+            f"Sorry, but {nn(auction_seller(g)).display_name()} is already auctioning {nn(auction_obj(g)).short_description} at @Y{bid}@W zenni!\r\n"
         )
         return
     if has_flag(obj, ExtraFlag.NOSELL) or obj.value[VAL_CONTAINER_CORPSE] == 1:
@@ -1080,19 +1072,19 @@ def _list_lots(ch: Character) -> None:
             continue
         at += 1
         owner = _name_or_nobody(g, obj.aucter)
-        item = printf_width(obj.short_description, count_color_chars(obj.short_description) + 30, True)
+        item = pad_coloured(obj.short_description, 30)
         bid_on = obj.curBidder > -1
         if obj.aucTime + _BIDDING_TIME > g.now():
             state = (
-                str_format("[@RTop Bid@W: {} @Y{}@D]", _name_or_nobody(g, obj.curBidder), add_commas(obj.bid))
+                f"[@RTop Bid@W: {_name_or_nobody(g, obj.curBidder)} @Y{add_commas(obj.bid)}@D]"
                 if bid_on
-                else str_format("[@GCost@W: @Y{}@D]", add_commas(obj.bid))
+                else f"[@GCost@W: @Y{add_commas(obj.bid)}@D]"
             )
         elif obj.aucTime + _BIDDING_TIME < g.now() and bid_on:
-            state = str_format("[@RBid Winner@W: {} @Y{}@D]", _name_or_nobody(g, obj.curBidder), add_commas(obj.bid))
+            state = f"[@RBid Winner@W: {_name_or_nobody(g, obj.curBidder)} @Y{add_commas(obj.bid)}@D]"
         else:
             state = "[@RClosed@D]"
-        ch.send("@D[@R#@W{:>3d}@D][@mOwner@W: @w{:>10}@D][@GItem Name@W: @w{}@D]{}@n\r\n", at, owner, item, state)
+        ch.send(f"@D[@R#@W{at:>3}@D][@mOwner@W: @w{owner:>10}@D][@GItem Name@W: @w{item}@D]{state}@n\r\n")
     if not at:
         ch.send("No items are currently being auctioned.\r\n")
     ch.send("@c------------------------------------------------------------------------------@n\r\n")
@@ -1122,34 +1114,34 @@ def _appraisal(ch: Character, lot: Object) -> None:
     ch.send("You look at images of the object on your scouter.\r\n")
     act("@c$n@w looks at something on their scouter screen.@n", ch)
     ch.send("@c------------------------------------------------------------------------\n")
-    ch.send("@GOwner       @W: @w{}@n\n", _name_or_nobody(g, lot.aucter))
-    ch.send("@GItem Name   @W: @w{}@n\n", lot.short_description)
-    ch.send("@GCurrent Bid @W: @Y{}@n\n", add_commas(lot.bid))
-    ch.send("@GStore Value @W: @Y{}@n\n", add_commas(lot.cost))
-    ch.send("@GItem Min LVL@W: @w{:d}@n\n", lot.level)
-    ch.send("@GCondition   @W: {}{:d}%@n\n", _condition_colour(lot.value[VAL_ALL_HEALTH]), lot.value[VAL_ALL_HEALTH])
-    ch.send("@GItem Weight @W: @w{}@n\n", add_commas(lot.weight))
+    ch.send(f"@GOwner       @W: @w{_name_or_nobody(g, lot.aucter)}@n\n")
+    ch.send(f"@GItem Name   @W: @w{lot.short_description}@n\n")
+    ch.send(f"@GCurrent Bid @W: @Y{add_commas(lot.bid)}@n\n")
+    ch.send(f"@GStore Value @W: @Y{add_commas(lot.cost)}@n\n")
+    ch.send(f"@GItem Min LVL@W: @w{lot.level}@n\n")
+    ch.send(f"@GCondition   @W: {_condition_colour(lot.value[VAL_ALL_HEALTH])}{lot.value[VAL_ALL_HEALTH]}%@n\n")
+    ch.send(f"@GItem Weight @W: @w{add_commas(lot.weight)}@n\n")
     bits = search_replace((lot.wear_flags.label_list() or "None "), "TAKE", "")
-    ch.send("@GWear Loc.   @W:@w{}\n", bits)
+    ch.send(f"@GWear Loc.   @W:@w{bits}\n")
     if lot.type_flag == ItemType.WEAPON:
         bonus = next((b for flag, b in _WEAPON_GRADES if has_flag(lot, flag)), None)
         # quirk: every grade shows as level 1
         if bonus is not None:
-            ch.send("@GWeapon Level@W: @D[@C1@D]\n@GDamage Bonus@W: @D[@w{:d}%@D]@n\r\n", bonus)
-    ch.send("@GItem Size   @W:@w {}@n\r\n", lot.size.label)
+            ch.send(f"@GWeapon Level@W: @D[@C1@D]\n@GDamage Bonus@W: @D[@w{bonus}%@D]@n\r\n")
+    ch.send(f"@GItem Size   @W:@w {lot.size.label}@n\r\n")
     ch.send("@GItem Bonuses@W:@w")
     found_bonus = 0
     for aff in lot.affected:
         if not aff.modifier:
             continue
-        ch.send("{} {:+d} to {}", "," if found_bonus else "", aff.modifier, aff.location.label)
+        ch.send(f"{',' if found_bonus else ''} {aff.modifier:+} to {aff.location.label}")
         found_bonus += 1
         if aff.location == Apply.FEAT:
-            ch.send(" ({})", g.feat_list[aff.specific].name)
+            ch.send(f" ({g.feat_list[aff.specific].name})")
         elif aff.location == Apply.SKILL:
-            ch.send(" ({})", label_of(aff.specific))
+            ch.send(f" ({label_of(aff.specific)})")
     ch.send("@n" if found_bonus else " None@n")
-    ch.send("\n@GSpecial     @W:@w {}\n", lot.bitvector.label_list() or "None ")
+    ch.send(f"\n@GSpecial     @W:@w {lot.bitvector.label_list() or 'None '}\n")
     ch.send("@c------------------------------------------------------------------------\n")
 
 
@@ -1160,7 +1152,7 @@ def _appraise(ch: Character, lot: Object) -> None:
         return
     ch.improve_skill(Skill.APPRAISE, 1)
     if ch.skill(Skill.APPRAISE) < rand_number(g, 1, 101):
-        ch.send("You look at the images for {} and fail to perceive its worth..\r\n", lot.short_description)
+        ch.send(f"You look at the images for {lot.short_description} and fail to perceive its worth..\r\n")
         act("@c$n@w looks stumped about something they viewed on their scouter screen.@n", ch)
         ch.wait = PULSE_2SEC
         return
@@ -1192,22 +1184,18 @@ def _place_bid(ch: Character, lot: Object, amount: int) -> None:
     lot.curBidder = ch.id
     save_auction(g)
     # quirk: the log has the thing and the amount the wrong way round
-    mud_log("AUCTION: {} has bid {} on {}", ch.display_name(), lot.short_description, add_commas(amount))
+    mud_log(f"AUCTION: {ch.display_name()} has bid {lot.short_description} on {add_commas(amount)}")
     for d in g.each_connection():
         tch = d.character
         if d.state != ConnectionState.PLAYING or tch is None or tch.is_npc() or tch.equipment[WearSlot.EYE] is None:
             continue
         if tch is ch:
             ch.send(
-                "@RScouter Auction News@D: @GYou have bid @Y{}@G on @w{}@G@n\r\n",
-                add_commas(lot.bid),
-                lot.short_description,
+                f"@RScouter Auction News@D: @GYou have bid @Y{add_commas(lot.bid)}@G on @w{lot.short_description}@G@n\r\n"
             )
         else:
             tch.send(
-                "@RScouter Auction News@D: @GThe bid on, @w{}@G, has been raised to @Y{}@n\r\n",
-                lot.short_description,
-                add_commas(lot.bid),
+                f"@RScouter Auction News@D: @GThe bid on, @w{lot.short_description}@G, has been raised to @Y{add_commas(lot.bid)}@n\r\n"
             )
 
 
@@ -1283,7 +1271,7 @@ class _making:
     vnum: obj_vnum = obj_vnum(0)
 
     def cant(self) -> None:
-        self.ch.send("You can't {} {} {}.\r\n", self.verb, AN(self.text), self.text)
+        self.ch.send(f"You can't {self.verb} {AN(self.text)} {self.text}.\r\n")
 
     def botch(self, how: str) -> bool:
         """The thing made and unmade, as a try fails so; False if it can't be made at all."""
@@ -1292,7 +1280,7 @@ class _making:
             self.cant()
             return False
         made.extract()
-        self.ch.send("You start to {} {} {}, {}\r\n", self.verb, AN(self.text), self.text, how)
+        self.ch.send(f"You start to {self.verb} {AN(self.text)} {self.text}, {how}\r\n")
         return True
 
 
@@ -1336,11 +1324,11 @@ def _quality(ch: Character, made: Object) -> None:
 def _truffle_bonus(ch: Character) -> None:
     if ch.total_level() < 100 and level_exp(ch, ch.total_level() + 1) - ch.exp > 0:
         gain = int(level_exp(ch, ch.total_level() + 1) * 0.011)
-        ch.send("@RExp Bonus@D: @G{}@n\r\n", add_commas(gain))
+        ch.send(f"@RExp Bonus@D: @G{add_commas(gain)}@n\r\n")
         gain_exp(ch, gain)
     else:
         gain_exp(ch, 1375000)
-        ch.send("@RExp Bonus@D: @G{}@n\r\n", add_commas(1375000))
+        ch.send(f"@RExp Bonus@D: @G{add_commas(1375000)}@n\r\n")
 
 
 class CmdBuild(Command):
@@ -1366,7 +1354,7 @@ class CmdBuild(Command):
 
         verb = self.name
         if not text:
-            ch.send("What would you like to {}?\r\n", verb)
+            ch.send(f"What would you like to {verb}?\r\n")
             return
         m = _making(g, ch, verb, text)
         assembly = g.find_assembly(text)
@@ -1442,8 +1430,8 @@ class CmdBuild(Command):
         else:
             obj_to_room(made, ch.in_room)
             made.timer = int(ch.skill(Skill.SURVIVAL) * 0.12)
-        act(str_format("You {} $p.", m.verb), ch, made, to=To.ACTOR)
-        act(str_format("$n {}s $p.", m.verb), ch, made, hide_invisible=False)
+        act(f"You {m.verb} $p.", ch, made, to=To.ACTOR)
+        act(f"$n {m.verb}s $p.", ch, made, hide_invisible=False)
         assemblyCheckComponents(g, m.vnum, ch, True)
         _quality(ch, made)
         if ch.race is Race.TRUFFLE and rand_number(g, 1, 5) >= 4 and made.cost >= 500:
@@ -1475,7 +1463,7 @@ def _sheath_fits(ch: Character, obj: Object, sheath: Object) -> bool:
         count += 1
     holds = sheath.weight - minus
     if count >= holds:
-        ch.send("It can only hold {:d} weapon{} at a time.\r\n", holds, "s" if holds > 1 else "")
+        ch.send(f"It can only hold {holds} weapon{'s' if holds > 1 else ''} at a time.\r\n")
         return False
     return True
 
@@ -1548,7 +1536,7 @@ def _put_some(ch: Character, what: str, cont: Object, howmany: int) -> None:
     obj = get_obj_in_list_vis(ch, t, ch.carrying)
     what = t.name  # the finder takes off a "2."
     if obj is None:
-        ch.send("You aren't carrying {} {}.\r\n", AN(what), what)
+        ch.send(f"You aren't carrying {AN(what)} {what}.\r\n")
         return
     if obj is cont and howmany == 1:
         ch.send("You attempt to fold it into itself, but fail.\r\n")
@@ -1574,7 +1562,7 @@ def _put_all(ch: Character, what: str, dotmode: FindDots, cont: Object) -> None:
     if dotmode == FindDots.ALL:
         ch.send("You don't seem to have anything to put in it.\r\n")
     else:
-        ch.send("You don't seem to have any {}s.\r\n", what)
+        ch.send(f"You don't seem to have any {what}s.\r\n")
 
 
 class CmdPut(Command):
@@ -1608,11 +1596,11 @@ class CmdPut(Command):
             ch.send("You can only put things into one container at a time.\r\n")
             return
         if not thecont:
-            ch.send("What do you want to put {} in?\r\n", "it" if obj_dotmode == FindDots.INDIV else "them")
+            ch.send(f"What do you want to put {'it' if obj_dotmode == FindDots.INDIV else 'them'} in?\r\n")
             return
         _, _, cont = generic_find(thecont, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
         if cont is None:
-            ch.send("You don't see {} {} here.\r\n", AN(thecont), thecont)
+            ch.send(f"You don't see {AN(thecont)} {thecont} here.\r\n")
             return
         if cont.type_flag not in (ItemType.CONTAINER, ItemType.PORTAL, ItemType.VEHICLE):
             act("$p is not a container.", ch, cont, to=To.ACTOR)
@@ -1681,7 +1669,7 @@ def _get_check_money(ch: Character, obj: Object) -> None:
 
     if ch.gold + value > ch.maximum_gold():
         ch.send(
-            "You can only carry {} zenni at your current level, and leave the rest.\r\n", add_commas(ch.maximum_gold())
+            f"You can only carry {add_commas(ch.maximum_gold())} zenni at your current level, and leave the rest.\r\n"
         )
         act("@w$n @wdrops some onto the ground.@n", ch, hide_invisible=False)
         obj.extract()
@@ -1693,9 +1681,9 @@ def _get_check_money(ch: Character, obj: Object) -> None:
     if value == 1:
         ch.send("There was 1 zenni.\r\n")
         return
-    ch.send("There were {:d} zenni.\r\n", value)
+    ch.send(f"There were {value} zenni.\r\n")
     if has_flag(ch, AffFlag.GROUP) and has_flag(ch, PrefFlag.AUTOSPLIT):
-        CmdSplit.run(ch, str_format("{:d}", value))
+        CmdSplit.run(ch, f"{value}")
 
 
 def _scorch(holder: Character, hurt: Character, obj: Object, floor: int) -> None:
@@ -1756,7 +1744,7 @@ def _get_from_container(ch: Character, cont: Object, arg: str, mode: FindFlag | 
         obj = get_obj_in_list_vis(ch, t, cont.contains)
         arg = t.name  # the finder takes off a "2."
         if obj is None:
-            act(str_format("There doesn't seem to be {} {} in $p.", AN(arg), arg), ch, cont, to=To.ACTOR)
+            act(f"There doesn't seem to be {AN(arg)} {arg} in $p.", ch, cont, to=To.ACTOR)
             return
         for match in cont.inventory.starting_at(obj):
             if not obj_named_and_visible(ch, arg, match):
@@ -1779,7 +1767,7 @@ def _get_from_container(ch: Character, cont: Object, arg: str, mode: FindFlag | 
     if dotmode == FindDots.ALL:
         act("$p seems to be empty.", ch, cont, to=To.ACTOR)
     else:
-        act(str_format("You can't seem to find any {}s in $p.", arg), ch, cont, to=To.ACTOR)
+        act(f"You can't seem to find any {arg}s in $p.", ch, cont, to=To.ACTOR)
 
 
 def _find_exdesc_keywords(word: str, descs: list[ExtraDescription]) -> str:
@@ -1795,21 +1783,21 @@ def _get_from_room(ch: Character, arg: str, howmany: int) -> None:
 
     # Are they trying to take something in a room extra description?
     if find_exdesc(arg, room_ex_description(g, here)) is not None:
-        ch.send("You can't take {} {}.\r\n", AN(arg), arg)
+        ch.send(f"You can't take {AN(arg)} {arg}.\r\n")
         return
     dotmode, arg = find_all_dots(arg)
 
     if dotmode == FindDots.INDIV:
         descword = _find_exdesc_keywords(arg, room_ex_description(g, here))
         if descword:
-            ch.send("{}: you can't take that!\r\n", fname(descword))
+            ch.send(f"{fname(descword)}: you can't take that!\r\n")
             return
         contents = g.room_contents_slot(here) or IdList()
         t = SearchTarget(arg)
         obj = get_obj_in_list_vis(ch, t, contents)
         arg = t.name  # the finder takes off a "2."
         if obj is None:
-            ch.send("You don't see {} {} here.\r\n", AN(arg), arg)
+            ch.send(f"You don't see {AN(arg)} {arg} here.\r\n")
             return
         for match in obj_list_from(g, contents, obj):
             if not obj_named_and_visible(ch, arg, match):
@@ -1832,14 +1820,14 @@ def _get_from_room(ch: Character, arg: str, howmany: int) -> None:
     if dotmode == FindDots.ALL:
         ch.send("There doesn't seem to be anything here.\r\n")
     else:
-        ch.send("You don't see any {}s here.\r\n", arg)
+        ch.send(f"You don't see any {arg}s here.\r\n")
 
 
 def _get_from_one(ch: Character, what: str, from_: str, amount: int) -> None:
     """get <things> <container>"""
     mode, _, cont = generic_find(from_, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
     if cont is None:
-        ch.send("You don't have {} {}.\r\n", AN(from_), from_)
+        ch.send(f"You don't have {AN(from_)} {from_}.\r\n")
     elif cont.type_flag == ItemType.VEHICLE:
         ch.send("You will need to enter it first.\r\n")
     elif cont.type_flag != ItemType.CONTAINER and not (
@@ -1875,7 +1863,7 @@ def _get_from_all(ch: Character, what: str, from_: str, dotmode: FindDots, amoun
     if dotmode == FindDots.ALL:
         ch.send("You can't seem to find any containers.\r\n")
     else:
-        ch.send("You can't seem to find any {}s here.\r\n", from_)
+        ch.send(f"You can't seem to find any {from_}s here.\r\n")
 
 
 def perform_get_from_room(ch: Character, obj: Object) -> bool:
@@ -1944,12 +1932,7 @@ def _log_imm_drop(ch: Character, obj: Object) -> None:
     g = ch.world
     if ch.admlevel < AdminLevel.IMMORTAL:
         return
-    text = str_format(
-        "IMM DROP: {} dropped {} in room [{:d}]",
-        ch.display_name(),
-        obj.short_description,
-        raw_or_none(obj.in_room),
-    )
+    text = f"IMM DROP: {ch.display_name()} dropped {obj.short_description} in room [{raw_or_none(obj.in_room)}]"
     g.send_to_imm(text)
     g.log_imm_action(text)
 
@@ -1971,9 +1954,7 @@ def _perform_drop_gold(ch: Character, amount: int, mode: DropMode, rdr: room_vnu
         ch.send("You don't have that many zenni!\r\n")
         return
     if mode == DropMode.JUNK:
-        act(
-            str_format("$n drops {} which disappears in a puff of smoke!", money_desc(amount)), ch, hide_invisible=False
-        )
+        act(f"$n drops {money_desc(amount)} which disappears in a puff of smoke!", ch, hide_invisible=False)
         ch.send("You drop some zenni which disappears in a puff of smoke!\r\n")
     else:
         ch.wait = PULSE_1SEC  # to prevent zenni-bombing
@@ -1987,7 +1968,7 @@ def _perform_drop_gold(ch: Character, amount: int, mode: DropMode, rdr: room_vnu
             if not events.drop(obj, ch, to_floor=True):  # (money has no triggers of its own)
                 obj.extract()
                 return
-            act(str_format("$n drops {}.", money_desc(amount)), ch)
+            act(f"$n drops {money_desc(amount)}.", ch)
             ch.send("You drop some zenni.\r\n")
             obj_to_room(obj, ch.in_room)
             _log_imm_drop(ch, obj)
@@ -2000,13 +1981,13 @@ def _can_drop_dragon_ball(ch: Character, obj: Object, mode: DropMode, sname: str
     here = ch.in_room
 
     def refuse(where: str) -> bool:
-        act(str_format("You can't {} $p {}!", sname, where), ch, obj, to=To.ACTOR)
+        act(f"You can't {sname} $p {where}!", ch, obj, to=To.ACTOR)
         return False
 
     if has_flag(g.room(here), RoomFlag.SPACE):
         return refuse("in space")
     if _in_garden(g, here):
-        act(str_format("You can't {} $p in here. Read help garden.", sname), ch, obj, to=To.ACTOR)
+        act(f"You can't {sname} $p in here. Read help garden.", ch, obj, to=To.ACTOR)
         return False
     if mode == DropMode.DROP and has_flag(obj, ExtraFlag.NORENT):
         act("You drop $p but it gets lost on the ground!", ch, obj, to=To.ACTOR)
@@ -2031,19 +2012,19 @@ def _perform_drop(ch: Character, obj: Object, mode: DropMode, sname: str, rdr: r
         act(why, ch, obj, to=To.ACTOR)
 
     if obj.item_number in (obj_vnum(17), obj_vnum(17998)):
-        refuse(str_format("You can't {} $p, it is grafted into your soul :P", sname))
+        refuse(f"You can't {sname} $p, it is grafted into your soul :P")
         return
     if _is_dragon_ball(obj) and not _can_drop_dragon_ball(ch, obj, mode, sname):
         return
     if has_flag(obj, ExtraFlag.NODROP) and ch.admlevel < AdminLevel.IMMORTAL:
-        refuse(str_format("You can't {} $p, it must be CURSED!", sname))
+        refuse(f"You can't {sname} $p, it must be CURSED!")
         return
     if mode in (DropMode.DONATE, DropMode.JUNK) and has_flag(obj, ExtraFlag.NODONATE):
-        refuse(str_format("You can't {} $p!", sname))
+        refuse(f"You can't {sname} $p!")
         return
 
-    act(str_format("You {} $p.", sname), ch, obj, to=To.ACTOR)
-    act(str_format("$n {}s $p.", sname), ch, obj)
+    act(f"You {sname} $p.", ch, obj, to=To.ACTOR)
+    act(f"$n {sname}s $p.", ch, obj)
     obj.leave()
 
     if mode == DropMode.DONATE:
@@ -2125,7 +2106,7 @@ class DropBase(Command):
         arg, rest = take_arg(argument)
 
         if not arg:
-            ch.send("What do you want to {}?\r\n", sname)
+            ch.send(f"What do you want to {sname}?\r\n")
             return
         if is_number(arg):
             multi = parse_int(arg)
@@ -2137,13 +2118,13 @@ class DropBase(Command):
                 ch.send("Yeah, that makes sense.\r\n")
                 return
             if not arg:
-                ch.send("What do you want to {} {:d} of?\r\n", sname, multi)
+                ch.send(f"What do you want to {sname} {multi} of?\r\n")
                 return
             t = SearchTarget(arg)
             obj = get_obj_in_list_vis(ch, t, ch.carrying)
             arg = t.name  # the finder takes off a "2."
             if obj is None:
-                ch.send("You don't seem to have any {}s.\r\n", arg)
+                ch.send(f"You don't seem to have any {arg}s.\r\n")
                 return
             if check_saveroom_count(ch, obj) > 150:
                 ch.send(
@@ -2190,13 +2171,13 @@ class DropBase(Command):
             return
         if dotmode == FindDots.ALLDOT:
             if not arg:
-                ch.send("What do you want to {} all of?\r\n", sname)
+                ch.send(f"What do you want to {sname} all of?\r\n")
                 return
             t = SearchTarget(arg)
             obj = get_obj_in_list_vis(ch, t, ch.carrying)
             arg = t.name
             if obj is None:
-                ch.send("You don't seem to have any {}s.\r\n", arg)
+                ch.send(f"You don't seem to have any {arg}s.\r\n")
                 return
             for match in ch.inventory.starting_at(obj):
                 if obj_named_and_visible(ch, arg, match):
@@ -2209,7 +2190,7 @@ class DropBase(Command):
         obj = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name
         if obj is None:
-            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+            ch.send(f"You don't seem to have {AN(arg)} {arg}.\r\n")
         elif check_saveroom_count(ch, obj) > 150:
             ch.send(
                 "The item couldn't be dropped into this save room. It is too full. (150 max, containers half the count inside)\r\n"
@@ -2243,7 +2224,7 @@ def _log_imm_give(ch: Character, vict: Character, what: str) -> None:
     g = ch.world
     if ch.admlevel < AdminLevel.IMMORTAL or vict.is_npc():
         return
-    text = str_format("IMM GIVE: {} has given {} to {}.", ch.display_name(), what, vict.display_name())
+    text = f"IMM GIVE: {ch.display_name()} has given {what} to {vict.display_name()}."
     g.send_to_imm(text)
     g.log_imm_action(text)
 
@@ -2325,7 +2306,7 @@ def _give_find_vict(ch: Character, arg: str) -> Character | None:
     if vict is None:
         ch.send(g.config_info.play.NOPERSON)
         if ch.is_npc():
-            g.send_to_imm(str_format("Mob Give: Victim, {}, doesn't exist.", t.name))
+            g.send_to_imm(f"Mob Give: Victim, {t.name}, doesn't exist.")
         return None
     if vict is ch:
         ch.send("What's the point of that?\r\n")
@@ -2346,8 +2327,8 @@ def _perform_give_gold(ch: Character, vict: Character, amount: int) -> None:
         ch.send("They can't carry that much zenni.\r\n")
         return
     ch.send(g.config_info.play.OK)
-    act(str_format("$n gives you {:d} zenni.", amount), ch, vict=vict, to=To.VICT)
-    act(str_format("$n gives {} to $N.", money_desc(amount)), ch, vict=vict, to=To.NOT_VICT)
+    act(f"$n gives you {amount} zenni.", ch, vict=vict, to=To.VICT)
+    act(f"$n gives {money_desc(amount)} to $N.", ch, vict=vict, to=To.NOT_VICT)
     if pays:
         ch.gold = ch.gold - amount
     vict.gold = vict.gold + amount
@@ -2364,10 +2345,10 @@ def _give_counted(ch: Character, amount: int, rest: str) -> None:
         if vict is None:
             return
         _perform_give_gold(ch, vict, amount)
-        _log_imm_give(ch, vict, str_format("{} zenni", add_commas(amount)))
+        _log_imm_give(ch, vict, f"{add_commas(amount)} zenni")
         return
     if not arg:
-        ch.send("What do you want to give {:d} of?\r\n", amount)
+        ch.send(f"What do you want to give {amount} of?\r\n")
         return
     vict = _give_find_vict(ch, rest)
     if vict is None:
@@ -2376,7 +2357,7 @@ def _give_counted(ch: Character, amount: int, rest: str) -> None:
     obj = get_obj_in_list_vis(ch, t, ch.carrying)
     arg = t.name
     if obj is None:
-        ch.send("You don't seem to have any {}s.\r\n", arg)
+        ch.send(f"You don't seem to have any {arg}s.\r\n")
         return
     for match in ch.inventory.starting_at(obj):
         if not obj_named_and_visible(ch, arg, match):
@@ -2416,7 +2397,7 @@ class CmdGive(Command):
             obj = get_obj_in_list_vis(ch, t, ch.carrying)
             arg = t.name
             if obj is None:
-                ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+                ch.send(f"You don't seem to have {AN(arg)} {arg}.\r\n")
             else:
                 _give_and_log(ch, vict, obj)
             return
@@ -2583,14 +2564,14 @@ class DrinkBase(Command):
             return
 
         if not self.sipping:
-            act(str_format("$n drinks {} from $p.", Liquid.label_of(temp.value[VAL_DRINKCON_LIQUID])), ch, temp)
-            ch.send("You drink the {}.\r\n", Liquid.label_of(temp.value[VAL_DRINKCON_LIQUID]))
+            act(f"$n drinks {Liquid.label_of(temp.value[VAL_DRINKCON_LIQUID])} from $p.", ch, temp)
+            ch.send(f"You drink the {Liquid.label_of(temp.value[VAL_DRINKCON_LIQUID])}.\r\n")
             if temp.action_description:
                 act(temp.action_description, ch, temp, to=To.ACTOR)
             amount = 4
         else:
             act("$n sips from $p.", ch, temp)
-            ch.send("It tastes like {}.\r\n", Liquid.label_of(temp.value[VAL_DRINKCON_LIQUID]))
+            ch.send(f"It tastes like {Liquid.label_of(temp.value[VAL_DRINKCON_LIQUID])}.\r\n")
             if temp.value[VAL_DRINKCON_POISON]:
                 ch.send("It has a sickening taste! Better not eat it...")
                 return
@@ -2684,10 +2665,7 @@ def _majin_gain(ch: Character, c: _candy) -> None:
     ch.gain_base_ki(ki, True)
     ch.gain_base_stamina(st, True)
     ch.send(
-        "@mYou feel stronger after consuming the candy @D[@RPL@W: @r{} @CKi@D: @c{} @GSt@D: @g{}@D]@m!@n\r\n",
-        add_commas(pl),
-        add_commas(ki),
-        add_commas(st),
+        f"@mYou feel stronger after consuming the candy @D[@RPL@W: @r{add_commas(pl)} @CKi@D: @c{add_commas(ki)} @GSt@D: @g{add_commas(st)}@D]@m!@n\r\n"
     )
 
 
@@ -2703,9 +2681,7 @@ def _nourished(ch: Character, food: Object, percent_eaten: float) -> None:
     gain_exp(ch, expbonus)
     ch.practice_points = ch.practice_points + psbonus
     ch.send(
-        "That was exceptionally delicious! @D[@mPS@D: @C+{:d}@D] [@gEXP@D: @G+{}@D]@n\r\n",
-        psbonus,
-        add_commas(expbonus),
+        f"That was exceptionally delicious! @D[@mPS@D: @C+{psbonus}@D] [@gEXP@D: @G+{add_commas(expbonus)}@D]@n\r\n"
     )
     if food.value[VAL_FOOD_POISON] or ch.current_power_level() >= ch.effective_maximum_power_level():
         return
@@ -2743,7 +2719,7 @@ class EatBase(Command):
         food = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name
         if food is None:
-            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+            ch.send(f"You don't seem to have {AN(arg)} {arg}.\r\n")
             return
         if ch.condition(Condition.THIRST) <= 1 and ch.condition(Condition.HUNGER) >= 2:
             ch.send("You need to drink first!\r\n")
@@ -2876,7 +2852,7 @@ def _fill_from(ch: Character, arg1: str, arg2: str) -> tuple[Object, Object] | N
     from_obj = get_obj_in_list_vis(ch, t, g.room_contents_slot(ch.in_room) or IdList())
     arg2 = t.name
     if from_obj is None:
-        ch.send("There doesn't seem to be {} {} here.\r\n", AN(arg2), arg2)
+        ch.send(f"There doesn't seem to be {AN(arg2)} {arg2} here.\r\n")
         return None
     # quirk: a broken thing that isn't a fountain can be filled from
     if from_obj.type_flag != ItemType.FOUNTAIN and not has_flag(from_obj, ExtraFlag.BROKEN):
@@ -2948,7 +2924,7 @@ class PourBase(Command):
             ch.send("There is no room for more.\r\n")
             return
         if not self.filling:  # quirk: with no newline
-            ch.send("You pour the {} into the {}.", Liquid.label_of(from_obj.value[VAL_DRINKCON_LIQUID]), arg2)
+            ch.send(f"You pour the {Liquid.label_of(from_obj.value[VAL_DRINKCON_LIQUID])} into the {arg2}.")
         if self.filling:
             act("You gently fill $p from $P.", ch, to_obj, from_obj, to=To.ACTOR)
             act("$n gently fills $p from $P.", ch, to_obj, from_obj)
@@ -3122,7 +3098,7 @@ def _wear_all(ch: Character) -> None:
             continue
         if ch.total_level() < thing.level:
             act("$p: you are not experienced enough to use that.", ch, thing, to=To.ACTOR)
-            ch.send("You need to be at least {:d} level to use it.\r\n", thing.level)
+            ch.send(f"You need to be at least {thing.level} level to use it.\r\n")
         elif has_flag(thing, ExtraFlag.BROKEN):
             act("$p: it seems to be broken.", ch, thing, to=To.ACTOR)
         elif has_flag(thing, ExtraFlag.FORGED):
@@ -3140,7 +3116,7 @@ def _wear_all_of(ch: Character, what: str) -> None:
     obj = get_obj_in_list_vis(ch, t, ch.carrying)
     what = t.name
     if obj is None:
-        ch.send("You don't seem to have any {}s.\r\n", what)
+        ch.send(f"You don't seem to have any {what}s.\r\n")
         return
     if ch.total_level() < obj.level:
         ch.send("You are not experienced enough to use that.\r\n")
@@ -3179,7 +3155,7 @@ def perform_wear(ch: Character, obj: Object, where: WearSlot) -> None:
         ch.send("Seems like you might not have enough free hands.\r\n")
         return
     if ch.equipment[where] is not None:
-        ch.send("{}", _ALREADY_WEARING[where.id])
+        ch.send(f"{_ALREADY_WEARING[where.id]}")
         return
     # See if a trigger disallows it
     if not events.wear(obj, ch, where) or obj.carried_by is not ch:
@@ -3221,7 +3197,7 @@ class CmdWear(Command):
         obj = get_obj_in_list_vis(ch, t, ch.carrying)
         arg1 = t.name
         if obj is None:
-            ch.send("You don't seem to have {} {}.\r\n", AN(arg1), arg1)
+            ch.send(f"You don't seem to have {AN(arg1)} {arg1}.\r\n")
             return
         if _unworn_why(ch, obj):
             return
@@ -3248,7 +3224,7 @@ class CmdWield(Command):
         obj = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name
         if obj is None:
-            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+            ch.send(f"You don't seem to have {AN(arg)} {arg}.\r\n")
             return
         if not has_flag(obj, WearFlag.WIELD):
             ch.send("You can't wield that.\r\n")
@@ -3289,7 +3265,7 @@ class CmdGrab(Command):
         obj = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name
         if obj is None:
-            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+            ch.send(f"You don't seem to have {AN(arg)} {arg}.\r\n")
             return
         if ch.total_level() < obj.level:
             ch.send("You are not experienced enough to use that.\r\n")
@@ -3332,7 +3308,7 @@ def perform_remove(ch: Character, pos: WearSlot) -> None:
     obj = ch.equipment[pos]
 
     if obj is None:
-        mud_log("SYSERR: perform_remove: bad pos {:d} passed.", pos.id)
+        mud_log(f"SYSERR: perform_remove: bad pos {pos.id} passed.")
         return
     if has_flag(obj, ExtraFlag.NODROP) and ch.admlevel < AdminLevel.IMMORTAL:
         act("You can't remove $p, it must be CURSED!", ch, obj, to=To.ACTOR)
@@ -3348,10 +3324,7 @@ def perform_remove(ch: Character, pos: WearSlot) -> None:
     _tell_both(ch, obj, "You stop using $p.", "$n stops using $p.")
     if previous > ch.current_power_level():
         act(
-            str_format(
-                "@RYour powerlevel has dropped from removing $p@R! @D[@r-{}@D]\r\n",
-                add_commas(previous - ch.current_power_level()),
-            ),
+            f"@RYour powerlevel has dropped from removing $p@R! @D[@r-{add_commas(previous - ch.current_power_level())}@D]\r\n",
             ch,
             obj,
             to=To.ACTOR,
@@ -3397,12 +3370,12 @@ class CmdRemove(Command):
             if dotmode == FindDots.ALL:
                 ch.send("You're not using anything.\r\n")
             else:
-                ch.send("You don't seem to be using any {}s.\r\n", arg)
+                ch.send(f"You don't seem to be using any {arg}s.\r\n")
             return
         t = SearchTarget(arg)
         i = get_obj_pos_in_equip_vis(ch, t, ch.equipment)
         arg = t.name
         if i is None:
-            ch.send("You don't seem to be using {} {}.\r\n", AN(arg), arg)
+            ch.send(f"You don't seem to be using {AN(arg)} {arg}.\r\n")
         else:
             perform_remove(ch, i)

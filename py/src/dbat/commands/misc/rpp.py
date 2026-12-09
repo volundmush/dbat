@@ -29,7 +29,6 @@ from dbat.systems.races import get_size
 from dbat.systems.search import SearchTarget
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import parse_int
 
@@ -102,9 +101,9 @@ _RPP_STORE = (
 
 def _receipt(ch: Character, item: _RppItem) -> None:
     if item.bank_wording:
-        ch.send("@R{:d}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n", item.cost)
+        ch.send(f"@R{item.cost}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n")
     else:
-        ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", item.cost)
+        ch.send(f"@R{item.cost}@W RPP paid for your selection. Enjoy!@n\r\n")
 
 
 def _hand_over(ch: Character, vnum: obj_vnum, heavy: int) -> None:
@@ -166,20 +165,17 @@ def rpp_feature(ch: Character, arg: str) -> None:
 
     change = bool(ch.feature)
     sex = "She" if ch.sex == Sex.FEMALE else "He" if ch.sex == Sex.MALE else "It"
-    line = str_format("...{} has {}.", sex, arg)
+    line = f"...{sex} has {arg}."
     ch.rbank = ch.rbank - cost
-    ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", cost)
-    ch.send("You now have the following line underneath you when someone sees you in a room as:\n@C{}@n\r\n", line)
+    ch.send(f"@R{cost}@W RPP paid for your selection. Enjoy!@n\r\n")
+    ch.send(f"You now have the following line underneath you when someone sees you in a room as:\n@C{line}@n\r\n")
     ch.feature = line
     if change:
         g.send_to_imm(
-            str_format(
-                "{} has altered their extra description. Make sure the reason is legit! If it is then reimb them 2 RPP.\r\n",
-                ch.account_name(),
-            ),
+            f"{ch.account_name()} has altered their extra description. Make sure the reason is legit! If it is then reimb them 2 RPP.\r\n",
         )
         ch.send("The immortals have been notified about this change. It had better have been for a good reason.\r\n")
-    mud_log("{} RPP Feature: '{}' Check for rule compliance.", ch.account_name(), line)
+    mud_log(f"{ch.account_name()} RPP Feature: '{line}' Check for rule compliance.")
 
 
 class CmdInstill(Command):
@@ -296,7 +292,7 @@ class CmdArena(Command):
                 if d.state != ConnectionState.PLAYING or d.character is None or not d.character.in_arena():
                     continue
                 act(
-                    str_format("@YFighter Number@D: @w{:d}, $N.@n", d.character.idnum),
+                    f"@YFighter Number@D: @w{d.character.idnum}, $N.@n",
                     ch,
                     vict=d.character,
                     to=To.ACTOR,
@@ -360,7 +356,7 @@ def handle_rpp_store(ch: Character, choice: int) -> None:
         return
     if ch.carry_items + item.count > ch.maximum_carried_items():
         if item.crowded_receipt:
-            ch.send("@R{:d}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n", item.cost)
+            ch.send(f"@R{item.cost}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n")
         else:
             ch.send("You have too many items on you to carry anymore at this moment.\r\n")
         return
@@ -379,4 +375,4 @@ def handle_rpp_store(ch: Character, choice: int) -> None:
     d.account.save()
     save_player(ch)
     _receipt(ch, item)
-    g.send_to_imm(str_format("RPP Purchase: {} {:d}", ch.display_name(), item.cost))
+    g.send_to_imm(f"RPP Purchase: {ch.display_name()} {item.cost}")

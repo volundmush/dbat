@@ -22,7 +22,6 @@ from dbat.net.messages import ActMessages, To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld
-from dbat.util.formatting import str_format
 from dbat.vnum import room_vnum
 
 __all__ = ["CmdMap", "CmdScan", "gen_map", "search_in_direction", "search_room"]
@@ -203,11 +202,9 @@ def _exit_mark(ch: Character, dir_: Direction, shut: str, open_: str, shut_flag:
 def _exits_beside(ch: Character, i: int, line: str) -> str:
     """The exits beside line i of the small map."""
     if i == 2:
-        return str_format("@w       @w|{}@w|           {}", _exit_mark(ch, Direction.NORTH, " @rN ", " @CN "), line)
+        return f"@w       @w|{_exit_mark(ch, Direction.NORTH, ' @rN ', ' @CN ')}@w|           {line}"
     if i == 3:  # quirk: northeast is never shown shut
-        return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(ch, Direction.NORTHWEST, " @rNW", " @CNW"),
-                          _exit_mark(ch, Direction.UP, " @yU ", " @YU "), _exit_mark(ch, Direction.NORTHEAST, "@rNE ", "@CNE ", ExitFlag.SECRET),
-                          line)  # fmt: skip
+        return f"@w @w|{_exit_mark(ch, Direction.NORTHWEST, ' @rNW', ' @CNW')}@w| |{_exit_mark(ch, Direction.UP, ' @yU ', ' @YU ')}@w| |{_exit_mark(ch, Direction.NORTHEAST, '@rNE ', '@CNE ', ExitFlag.SECRET)}@w|     {line}"
     if i == 4:
         if _exit_visible(ch, Direction.INSIDE):
             inside = _exit_mark(ch, Direction.INSIDE, " @rI ", " @mI ")
@@ -215,13 +212,10 @@ def _exits_beside(ch: Character, i: int, line: str) -> str:
             inside = _exit_mark(ch, Direction.OUTSIDE, "@rOUT", "@mOUT")
         else:
             inside = "@r{ }"
-        return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(ch, Direction.WEST, "  @rW", "  @CW"), inside,
-                          _exit_mark(ch, Direction.EAST, "@rE  ", "@CE  "), line)  # fmt: skip
+        return f"@w @w|{_exit_mark(ch, Direction.WEST, '  @rW', '  @CW')}@w| |{inside}@w| |{_exit_mark(ch, Direction.EAST, '@rE  ', '@CE  ')}@w|     {line}"
     if i == 5:  # quirk: southeast is never shown shut
-        return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(ch, Direction.SOUTHWEST, " @rSW", " @CSW"),
-                          _exit_mark(ch, Direction.DOWN, " @yD ", " @YD "), _exit_mark(ch, Direction.SOUTHEAST, "@rSE ", "@CSE ", ExitFlag.SECRET),
-                          line)  # fmt: skip
-    return str_format("@w       @w|{}@w|           {}", _exit_mark(ch, Direction.SOUTH, " @rS ", " @CS "), line)
+        return f"@w @w|{_exit_mark(ch, Direction.SOUTHWEST, ' @rSW', ' @CSW')}@w| |{_exit_mark(ch, Direction.DOWN, ' @yD ', ' @YD ')}@w| |{_exit_mark(ch, Direction.SOUTHEAST, '@rSE ', '@CSE ', ExitFlag.SECRET)}@w|     {line}"
+    return f"@w       @w|{_exit_mark(ch, Direction.SOUTH, ' @rS ', ' @CS ')}@w|           {line}"
 
 
 def gen_map(ch: Character, num: int) -> None:
@@ -265,13 +259,13 @@ def gen_map(ch: Character, num: int) -> None:
     # print out the map: the middle five lines
     for i in range(2, 7):
         row = "".join(area[i])
-        line = str_format("@w                {}\r\n", row) if num == 1 else _exits_beside(ch, i, row)
+        line = f"@w                {row}\r\n" if num == 1 else _exits_beside(ch, i, row)
         for glyph, shown in _GLYPH_COLOURS:
             line = search_replace(line, glyph, shown)
         if num == 1:
             ch.send(line)
         else:
-            ch.send("{}{}", line, _MAP_KEY[i - 2])
+            ch.send(f"{line}{_MAP_KEY[i - 2]}")
     if num == 1:
         ch.send("@D                ---------@w\r\n")
 
@@ -286,7 +280,7 @@ def _scan_room(ch: Character, room: room_vnum | None, far: str, direction: str) 
 
     ch.send("@w-----------------------------------------@n\r\n")
     name = room_get_name(g, room) or "You don't think you saw what you just saw."
-    ch.send("          {}{}{}: {} {}\n\r", CCCYN(ch, C_NRM), far, direction, name, CCNRM(ch, C_NRM))
+    ch.send(f"          {CCCYN(ch, C_NRM)}{far}{direction}: {name} {CCNRM(ch, C_NRM)}\n\r")
     ch.send("@W          -----------------          @n\r\n")
     r = g.room(room)
     list_obj_to_char(r.contents if r is not None else IdList(), ch, ObjectDisplay.LONG, False)
@@ -332,7 +326,7 @@ class CmdScan(Command):
                 and ch.admlevel < AdminLevel.IMMORTAL
                 and not has_flag(ch, AffFlag.INFRAVISION)
             ):
-                ch.send("{}: DARK\n\r", _DIRNAMES[way.id])
+                ch.send(f"{_DIRNAMES[way.id]}: DARK\n\r")
                 continue
             if not ch.can_go(way):
                 continue
@@ -344,7 +338,9 @@ class CmdScan(Command):
             if far is None or far.to_room == room_vnum(0) or far.to_room is None or ExitFlag.CLOSED in far.exit_info:
                 continue
             if room_is_dark(g, far.to_room):
-                ch.send("{}<-> {}Far {}: Too dark to tell! {}<->{}\r\n", CCMAG(ch, C_BRI), CCCYN(ch, C_BRI), _DIRNAMES[way.id], CCMAG(ch, C_BRI), CCNRM(ch, C_BRI))  # fmt: skip
+                ch.send(
+                    f"{CCMAG(ch, C_BRI)}<-> {CCCYN(ch, C_BRI)}Far {_DIRNAMES[way.id]}: Too dark to tell! {CCMAG(ch, C_BRI)}<->{CCNRM(ch, C_BRI)}\r\n"
+                )
             else:
                 _scan_room(ch, far.to_room, "Far ", _DIRNAMES[way.id])
         ch.send("@w-----------------------------------------@n\r\n")
@@ -366,10 +362,12 @@ def search_in_direction(ch: Character, dir_: Direction) -> None:
     if exit_ is None:
         ch.send("There is no exit there.\r\n")
     elif exit_.general_description and ExitFlag.SECRET not in exit_.exit_info:
-        ch.send("{}", exit_.general_description)
+        ch.send(f"{exit_.general_description}")
     elif ExitFlag.SECRET not in exit_.exit_info:
         ch.send("There is a normal exit there.\r\n")
     elif ExitFlag.ISDOOR in exit_.exit_info and exit_.keyword and check:
-        ch.send("There is a hidden door keyword: '{}' {}there.\r\n", fname(exit_.keyword), "" if ExitFlag.CLOSED in exit_.exit_info else "open ")  # fmt: skip
+        ch.send(
+            f"There is a hidden door keyword: '{fname(exit_.keyword)}' {'' if ExitFlag.CLOSED in exit_.exit_info else 'open '}there.\r\n"
+        )
     else:
         ch.send("There is no exit there.\r\n")

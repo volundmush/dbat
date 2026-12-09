@@ -35,29 +35,33 @@ def loads(g: GameWorld, reader: TextReader) -> None:
             s = scanf(after_hash, "%d %d %d")
             part = s.get(0, 0)
             if s.read != 3:
-                mud_log("SYSERR: bootAssemblies(): Invalid format in file {}, line {:d}: szTag={}, szLine={}.", path,
-                        lineno, tag, rest)  # fmt: skip
+                mud_log(
+                    f"SYSERR: bootAssemblies(): Invalid format in file {path}, line {lineno}: szTag={tag}, "
+                    f"szLine={rest}."
+                )
             elif current is None or not assemblyAddComponent(g, current, obj_vnum(part), s[1] != 0, s[2] != 0):
-                mud_log("SYSERR: bootAssemblies(): Could not add component #{:d} to assembly #{:d}.", part,
-                        raw_or_none(current))  # fmt: skip
+                mud_log(
+                    f"SYSERR: bootAssemblies(): Could not add component #{part} to assembly #{raw_or_none(current)}."
+                )
         elif tag.lower() == "vnum":
             s = scanf(after_hash, "%d %s")
             raw = s.get(0, -1)
             type_ = s.get(1, "")
             current = obj_vnum(raw)
             if s.read != 2:
-                mud_log("SYSERR: bootAssemblies(): Invalid format in file {}, line {:d}.", path, lineno)
+                mud_log(f"SYSERR: bootAssemblies(): Invalid format in file {path}, line {lineno}.")
                 current = None
             elif (i_type := search_block(type_, AssemblyType.labels(), True)) < 0:
-                mud_log("SYSERR: bootAssemblies(): Invalid type '{}' for assembly vnum #{:d} at line {:d}.",
-                        lower(type_), raw, lineno)  # fmt: skip
+                mud_log(
+                    f"SYSERR: bootAssemblies(): Invalid type '{lower(type_)}' for assembly vnum #{raw} at line "
+                    f"{lineno}."
+                )
                 current = None
             elif not assemblyCreate(g, current, list(AssemblyType)[i_type]):
-                mud_log("SYSERR: bootAssemblies(): Could not create assembly for vnum #{:d}, type {}.", raw,
-                        lower(type_))  # fmt: skip
+                mud_log(f"SYSERR: bootAssemblies(): Could not create assembly for vnum #{raw}, type {lower(type_)}.")
                 current = None
         else:
-            mud_log("SYSERR: Invalid tag '{}' in file {}, line #{:d}.", tag, path, lineno)
+            mud_log(f"SYSERR: Invalid tag '{tag}' in file {path}, line #{lineno}.")
 
 
 def dumps(g: GameWorld) -> str:

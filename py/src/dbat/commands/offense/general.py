@@ -30,7 +30,6 @@ from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int
 
@@ -131,19 +130,19 @@ class CmdCharge(Command):
                     spiritcost = int(ch.maximum_ki() * 0.01)
                 ch.reveal_hiding(0)
                 ch.send(
-                    "Your {} colored aura flashes up around you as you instantly take control of the ki you "
-                    "needed!\r\n",
-                    ch.aura.label,
+                    f"Your {ch.aura.label} colored aura flashes up around you as you instantly take control of the ki "
+                    "you "
+                    "needed!\r\n"
                 )
-                ch.send("@D[@RCost@D: @r{}@D]@n\r\n", add_commas(spiritcost))
-                bloom = str_format("@wA {} aura flashes up brightly around $n@w!@n", ch.aura.label)
+                ch.send(f"@D[@RCost@D: @r{add_commas(spiritcost)}@D]@n\r\n")
+                bloom = f"@wA {ch.aura.label} aura flashes up brightly around $n@w!@n"
                 act(bloom, ch)
                 ch.charge = int((((ch.maximum_ki() * 0.01) * amt) + 1) - diff)
                 ch.lose_ki(int((((ch.maximum_ki() * 0.01) * amt) + 1) - diff + spiritcost), 0)
             else:
                 ch.reveal_hiding(0)
-                ch.send("You begin to charge some energy, as a {} aura begins to burn around you!\r\n", ch.aura.label)
-                bloom = str_format("@wA {} aura flashes up brightly around $n@w!@n", ch.aura.label)
+                ch.send(f"You begin to charge some energy, as a {ch.aura.label} aura begins to burn around you!\r\n")
+                bloom = f"@wA {ch.aura.label} aura flashes up brightly around $n@w!@n"
                 act(bloom, ch)
                 ch.chargeto = int(((ch.maximum_ki() * 0.01) * amt) + 1)
                 ch.charge += 1
@@ -218,7 +217,7 @@ class CmdPowerup(Command):
             ch.send("@WYou are an android, you do not powerup.@n")
             return
         if ch.suppression > 0:
-            ch.send("@WYou currently have your powerlevel suppressed to {:d} percent.@n", ch.suppression)
+            ch.send(f"@WYou currently have your powerlevel suppressed to {ch.suppression} percent.@n")
             return
         if has_flag(ch, PlayerFlag.POWERUP):
             ch.send("@WYou stop powering up.@n")
@@ -403,13 +402,13 @@ class CmdFlee(Command):
 
                 absorbing = ch.absorbing
                 if absorbing is not None:
-                    ch.send("You are busy absorbing from {}!\r\n", absorbing.display_name())
+                    ch.send(f"You are busy absorbing from {absorbing.display_name()}!\r\n")
                     return
                 absorbby = ch.absorbby
                 if absorbby is not None:
                     if axion_dice(g, 0) < absorbby.skill(Skill.ABSORB):
-                        ch.send("You are being held by {}, they are absorbing you!\r\n", absorbby.display_name())
-                        absorbby.send("{} struggles in your grasp!\r\n", ch.display_name())
+                        ch.send(f"You are being held by {absorbby.display_name()}, they are absorbing you!\r\n")
+                        absorbby.send(f"{ch.display_name()} struggles in your grasp!\r\n")
                         ch.wait = PULSE_2SEC
                         return
                     act("@c$N@W manages to break loose of @C$n's@W hold!@n", absorbby, vict=ch, to=To.NOT_VICT)

@@ -50,7 +50,7 @@ def delete_house(vnum: room_vnum | None) -> None:
     try:
         os.remove(p)
     except OSError as e:
-        mud_log("SYSERR: Error deleting house file #{:d}. (2): {}", raw_or_none(vnum), e.strerror or str(e))
+        mud_log(f"SYSERR: Error deleting house file #{raw_or_none(vnum)}. (2): {e.strerror or str(e)}")
 
 
 def load_house(g: GameWorld, vnum: room_vnum | None) -> bool:
@@ -64,12 +64,12 @@ def load_house(g: GameWorld, vnum: room_vnum | None) -> bool:
         reader = files.open_text(p)
     except LoadError:
         if os.path.exists(p):  # if it fails, NOT because of no file
-            mud_log("SYSERR: READING HOUSE FILE {} (5): {}", p, why_unreadable(p))
+            mud_log(f"SYSERR: READING HOUSE FILE {p} (5): {why_unreadable(p)}")
         return False
     try:
         houses.loads(g, reader, vnum)  # type: ignore[arg-type] - g.room(vnum) found it
     except LoadError as e:
-        mud_log("SYSERR: {}", e.text())
+        mud_log(f"SYSERR: {e.text()}")
         return False
     return True
 
@@ -80,7 +80,7 @@ def boot_houses(g: GameWorld) -> None:
     g.houses.clear()
     file = load_house_control()
     if file.missing:
-        mud_log("   No houses to load_house. File '{}' does not exist.", HCONTROL_FILE)
+        mud_log(f"   No houses to load_house. File '{HCONTROL_FILE}' does not exist.")
         return
 
     for temp_house in file.houses:
@@ -99,5 +99,7 @@ def boot_houses(g: GameWorld) -> None:
 
     save_house_control(g)  # keeps what it held as etc/hcontrol.bak
     if file.converted:
-        mud_log("Converted {} from the old binary format ({:d} houses); the old file is kept as {}.bak", HCONTROL_FILE,
-                len(file.houses), HCONTROL_FILE)  # fmt: skip
+        mud_log(
+            f"Converted {HCONTROL_FILE} from the old binary format ({len(file.houses)} houses); the old file is kept "
+            f"as {HCONTROL_FILE}.bak"
+        )

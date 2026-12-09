@@ -64,7 +64,6 @@ from dbat.systems.races import (
 from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int
 from dbat.vnum import raw_or_none, vnum_range
@@ -638,24 +637,15 @@ class CmdImplant(Command):
             return
         _, index, flag, name = implant
         if vict.limb(index) >= 1:
-            ch.send("{} already have a {}!\r\n", "You" if vict is ch else "They", name)
+            ch.send(f"{'You' if vict is ch else 'They'} already have a {name}!\r\n")
             return
         ch.reveal_hiding(0)
         if vict is not ch:
             act_triple(
                 ActMessages(
-                    str_format(
-                        "@WYou place the $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new {}!@n",
-                        name,
-                    ),
-                    str_format(
-                        "@C$n@W places a $p@W up to your body. It automaticly adjusts itself, becoming a new {}!@n",
-                        name,
-                    ),
-                    str_format(
-                        "@C$n@W places a $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new {}!@n",
-                        name,
-                    ),
+                    f"@WYou place the $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new {name}!@n",
+                    f"@C$n@W places a $p@W up to your body. It automaticly adjusts itself, becoming a new {name}!@n",
+                    f"@C$n@W places a $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new {name}!@n",
                     True,
                 ),
                 ch,
@@ -664,17 +654,13 @@ class CmdImplant(Command):
             )
         else:
             act(
-                str_format(
-                    "@WYou place the $p@W up to your body. It automaticly adjusts itself, becoming a new {}!@n", name
-                ),
+                f"@WYou place the $p@W up to your body. It automaticly adjusts itself, becoming a new {name}!@n",
                 ch,
                 limb,
                 to=To.ACTOR,
             )
             act(
-                str_format(
-                    "@C$n@W places the $p@W up to $s body. It automaticly adjusts itself, becoming a new {}!@n", name
-                ),
+                f"@C$n@W places the $p@W up to $s body. It automaticly adjusts itself, becoming a new {name}!@n",
                 ch,
                 limb,
             )
@@ -780,9 +766,9 @@ class CmdMajinize(Command):
             vict.lose_base_power_level(vict.majinizer, False)
             return
         if ch.boosts == 0:
-            ch.send("You are incapable of majinizing{}.\r\n", " right now" if ch.total_level() < 100 else " anymore")
+            ch.send(f"You are incapable of majinizing{' right now' if ch.total_level() < 100 else ' anymore'}.\r\n")
             if ch.total_level() < 100:
-                ch.send("Your next available majinize will be at level {:d}\r\n", (ch.total_level() // 25 + 1) * 25)
+                ch.send(f"Your next available majinize will be at level {(ch.total_level() // 25 + 1) * 25}\r\n")
             return
         ch.reveal_hiding(0)
         act_triple(
@@ -915,7 +901,7 @@ def _android_absorb(ch: Character, vict: Character) -> None:
         return
     absorbby = vict.absorbby
     if absorbby is not None:
-        ch.send("{} is already absorbing from them!", absorbby.display_name())
+        ch.send(f"{absorbby.display_name()} is already absorbing from them!")
         return
     refusal = ""
     if vict.effective_maximum_power_level() > ch.effective_maximum_power_level() * 2:
@@ -956,7 +942,7 @@ def _bio_swallow(ch: Character, vict: Character) -> None:
     g = ch.world
     absorbby = vict.absorbby
     if absorbby is not None:
-        ch.send("{} is already absorbing from them!", absorbby.display_name())
+        ch.send(f"{absorbby.display_name()} is already absorbing from them!")
         return
     if not ch.can_kill(vict, None, 0):
         return
@@ -991,19 +977,11 @@ def _bio_swallow(ch: Character, vict: Character) -> None:
     ch.gain_base_ki(ki, True)
     if not vict.is_npc() and not ch.is_npc():
         g.send_to_imm(
-            str_format(
-                "[PK] {} killed {} at room [{:d}]\r\n",
-                ch.display_name(),
-                vict.display_name(),
-                raw_or_none(vict.in_room),
-            ),
+            f"[PK] {ch.display_name()} killed {vict.display_name()} at room [{raw_or_none(vict.in_room)}]\r\n",
         )
         set_flag(vict, PlayerFlag.ABSORBED, True)
     ch.send(
-        "@D[@gABSORB@D] @rPL@W: @D(@y{}@D) @cKi@W: @D(@y{}@D) @gSt@W: @D(@y{}@D)@n\r\n",
-        add_commas(pl),
-        add_commas(ki),
-        add_commas(stam),
+        f"@D[@gABSORB@D] @rPL@W: @D(@y{add_commas(pl)}@D) @cKi@W: @D(@y{add_commas(ki)}@D) @gSt@W: @D(@y{add_commas(stam)}@D)@n\r\n"
     )
     ch.improve_skill(Skill.ABSORB, 1)
     die(vict, None)
@@ -1017,7 +995,7 @@ def _bio_extract(ch: Character, vict: Character) -> None:
         failthresh += (vict.total_level() - 95) * 2
     absorbby = vict.absorbby
     if absorbby is not None:
-        ch.send("{} is already absorbing from them!", absorbby.display_name())
+        ch.send(f"{absorbby.display_name()} is already absorbing from them!")
         return
     if not ch.can_kill(vict, None, 0):
         return
@@ -1060,10 +1038,7 @@ def _bio_extract(ch: Character, vict: Character) -> None:
     ch.gain_base_ki(ki, True)
     ch.gain_life_force_percent(0.05, True)
     ch.send(
-        "@D[@gABSORB@D] @rPL@W: @D(@y{}@D) @cKi@W: @D(@y{}@D) @gSt@W: @D(@y{}@D)@n\r\n",
-        add_commas(pl),
-        add_commas(ki),
-        add_commas(stam),
+        f"@D[@gABSORB@D] @rPL@W: @D(@y{add_commas(pl)}@D) @cKi@W: @D(@y{add_commas(ki)}@D) @gSt@W: @D(@y{add_commas(stam)}@D)@n\r\n"
     )
     ch.improve_skill(Skill.ABSORB, 0)
     ch.wait = PULSE_4SEC
@@ -1090,9 +1065,7 @@ class CmdAbsorb(Command):
             return
         if ch.race is not Race.ANDROID and ch.race is not Race.BIO:
             ch.send("You shouldn't have this skill, you are incapable of absorbing.\r\n")
-            g.send_to_imm(
-                str_format("ERROR: Absorb skill on {} when they are not a bio or android.", ch.display_name())
-            )
+            g.send_to_imm(f"ERROR: Absorb skill on {ch.display_name()} when they are not a bio or android.")
             return
         refusal = ""
         if ch.fighting and ch.race is not Race.ANDROID:
@@ -1182,11 +1155,11 @@ def _regrow_limbs(ch: Character) -> None:
         if set_first:
             ch.set_limb(limb, 100)
         if regrown:
-            act(str_format("You regrow your {}!", name), ch, to=To.ACTOR)
-            act(str_format("$n regrows $s {}!", name), ch)
+            act(f"You regrow your {name}!", ch, to=To.ACTOR)
+            act(f"$n regrows $s {name}!", ch)
         else:
-            act(str_format("Your broken {} mends itself!", name), ch, to=To.ACTOR)
-            act(str_format("$n regenerates $s broken {}!", name), ch)
+            act(f"Your broken {name} mends itself!", ch, to=To.ACTOR)
+            act(f"$n regenerates $s broken {name}!", ch)
         if not set_first:
             ch.set_limb(limb, 100)
 
@@ -1208,7 +1181,7 @@ class CmdRegenerate(Command):
             skill = suppression
         if not arg:
             ch.send(
-                "Regenerate how much PL?\r\nMax percent you can regen: {:d}\r\nSyntax: regenerate (1 - 100)\r\n", skill
+                f"Regenerate how much PL?\r\nMax percent you can regen: {skill}\r\nSyntax: regenerate (1 - 100)\r\n"
             )
             return
         if ch.current_power_level() >= ch.effective_maximum_power_level() or (
@@ -1221,7 +1194,7 @@ class CmdRegenerate(Command):
             ch.send("What is the point of that?\r\nSyntax: regenerate (1 - 100)\r\n")
             return
         if num > 100 or num > skill or (suppression > 0 and num > suppression):
-            ch.send("You can't regenerate that much!\r\nMax you can regen: {:d}\r\n", skill)
+            ch.send(f"You can't regenerate that much!\r\nMax you can regen: {skill}\r\n")
             return
 
         amt = int((ch.effective_maximum_power_level() * 0.01) * num)
@@ -1233,9 +1206,7 @@ class CmdRegenerate(Command):
         if (life <= 0 or energy <= 0) and not ch.is_npc():
             ch.send("Your life force or ki are too low to regenerate that much.\r\n")
             ch.send(
-                "@YLF Needed@D: @C{}@w, @YKi Needed@D: @C{}@w.@n\r\n",
-                add_commas(int(amt * 0.8)),
-                add_commas(int(amt * 0.2)),
+                f"@YLF Needed@D: @C{add_commas(int(amt * 0.8))}@w, @YKi Needed@D: @C{add_commas(int(amt * 0.2))}@w.@n\r\n"
             )
             return
         if ch.is_npc() and energy <= 0:
@@ -1805,7 +1776,7 @@ class CmdInstant(Command):
         else:
             tar = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
             if tar is None:
-                ch.send("@RThat target was not found.@n\r\n{}", syntax)
+                ch.send(f"@RThat target was not found.@n\r\n{syntax}")
                 return
 
         if skill < perc or (ch.fighting and rand_number(g, 1, 2) <= 1):
@@ -1928,7 +1899,7 @@ class CmdTransform(Command):
                 send_to_zone("An explosion of power ripples through the surrounding area!\r\n", zone)
         send_to_sense(0, "You sense a nearby power grow unbelievably!", ch)
         send_to_scouter(
-            str_format("@D[@GBlip@D]@r Transformed Powerlevel@D: [@Y{}@D]", add_commas(ch.current_power_level())),
+            f"@D[@GBlip@D]@r Transformed Powerlevel@D: [@Y{add_commas(ch.current_power_level())}@D]",
             ch,
             1,
             0,
@@ -1972,7 +1943,7 @@ def _construct_aid(ch: Character, p: _MedicalProduct, kit: Object) -> None:
     """aid (product): one made with a construction kit, which is used up either way"""
     g = ch.world
     if ch.skill(Skill.FIRST_AID) < p.skill:
-        ch.send("You need at least a skill level of {:d} in First Aid.\r\n", p.skill)
+        ch.send(f"You need at least a skill level of {p.skill} in First Aid.\r\n")
         return
     if ch.skill(Skill.FIRST_AID) < axion_dice(g, p.difficulty):
         act(p.failed, ch, to=To.ACTOR)
@@ -2013,10 +1984,10 @@ def _bandage(ch: Character, target: str, bandages: Object) -> None:
         ch.wait = PULSE_3SEC
         return
     if vict is not ch:
-        ch.send("You attempt to lend first aid to {}.\r\n", vict.display_name())
+        ch.send(f"You attempt to lend first aid to {vict.display_name()}.\r\n")
     act("$n attempts to bandage $N's wounds.", ch, vict=vict)
     if ch.skill(Skill.FIRST_AID) + 1 > axion_dice(g, 0):
-        ch.send("You bandage {}'s wounds.\r\n", vict.display_name())
+        ch.send(f"You bandage {vict.display_name()}'s wounds.\r\n")
         roll = int(
             vict.effective_maximum_power_level() // 100 * (ch.aff_abils.wis // 4)
             + vict.effective_maximum_power_level() * 0.25
@@ -2024,7 +1995,7 @@ def _bandage(ch: Character, target: str, bandages: Object) -> None:
         if ch.has_bonus(BonusTrait.HEALER):
             roll = int(roll + roll * 0.1)
         vict.gain_health(roll, True)
-        vict.send("Your wounds are bandaged by {}!\r\n", ch.display_name())
+        vict.send(f"Your wounds are bandaged by {ch.display_name()}!\r\n")
         act("$n's wounds are stablized by $N!", vict, vict=ch, to=To.NOT_VICT)
         set_flag(vict, PlayerFlag.BANDAGED, True)
     elif vict is not ch:
@@ -2120,14 +2091,10 @@ class CmdAura(Command):
         ch.reveal_hiding(0)
         ch.lose_ki_percent(0.12, 0)
         ch.send(
-            "A bright {} aura begins to burn around you as you provide light to the surrounding area!\r\n",
-            ch.aura.label,
+            f"A bright {ch.aura.label} aura begins to burn around you as you provide light to the surrounding area!\r\n"
         )
         act(
-            str_format(
-                "@wA {} aura flashes up brightly around $n@w as they provide light to the area.@n",
-                ch.aura.label,
-            ),
+            f"@wA {ch.aura.label} aura flashes up brightly around $n@w as they provide light to the area.@n",
             ch,
         )
         set_flag(ch, PlayerFlag.AURALIGHT, True)

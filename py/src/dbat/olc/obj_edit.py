@@ -22,7 +22,6 @@ from dbat.storage.players import append_custom
 from dbat.structs import obj_vnum
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
-from dbat.util.formatting import Formattable, str_format
 from dbat.util.stringutils import parse_int
 lazy from dbat.net.session import GameSession
 
@@ -84,8 +83,8 @@ class EquipmentOrder:
         self.weapon = 0  # its weapon's kind, from 1; 0 for none
         self._answer: _Answer | None = None
 
-    def send(self, fmt: str, *args: Formattable) -> None:
-        self.d.send(str_format(fmt, *args) if args else fmt)
+    def send(self, text: str) -> None:
+        self.d.send(text)
 
     def ask(self, answer: _Answer) -> None:
         self._answer = answer
@@ -112,11 +111,11 @@ class EquipmentOrder:
     def custom_menu(self) -> None:
         self.send("@GCustom Equipment Construction Menu@n\n")
         self.send("@D-----------------------------------------@n\n")
-        self.send("@C1@D) @WKeyword Name     @D: @w{}@n\n", self.name)
-        self.send("@C2@D) @WShort Description@D: @w{}@n\n", self.short_desc)
-        self.send("@C3@D) @WLong Description @D: @w{}@n\n", self.long_desc)
-        self.send("@C4@D) @WEquipment Type   @D: @w{}@n\n", _CUSTOM_TYPES[self.type])
-        self.send("@C5@D) @WWeapon Type      @D: @w{}@n\n", _CUSTOM_WEAPONS[self.weapon])
+        self.send(f"@C1@D) @WKeyword Name     @D: @w{self.name}@n\n")
+        self.send(f"@C2@D) @WShort Description@D: @w{self.short_desc}@n\n")
+        self.send(f"@C3@D) @WLong Description @D: @w{self.long_desc}@n\n")
+        self.send(f"@C4@D) @WEquipment Type   @D: @w{_CUSTOM_TYPES[self.type]}@n\n")
+        self.send(f"@C5@D) @WWeapon Type      @D: @w{_CUSTOM_WEAPONS[self.weapon]}@n\n")
         self.send("@CQ@D) @WQuit Menu@n\n")
         self.ask_main()
 
@@ -163,24 +162,24 @@ class Restring(EquipmentOrder):
     def menu(self) -> None:
         self.send("@GEquipment Restring Menu@n\n")
         self.send("@D-----------------------------------------@n\n")
-        self.send("@C1@D) @WKeyword Name     @D: @w{}@n\n", self.name)
-        self.send("@C2@D) @WShort Description@D: @w{}@n\n", self.short_desc)
-        self.send("@C3@D) @WLong Description @D: @w{}@n\n", self.long_desc)
+        self.send(f"@C1@D) @WKeyword Name     @D: @w{self.name}@n\n")
+        self.send(f"@C2@D) @WShort Description@D: @w{self.short_desc}@n\n")
+        self.send(f"@C3@D) @WLong Description @D: @w{self.long_desc}@n\n")
         self.send("@CQ@D) @WQuit Menu@n\n")
         self.ask_main()
 
     def main_choice(self, choice: str) -> None:
         match choice:
             case "1":
-                self.send("@wCurrent Equipment's Keyword Name @D<@Y{}@D>@n\r\n", self.name)
+                self.send(f"@wCurrent Equipment's Keyword Name @D<@Y{self.name}@D>@n\r\n")
                 self.send("@wEnter Name @D(@RDo not use colorcode!@D)@w:@n \n")
                 self.ask_text(_NAME)
             case "2":
-                self.send("@wCurrent Equipment's Short Desc @D<@Y{}@D>@n\r\n", self.short_desc)
+                self.send(f"@wCurrent Equipment's Short Desc @D<@Y{self.short_desc}@D>@n\r\n")
                 self.send("@wEnter Short Desc@w:@n \n")
                 self.ask_text(_SHORT)
             case "3":
-                self.send("@wCurrent Equipment's Long Desc @D<@Y{}@D>@n\r\n", self.long_desc)
+                self.send(f"@wCurrent Equipment's Long Desc @D<@Y{self.long_desc}@D>@n\r\n")
                 self.send("@wEnter Long Desc@w:@n \n")
                 self.ask_text(_LONG)
             case "Q" | "q":
@@ -203,12 +202,13 @@ class Restring(EquipmentOrder):
             ch.gold = ch.gold - 5000
             set_flag(obj, ExtraFlag.RESTRING, True)
             self.send("Purchase complete.")
-            g.send_to_imm(str_format("Restring Eq: {} has bought: {}, which was {}.", ch.display_name(),
-                                     obj.short_description, self.was))  # fmt: skip
+            g.send_to_imm(
+                f"Restring Eq: {ch.display_name()} has bought: {obj.short_description}, which was {self.was}."
+            )
             self.finish()
         elif line.lower() == "no" or line.lower() == "n":
             self.send("Canceling purchase at no cost.\r\n")
-            g.send_to_imm(str_format("Restring Eq: {} has canceled their equipment restring.", ch.display_name()))
+            g.send_to_imm(f"Restring Eq: {ch.display_name()} has canceled their equipment restring.")
             self.finish()
         else:
             self.send(self._QUESTION)
@@ -274,7 +274,7 @@ class CustomOrder(EquipmentOrder):
             return
         value = parse_int(line)
         if value < 1 or value > most:
-            self.send("@wValue must be between 1 and {:d}.@n\r\n", most)
+            self.send(f"@wValue must be between 1 and {most}.@n\r\n")
             self.send("@wEnter: @n\n")
             setattr(self, attr, refused)
             return
@@ -289,7 +289,7 @@ class CustomOrder(EquipmentOrder):
         ch = nn(d.character)
         if line.lower() == "n":
             self.send("Canceling purchase at no cost.\r\n")
-            g.send_to_imm(str_format("Custom Eq: {} has canceled their custom eq construction.", ch.display_name()))
+            g.send_to_imm(f"Custom Eq: {ch.display_name()} has canceled their custom eq construction.")
             self.finish()
             return
         if line.lower() != "y":
@@ -315,7 +315,7 @@ class CustomOrder(EquipmentOrder):
         d.account.save()
         obj.size = get_size(ch)
         set_flag(obj, ExtraFlag.CUSTOM, True)
-        g.send_to_imm(str_format("Custom Eq: {} has bought: {}.", ch.display_name(), obj.short_description))
+        g.send_to_imm(f"Custom Eq: {ch.display_name()} has bought: {obj.short_description}.")
         if not ch.is_npc():
             append_custom(nn(ch.desc).account.user, obj.short_description)
         log_custom(d, obj)

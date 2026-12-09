@@ -33,7 +33,6 @@ from dbat.races import Race
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld, TimeInfo
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.rng import dice
 
 __all__ = ["oozaru_revert", "oozaru_transform", "star_phase", "star_phase_for_day", "weather_and_time"]
@@ -210,7 +209,7 @@ def _feel_star_phase(ch: Character, phase: int) -> None:
         return
     p = _STAR_PHASES.get(phase)
     if p is None:
-        ch.world.send_to_imm(str_format("Strange Error in star_phase by: {}", ch.display_name()))
+        ch.world.send_to_imm(f"Strange Error in star_phase by: {ch.display_name()}")
         return
     if p.comes(ch.starphase):
         act(p.to_self, ch, to=To.ACTOR)
@@ -246,9 +245,9 @@ def _grow_plants(g: GameWorld) -> None:
         if -10 < v[VAL_WATERLEVEL] < 0:
             v[VAL_WATERLEVEL] -= 1
             if v[VAL_WATERLEVEL] > -10:
-                g.send_to_room(where, str_format("{}@y withers a bit.\r\n", k.short_description))
+                g.send_to_room(where, f"{k.short_description}@y withers a bit.\r\n")
             else:
-                g.send_to_room(where, str_format("{}@y has withered to a dried up dead husk.\r\n", k.short_description))
+                g.send_to_room(where, f"{k.short_description}@y has withered to a dried up dead husk.\r\n")
         elif v[VAL_WATERLEVEL] >= 0:
             v[VAL_WATERLEVEL] -= 1
             if v[VAL_GROWTH] < v[VAL_MATGOAL] and v[VAL_MATURITY] < v[VAL_MAXMATURE]:
@@ -257,7 +256,7 @@ def _grow_plants(g: GameWorld) -> None:
                     v[VAL_GROWTH] = 0
                     v[VAL_MATURITY] += 1
                 if v[VAL_MATURITY] >= v[VAL_MAXMATURE]:
-                    g.send_to_room(where, str_format("{}@G is now fully grown!@n\r\n", k.short_description))
+                    g.send_to_room(where, f"{k.short_description}@G is now fully grown!@n\r\n")
 
 
 # ---- the weather ----

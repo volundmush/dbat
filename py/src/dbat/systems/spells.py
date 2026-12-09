@@ -42,7 +42,6 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import fname, upper_first
@@ -207,24 +206,18 @@ def spell_summon(level: int, ch: Character, victim: Character | None, obj: Objec
             and not has_flag(victim, PrefFlag.SUMMONABLE)
             and not has_flag(victim, PlayerFlag.KILLER)
         ):
-            victim.send(str_format(
-                "{} just tried to summon you to: {}.\r\n{} failed because you have summon protection on.\r\nType "
-                "NOSUMMON to allow other players to summon you.\r\n",
-                ch.display_name(), room_get_name(g, ch.in_room),
-                "He" if ch.sex == Sex.MALE else "She"))  # fmt: skip
-            ch.send(str_format("You failed because {} has summon protection on.\r\n",
-                                           victim.display_name()))  # fmt: skip
+            victim.send(
+                f"{ch.display_name()} just tried to summon you to: {room_get_name(g, ch.in_room)}.\r\n"
+                f"{'He' if ch.sex == Sex.MALE else 'She'} failed because you have summon protection on.\r\nType "
+                "NOSUMMON to allow other players to summon you.\r\n"
+            )
+            ch.send(f"You failed because {victim.display_name()} has summon protection on.\r\n")
             mudlog(
                 g,
                 LogLevel.BRIEF,
                 AdminLevel.IMMORTAL,
                 True,
-                str_format(
-                    "{} failed summoning {} to {}.",
-                    ch.display_name(),
-                    victim.display_name(),
-                    room_get_name(g, ch.in_room),
-                ),
+                f"{ch.display_name()} failed summoning {victim.display_name()} to {room_get_name(g, ch.in_room)}.",
             )
             return
 
@@ -263,13 +256,13 @@ def spell_locate_object(level: int, ch: Character, victim: Character | None, obj
         worn = i.worn_by
         inside = i.in_obj
         if carrier is not None:
-            ch.send(str_format(" is being carried by {}.\r\n", carrier.name_seen_by(ch)))
+            ch.send(f" is being carried by {carrier.name_seen_by(ch)}.\r\n")
         elif i.in_room is not None:
-            ch.send(str_format(" is in {}.\r\n", room_get_name(g, i.in_room)))
+            ch.send(f" is in {room_get_name(g, i.in_room)}.\r\n")
         elif inside is not None:
-            ch.send(str_format(" is in {}.\r\n", inside.short_description))
+            ch.send(f" is in {inside.short_description}.\r\n")
         elif worn is not None:
-            ch.send(str_format(" is being worn by {}.\r\n", worn.name_seen_by(ch)))
+            ch.send(f" is being worn by {worn.name_seen_by(ch)}.\r\n")
         else:
             ch.send("'s location is uncertain.\r\n")
         j -= 1
@@ -333,38 +326,37 @@ def spell_identify(level: int, ch: Character, victim: Character | None, obj: Obj
         return
     kind = obj.type_flag
     bitbuf = kind.label
-    ch.send(str_format("You feel informed:\r\nObject '{}', Item type: {}\r\n",
-                                   obj.short_description, bitbuf))  # fmt: skip
+    ch.send(f"You feel informed:\r\nObject '{obj.short_description}', Item type: {bitbuf}\r\n")
 
     # quirk: tested the affects array's address, which is never null, so this always shows
     bitbuf = obj.bitvector.label_list() or "None "
-    ch.send(str_format("Item will give you following abilities:  {}\r\n", bitbuf))
+    ch.send(f"Item will give you following abilities:  {bitbuf}\r\n")
 
     bitbuf = obj.extra_flags.label_list() or "None "
-    ch.send(str_format("Item is: {}\r\n", bitbuf))
+    ch.send(f"Item is: {bitbuf}\r\n")
 
-    ch.send(str_format("Weight: {:d}, Value: {:d}, Rent: {:d}, Min Level: {:d}\r\n", obj.weight,
-                                   obj.cost, obj.cost_per_day, obj.level))  # fmt: skip
+    ch.send(f"Weight: {obj.weight}, Value: {obj.cost}, Rent: {obj.cost_per_day}, Min Level: {obj.level}\r\n")
 
     if kind in (ItemType.SCROLL, ItemType.SENSU):
         bitbuf = ""  # the spells, each after a space
         for val in (VAL_SCROLL_SPELL1, VAL_SCROLL_SPELL2, VAL_SCROLL_SPELL3):
             if obj.value[val] >= 1:
-                bitbuf += str_format(" {}", skill_name(obj.value[val]))
-        ch.send(str_format("This {} casts: {}\r\n", kind.label, bitbuf))
+                bitbuf += f" {skill_name(obj.value[val])}"
+        ch.send(f"This {kind.label} casts: {bitbuf}\r\n")
     elif kind in (ItemType.WAND, ItemType.STAFF):
-        ch.send(str_format(
-            "This {} casts: {}\r\nIt has {:d} maximum charge{} and {:d} remaining.\r\n", kind.label,
-            skill_name(obj.value[VAL_WAND_SPELL]), obj.value[VAL_WAND_MAXCHARGES],
-            "" if obj.value[VAL_WAND_MAXCHARGES] == 1 else "s", obj.value[VAL_WAND_CHARGES]))  # fmt: skip
+        ch.send(
+            f"This {kind.label} casts: {skill_name(obj.value[VAL_WAND_SPELL])}\r\nIt has "
+            f"{obj.value[VAL_WAND_MAXCHARGES]} maximum charge{'' if obj.value[VAL_WAND_MAXCHARGES] == 1 else 's'} and "
+            f"{obj.value[VAL_WAND_CHARGES]} remaining.\r\n"
+        )
     elif kind == ItemType.WEAPON:
-        ch.send(str_format(
-            "Damage Dice is '{:d}D{:d}' for an average per-round damage of {:.1f}.\r\n",
-            obj.value[VAL_WEAPON_DAMDICE], obj.value[VAL_WEAPON_DAMSIZE],
-            ((obj.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * obj.value[VAL_WEAPON_DAMDICE]))  # fmt: skip
+        ch.send(
+            f"Damage Dice is '{obj.value[VAL_WEAPON_DAMDICE]}D{obj.value[VAL_WEAPON_DAMSIZE]}' for an average "
+            "per-round damage of "
+            f"{((obj.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * obj.value[VAL_WEAPON_DAMDICE]:.1f}.\r\n"
+        )
     elif kind == ItemType.ARMOR:
-        ch.send(str_format("AC-apply is {:.1f}\r\n",
-                                       obj.value[VAL_ARMOR_APPLYAC] / 10))  # fmt: skip
+        ch.send(f"AC-apply is {obj.value[VAL_ARMOR_APPLYAC] / 10:.1f}\r\n")
 
     found = False
     for aff in obj.affected:
@@ -374,12 +366,12 @@ def spell_identify(level: int, ch: Character, victim: Character | None, obj: Obj
                 found = True
             bitbuf = aff.location.label
             if aff.location == Apply.FEAT:
-                buf2 = str_format(" ({})", g.feat_list[aff.specific].name)
+                buf2 = f" ({g.feat_list[aff.specific].name})"
             elif aff.location == Apply.SKILL:
-                buf2 = str_format(" ({})", label_of(aff.specific))
+                buf2 = f" ({label_of(aff.specific)})"
             else:
                 buf2 = ""
-            ch.send(str_format("   Affects: {}{} By {:d}\r\n", bitbuf, buf2, aff.modifier))
+            ch.send(f"   Affects: {bitbuf}{buf2} By {aff.modifier}\r\n")
 
 
 def spell_enchant_weapon(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:

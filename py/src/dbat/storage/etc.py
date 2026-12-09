@@ -87,12 +87,12 @@ def load_config(g: GameWorld) -> None:
         try:
             reader = files.open_text(f"{DFLT_DIR}/{g.config_info.CONFFILE}")
         except LoadError:
-            mud_log("SYSERR: Game Config File: {}: can't be opened", g.config_info.CONFFILE)
+            mud_log(f"SYSERR: Game Config File: {g.config_info.CONFFILE}: can't be opened")
             return
     try:
         config.loads(g, reader)
     except LoadError as e:
-        mud_log("SYSERR: {}", e.text())
+        mud_log(f"SYSERR: {e.text()}")
         sys.exit(1)
     if not g.config_info.operation.DFLT_DIR:  # an empty DFLT_DIR line
         g.config_info.operation.DFLT_DIR = DFLT_DIR
@@ -103,7 +103,7 @@ def read_time(g: GameWorld, beginning: int) -> int:
     try:
         text = files.read(TIME_FILE)
     except OSError:
-        mud_log("SYSERR: Can't read from '{}' time file.", TIME_FILE)
+        mud_log(f"SYSERR: Can't read from '{TIME_FILE}' time file.")
         return beginning
     return time_file.loads(g, text, beginning)
 
@@ -124,7 +124,7 @@ def load_auction(obj: Object) -> None:
     try:
         reader = files.open_text(AUCTION_FILE)
     except LoadError:
-        mud_log("SYSERR: Can't read from '{}' auction file.", AUCTION_FILE)
+        mud_log(f"SYSERR: Can't read from '{AUCTION_FILE}' auction file.")
         return
     auction.load_into(obj, reader)
 
@@ -151,7 +151,7 @@ def save_toplist(g: GameWorld) -> None:
     if path is None:
         return
     if not files.replace(path, toplist.dumps(g)):
-        mud_log("ERROR: could not save Toplist File, {}.", path)
+        mud_log(f"ERROR: could not save Toplist File, {path}.")
 
 
 def load_bans(g: GameWorld) -> None:
@@ -160,9 +160,9 @@ def load_bans(g: GameWorld) -> None:
         text = files.read(BAN_FILE)
     except OSError:
         if os.path.exists(BAN_FILE):
-            mud_log("SYSERR: Unable to open banfile '{}': {}", BAN_FILE, why_unreadable(BAN_FILE))
+            mud_log(f"SYSERR: Unable to open banfile '{BAN_FILE}': {why_unreadable(BAN_FILE)}")
         else:
-            mud_log("   Ban file '{}' doesn't exist.", BAN_FILE)
+            mud_log(f"   Ban file '{BAN_FILE}' doesn't exist.")
         return
     g.ban_list[:] = bans.loads(text)
 
@@ -176,7 +176,7 @@ def load_invalid_names(g: GameWorld) -> None:
     try:
         reader = files.open_text(XNAME_FILE)
     except LoadError:
-        mud_log("SYSERR: Unable to open '{}' for reading", XNAME_FILE)
+        mud_log(f"SYSERR: Unable to open '{XNAME_FILE}' for reading")
         return
     g.invalid_list.clear()
     g.invalid_list[:] = bans.invalid_names(reader)
@@ -204,7 +204,7 @@ def load_assemblies(g: GameWorld) -> None:
     try:
         reader = files.open_text(ASSEMBLIES_FILE)
     except LoadError:
-        mud_log("SYSERR: assemblyBootAssemblies(): Couldn't open file '{}' for reading.", ASSEMBLIES_FILE)
+        mud_log(f"SYSERR: assemblyBootAssemblies(): Couldn't open file '{ASSEMBLIES_FILE}' for reading.")
         return
     assemblies.loads(g, reader)
 
@@ -259,19 +259,21 @@ def load_mail(g: GameWorld) -> bool:
         try:
             g.mail = mail.loads(reader)
         except LoadError as e:
-            mud_log("SYSERR: {}", e.text())
+            mud_log(f"SYSERR: {e.text()}")
             mud_log("SYSERR: Error booting mail system -- Mail file corrupt!")
             mud_log("SYSERR: Mail disabled!")
             return False
 
-    mud_log("   {:d} bytes read.", len(files.encode(text)))
+    mud_log(f"   {len(files.encode(text))} bytes read.")
     if converted:
         if not save_mail(g, True):
-            mud_log("SYSERR: Mail disabled! Unable to write mail file '{}'.", MAIL_FILE)
+            mud_log(f"SYSERR: Mail disabled! Unable to write mail file '{MAIL_FILE}'.")
             return False
-        mud_log("Converted {} from the old binary format ({:d} letters); the old file is kept as {}.bak", MAIL_FILE,
-                len(g.mail), MAIL_FILE)  # fmt: skip
-    mud_log("   Mail file read -- {:d} messages.", len(g.mail))
+        mud_log(
+            f"Converted {MAIL_FILE} from the old binary format ({len(g.mail)} letters); the old file is kept as "
+            f"{MAIL_FILE}.bak"
+        )
+    mud_log(f"   Mail file read -- {len(g.mail)} messages.")
     return True
 
 

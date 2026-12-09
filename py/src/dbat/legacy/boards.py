@@ -33,12 +33,10 @@ def _levels(g: GameWorld, line: str, vnum: obj_vnum, path: str) -> list[int]:
     if s.read == 5:
         return t
     if s.read == 4:
-        mud_log("Parse error on board [vnum: {:d}], file '{}' - attempting to correct [4] args expecting 5.", vnum,
-                path)  # fmt: skip
+        mud_log(f"Parse error on board [vnum: {vnum}], file '{path}' - attempting to correct [4] args expecting 5.")
         t[4] = 1
     else:
-        mud_log("Parse error on board [vnum: {:d}], file '{}' - attempting to correct [< 4] args expecting 5.", vnum,
-                path)  # fmt: skip
+        mud_log(f"Parse error on board [vnum: {vnum}], file '{path}' - attempting to correct [< 4] args expecting 5.")
         t[0] = t[1] = t[2] = g.config_info.play.level_cap
         t[3] = -1
         t[4] = CURRENT_BOARD_VER
@@ -50,13 +48,16 @@ def read_head(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> list[int] | N
     version read (as logged)."""
     path = reader.name
     if (reader.line() or "") != "Board File":
-        mud_log("Invalid board file '{}' [vnum: {:d}] - failed to load.", path, vnum)
+        mud_log(f"Invalid board file '{path}' [vnum: {vnum}] - failed to load.")
         return None
     # oddly enough, most errors in board files can be ignored, setting defaults
     t = _levels(g, reader.line() or "", vnum, path)
     if t[4] != CURRENT_BOARD_VER:
-        mud_log("SYSERR: Board file '{}' [vnum: {:d}] is format version {:d}; only version {:d} is supported. Not "
-                "loaded.", path, vnum, t[4], CURRENT_BOARD_VER)  # fmt: skip
+        mud_log(
+            f"SYSERR: Board file '{path}' [vnum: {vnum}] is format version {t[4]}; only version {CURRENT_BOARD_VER} is "
+            "supported. Not "
+            "loaded."
+        )
         return None
     return t
 
@@ -79,7 +80,7 @@ def _message(reader: TextReader, board: Board) -> bool:
     rest = reader.text[reader.position :]
     s = scanf(rest, "%127s %lld")
     if s.read != 2:
-        mud_log("Parse error in message for board [vnum: {:d}].  Skipping.", board.vnum)
+        mud_log(f"Parse error in message for board [vnum: {board.vnum}].  Skipping.")
         return False
     reader.bytes(len(rest[: len(rest) - len(s.rest)].encode("utf-8", "surrogateescape")))
     reader.raw_line()  # the rest of the timestamp's line
@@ -98,8 +99,10 @@ def read_body(reader: TextReader, board: Board, count: int, slot_of: Callable[[B
         elif line.startswith("#"):
             _message(reader, board)
     if len(board.messages) != count:
-        mud_log("Board [vnum: {:d}] message count ({:d}) not equal to actual message count ({:d}). Correcting.",
-                board.vnum, count, len(board.messages))  # fmt: skip
+        mud_log(
+            f"Board [vnum: {board.vnum}] message count ({count}) not equal to actual message count "
+            f"({len(board.messages)}). Correcting."
+        )
 
 
 def dumps(board: Board, saved: Iterable[BoardMessage]) -> str:

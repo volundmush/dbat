@@ -10,7 +10,6 @@ from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunn
 from dbat.entities import Character
 from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.formatting import str_format
 from dbat.util.stringutils import is_number, parse_int
 from dbat.vnum import room_vnum
 lazy from dbat.dg.messages import send_to_zone, write_with_names
@@ -35,7 +34,7 @@ def echo(r: ObjectRunner | RoomRunner, argument: str) -> None:
     """oecho, wecho: the message to everyone in the room."""
     text = skip_spaces(argument)
     if not text:
-        r.log(str_format("{}echo called with no args", r.letter))
+        r.log(f"{r.letter}echo called with no args")
         return
     room = r.room()
     if room is None:  # (only an object can be nowhere)
@@ -66,15 +65,15 @@ def send(r: ObjectRunner | RoomRunner, argument: str, around: bool = False) -> N
     Either logs as send."""
     name, msg = take_word(argument)
     if not name:
-        r.log(str_format("{}send called with no args", r.letter))
+        r.log(f"{r.letter}send called with no args")
         return
     msg = skip_spaces(msg)
     if not msg:
-        r.log(str_format("{}send called without a message", r.letter))
+        r.log(f"{r.letter}send called without a message")
         return
     ch, _ = r.target(name)
     if ch is None:
-        r.log(str_format("no target found for {}send", r.letter))
+        r.log(f"no target found for {r.letter}send")
     elif around:
         r.echo_around(msg, ch)
     else:
@@ -87,11 +86,11 @@ def zoneecho(r: AnyRunner, argument: str) -> None:
     room_number, msg = take_word(argument)
     msg = skip_spaces(msg)
     if not room_number or not msg:
-        r.log(str_format("{}zoneecho called with too few args", r.letter))
+        r.log(f"{r.letter}zoneecho called with too few args")
         return
     zone = r.g.zone_holding(parse_int(room_number))
     if zone is None:
-        r.log(str_format("{}zoneecho called for nonexistant zone", r.letter))
+        r.log(f"{r.letter}zoneecho called for nonexistant zone")
     else:
         send_to_zone(msg + "\r\n", zone)
 
@@ -105,7 +104,7 @@ def recho(r: AnyRunner, argument: str) -> None:
     if not msg or not start or not finish or not is_number(start) or not is_number(finish):
         r.log(r.choose("mrecho called with too few args", "orecho: too few args", "wrecho: too few args"))
     else:
-        r.g.send_to_range(room_vnum(parse_int(start)), room_vnum(parse_int(finish)), str_format("{}\r\n", msg))
+        r.g.send_to_range(room_vnum(parse_int(start)), room_vnum(parse_int(finish)), f"{msg}\r\n")
 
 
 # ---- a mob's --------------------------------------------------------------------------------------------------------
@@ -146,12 +145,12 @@ def _named(ch: Character, argument: str, command: str) -> tuple[Character | None
     arg, rest = take_arg(argument)
     msg = skip_spaces(rest)
     if not arg:
-        r.log(str_format("{} called with no argument", command))
+        r.log(f"{command} called with no argument")
         return None, msg
     t = SearchTarget(arg)
     victim = r.victim(t)
     if victim is None:
-        r.log(str_format("{}: victim ({}) does not exist", command, t.name))
+        r.log(f"{command}: victim ({t.name}) does not exist")
     return victim, msg
 
 

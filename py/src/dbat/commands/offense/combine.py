@@ -21,7 +21,6 @@ from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.match import partial_match
 
 __all__ = ["CmdCombine"]
@@ -103,7 +102,7 @@ class CmdCombine(Command):
     def tell_syntax(self, cancel: str) -> None:
         self.send("Follower Syntax: combine (attack)\r\n")
         self.send("Leader Syntax: combine (attack) (target)\r\n")
-        self.send("{} Syntax: combine stop\r\n", cancel)
+        self.send(f"{cancel} Syntax: combine stop\r\n")
 
     def tell_group(self, say: Callable[[Character], object]) -> None:
         """say(to) to the leader, then to each of the leader's other followers."""
@@ -124,7 +123,7 @@ class CmdCombine(Command):
         self.send("You stop your preparations to combine your attack with a group attack.\r\n")
         self.tell_group(
             lambda to: to.send(
-                "@Y{}@C is no longer prepared to combine an attack with the group!@n\r\n", to.introduced_name(ch)
+                f"@Y{to.introduced_name(ch)}@C is no longer prepared to combine an attack with the group!@n\r\n"
             )
         )
         ch.combine = None
@@ -146,7 +145,7 @@ class CmdCombine(Command):
             self.send("Only students of Nail know how to combine that attack effectively.\r\n")
             return False
         if not _charged(ch):
-            self.send("You need to have the minimum of 5{} ki charged to combine.\r\n", "%")
+            self.send(f"You need to have the minimum of 5{'%'} ki charged to combine.\r\n")
             return False
         return True
 
@@ -154,14 +153,13 @@ class CmdCombine(Command):
         """A follower's part."""
         ch = self.ch
         if not _charged(ch):
-            self.send("You do not have the minimum 5{} ki charged.\r\n", "%")
+            self.send(f"You do not have the minimum 5{'%'} ki charged.\r\n")
             return
         act("@C$n@c appears to be concentrating hard and focusing $s energy!@n\r\n", ch)
         self.tell_group(
             lambda to: to.send(
-                "@BCOMBINE@c: @Y{}@C has prepared to combine a @c'@G{}@c'@C with the next group attack!@n\r\n",
-                to.introduced_name(ch),
-                attack.word,
+                f"@BCOMBINE@c: @Y{to.introduced_name(ch)}@C has prepared to combine a @c'@G{attack.word}@c'@C with the "
+                "next group attack!@n\r\n"
             )
         )
         ch.combine = attack
@@ -218,8 +216,8 @@ def _make(ch: Character, vict: Character, attack: GroupAttack) -> None:
         members += 1
         skills += fol.skill(readied.skill)
         called = readied.label
-        act(str_format("@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", called), fol)
-        act(str_format("@WYou time and merge your @B'@R{}@B'@W into the group attack!@n", called), fol, to=To.ACTOR)
+        act(f"@Y$n@W times and merges $s @B'@R{called}@B'@W into the group attack!@n", fol)
+        act(f"@WYou time and merge your @B'@R{called}@B'@W into the group attack!@n", fol, to=To.ACTOR)
     total += bonus * 2 if same else bonus
     if joint.avoidable and _avoided(ch, vict, joint.speed + skills // members):
         return

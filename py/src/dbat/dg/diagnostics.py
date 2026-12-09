@@ -11,7 +11,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import AdminLevel, ConnectionState, LogLevel, ScriptType
-from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import log_level_of, mud_log
 lazy from dbat.net.session import GameSession
 
@@ -95,31 +94,20 @@ def context_text(g: GameWorld) -> str:
     ctx = g.dg_ctx
     if not ctx.active:
         return ""
-    where = str_format(", line {:d}: {}", ctx.line_number, ctx.line) if ctx.line_number else ""
-    actor = str_format("; actor '{}' uid {:d}", ctx.actor, ctx.actor_uid) if ctx.actor_uid else ""
-    return str_format(
-        " [trig #{:d} '{}' instance #{:d}{}; on {} '{}' #{:d} uid {:d} in room {:d}{}]",
-        ctx.trig_vnum,
-        ctx.trig_name,
-        ctx.instance_id,
-        where,
-        ctx.owner_type.label,
-        ctx.owner_name,
-        ctx.owner_vnum,
-        ctx.owner_uid,
-        ctx.room_vnum,
-        actor,
+    where = f", line {ctx.line_number}: {ctx.line}" if ctx.line_number else ""
+    actor = f"; actor '{ctx.actor}' uid {ctx.actor_uid}" if ctx.actor_uid else ""
+    return (
+        f" [trig #{ctx.trig_vnum} '{ctx.trig_name}' instance #{ctx.instance_id}{where}; on {ctx.owner_type.label} "
+        f"'{ctx.owner_name}' #{ctx.owner_vnum} uid {ctx.owner_uid} in room {ctx.room_vnum}{actor}]"
     )
 
 
-def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
+def script_log(g: GameWorld, text: str) -> None:
     """Logs an error caused by a script to the system log, and tells the builders who are listening."""
     from dbat.consts import PlayerFlag
 
-    if args:
-        text = str_format(text, *args)
     ctx = context_text(g)
-    mud_log("SCRIPT ERR: {}{}", text, ctx)
+    mud_log(f"SCRIPT ERR: {text}{ctx}")
     for _, i in g.descriptors.visit():
         ch = i.character
         if i.state != ConnectionState.PLAYING or ch is None or ch.player_specials is None:  # switch
@@ -129,7 +117,7 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
             continue
         if log_level_of(ps.pref) < LogLevel.NORMAL:
             continue
-        ch.send("@g[ {}{} ]\r\n@n", text, ctx)
+        ch.send(f"@g[ {text}{ctx} ]\r\n@n")
 
 
 def report_compile_errors(trig: TriggerTemplate, d: GameSession | None = None) -> None:
@@ -143,8 +131,8 @@ def report_compile_errors(trig: TriggerTemplate, d: GameSession | None = None) -
     vnum = counted.vnum.value if counted is not None else -1
     for e in prog.errors:
         ln = prog.lines[e.line]
-        mud_log("SCRIPT ERR: {} [trig #{:d} '{}', line {:d}: {}]", e.message, vnum, trig.name, ln.number, ln.body())
+        mud_log(f"SCRIPT ERR: {e.message} [trig #{vnum} '{trig.name}', line {ln.number}: {ln.body()}]")
         if d is not None:
-            d.send("Error: line {:d}: {}\r\n", ln.number, e.message)
+            d.send(f"Error: line {ln.number}: {e.message}\r\n")
     if d is not None and not prog.runs():
         d.send("This trigger will not run until its errors are fixed.\r\n")

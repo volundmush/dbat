@@ -123,7 +123,7 @@ class Combat:
             return False
         if ((self.grappling and self.hold is not Hold.GRAB)
                 or (self.grappled and self.hold in (Hold.HOLD, Hold.WRAP))):  # fmt: skip
-            self.send("You are too busy grappling!{}\r\n", " Try 'escape'!" if self.grappled is not None else "")  # fmt: skip
+            self.send(f"You are too busy grappling!{" Try 'escape'!" if self.grappled is not None else ''}\r\n")
             return False
         if self.grappling and self.grappling is not vict:
             self.send("You can't reach that far in your current position!\r\n")
@@ -150,11 +150,11 @@ class Combat:
             return False
         absorbing = self.absorbing
         if absorbing is not None:
-            self.send("You are too busy absorbing {}!\r\n", absorbing.display_name())
+            self.send(f"You are too busy absorbing {absorbing.display_name()}!\r\n")
             return False
         absorbby = self.absorbby
         if absorbby is not None:
-            self.send("You are too busy being absorbed by {}!\r\n", absorbby.display_name())
+            self.send(f"You are too busy being absorbed by {absorbby.display_name()}!\r\n")
             return False
         return True
 

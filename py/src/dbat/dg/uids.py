@@ -162,8 +162,10 @@ class OwnerRef:
 
 
 def log_lookup_miss(g: GameWorld, what: str, kind: str, uid: Uid) -> None:
-    mud_log("{}: no {} with uid {} (next mob uid {:d}, next obj uid {:d}){}", what, kind, str(uid), g.max_mob_id,
-            g.max_obj_id, context_text(g))  # fmt: skip
+    mud_log(
+        f"{what}: no {kind} with uid {uid!s} (next mob uid {g.max_mob_id}, next obj uid "
+        f"{g.max_obj_id}){context_text(g)}"
+    )
 
 
 def _is_object(uid: Uid, obj: Object) -> bool:

@@ -19,7 +19,6 @@ from dbat.races import Race
 from dbat.systems.class_ import level_exp
 from dbat.systems.mail import has_mail
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, add_commas
 lazy from dbat.entities import Character
 lazy from dbat.net.session import GameSession
@@ -114,7 +113,7 @@ def make_prompt(d: GameSession) -> str:
     elif d.state == ConnectionState.PLAYING and not nn(d.character).is_npc():
         prompt = _player_prompt(d, nn(d.character))
     elif d.state == ConnectionState.PLAYING:
-        prompt = str_format("{}>\n", CAP(nn(d.character).display_name()))
+        prompt = f"{CAP(nn(d.character).display_name())}>\n"
     else:
         prompt = ""
     return prompt[: MAX_PROMPT_LENGTH - 1]
@@ -134,7 +133,7 @@ def _player_prompt(d: GameSession, ch: Character) -> str:
     """Their invisibility level, then the automatic prompt for a player of level 500 or more who asked for it, or
     else the parts they asked to see, a line each, then the vitals and the rest on one line."""
     g = d.world
-    parts = [str_format("i{:d} ", ch.invis_level) if ch.invis_level else ""]
+    parts = [f"i{ch.invis_level} " if ch.invis_level else ""]
     if has_flag(ch, PrefFlag.DISPAUTO) and ch.total_level() >= 500:
         parts.append(_auto_vitals(ch))
     else:
@@ -159,11 +158,11 @@ def _auto_vitals(ch: Character) -> str:
     """The automatic prompt: each of PL, stamina and ki below a quarter of its maximum."""
     text = ""
     if ch.current_power_level() * 4 < ch.effective_maximum_power_level():
-        text += str_format("PL: {:d} ", ch.current_power_level())
+        text += f"PL: {ch.current_power_level()} "
     if ch.current_stamina() * 4 < ch.maximum_stamina():
-        text += str_format("STA: {:d} ", ch.current_stamina())
+        text += f"STA: {ch.current_stamina()} "
     if ch.current_ki() * 4 < ch.maximum_ki():
-        text += str_format("KI: {:d} ", ch.current_ki())
+        text += f"KI: {ch.current_ki()} "
     return text
 
 
@@ -175,26 +174,26 @@ def _status_line(g: GameWorld, d: GameSession, ch: Character) -> str:
     mail = has_mail(g, ch.idnum) and not has_flag(ch, PrefFlag.NMWARN)
     parts: list[str] = []
     if has_flag(ch, PlayerFlag.SELFD):
-        parts.append(str_format("@D[@RSELF-D@r: @w{}@D]@n", "READY" if has_flag(ch, PlayerFlag.SELFD2) else "PREP"))
+        parts.append(f"@D[@RSELF-D@r: @w{'READY' if has_flag(ch, PlayerFlag.SELFD2) else 'PREP'}@D]@n")
     if ch.race is Race.HALFBREED and has_flag(ch, PrefFlag.FURY):
         if has_flag(ch, PlayerFlag.FURY):
             parts.append("@D[@mFury@W: @rENGAGED@D]@w")
         else:
-            parts.append(str_format("@D[@mFury@W: @r{:d}@D]@w", ch.fury))
+            parts.append(f"@D[@mFury@W: @r{ch.fury}@D]@w")
     if mail and immortal:
         parts.append("CHECK MAIL - ")
     if ch.kaioken > 0 and immortal:
-        parts.append(str_format("KAIOKEN X{:d} - ", ch.kaioken))
+        parts.append(f"KAIOKEN X{ch.kaioken} - ")
     if ch.song is not None:
-        parts.append(str_format("{} - ", ch.song.label))
+        parts.append(f"{ch.song.label} - ")
     if ch.kaioken > 0 and not immortal:
-        parts.append(str_format("KAIOKEN X{:d} - ", ch.kaioken))
+        parts.append(f"KAIOKEN X{ch.kaioken} - ")
     if mail and not immortal:
         parts.append("CHECK MAIL - ")
     if d.snooping is not None and d.snooping.character is not None:
-        parts.append(str_format("Snooping: ({}) - ", d.snooping.character.display_name()))
+        parts.append(f"Snooping: ({d.snooping.character.display_name()}) - ")
     if ch.drag is not None:
-        parts.append(str_format("Dragging: ({}) - ", ch.drag.display_name()))
+        parts.append(f"Dragging: ({ch.drag.display_name()}) - ")
     if has_flag(ch, PrefFlag.BUILDWALK):
         parts.append("BUILDWALKING - ")
     if has_flag(ch, AffFlag.FLYING) and decorated:
@@ -207,7 +206,7 @@ def _status_line(g: GameWorld, d: GameSession, ch: Character) -> str:
         parts.append("MUTED - ")
     combo = _COMBOS.get(ch.combo) if ch.combo is not None else None
     if combo is not None:
-        parts.append(str_format("Combo ({}) - ", combo))
+        parts.append(f"Combo ({combo}) - ")
     if has_flag(ch, PrefFlag.AFK) and decorated:
         parts.append("AFK - ")
     if has_flag(ch, PlayerFlag.FISHING) and decorated:
@@ -225,7 +224,7 @@ def _seat_lines(ch: Character) -> str:
             text += "@c<@CFloating inside a healing tank@c>@n\r\n"
         seat = {Position.SITTING: "Sitting", Position.RESTING: "Resting", Position.SLEEPING: "Sleeping"}
         if ch.position in seat:
-            text += str_format("{} on: {}\r\n", seat[ch.position], ch.sits.short_description)
+            text += f"{seat[ch.position]} on: {ch.sits.short_description}\r\n"
     if has_flag(ch, AffFlag.POSITION):
         text += "(Best Position)\r\n"
     return text
@@ -240,14 +239,14 @@ def _charge_line(ch: Character) -> str:
     if charge <= 0:
         return ""
     if has_flag(ch, PrefFlag.NODEC):
-        return str_format("Ki is charged to {:d} percent.\n", charge * 100 // ch.maximum_ki())
+        return f"Ki is charged to {charge * 100 // ch.maximum_ki()} percent.\n"
     if has_flag(ch, PrefFlag.DISPERC):
-        return str_format("@D[@BCharge@Y: @C{:d}{}@D]@n\n", charge * 100 // ch.maximum_ki(), "%")
+        return f"@D[@BCharge@Y: @C{charge * 100 // ch.maximum_ki()}{'%'}@D]@n\n"
     if charge >= ch.maximum_ki():
         bar = "@G==@D<@RMAX@D>@G==="
     else:
         bar = next((bar for least, bar in _CHARGE_BARS if float(charge) >= ch.maximum_ki() * least), "@g----------")
-    return str_format("@CCharge @D[{}@D]@n\n", bar)
+    return f"@CCharge @D[{bar}@D]@n\n"
 
 
 def _barrier_line(ch: Character) -> str:
@@ -257,13 +256,13 @@ def _barrier_line(ch: Character) -> str:
     if has_flag(ch, PrefFlag.NODEC):
         if barrier <= 0:
             return ""
-        return str_format("A barrier charged to {:d} percent surrounds you.@n\n", barrier * 100 // ch.maximum_ki())
+        return f"A barrier charged to {barrier * 100 // ch.maximum_ki()} percent surrounds you.@n\n"
     if has_flag(ch, PrefFlag.DISPERC):
         if barrier <= 0:
             return ""
-        return str_format("@D[@GBarrier@Y: @B{:d}{}@D]@n\n", barrier * 100 // ch.maximum_ki(), "%")
+        return f"@D[@GBarrier@Y: @B{barrier * 100 // ch.maximum_ki()}{'%'}@D]@n\n"
     bar = next((bar for least, bar in _BARRIER_BARS if float(barrier) >= ch.maximum_ki() * least), "@C--Low-")
-    return str_format("@BBarrier @D[{}@D]@n\n", bar)
+    return f"@BBarrier @D[{bar}@D]@n\n"
 
 
 def _percent_colour(perc: float, over: str) -> str:
@@ -294,7 +293,7 @@ def _power_level(ch: Character) -> str:
         return ""
     if has_flag(ch, PrefFlag.DISPERC):
         perc = (float(ch.current_health()) / float(ch.maximum_power_level_in_form())) * 100
-        return str_format("@D[@RPL@n@Y: @{}{:d}{}@D]@n", _percent_colour(perc, "g"), int(perc), "@w%")
+        return f"@D[@RPL@n@Y: @{_percent_colour(perc, 'g')}{int(perc)}{'@w%'}@D]@n"
     col = "n"
     if ch.maximum_power_level() > ch.maximum_power_level_in_form():
         col = "g"
@@ -306,15 +305,15 @@ def _power_level(ch: Character) -> str:
         col = "y"
     elif ch.current_health_percent() <= 0.1:
         col = "r"
-    return str_format("@D[@RPL@n@Y: @{}{}@D]@n", col, add_commas(ch.current_power_level()))
+    return f"@D[@RPL@n@Y: @{col}{add_commas(ch.current_power_level())}@D]@n"
 
 
 def _gauge(label: str, current: int, maximum: int, percent: bool) -> str:
     """Ki's or stamina's part: the amount, or (percent) its percentage of the maximum."""
     if not percent:
-        return str_format("@D[{}@Y: @{}{}@D]@n", label, _amount_colour(current, maximum), add_commas(current))
+        return f"@D[{label}@Y: @{_amount_colour(current, maximum)}{add_commas(current)}@D]@n"
     perc = max(current, 1) * 100 // max(maximum, 1)
-    return str_format("@D[{}@n@Y: @{}{:d}{}@D]@n", label, _percent_colour(perc, "G"), perc, "@w%")
+    return f"@D[{label}@n@Y: @{_percent_colour(perc, 'G')}{perc}{'@w%'}@D]@n"
 
 
 def _ki(ch: Character) -> str:
@@ -334,20 +333,20 @@ def _extras(g: GameWorld, ch: Character) -> str:
     thirst (on a line of their own), and the group's health (on another)."""
     text = ""
     if has_flag(ch, PrefFlag.DISPTNL) and ch.total_level() < 100:
-        text += str_format("@D[@yTNL@Y: @W{}@D]@n", add_commas(level_exp(ch, ch.total_level() + 1) - ch.exp))
+        text += f"@D[@yTNL@Y: @W{add_commas(level_exp(ch, ch.total_level() + 1) - ch.exp)}@D]@n"
     if has_flag(ch, PrefFlag.DISTIME):
         hours = g.time_info.hours
-        text += str_format("@D[@W{:>2d} {}@D]@n", 12 if hours % 12 == 0 else hours % 12, "PM" if hours >= 12 else "AM")
+        text += f"@D[@W{12 if hours % 12 == 0 else hours % 12:>2} {'PM' if hours >= 12 else 'AM'}@D]@n"
     if has_flag(ch, PrefFlag.DISGOLD):
-        text += str_format("@D[@YZen@y: @W{}@D]@n", add_commas(ch.gold))
+        text += f"@D[@YZen@y: @W{add_commas(ch.gold)}@D]@n"
     if has_flag(ch, PrefFlag.DISPRAC):
-        text += str_format("@D[@mPS@y: @W{}@D]@n", add_commas(ch.practice_points))
+        text += f"@D[@mPS@y: @W{add_commas(ch.practice_points)}@D]@n"
     if has_flag(ch, PrefFlag.DISHUTH):
         hunger = _word(ch.condition(Condition.HUNGER), _HUNGER)
         thirst = _word(ch.condition(Condition.THIRST), _THIRST)
-        text += str_format("\n@D[@mHung@y: @W{}@D]@n@D[@mThir@y: @W{}@D]@n", hunger, thirst)
+        text += f"\n@D[@mHung@y: @W{hunger}@D]@n@D[@mThir@y: @W{thirst}@D]@n"
     if ch.has_group() and not has_flag(ch, PrefFlag.GHEALTH):
-        text += str_format("\n{}", ch.party_health_report())
+        text += f"\n{ch.party_health_report()}"
     return text
 
 

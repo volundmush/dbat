@@ -32,7 +32,6 @@ from dbat.storage.etc import save_time
 from dbat.storage.files import TextFile
 from dbat.storage.files import append as append_file
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import asctime_text
 lazy from dbat.commands.wizard.server import CmdReload
@@ -49,14 +48,16 @@ def news_string_cleanup(d: GameSession, terminator: StringAdd) -> None:
     ch = nn(d.character)
     if terminator == StringAdd.SAVE:
         if not d.draft:
-            mudlog(g, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, "SYSERR: Can't write file '{}'.", storage)
+            mudlog(g, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, f"SYSERR: Can't write file '{storage}'.")
         else:
             tmstr = asctime_text(g.now())
             draft = d.draft.replace("\r", "")
-            entry = str_format("#{:d} {}\n@cUpdated By@D: @C{:<13} @cDate@D: @Y{}@n\n{}\n", g.TOP_OF_NEWS, d.news_title,
-                               ch.display_name(), tmstr, draft)  # fmt: skip
+            entry = (
+                f"#{g.TOP_OF_NEWS} {d.news_title}\n@cUpdated By@D: @C{ch.display_name():<13} @cDate@D: "
+                f"@Y{tmstr}@n\n{draft}\n"
+            )
             if not append_file(storage, entry):
-                mudlog(g, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, "SYSERR: Can't write file '{}'.", storage)
+                mudlog(g, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, f"SYSERR: Can't write file '{storage}'.")
                 ch.send("The news file couldn't be opened; your entry was not saved.\r\n")
             else:
                 d.news_title = ""
@@ -69,8 +70,10 @@ def news_string_cleanup(d: GameSession, terminator: StringAdd) -> None:
                     if has_flag(ich, PlayerFlag.WRITING):
                         continue
                     if ich.lastpl < g.NEWSUPDATE:
-                        ich.send("\r\n@GA news entry has been made by {}, type 'news {:d}' to see it.@n\r\n",
-                                 ch.display_name(), g.TOP_OF_NEWS)  # fmt: skip
+                        ich.send(
+                            f"\r\n@GA news entry has been made by {ch.display_name()}, type 'news {g.TOP_OF_NEWS}' to "
+                            "see it.@n\r\n"
+                        )
                 CmdReload.run(ch, "news")
     else:
         ch.send("Edit aborted.\r\n")
@@ -89,8 +92,13 @@ class TextFileEditor(Editor):
         self.file = path  # where the text is written
 
     def log_leave(self) -> None:
-        mudlog(self.world, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing text files.",
-               self.ch.display_name())  # fmt: skip
+        mudlog(
+            self.world,
+            LogLevel.BRIEF,
+            AdminLevel.IMMORTAL,
+            True,
+            f"OLC: {self.ch.display_name()} stops editing text files.",
+        )
 
     def save(self, slot: TextSlot) -> bool:
         """Writes the text to the file (the news with a heading); False, and the builder told, if it couldn't"""
@@ -105,13 +113,13 @@ class TextFileEditor(Editor):
             if news:
                 stamp = time.asctime(time.localtime(g.now()))
                 rule = "-----------------------------------------------\n"
-                fl.print("\n{}@Y{} @cUpdated By@D: @C{}@n\r\n{}{}\n", rule, stamp, ch.display_name(), rule, text)
+                fl.print(f"\n{rule}@Y{stamp} @cUpdated By@D: @C{ch.display_name()}@n\r\n{rule}{text}\n")
             else:
                 fl.write(text)
         if not fl.commit():
             self.send("Could not write the file; nothing was changed.\r\n")
             return False
-        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "OLC: {} saves '{}'.", ch.display_name(), self.file)
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, f"OLC: {ch.display_name()} saves '{self.file}'.")
         self.send("Saved.\r\n")
         if news:
             g.NEWSUPDATE = g.now()
@@ -164,7 +172,7 @@ def start_text_file_editor(ch: Character, which: str) -> None:
     editor.attach("do_tedit")
     buffer = getattr(g, attr)
     if buffer:
-        ch.send("{}", buffer)
+        ch.send(buffer)
     slot = TextSlot(g, attr)
     TextEditor.open(d, slot, size, restores=True, done=lambda action: editor.text_closed(slot, action))
     act("$n begins editing a text file.", ch)

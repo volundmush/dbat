@@ -45,7 +45,6 @@ from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis,
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_alpha, is_digit
-from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, CAP, delete_doubledollar, parse_int, search_block, search_replace
 from dbat.vnum import room_vnum
@@ -99,14 +98,10 @@ def _list_languages(ch: Character) -> None:
     for i in range(MIN_LANGUAGES, MAX_LANGUAGES + 1):
         if ch.language(i):
             ch.send(
-                "{} {}{}{}",
-                "," if a != 0 else "",
-                "@r" if ch.speaking() == i else "@n",
-                _languages[i - MIN_LANGUAGES],
-                "@n",
+                f"{',' if a != 0 else ''} {'@r' if ch.speaking() == i else '@n'}{_languages[i - MIN_LANGUAGES]}{'@n'}"
             )
             a += 1
-    ch.send("{} ]\r\n", " None!" if a == 0 else "")
+    ch.send(f"{' None!' if a == 0 else ''} ]\r\n")
 
 
 def _garble_text(g: GameWorld, text: list[str], known: int, lang: int) -> None:
@@ -145,7 +140,7 @@ class CmdVoice(Command):
         if changing and ch.rp < 1:
             ch.send("Your voice has already been set. You will need at least 1 RPP to be able to change it.\r\n")
             return
-        ch.send("Your voice has now been set to: {}\r\n", text)
+        ch.send(f"Your voice has now been set to: {text}\r\n")
         ch.voice = text
         if not changing:
             return
@@ -174,7 +169,7 @@ class CmdLanguages(Command):
             ch.send("You do not know of any such language.\r\n")
             return
         ch.set_speaking(MIN_LANGUAGES + known)
-        ch.send("You now speak {}.\r\n", _languages[known])
+        ch.send(f"You now speak {_languages[known]}.\r\n")
 
 
 class CmdOsay(Command):
@@ -189,18 +184,16 @@ class CmdOsay(Command):
         if not argument:
             ch.send("Yes, but WHAT do you want to osay?\r\n")
             return
-        mine = str_format("@WYou @D[@mOSAY@D] @W'@w{}@W'@n", argument)
-        theirs = str_format(
-            "@W{} @D[@mOSAY@D] @W'@w{}@W'@n",
-            "Anonymous" if has_flag(ch, PrefFlag.HIDE) else _public_name(ch),
-            argument,
+        mine = f"@WYou @D[@mOSAY@D] @W'@w{argument}@W'@n"
+        theirs = (
+            f"@W{'Anonymous' if has_flag(ch, PrefFlag.HIDE) else _public_name(ch)} @D[@mOSAY@D] @W'@w{argument}@W'@n"
         )
         act_triple(ActMessages(mine, "", theirs), ch, None, None)
 
 
 def _strip_address(text: list[str], name: str) -> bool:
     """Takes "to <name> " out of what is said, if it is there."""
-    address = str_format("to {} ", name)
+    address = f"to {name} "
     if address not in text[0]:
         return False
     text[0] = search_replace(text[0], address, "")
@@ -256,15 +249,15 @@ class CmdSay(Command):
         verb = _say_verb(text[0])
         sch = _addressed(ch, text)
         if sch is None:
-            act(str_format("@w$n @W{}s, '@C{}@W'@n", verb, text[0]), ch)
+            act(f"@w$n @W{verb}s, '@C{text[0]}@W'@n", ch)
         else:
-            act(str_format("@w$n @Wsays to @gyou@W, '@C{}@W'@n", text[0]), ch, vict=sch, to=To.VICT)
-            act(str_format("@w$n @Wsays to @g$N@W, '@C{}@W'@n", text[0]), ch, vict=sch, to=To.NOT_VICT)
+            act(f"@w$n @Wsays to @gyou@W, '@C{text[0]}@W'@n", ch, vict=sch, to=To.VICT)
+            act(f"@w$n @Wsays to @g$N@W, '@C{text[0]}@W'@n", ch, vict=sch, to=To.NOT_VICT)
 
         if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
             ch.send(_ok(g))
         else:
-            said = str_format("@WYou {}, '@C{}@W'@n\r\n", verb, text[0])
+            said = f"@WYou {verb}, '@C{text[0]}@W'@n\r\n"
             ch.send(said)
             add_history(ch, said, History.SAY)
             # quirk: with norepeat on, Shenron doesn't hear wishes
@@ -290,11 +283,8 @@ def _tell_group_member(ch: Character, who: Character, said: list[str], as_act: s
         _garble_text(g, said, who.language(ch.speaking()), ch.speaking())
     # quirk: the leader hears it in green, the followers in white
     who.send(
-        "{}@W tells the group{} @W'{}{}@W'@n\r\n",
-        ch.display_name() if who.can_see(ch) else "Someone",
-        _tongue(who, ch),
-        "" if garbled else "@G",
-        said[0],
+        f"{ch.display_name() if who.can_see(ch) else 'Someone'}@W tells the group{_tongue(who, ch)} "
+        f"@W'{'' if garbled else '@G'}{said[0]}@W'@n\r\n"
     )
 
 
@@ -317,14 +307,14 @@ class CmdGsay(Command):
         master = ch.master
         leader = master if master is not None else ch
         said = [argument]
-        as_act = str_format("$n@W tells the group @W'@G{}@W'@n\r\n", said[0])
+        as_act = f"$n@W tells the group @W'@G{said[0]}@W'@n\r\n"
         _tell_group_member(ch, leader, said, as_act, False)
         for fol in leader.followers:
             _tell_group_member(ch, fol, said, as_act, True)
         if has_flag(ch, PrefFlag.NOREPEAT):
             ch.send(_ok(g))
         else:
-            ch.send("@WYou tell the group, '@G{}@W'@n\r\n", argument)
+            ch.send(f"@WYou tell the group, '@G{argument}@W'@n\r\n")
 
 
 def _perform_tell(ch: Character, vict: Character, arg: str) -> None:
@@ -333,18 +323,16 @@ def _perform_tell(ch: Character, vict: Character, arg: str) -> None:
 
     languages = g.config_info.play.enable_languages
     if languages:
-        heard = str_format(
-            "@[13]{} tells you{} '{}@[13]'@n\r\n",
-            ch.display_name() if vict.can_see(ch) else "Someone",
-            _tongue(vict, ch),
-            arg,
+        heard = (
+            f"@[13]{ch.display_name() if vict.can_see(ch) else 'Someone'} tells you{_tongue(vict, ch)} "
+            f"'{arg}@[13]'@n\r\n"
         )
     elif ch.is_npc():
-        heard = str_format("@Y{}@Y tells you '{}'@n\r\n", ch.display_name(), arg)
+        heard = f"@Y{ch.display_name()}@Y tells you '{arg}'@n\r\n"
     elif vict.admlevel < AdminLevel.IMMORTAL:
-        heard = str_format("@Y{}@Y tells you '{}'@n\r\n", _public_name(ch), arg)
+        heard = f"@Y{_public_name(ch)}@Y tells you '{arg}'@n\r\n"
     else:
-        heard = str_format("@Y{}({})@Y tells you '{}'@n\r\n", ch.account_name(), ch.display_name(), arg)
+        heard = f"@Y{ch.account_name()}({ch.display_name()})@Y tells you '{arg}'@n\r\n"
     vict.send(heard)
     # a mob's tell is kept in the history only when languages are on
     if languages or not ch.is_npc():
@@ -353,11 +341,9 @@ def _perform_tell(ch: Character, vict: Character, arg: str) -> None:
     if ch.is_npc() or has_flag(ch, PrefFlag.NOREPEAT):
         ch.send(_ok(g))
     else:
-        told = str_format("@YYou tell {}, '{}'@n\r\n", _public_name(vict), arg)
+        told = f"@YYou tell {_public_name(vict)}, '{arg}'@n\r\n"
         if ch.admlevel < AdminLevel.GREATER_GOD and vict.admlevel < AdminLevel.GREATER_GOD and not vict.is_npc():
-            g.send_to_imm(
-                str_format("@GTELL: @C{}@G tells @c{}, @W'@w{}@W'@n", _public_name(ch), _public_name(vict), arg)
-            )
+            g.send_to_imm(f"@GTELL: @C{_public_name(ch)}@G tells @c{_public_name(vict)}, @W'@w{arg}@W'@n")
         ch.send(told)
         add_history(ch, told, History.TELL)
 
@@ -518,12 +504,10 @@ def _handle_whisper(buf: list[str], ch: Character, vict: Character) -> None:
             tch.send("@WYou were unable to overhear anything that was whispered.@n\r\n")
             continue
         if heard == 0:
-            tch.send("@WYou overhear everything whispered, @W'@m{}@W'@n\r\n", _overhear(g, buf, 3))
+            tch.send(f"@WYou overhear everything whispered, @W'@m{_overhear(g, buf, 3)}@W'@n\r\n")
         else:
             tch.send(
-                "@WYou overhear {} what is whispered, @W'@m{}@W'@n\r\n",
-                _HEARINGS[heard][1],
-                _overhear(g, buf, 3 - heard),
+                f"@WYou overhear {_HEARINGS[heard][1]} what is whispered, @W'@m{_overhear(g, buf, 3 - heard)}@W'@n\r\n"
             )
 
 
@@ -546,7 +530,7 @@ class PrivateSay(Command):
         who, rest = take_word(argument)
         what = [skip_spaces(rest)]
         if not who or not what[0]:
-            ch.send("Whom do you want to {}.. and what??\r\n", self.sing)
+            ch.send(f"Whom do you want to {self.sing}.. and what??\r\n")
             return
         vict = get_char_vis(ch, SearchTarget(who), FindFlag.CHAR_ROOM)
         if vict is None:
@@ -558,15 +542,15 @@ class PrivateSay(Command):
         if g.config_info.play.enable_languages:
             garbled = [what[0]]
             _garble_text(g, garbled, vict.language(ch.speaking()), ch.speaking())
-            heard = str_format("$n {} you{} '{}'", self.plur, _tongue(vict, ch), garbled[0])
+            heard = f"$n {self.plur} you{_tongue(vict, ch)} '{garbled[0]}'"
         else:
-            heard = str_format("@c$n @W{} you '@m{}@W'@n", self.plur, what[0])
+            heard = f"@c$n @W{self.plur} you '@m{what[0]}@W'@n"
         act(heard, ch, vict=vict, to=To.VICT)
 
         if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
             ch.send(_ok(g))
         else:
-            act(str_format("@WYou {} @C$N@W, '@m{}@W'@n\r\n", self.sing, what[0]), ch, vict=vict, to=To.ACTOR)
+            act(f"@WYou {self.sing} @C$N@W, '@m{what[0]}@W'@n\r\n", ch, vict=vict, to=To.ACTOR)
         act(self.others, ch, vict=vict, to=To.NOT_VICT, hide_invisible=False)
         self.overheard(what, vict)
 
@@ -602,17 +586,17 @@ def _writing_things(ch: Character, papername: SearchTarget, penname: SearchTarge
     if penname.name:  # both named
         paper = get_obj_in_list_vis(ch, papername, ch.carrying)
         if paper is None:
-            ch.send("You have no {}.\r\n", papername.name)
+            ch.send(f"You have no {papername.name}.\r\n")
             return None
         pen = get_obj_in_list_vis(ch, penname, ch.carrying)
         if pen is None:
-            ch.send("You have no {}.\r\n", penname.name)
+            ch.send(f"You have no {penname.name}.\r\n")
             return None
         return paper, pen
     # one named, the other held
     paper = get_obj_in_list_vis(ch, papername, ch.carrying)
     if paper is None:
-        ch.send("There is no {} in your inventory.\r\n", papername.name)
+        ch.send(f"There is no {papername.name} in your inventory.\r\n")
         return None
     named_pen = paper.type_flag == ItemType.PEN
     if not named_pen and paper.type_flag != ItemType.NOTE:
@@ -620,7 +604,7 @@ def _writing_things(ch: Character, papername: SearchTarget, penname: SearchTarge
         return None
     held = ch.equipment[WearSlot.OFFHAND]
     if held is None:
-        ch.send("You can't write with {} {} alone.\r\n", AN(papername.name), papername.name)
+        ch.send(f"You can't write with {AN(papername.name)} {papername.name} alone.\r\n")
         return None
     if not ch.can_see_object(held):
         ch.send("The stuff in your hand is invisible!  Yeech!!\r\n")
@@ -660,7 +644,7 @@ class CmdWrite(Command):
         # Something on it, display it as that's in input buffer.
         if paper.action_description:
             ch.send("There's something written on it already:\r\n")
-            ch.send("{}", paper.action_description)
+            ch.send(f"{paper.action_description}")
         act("$n begins to jot down a note.", ch)
         set_flag(paper, ExtraFlag.UNIQUE_SAVE, True)
         send_editor_help(nn(ch.desc))
@@ -681,7 +665,7 @@ class CmdPage(Command):
         if not arg:
             ch.send("Whom do you wish to page?\r\n")
             return
-        buf = str_format("\007\007*$n* {}", buf2)
+        buf = f"\007\007*$n* {buf2}"
         if arg.lower() == "all":
             if not has_flag(ch, AdminFlag.TELLALL):
                 ch.send("You will never be godly enough to do that!\r\n")
@@ -778,42 +762,33 @@ def _heard_as(ch: Character, who: Character, c: _channel, text: list[str]) -> st
     if g.config_info.play.enable_languages:
         # quirk: the garbling of what's said piles up, from each listener to the next
         _garble_text(g, text, who.language(ch.speaking()), ch.speaking())
-        return str_format(
-            "{}{} {}s{} '{}@n'{}", c.colour, _public_name(ch), c.name, _tongue(who, ch), text[0], c.colour
-        )
+        return f"{c.colour}{_public_name(ch)} {c.name}s{_tongue(who, ch)} '{text[0]}@n'{c.colour}"
     t = text[0]
     if c is _SHOUT and who.in_room != ch.in_room:
-        return str_format("{}@WSomeone nearby {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
+        return f"{c.colour}@WSomeone nearby {c.name}s@W, '@w{t}@W'@n{c.colour}"
     if c is _SHOUT:
-        return str_format("{}@W$n@W {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
+        return f"{c.colour}@W$n@W {c.name}s@W, '@w{t}@W'@n{c.colour}"
     if ch.admlevel >= AdminLevel.IMMORTAL:
-        return str_format("{}@W$n {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
+        return f"{c.colour}@W$n {c.name}s@W, '@w{t}@W'@n{c.colour}"
     if not ch.is_npc() and has_flag(ch, PrefFlag.HIDE) and ch is not who:
         if who.admlevel < AdminLevel.IMMORTAL:
-            return str_format("{}@WAnonymous Player {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
-        return str_format(
-            "{}@W{}(H) {}s@W, '@w{}@W'@n{}",
-            c.colour,
-            ch.display_name() if who.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
-            c.name,
-            t,
-            c.colour,
+            return f"{c.colour}@WAnonymous Player {c.name}s@W, '@w{t}@W'@n{c.colour}"
+        return (
+            f"{c.colour}@W{ch.display_name() if who.admlevel >= AdminLevel.IMMORTAL else ch.account_name()}(H) "
+            f"{c.name}s@W, '@w{t}@W'@n{c.colour}"
         )
     if who.admlevel >= AdminLevel.IMMORTAL:
-        return str_format("{}@W{} ($n) {}s@W, '@w{}@W'@n{}", c.colour, ch.account_name(), c.name, t, c.colour)
-    return str_format("{}@W{} {}s@W, '@w{}@W'@n{}", c.colour, ch.account_name(), c.name, t, c.colour)
+        return f"{c.colour}@W{ch.account_name()} ($n) {c.name}s@W, '@w{t}@W'@n{c.colour}"
+    return f"{c.colour}@W{ch.account_name()} {c.name}s@W, '@w{t}@W'@n{c.colour}"
 
 
 def _count_spam(ch: Character) -> None:
     """Three channel lines in a row freeze a mortal, who is told so with everyone else."""
     g = ch.world
     if ch.spam >= 3 and ch.admlevel < AdminLevel.IMMORTAL:
-        g.send_to_imm(str_format("SPAMMING: {} has been frozen for spamming!\r\n", ch.display_name()))
+        g.send_to_imm(f"SPAMMING: {ch.display_name()} has been frozen for spamming!\r\n")
         g.send_to_all(
-            str_format(
-                "@rSPAMMING@D: @C{}@w has been frozen for spamming, let that be a lesson to 'em.@n\r\n",
-                ch.display_name(),
-            ),
+            f"@rSPAMMING@D: @C{ch.display_name()}@w has been frozen for spamming, let that be a lesson to 'em.@n\r\n",
         )
         set_flag(ch, PlayerFlag.FROZEN, True)
         ch.freeze_level = 1
@@ -836,7 +811,7 @@ class Channel(Command):
         if ch.desc is None:
             return
         if has_flag(ch, PlayerFlag.NOSHOUT):
-            ch.send("{}", c.cant)
+            ch.send(f"{c.cant}")
             return
         if has_flag(g.room(ch.in_room), RoomFlag.SOUNDPROOF):
             ch.send("The walls seem to absorb your words.\r\n")
@@ -853,22 +828,20 @@ class Channel(Command):
 
         # level_can_shout defined in config.c
         if ch.total_level() < g.config_info.play.level_can_shout:
-            ch.send(
-                "You must be at least level {:d} before you can {}.\r\n", g.config_info.play.level_can_shout, c.name
-            )
+            ch.send(f"You must be at least level {g.config_info.play.level_can_shout} before you can {c.name}.\r\n")
             return
         if not ch.is_npc() and has_flag(ch, c.off_flag):
-            ch.send("{}", c.not_on)
+            ch.send(f"{c.not_on}")
             return
         if not text:
-            ch.send("Yes, {}, fine, {} we must, but WHAT???\r\n", c.name, c.name)
+            ch.send(f"Yes, {c.name}, fine, {c.name} we must, but WHAT???\r\n")
             return
         held = [delete_doubledollar(text)]
 
         if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
             ch.send(_ok(g))
         else:
-            said = str_format("{}@WYou {}@W, '@w{}@W'{}@n\r\n", c.colour, c.name, held[0], c.colour)
+            said = f"{c.colour}@WYou {c.name}@W, '@w{held[0]}@W'{c.colour}@n\r\n"
             ch.send(said)
             add_history(ch, said, nn(c.history))
 

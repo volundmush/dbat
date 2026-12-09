@@ -35,7 +35,6 @@ from dbat.storage.world import save_rooms
 from dbat.structs import ExtraDescription, obj_vnum, room_vnum, trig_vnum
 from dbat.systems.maputils import update_space
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, vnum_or_none
@@ -113,8 +112,10 @@ _BUILDERS_ONLY = "3456789abcdefgwxsz"
 
 def _show_extra_desc(d: GameSession, desc: ExtraDescription, has_next: bool) -> None:
     clear_screen(d)
-    shown = (desc.keyword or "<NONE>", desc.description or "<NONE>")
-    d.send(str_format("@g1@n) Keyword: @y{}\r\n@g2@n) Description:\r\n@y{}\r\n@g3@n) Goto next description: ", *shown))
+    d.send(
+        f"@g1@n) Keyword: @y{desc.keyword or '<NONE>'}\r\n@g2@n) Description:\r\n@y{desc.description or '<NONE>'}\r\n"
+        "@g3@n) Goto next description: "
+    )
     d.send("Set.\r\n" if has_next else "Not Set.\r\n")
     d.send("Enter choice (0 to quit) : ")
 
@@ -181,8 +182,8 @@ class RoomEditor(Editor):
         self.script = ScriptList(self, ScriptType.ROOM)
         self.flags = FlagMenu(
             self, RoomFlag.labels(), RoomFlag.count(), 2,
-            footer=lambda: str_format("\r\nRoom flags: @c{}@n\r\nEnter room flags, 0 to quit : ",
-                                      (self.room.room_flags.label_list() or "None ")),
+            footer=lambda: f"\r\nRoom flags: @c{self.room.room_flags.label_list() or "None "}@n\r\nEnter room flags, 0 "
+            "to quit : ",
             toggle=self.toggle_room_flag, then=self.done, invalid="That is not a valid choice!\r\n",
             help=ContextHelp.REDIT_FLAGS,
         )  # fmt: skip
@@ -192,8 +193,8 @@ class RoomEditor(Editor):
         )  # fmt: skip
         self.exit_flags = FlagMenu(
             self, ExitFlag.labels(), ExitFlag.count(), 2,
-            footer=lambda: str_format("\r\nExit flags: @c{}@n\r\nEnter exit flags, 0 to quit : ",
-                                      (self.exit().exit_info.mask_label_list() or "None ")),
+            footer=lambda: f"\r\nExit flags: @c{self.exit().exit_info.mask_label_list() or "None "}@n\r\nEnter exit "
+            "flags, 0 to quit : ",
             toggle=self.toggle_exit_flag, then=self.exit_menu, invalid="That's not a valid choice!\r\n",
             help=ContextHelp.REDIT_EXIT_DOORFLAGS,
         )  # fmt: skip
@@ -219,12 +220,11 @@ class RoomEditor(Editor):
         zone = nn(self.zone)
         if self.mortal():
             self.send(
-                "-- Room number : [@c{:d}@n]    Room zone: [@c{:d}@n]\r\n"
-                "@g1@n) Location Designation (Room Name)        : @y{}\r\n"
-                "@g2@n) Remodeling Routine (Room Description)   :\r\n@y{}"
-                "@gH@n) Extra descriptions menu\r\n@gQ@n) Quit\r\nEnter choice : ",
-                self.vnum, zone.number, room.name, room.description,
-            )  # fmt: skip
+                f"-- Room number : [@c{self.vnum}@n]    Room zone: [@c{zone.number}@n]\r\n"
+                f"@g1@n) Location Designation (Room Name)        : @y{room.name}\r\n"
+                f"@g2@n) Remodeling Routine (Room Description)   :\r\n@y{room.description}"
+                "@gH@n) Extra descriptions menu\r\n@gQ@n) Quit\r\nEnter choice : "
+            )
         else:
             half = len(_EXITS) // 2
             exits = ""
@@ -234,20 +234,20 @@ class RoomEditor(Editor):
                 return ex.to_room if ex is not None else None
 
             for left, right in zip(_EXITS[:half], _EXITS[half:], strict=True):
-                exits += str_format("@g{}@n) Exit {:<6} : [@c{:>6d}@n],  @g{}@n) Exit {:<9} : [@c{:>6d}@n]\r\n",
-                                    left.key.upper(), left.label, raw_or_none(to(left)), right.key.upper(),
-                                    right.label, raw_or_none(to(right)))  # fmt: skip
+                exits += (
+                    f"@g{left.key.upper()}@n) Exit {left.label:<6} : [@c{raw_or_none(to(left)):>6}@n],  "
+                    f"@g{right.key.upper()}@n) Exit {right.label:<9} : [@c{raw_or_none(to(right)):>6}@n]\r\n"
+                )
             self.send(
-                "-- Room number : [@c{:d}@n]  \tRoom zone: [@c{:d}@n]\r\n"
-                "@g1@n) Name        : @y{}\r\n"
-                "@g2@n) Description :\r\n@y{}"
-                "@g3@n) Room flags  : @c{}\r\n"
-                "@g4@n) Sector type : @c{}\r\n"
-                "{}@gH@n) Extra descriptions menu\r\n@gW@n) Copy Room\r\n@gX@n) Delete Room\r\n"
-                "@gS@n) Script      : @c{}\r\n@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : ",
-                self.vnum, zone.number, room.name, room.description, (room.room_flags.label_list() or "None "),
-                room.sector_type.label, exits, "Set." if self.script.triggers else "Not Set.",
-            )  # fmt: skip
+                f"-- Room number : [@c{self.vnum}@n]  \tRoom zone: [@c{zone.number}@n]\r\n"
+                f"@g1@n) Name        : @y{room.name}\r\n"
+                f"@g2@n) Description :\r\n@y{room.description}"
+                f"@g3@n) Room flags  : @c{room.room_flags.label_list() or 'None '}\r\n"
+                f"@g4@n) Sector type : @c{room.sector_type.label}\r\n"
+                f"{exits}@gH@n) Extra descriptions menu\r\n@gW@n) Copy Room\r\n@gX@n) Delete Room\r\n"
+                f"@gS@n) Script      : @c{'Set.' if self.script.triggers else 'Not Set.'}\r\n@gZ@n) Wiznet      :\r\n"
+                "@gQ@n) Quit\r\nEnter choice : "
+            )
         self.ask(self.main_choice, help=ContextHelp.REDIT_MAIN_MENU)
 
     def exit_menu(self) -> None:
@@ -257,25 +257,22 @@ class RoomEditor(Editor):
         e = self.exit()
         self.clear_screen()
         self.send(
-            "@g1@n) Exit to     \t\t: @c{:d}\r\n"
-            "@g2@n) Description \t\t:-\r\n@y{}\r\n"
-            "@g3@n) Door name   \t\t: @y{}\r\n"
-            "@g4@n) Key         \t\t: @c{:d}\r\n"
-            "@g5@n) Door flags  \t\t: @c{}\r\n"
+            f"@g1@n) Exit to     \t\t: @c{raw_or_none(e.to_room)}\r\n"
+            f"@g2@n) Description \t\t:-\r\n@y{e.general_description or '<NONE>'}\r\n"
+            f"@g3@n) Door name   \t\t: @y{e.keyword or '<NONE>'}\r\n"
+            f"@g4@n) Key         \t\t: @c{raw_or_none(e.key)}\r\n"
+            f"@g5@n) Door flags  \t\t: @c{e.exit_info.mask_label_list() or 'None '}\r\n"
             "@g6@n) Purge exit.\r\n"
-            "@g7@n) DC Lock\t\t: @c{:d}\r\n"
-            "@g8@n) DC Hide     \t\t: @c{:d}\r\n"
-            "@g9@n) DC Skill\t\t: @c{}\r\n"
-            "@gA@n) DC Move\t\t: @c{:d}\r\n"
-            "@gB@n) Skill Fail Save Type\t\t: @c{:d}\r\n"
-            "@gC@n) DC Skill Save\t\t: @c{:d}\r\n"
-            "@gD@n) Minor Fail Dest. Room\t: @c{:d}\r\n"
-            "@gE@n) Major Fail Dest. Room\t: @c{:d}@n\r\n"
-            "Enter choice, 0 to quit : ",
-            raw_or_none(e.to_room), e.general_description or "<NONE>", e.keyword or "<NONE>", raw_or_none(e.key),
-            (e.exit_info.mask_label_list() or "None "), e.dclock, e.dchide, e.dcskill.label if e.dcskill else "<NONE>",
-            e.dcmove, e.failsavetype, e.dcfailsave, raw_or_none(e.failroom), raw_or_none(e.totalfailroom),
-        )  # fmt: skip
+            f"@g7@n) DC Lock\t\t: @c{e.dclock}\r\n"
+            f"@g8@n) DC Hide     \t\t: @c{e.dchide}\r\n"
+            f"@g9@n) DC Skill\t\t: @c{e.dcskill.label if e.dcskill else '<NONE>'}\r\n"
+            f"@gA@n) DC Move\t\t: @c{e.dcmove}\r\n"
+            f"@gB@n) Skill Fail Save Type\t\t: @c{e.failsavetype}\r\n"
+            f"@gC@n) DC Skill Save\t\t: @c{e.dcfailsave}\r\n"
+            f"@gD@n) Minor Fail Dest. Room\t: @c{raw_or_none(e.failroom)}\r\n"
+            f"@gE@n) Major Fail Dest. Room\t: @c{raw_or_none(e.totalfailroom)}@n\r\n"
+            "Enter choice, 0 to quit : "
+        )
         self.ask(self.exit_choice, help=ContextHelp.REDIT_EXIT_MENU)
 
     def toggle_room_flag(self, n: int) -> None:
@@ -309,8 +306,13 @@ class RoomEditor(Editor):
             return
 
         redit_save_internally(self.room, self.vnum, nn(self.zone), self.script.triggers)
-        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits room {:d}.",
-               ch.display_name(), self.vnum)  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.COMPLETE,
+            max(AdminLevel.BUILDER, ch.invis_level),
+            True,
+            f"OLC: {ch.display_name()} edits room {self.vnum}.",
+        )
         if g.config_info.operation.auto_save_olc:
             save_rooms(g, g.zone_holding(self.vnum.value))
             update_space(g)
@@ -477,5 +479,11 @@ def start_room_editor(d: GameSession, editor: RoomEditor, number: int) -> None:
 
     editor.menu()
     editor.open(ConnectionState.REDIT)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}",
-           ch.display_name(), nn(editor.zone).number, raw_or_none(ch.olc_zone))  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.BRIEF,
+        AdminLevel.IMMORTAL,
+        True,
+        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
+        f"{raw_or_none(ch.olc_zone)}",
+    )

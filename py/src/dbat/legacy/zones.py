@@ -21,7 +21,6 @@ from dbat.flags import flag_letters
 from dbat.legacy.text import TextReader, ascii_flags, scanf
 from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
-from dbat.util.formatting import Char, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
 
@@ -82,7 +81,7 @@ def _read_numbers(reader: TextReader, zone: Zone, version: int, line: str) -> st
     first_command: str | None = None
     s = scanf(line, "%d %d %d %d")
     if s.read != 4:
-        mud_log("SYSERR: Format error in numeric constant line of {}, attempting to fix.", reader.name)
+        mud_log(f"SYSERR: Format error in numeric constant line of {reader.name}, attempting to fix.")
         s = scanf(zone.name, "%d %d %d %d")
         if s.read != 4:
             raise reader.fail(
@@ -143,9 +142,9 @@ def loads(g: GameWorld, reader: TextReader) -> None:
         cmd = ResetCommand()
         zone.cmd.append(cmd)
         if letter in ("S", "$"):
-            cmd.command = Char.of("S")
+            cmd.command = "S"
             break
-        cmd.command = Char.of(letter)
+        cmd.command = letter
         _read_command(reader, n, cmd, letter, rest[1:], text)
         cmd.line = reader.line_number
 
@@ -167,23 +166,13 @@ def dumps(g: GameWorld, zone: Zone) -> str:
     words = zone.zone_flags.words()
     out = [
         f"@Version: {CUR_ZONE_VERSION:d}\n",
-        str_format(
-            "#{:d}\n{}~\n{}~\n{:d} {:d} {:d} {:d} {} {} {} {} {:d} {:d}\n",
-            zone.number,
-            zone.builders or "None.",
-            zone.name or "undefined",
-            zone.bot,
-            zone.top,
-            zone.lifespan,
-            zone.reset_mode,
-            *(flag_letters(w) for w in words),
-            zone.min_level,
-            zone.max_level,
-        ),
+        f"#{zone.number}\n{zone.builders or 'None.'}~\n{zone.name or 'undefined'}~\n"
+        f"{zone.bot} {zone.top} {zone.lifespan} {zone.reset_mode} {' '.join(flag_letters(w) for w in words)} "
+        f"{zone.min_level} {zone.max_level}\n",
     ]
     arg1 = arg2 = arg3 = NO_ARG
     for cmd in zone.cmd:
-        letter = str(cmd.command)
+        letter = cmd.command
         if letter == "S":
             break
         comment = ""
@@ -224,8 +213,13 @@ def dumps(g: GameWorld, zone: Zone) -> str:
             case "*":  # invalid commands are replaced with "*"
                 continue
             case _:
-                mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True,
-                       "SYSERR: OLC: z_save_to_disk(): Unknown cmd '{:c}' - NOT saving", cmd.command)  # fmt: skip
+                mudlog(
+                    g,
+                    LogLevel.BRIEF,
+                    AdminLevel.BUILDER,
+                    True,
+                    f"SYSERR: OLC: z_save_to_disk(): Unknown cmd '{cmd.command}' - NOT saving",
+                )
                 continue
         numbers = f"{letter} {int(cmd.if_flag):d} {arg1:d} {arg2:d} {arg3:d} {arg4:d} {arg5:d}"
         out.append(f"{numbers} \t({comment})\n" if letter != "V" else f"{numbers} {cmd.sarg1} {cmd.sarg2}\n")

@@ -37,7 +37,6 @@ from dbat.storage.players import save_player
 from dbat.structs import Board, BoardMemory, BoardMessage, GameWorld
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text, delete_doubledollar
 from dbat.vnum import obj_vnum, raw_or_none
@@ -131,7 +130,7 @@ def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
         if admin_only and tch.admlevel < AdminLevel.IMMORTAL:
             continue
         if getattr(g, board.newest) > tch.last_read(board):
-            tch.send("\r\n@GThere is a new {} Board Post.@n\r\n", board.label)
+            tch.send(f"\r\n@GThere is a new {board.label} Board Post.@n\r\n")
 
 
 def board_login_notices(ch: Character) -> None:
@@ -182,7 +181,7 @@ def _mark_read(board: Board, msg: BoardMessage, ch: Character) -> bool:
 def _locate_or_create_board(g: GameWorld, board_vnum: obj_vnum) -> Board | None:
     board = g.board(board_vnum)
     if board is None:
-        mud_log("Creating new board - board #{:d}", raw_or_none(board_vnum))
+        mud_log(f"Creating new board - board #{raw_or_none(board_vnum)}")
         board = create_board(g, board_vnum)
     return board
 
@@ -196,12 +195,12 @@ _USAGE = (
 
 def _send_board_banner(ch: Character, obj: ObjectTemplate | None, board_vnum: obj_vnum) -> None:
     if obj is None:
-        mud_log("SYSERR: DEFUNCT BOARD VNUM {:d}.", raw_or_none(board_vnum))
+        mud_log(f"SYSERR: DEFUNCT BOARD VNUM {raw_or_none(board_vnum)}.")
         ch.send("@W                  This is a bulletin board.\r\n")
         ch.send("@rO@b============================================================================@rO@n\n")
         ch.send(_USAGE)
         return
-    ch.send("@W                  This is the {:>20}\r\n", obj.short_description)
+    ch.send(f"@W                  This is the {obj.short_description:>20}\r\n")
     ch.send(
         "@rO@b============================================================================@rO@n\n"
         + _USAGE
@@ -233,20 +232,12 @@ def show_board(board_vnum: obj_vnum, ch: Character) -> None:
         return
     one = len(board.messages) == 1
     ch.send(
-        "                  @WThere {} {:d} {} on the board.@n\r\n",
-        "is" if one else "are",
-        len(board.messages),
-        "message" if one else "messages",
+        f"                  @WThere {'is' if one else 'are'} {len(board.messages)} {'message' if one else 'messages'} on the board.@n\r\n"
     )
 
     for count, msg in enumerate(reversed(board.messages) if oldest_first else board.messages, 1):
         ch.send(
-            "@D[{}] (@C{:>2d}@D) : @W{:>6.10} @D(@G{:<10}@D) ::@w {:<45}\r\n",
-            "@GX@D" if _has_read(board, msg, ch) else "@RX@D",
-            count,
-            asctime_text(msg.timestamp),
-            CAP(msg.name),
-            msg.subject,
+            f"@D[{'@GX@D' if _has_read(board, msg, ch) else '@RX@D'}] (@C{count:>2}@D) : @W{asctime_text(msg.timestamp):>6.10} @D(@G{CAP(msg.name):<10}@D) ::@w {msg.subject:<45}\r\n"
         )
     ch.send("@rO@b============================================================================@rO@n\n")
 
@@ -272,7 +263,7 @@ def board_display_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
         ch.send("The board is empty!\r\n")
         return
     if g.board_proto(board_vnum) is None:
-        g.send_to_imm(str_format("Error with {:d} board, object doesn't exist.", raw_or_none(board_vnum)))
+        g.send_to_imm(f"Error with {raw_or_none(board_vnum)} board, object doesn't exist.")
 
     if arg < 1:
         ch.send("You must specify the (positive) number of the message to be read!\r\n")
@@ -284,12 +275,7 @@ def board_display_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
 
     added = _mark_read(board, msg, ch)
     ch.send(
-        "@r_____________________________________________________________________________@n\r\n\r\n@gMessage @W[@Y{:>2d}@W] @D: @c{:>6.10} @D(@C{}@D)\r\n@GTopic        @D: @w{}\r\n@r-------------------------------------------------------------------------@n\r\n\r\n{}\n@r_____________________________________________________________________________@n\r\n",
-        arg,
-        asctime_text(msg.timestamp),
-        CAP(msg.name),
-        msg.subject,
-        msg.data if msg.data else "Looks like this message is empty.",
+        f"@r_____________________________________________________________________________@n\r\n\r\n@gMessage @W[@Y{arg:>2}@W] @D: @c{asctime_text(msg.timestamp):>6.10} @D(@C{CAP(msg.name)}@D)\r\n@GTopic        @D: @w{msg.subject}\r\n@r-------------------------------------------------------------------------@n\r\n\r\n{msg.data if msg.data else 'Looks like this message is empty.'}\n@r_____________________________________________________________________________@n\r\n"
     )
 
     if g.board_proto(board_vnum) is not None:
@@ -336,7 +322,7 @@ def write_board_message(board_vnum: obj_vnum, ch: Character, arg: str) -> None:
     board = g.board(board_vnum)
     if board is None:
         ch.send("Error: Your board could not be found. Please report.\n")
-        mud_log("Error in write_board_msg - board #{:d}", raw_or_none(board_vnum))
+        mud_log(f"Error in write_board_msg - board #{raw_or_none(board_vnum)}")
         return
     if ch.admlevel < board.write_lvl:
         ch.send("You are not holy enough to write on this board.\r\n")
@@ -361,7 +347,7 @@ def board_respond(board_vnum: obj_vnum, ch: Character, mnum: int) -> None:
     board = g.board(board_vnum)
     if board is None:
         ch.send("Error: Your board could not be found. Please report.\n")
-        mud_log("Error in board_respond - board #{:d}", raw_or_none(board_vnum))
+        mud_log(f"Error in board_respond - board #{raw_or_none(board_vnum)}")
         return
     if ch.admlevel < board.write_lvl:
         ch.send("You are not holy enough to write on this board.\r\n")
@@ -377,14 +363,12 @@ def board_respond(board_vnum: obj_vnum, ch: Character, mnum: int) -> None:
         return
 
     # a subject longer than a board file line can hold would not load back
-    msg = _new_message(ch, str_format("Re: {}", other.subject))
+    msg = _new_message(ch, f"Re: {other.subject}")
 
     ch.send("Write your message.  (/s saves /h for help)\r\n\r\n")
     act("@C$n@w starts writing on the board.@n", ch)
 
-    msg.data = str_format(
-        "\t@D------- @cQuoted message @D-------@w\r\n{}\t@D   ------- @cEnd Quote @D-------@w\r\n", other.data
-    )
+    msg.data = f"\t@D------- @cQuoted message @D-------@w\r\n{other.data}\t@D   ------- @cEnd Quote @D-------@w\r\n"
     nn(ch.desc).send(msg.data)
     _start_post(board, msg, ch)
 
@@ -398,7 +382,7 @@ def remove_board_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
     board = g.board(board_vnum)
     if board is None:
         ch.send("Error: Your board could not be found. Please report.\n")
-        mud_log("Error in Board_remove_msg - board #{:d}", raw_or_none(board_vnum))
+        mud_log(f"Error in Board_remove_msg - board #{raw_or_none(board_vnum)}")
         return
     if arg < 1:
         ch.send("You must specify the (positive) number of the message to be read!\r\n")
@@ -422,7 +406,7 @@ def remove_board_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
 
     board.messages.remove(msg)
     ch.send("Message removed.\r\n")
-    act(str_format("$n just removed message {:d}.", arg), ch, hide_invisible=False)
+    act(f"$n just removed message {arg}.", ch, hide_invisible=False)
     save_board(g, board)
 
 

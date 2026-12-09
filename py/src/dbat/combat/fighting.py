@@ -8,7 +8,6 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dir_option
 from dbat.net.messages import To, act
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 
 __all__ = ["impact_sound", "regrow_limbs", "set_fighting", "stop_fighting", "update_position"]
 
@@ -62,13 +61,11 @@ def regrow_limbs(ch: Character) -> None:
     """A mutant's limbs mend, and grow back."""
     for limb in Limb:
         if 0 < ch.limb(limb) < 50:
-            to_char = str_format("The bones in your {} have mended them selves.", limb.label)
-            to_room = str_format("$n starts moving $s {} gingerly for a moment.", limb.label)
+            to_char = f"The bones in your {limb.label} have mended them selves."
+            to_room = f"$n starts moving $s {limb.label} gingerly for a moment."
         elif ch.limb(limb) <= 0:
-            to_char = str_format(
-                "Your {} begins to grow back very quickly. Within moments it is whole again!", limb.label
-            )
-            to_room = str_format("$n's {} starts to regrow! Within moments it is whole again!", limb.label)
+            to_char = f"Your {limb.label} begins to grow back very quickly. Within moments it is whole again!"
+            to_room = f"$n's {limb.label} starts to regrow! Within moments it is whole again!"
         else:
             continue
         act(to_char, ch, to=To.ACTOR)

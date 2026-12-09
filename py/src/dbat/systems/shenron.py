@@ -44,7 +44,7 @@ def _load_shadow_dragon(g: GameWorld, field: str, vnum: mob_vnum) -> None:
     if room is None or room.value <= 0:
         return
     if g.mob_proto(vnum) is None or g.room(room) is None:
-        mud_log("SYSERR: Can't put shadow dragon (mob {:d}) back in room {:d}: one of them doesn't exist.", vnum, room)
+        mud_log(f"SYSERR: Can't put shadow dragon (mob {vnum}) back in room {room}: one of them doesn't exist.")
         setattr(g, field, None)
         return
     char_to_room(g.read_mobile(vnum), room)

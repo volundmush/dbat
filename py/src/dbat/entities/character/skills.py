@@ -17,7 +17,6 @@ lazy from dbat.entities.character_utils import HOSHIJIN_SKILLS, MAJIN_SKILLS, NP
 lazy from dbat.entities.flags import has_flag
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
-lazy from dbat.util.formatting import str_format
 lazy from dbat.util.rng import rand_number
 
 __all__ = ["SkillLevel", "Skills", "SkillsTemplate"]
@@ -153,8 +152,7 @@ class Skills:
         percent += newpercent
         self.set_skill_base(skill, percent)
         if newpercent >= 1:
-            self.send(str_format("@WYou feel you have learned something new about @G{}@W.@n\r\n",
-                                           skill.label))  # fmt: skip
+            self.send(f"@WYou feel you have learned something new about @G{skill.label}@W.@n\r\n")
             if self.skill_base(skill) >= 100:
                 self.send("You learned a lot by mastering that skill.\r\n")
                 if perf_skill(skill):
@@ -188,7 +186,7 @@ class Skills:
         """Whether ch has skill, telling them they don't."""
         if self.skill(skill) > 0:
             return True
-        self.send("You do not know how to perform {}.\r\n", skill.label)
+        self.send(f"You do not know how to perform {skill.label}.\r\n")
         return False
 
     def language(self: Character, language: int) -> int:

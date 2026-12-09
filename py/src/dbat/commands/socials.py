@@ -13,7 +13,6 @@ from dbat.entities.flags import has_flag
 from dbat.structs import GameWorld, SocialMessages
 from dbat.util.args import take_arg
 from dbat.util.ctype import lower
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 
 __all__ = ["Social", "create_command_list", "do_gmote", "do_insult"]
@@ -32,7 +31,7 @@ def create_command_list(g: GameWorld) -> None:
         if isinstance(e.data, SocialMessages):
             e.data.act_nr = i + 1
     g.commands = table
-    mud_log("Command info rebuilt, {:d} total commands.", len(table.entries) + 1)  # (the old count had RESERVED)
+    mud_log(f"Command info rebuilt, {len(table.entries) + 1} total commands.")  # (the old count had RESERVED)
 
 
 def _message_text(m: str | None) -> str:
@@ -72,7 +71,7 @@ class Social(Command):
         action = g.soc_mess_list[act_nr]
         hide = bool(action.hide)
         if not argument:
-            ch.send("{}\r\n", _message_text(action.char_no_arg))
+            ch.send(f"{_message_text(action.char_no_arg)}\r\n")
             act(_message_text(action.others_no_arg), ch, hide_invisible=hide)
             return
 
@@ -100,14 +99,14 @@ class Social(Command):
                     act(_message_text(action.others_obj_found), ch, targ, hide_invisible=hide)
                     return
             if action.not_found:
-                ch.send("{}\r\n", _message_text(action.not_found))
+                ch.send(f"{_message_text(action.not_found)}\r\n")
             else:
                 ch.send("I don't see anything by that name here.\r\n")
             return
 
         if vict is ch:
             if action.char_auto:
-                ch.send("{}\r\n", _message_text(action.char_auto))
+                ch.send(f"{_message_text(action.char_auto)}\r\n")
             else:
                 ch.send("Erm, no.\r\n")
             act(_message_text(action.others_auto), ch, hide_invisible=hide)
@@ -167,7 +166,7 @@ def do_insult(ch: Character, argument: str) -> None:
     if victim is ch:
         ch.send("You feel insulted.\r\n")
         return
-    ch.send("You insult {}.\r\n", victim.display_name())
+    ch.send(f"You insult {victim.display_name()}.\r\n")
     roll = rand_number(g, 0, 2)
     insult = (_SEXED_INSULTS[int(ch.sex == Sex.MALE)][int(victim.sex == Sex.MALE)] if roll == 0
               else "$n calls your mother a bitch!" if roll == 1 else "$n tells you to get lost!")  # fmt: skip
@@ -189,9 +188,10 @@ def do_gmote(ch: Character, argument: str) -> None:
     # the first command or social the word starts, whatever its limits
     act_nr = _find_action(g, g.commands.find(None, buf))
     if act_nr < 0:
-        out = str_format("@D[@BOOC@D: @g{} {}@n@D]",
-                         ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
-                         argument)  # fmt: skip
+        out = (
+            f"@D[@BOOC@D: @g{ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name()} "
+            f"{argument}@n@D]"
+        )
         act(out, ch, vict=vict, to=To.GMOTE)
         return
     if has_flag(g.room(ch.in_room), RoomFlag.SOUNDPROOF):
@@ -208,11 +208,11 @@ def do_gmote(ch: Character, argument: str) -> None:
     else:
         vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
         if vict is None:
-            ch.send("{}\r\n", _message_text(action.not_found))
+            ch.send(f"{_message_text(action.not_found)}\r\n")
             return
         if vict is ch:
             if not _message_text(action.others_auto):
-                ch.send("{}\r\n", _message_text(action.char_auto))
+                ch.send(f"{_message_text(action.char_auto)}\r\n")
                 return
             seen = _message_text(action.others_auto)
         elif vict.position < action.min_victim_position:
@@ -220,4 +220,4 @@ def do_gmote(ch: Character, argument: str) -> None:
             return
         else:
             seen = _message_text(action.others_found)
-    act(str_format("@D[@BOOC@D: @g{}@D]@n", seen), ch, vict=vict, to=To.GMOTE)
+    act(f"@D[@BOOC@D: @g{seen}@D]@n", ch, vict=vict, to=To.GMOTE)

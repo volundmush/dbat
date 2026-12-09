@@ -21,7 +21,6 @@ from dbat.olc.text_editor import TextEditor, TextSlot
 from dbat.structs import GameWorld
 from dbat.systems.shop import npc_msg_format_problem
 from dbat.util.asserts import nn
-from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mudlog
 from dbat.vnum import raw_or_none, zone_vnum
 lazy from dbat.net.session import GameSession
@@ -81,9 +80,9 @@ class Editor:
         """The builder"""
         return nn(self.d.character)
 
-    def send(self, fmt: str, *args: Formattable) -> None:
-        """Text to the builder, formatted as str_format() formats it if there are args."""
-        self.d.send(str_format(fmt, *args) if args else fmt)
+    def send(self, text: str) -> None:
+        """Text to the builder."""
+        self.d.send(text)
 
     def clear_screen(self) -> None:
         clear_screen(self.d)
@@ -109,15 +108,14 @@ class Editor:
     def npc_message(self, message: str, text: str, allow_int: bool) -> str:
         """A builder's shopkeeper or guildmaster message, "%s " put before it if it doesn't start with a code; or,
         saying why it won't do, the old one."""
-        wanted = text if text.startswith("%") else str_format("%s {}", text)
+        wanted = text if text.startswith("%") else f"%s {text}"
         problem = npc_msg_format_problem(wanted, allow_int)
         if problem is not None:
             price = ", may then use one %d for the price" if allow_int else ""
             self.send(
-                "Invalid message: {}. It starts with %s, the customer's name (added if you leave it off){}, "
-                "and can have no other % codes.\r\n",
-                problem,
-                price,
+                f"Invalid message: {problem}. It starts with %s, the customer's name (added if you leave it "
+                f"off){price}, "
+                "and can have no other % codes.\r\n"
             )
             return message
         return wanted
@@ -135,8 +133,8 @@ class Editor:
         noticing it unless who is empty."""
         d = self.d
         if d.olc is not None and who:
-            text = "SYSERR: {}: Player already had olc structure."
-            mudlog(self.world, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, text, who)
+            text = f"SYSERR: {who}: Player already had olc structure."
+            mudlog(self.world, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, text)
         if isinstance(d.olc, Editor):
             d.olc.release()
         d.olc = self
@@ -166,9 +164,10 @@ class Editor:
     def log_stops_editing(self, zone: zone_vnum | None) -> None:
         """The "OLC: ... stops editing zone ..." line most editors log when the builder leaves them"""
         ch = self.ch
-        text = "OLC: {} stops editing zone {:d} allowed zone {:d}"
-        mudlog(self.world, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, text, ch.display_name(), raw_or_none(zone),
-               raw_or_none(ch.olc_zone))  # fmt: skip
+        text = (
+            f"OLC: {ch.display_name()} stops editing zone {raw_or_none(zone)} allowed zone {raw_or_none(ch.olc_zone)}"
+        )
+        mudlog(self.world, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, text)
 
     def release(self) -> None:
         """The editor is going: what it holds is freed."""

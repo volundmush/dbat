@@ -1,8 +1,8 @@
 """Vnums, as libs/dbat/include/dbat/vnum.hpp and the aliases in consts/types.hpp.
 
 Each family is its own class, so a mob vnum never equals a room vnum and the two don't sort together. None is
-None, never -1: the files' -1 is read with vnum_or_none() and written with raw_or_none(). str_format() prints a vnum
-as its number, with the int's spec.
+None, never -1: the files' -1 is read with vnum_or_none() and written with raw_or_none(). A vnum formats as its
+number (f"{v:>5}" pads the int); repr() names its family.
 """
 
 from __future__ import annotations
@@ -32,6 +32,10 @@ class vnum:
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.value})"
+
+    def __format__(self, spec: str) -> str:
+        """As its number: f"{v}" and f"{v:>5}" format the int."""
+        return format(self.value, spec)
 
 
 class room_vnum(vnum):

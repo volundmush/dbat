@@ -24,7 +24,6 @@ from dbat.storage.text import save_help
 from dbat.storage.world import index_boot
 from dbat.structs import GameWorld, HelpEntry
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import is_abbrev, parse_int
 lazy from dbat.net.session import GameSession
@@ -63,8 +62,13 @@ class HelpEditor(Editor):
         self.world.HEDITS = False
 
     def log_leave(self) -> None:
-        mudlog(self.world, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} stops editing help files.",
-               self.ch.display_name())  # fmt: skip
+        mudlog(
+            self.world,
+            LogLevel.COMPLETE,
+            AdminLevel.IMMORTAL,
+            True,
+            f"OLC: {self.ch.display_name()} stops editing help files.",
+        )
 
     def done(self) -> None:
         """Something was changed: back to the main menu"""
@@ -74,10 +78,10 @@ class HelpEditor(Editor):
     def menu(self) -> None:
         h = self.help
         self.send(
-            "@n-- Help file editor\r\n@g1@n) Keywords    : @y{}\n@g2@n) Entry       :\r\n@y{}"
-            "@g3@n) Min Level   : @y{:d}\r\n@gQ@n) Quit\r\nEnter choice : ",
-            h.keywords or "<None>", h.entry or "<None>\r\n", h.min_level,
-        )  # fmt: skip
+            f"@n-- Help file editor\r\n@g1@n) Keywords    : @y{h.keywords or '<None>'}\n@g2@n) Entry       :\r\n"
+            f"@y{h.entry or '<None>\r\n'}"
+            f"@g3@n) Min Level   : @y{h.min_level}\r\n@gQ@n) Quit\r\nEnter choice : "
+        )
         self.ask(self.main_choice)
 
     def start(self, frm: HelpEntry) -> None:
@@ -89,12 +93,12 @@ class HelpEditor(Editor):
     def offer(self) -> None:
         """Asks whether to edit the entry found, or to add a new one"""
         if self.index is None:
-            self.ask(self.confirm_add, str_format("Do you wish to add the '{}' help file? ", self.keyword))
+            self.ask(self.confirm_add, f"Do you wish to add the '{self.keyword}' help file? ")
         else:
             self.ask(self.confirm_edit, self.edit_question())
 
     def edit_question(self) -> str:
-        return str_format("Do you wish to edit the '{}' help file? ", self.world.help_table[nn(self.index)].keywords)
+        return f"Do you wish to edit the '{self.world.help_table[nn(self.index)].keywords}' help file? "
 
     def next_match(self) -> None:
         """The next entry the keyword abbreviates, if any, to offer instead; otherwise adding one"""
@@ -110,8 +114,7 @@ class HelpEditor(Editor):
         """Puts the entry into the help table and writes the table out"""
         g = self.world
         self.send("Help saved to disk.\r\n")
-        g.send_to_imm(str_format("@gHedit@D: @w{}@G has just edited and saved, @Y{}@G.@n", self.ch.name,
-                                 self.help.keywords))  # fmt: skip
+        g.send_to_imm(f"@gHedit@D: @w{self.ch.name}@G has just edited and saved, @Y{self.help.keywords}@G.@n")
         if self.index is None:
             g.help_table.append(copy.copy(self.help))
         else:
@@ -160,7 +163,7 @@ class HelpEditor(Editor):
                 self.leave()
             case _:
                 self.send("Invalid choice!\r\n")
-                self.send("Do you wish to add the '{}' help file? ", self.keyword)
+                self.send(f"Do you wish to add the '{self.keyword}' help file? ")
 
     def main_choice(self, line: str) -> None:
         match line[:1]:
@@ -224,5 +227,5 @@ def start_help_editor(d: GameSession, arg: str) -> None:
     editor.offer()
     editor.open(ConnectionState.HEDIT)
     mudlog(
-        g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing help files.", editor.ch.display_name()
+        g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, f"OLC: {editor.ch.display_name()} starts editing help files."
     )

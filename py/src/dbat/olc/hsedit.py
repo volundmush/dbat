@@ -27,7 +27,6 @@ from dbat.storage.etc import save_house_control
 from dbat.storage.houses import delete_house
 from dbat.structs import GameWorld, House, room_vnum
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import asctime_text, parse_int, upper_first
 from dbat.value_semantics import assign
@@ -67,7 +66,7 @@ def _list_guests(g: GameWorld, house: House) -> str:
         if name is None:  # Avoid <UNDEF>. -gg 6/21/98
             continue
         printed += 1
-        names += str_format("{} ", upper_first(name))
+        names += f"{upper_first(name)} "
     return names if printed else "all dead"
 
 
@@ -100,37 +99,39 @@ class HouseEditor(Editor):
         self.clear_screen()
         self.ch.send(
             "@D-- @RJamdog's House OLC Editor @D--\r\n"
-            "@D--@g House number : @D[@c{:d}@D]     @gHouse zone: @D[@c{:d}@D]\r\n"
-            "@g1@D)@g Owner       : @c{:d} -- {}\r\n"
-            "@g2@D)@g Atrium      : @c{:d}\r\n"
-            "@g3@D)@g Direction   : @c{}\r\n"
-            "@g4@D)@g House Type  : @c{}\r\n"
-            "@g5@D)@g Built on    : @c{}\r\n"
-            "@g6@D)@g Payment     : @c{}\r\n"
-            "@g7@D)@g Guests      : @c{}\r\n"
-            "@g8@D)@g Flags       : @c{}\r\n"
-            "@gX@D)@g Delete this house\r\n@gQ@D)@g Quit\r\n@gEnter choice : @n",
-            self.number, nn(self.zone).number, house.owner, g.player_name_or(house.owner, "(NOBODY)"),
-            raw_or_none(house.atrium), Direction.label_of(house.exit_num) if 0 <= house.exit_num <= 11 else "NONE",
-            _HOUSE_TYPES[house.mode.id], _menu_date(house.built_on, "Unknown"), _menu_date(house.last_payment, "None"),
-            _list_guests(g, house), (house.bitvector.mask_label_list() or "None "),
-        )  # fmt: skip
+            f"@D--@g House number : @D[@c{self.number}@D]     @gHouse zone: @D[@c{nn(self.zone).number}@D]\r\n"
+            f"@g1@D)@g Owner       : @c{house.owner} -- {g.player_name_or(house.owner, '(NOBODY)')}\r\n"
+            f"@g2@D)@g Atrium      : @c{raw_or_none(house.atrium)}\r\n"
+            "@g3@D)@g Direction   : "
+            f"@c{Direction.label_of(house.exit_num) if 0 <= house.exit_num <= 11 else 'NONE'}\r\n"
+            f"@g4@D)@g House Type  : @c{_HOUSE_TYPES[house.mode.id]}\r\n"
+            f"@g5@D)@g Built on    : @c{_menu_date(house.built_on, 'Unknown')}\r\n"
+            f"@g6@D)@g Payment     : @c{_menu_date(house.last_payment, 'None')}\r\n"
+            f"@g7@D)@g Guests      : @c{_list_guests(g, house)}\r\n"
+            f"@g8@D)@g Flags       : @c{house.bitvector.mask_label_list() or 'None '}\r\n"
+            "@gX@D)@g Delete this house\r\n@gQ@D)@g Quit\r\n@gEnter choice : @n"
+        )
         self.ask(self.main_choice)
 
     def owner_menu(self) -> None:
         g = self.world
         self.ch.send(
-            "@g1@D)@g Owner Name : @c{}@n\r\n@g2@D)@g Owner ID   : @c{:d}\r\n@gQ@D)@g Back to main menu\r\n"
-            "@gEnter choice : @n",
-            g.player_name_or(self.house.owner, ""), self.house.owner,
-        )  # fmt: skip  # no owner: "(null)", once
+            f"@g1@D)@g Owner Name : @c{g.player_name_or(self.house.owner, '')}@n\r\n@g2@D)@g Owner ID   : "
+            f"@c{self.house.owner}\r\n@gQ@D)@g Back to main menu\r\n"
+            "@gEnter choice : @n"
+        )  # no owner: "(null)", once
         self.ask(self.owner_choice)
 
     def dir_menu(self) -> None:
         g = self.world
         house = self.house
-        mudlog(g, LogLevel.COMPLETE, AdminLevel.BUILDER, True, "(LOG) hsedit_dir_menu: house vnum = {:d}",
-               raw_or_none(house.vnum))  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.COMPLETE,
+            AdminLevel.BUILDER,
+            True,
+            f"(LOG) hsedit_dir_menu: house vnum = {raw_or_none(house.vnum)}",
+        )
         if house.vnum is None or house.vnum < room_vnum(0) or g.room(house.vnum) is None:
             self.ch.send(
                 "WARNING: You cannot set an atium direction before selecting a valid room vnum\r\n(Press Enter)\r\n"
@@ -141,8 +142,10 @@ class HouseEditor(Editor):
         for direction in Direction:
             exit_ = room_get_dir_option(g, house.vnum, direction)
             to = exit_.to_room if exit_ is not None else None
-            text += str_format("@g{:d}@D)@g {}: @D(@c{}@D)\r\n", direction.id + 1, _ATRIUM_DIRECTIONS[direction.id],
-                               "NO ROOM" if to is None else room_get_name(g, to))  # fmt: skip
+            text += (
+                f"@g{direction.id + 1}@D)@g {_ATRIUM_DIRECTIONS[direction.id]}: "
+                f"@D(@c{'NO ROOM' if to is None else room_get_name(g, to)}@D)\r\n"
+            )
         text += "@gQ@D)@g Back to main menu\r\n@gEnter atrium direction : @n"
         self.ask(self.dir_choice)
         self.ch.send(text)
@@ -150,7 +153,7 @@ class HouseEditor(Editor):
     def type_menu(self) -> None:
         self.clear_screen()
         for t in HouseMode:
-            self.ch.send("@g{:>2d}@D)@y {:<20.20} @n", t.id, _HOUSE_TYPES[t.id])
+            self.ch.send(f"@g{t.id:>2}@D)@y {_HOUSE_TYPES[t.id]:<20.20} @n")
             if t.id % 2:
                 self.ch.send("\r\n")
         self.ch.send("\r\nEnter house type : ")
@@ -161,8 +164,10 @@ class HouseEditor(Editor):
         text = ""
         for i in range(MAX_GUESTS):
             guest = self.house.guests[i] if i < len(self.house.guests) else 0
-            text += str_format("{}@g{:d}@D)@c {} @D(@gID: @c{:d}@D)@n\r\n", " " if i < 9 else "", i + 1,
-                               g.player_name_or(guest, "@D(@yNOT SET@D)@n"), 0 if guest < 1 else guest)  # fmt: skip
+            text += (
+                f"{' ' if i < 9 else ''}@g{i + 1}@D)@c {g.player_name_or(guest, '@D(@yNOT SET@D)@n')} @D(@gID: "
+                f"@c{0 if guest < 1 else guest}@D)@n\r\n"
+            )
         text += (
             "\r\n@gA@D)@g Add a guest\r\n@gD@D)@g Delete a guest\r\n@gC@D)@g Clear guest list\r\n"
             "@gQ@D)@g Back to main menu\r\n@gEnter selection @D(@gA@D/@gD@D/@gC@D/@gQ@D)@n: "
@@ -173,11 +178,13 @@ class HouseEditor(Editor):
     def flags_menu(self) -> None:
         self.clear_screen()
         for flag in range(HOUSE_NUM_FLAGS):
-            self.ch.send("@g{:>2d}@D)@y {:<20.20} @n", flag + 1, HouseFlag.labels()[flag])
+            self.ch.send(f"@g{flag + 1:>2}@D)@y {HouseFlag.labels()[flag]:<20.20} @n")
             if flag % 2:
                 self.ch.send("\r\n")
-        self.ch.send("\r\nHouse flags: @g{}@n\r\nEnter house flags, 0 to quit : ",
-                     self.house.bitvector.mask_label_list() or "None ")  # fmt: skip
+        self.ch.send(
+            f"\r\nHouse flags: @g{self.house.bitvector.mask_label_list() or 'None '}@n\r\nEnter house flags, 0 to quit "
+            ": "
+        )
         self.ask(self.toggle_flag)
 
     def save(self) -> None:
@@ -219,7 +226,7 @@ class HouseEditor(Editor):
             return
         room = found.vnum
         if g.room(room) is None:
-            mud_log("SYSERR: House {:d} had invalid vnum {:d}!", raw_or_none(self.house.vnum), raw_or_none(room))
+            mud_log(f"SYSERR: House {raw_or_none(self.house.vnum)} had invalid vnum {raw_or_none(room)}!")
         else:
             set_flag(g.room(room), RoomFlag.HOUSE, False)
             set_flag(g.room(room), RoomFlag.HOUSE_CRASH, False)
@@ -235,8 +242,13 @@ class HouseEditor(Editor):
         match line[:1]:
             case "y" | "Y":
                 self.save()
-                mudlog(g, LogLevel.COMPLETE, AdminLevel.BUILDER, True, "OLC: {} edits house {:d}", ch.display_name(),
-                       self.number)  # fmt: skip
+                mudlog(
+                    g,
+                    LogLevel.COMPLETE,
+                    AdminLevel.BUILDER,
+                    True,
+                    f"OLC: {ch.display_name()} edits house {self.number}",
+                )
                 if g.config_info.operation.auto_save_olc:
                     save_house_control(g)
                     self.send("House saved to disk.\r\n")
@@ -482,13 +494,18 @@ def start_house_editor(d: GameSession, editor: HouseEditor, number: int) -> None
         editor.house = copy.deepcopy(existing)
     elif len(g.houses) >= MAX_HOUSES:
         d.olc = None  # (never opened)
-        ch.send("MAX houses limit reached ({:d}) - Unable to create more.\r\n", MAX_HOUSES)
-        mudlog(g, LogLevel.NORMAL, AdminLevel.BUILDER, True, "HSEDIT: MAX houses limit reached ({:d})\r\n", MAX_HOUSES)
+        ch.send(f"MAX houses limit reached ({MAX_HOUSES}) - Unable to create more.\r\n")
+        mudlog(g, LogLevel.NORMAL, AdminLevel.BUILDER, True, f"HSEDIT: MAX houses limit reached ({MAX_HOUSES})\r\n")
         return
     else:
         editor.house = House(vnum=editor.number, exit_num=-1, built_on=g.now(), mode=HouseMode.PRIVATE)
     editor.menu()
     editor.open(ConnectionState.HSEDIT)
-    mudlog(g, LogLevel.COMPLETE, AdminLevel.BUILDER, True,
-           "OLC: (hsedit) {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
-           raw_or_none(ch.olc_zone))  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.COMPLETE,
+        AdminLevel.BUILDER,
+        True,
+        f"OLC: (hsedit) {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
+        f"{raw_or_none(ch.olc_zone)}",
+    )

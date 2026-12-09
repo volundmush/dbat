@@ -38,7 +38,6 @@ from dbat.systems.races import bring_to_cap
 from dbat.systems.search import SearchTarget, get_obj_in_list_vis
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
 lazy from dbat.net.session import GameSession
@@ -65,9 +64,7 @@ def log_custom(d: GameSession, obj: Object) -> None:
     if size >= g.config_info.operation.max_filesize * 4:
         return
     assert d.character is not None
-    if not append_file(CUSTOM_FILE, str_format("@D[@cUser@W: @R{:<20} @cName@W: @C{:<20} @cCustom@W: @Y{}@D]\n",
-                                               d.character.account_name(), d.character.display_name(),
-                                               obj.short_description)):  # fmt: skip
+    if not append_file(CUSTOM_FILE, f"@D[@cUser@W: @R{d.character.account_name():<20} @cName@W: @C{d.character.display_name():<20} @cCustom@W: @Y{obj.short_description}@D]\n"):  # fmt: skip
         print("SYSERR: log_custom", file=sys.stderr)
 
 
@@ -80,7 +77,7 @@ def _short_of(ch: Character, pay: int, why: str = _SHORT_OF_RPP) -> bool:
     """Sends why and returns True when ch can't pay."""
     if ch.rp >= pay:
         return False
-    ch.send("{}", why)
+    ch.send(f"{why}")
     return True
 
 
@@ -92,8 +89,8 @@ def _pay_rpp(ch: Character, pay: int) -> None:
     d.account.rpp = ch.rp
     d.account.save()
     save_player(ch)
-    ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", pay)
-    g.send_to_imm(str_format("RPP Purchase: {} {:d}", ch.display_name(), pay))
+    ch.send(f"@R{pay}@W RPP paid for your selection. Enjoy!@n\r\n")
+    g.send_to_imm(f"RPP Purchase: {ch.display_name()} {pay}")
 
 
 def _experience_price(ch: Character) -> int:
@@ -108,15 +105,13 @@ def _show_rewards(ch: Character) -> None:
     ch.send("  @C5@D)@c 7,500 zenni         @D[@G  1 RPP @D]  @C6@D)@c +2 To A Stat          @D[@G  2 RPP @D]\n")
     ch.send("  @C7@D)@c +750 PS             @D[@G  4 RPP @D]  @C8@D)@R Disabled               @D[@G -- RPP @D]\n")
     ch.send(
-        "  @C9@D)@c 50{} TNL Exp         @D[@G{:>3d} RPP @D] @C10@D)@c Aura Change           @D[@G  2 RPP @D]\n",
-        "%",
-        _experience_price(ch),
+        f"  @C9@D)@c 50{'%'} TNL Exp         @D[@G{_experience_price(ch):>3} RPP @D] @C10@D)@c Aura Change           @D[@G  2 RPP @D]\n"
     )
     ch.send(" @C11@D)@c Reach Softcap       @D[@G  5 RPP @D] @C12@D)@c RPP Store             @D[@G ?? RPP @D]\n")
     ch.send(" @C13@D)@c Extra Feature       @D[@G  1 RPP @D] @C14@D)@c Restring Equipment    @D[@G  1 RPP @D]\n")
     ch.send(" @C15@D)@c Extra Skillslot     @D[@G  3 RPP @D] @C16@D)@R Disabled              @D[@G -- RPP @D]@n\n")
     ch.send("@b  ------------------------------------------------------------------@n\n")
-    ch.send("@D                           [@YYour RPP@D:@G {:>3d}@D]@n\n", ch.rp)
+    ch.send(f"@D                           [@YYour RPP@D:@G {ch.rp:>3}@D]@n\n")
     ch.send("\nSyntax: rpp (num)\n")
 
 
@@ -169,9 +164,9 @@ def _alignment(ch: Character, arg: str) -> int:
         return 0
     it = next((a for a in _ALIGNMENTS if arg.lower() == a.word.lower()), None)
     if it is None:
-        ch.send("{}", _NOT_ACCEPTABLE)
+        ch.send(f"{_NOT_ACCEPTABLE}")
         return 0
-    ch.send("You change your alignment to {}.\r\n", it.says)
+    ch.send(f"You change your alignment to {it.says}.\r\n")
     ch.alignment = it.value
     return 20
 
@@ -210,7 +205,7 @@ def _raise_stat(ch: Character, arg: str) -> int:
         return 0
     it = next((s for s in _RAISED_STATS if arg.lower() == s.word.lower()), None)
     if it is None:
-        ch.send("{}", _NOT_ACCEPTABLE)
+        ch.send(f"{_NOT_ACCEPTABLE}")
         return 0
     if ch.has_bonus(it.negative) and it.stat.of(ch.real_abils) >= 70:
         ch.send("You can't because that stat maxes at 70 due to a trait negative.\r\n")
@@ -218,7 +213,7 @@ def _raise_stat(ch: Character, arg: str) -> int:
     if it.stat.of(ch.aff_abils) >= 100:
         ch.send("100 is the maximum for any stat.\r\n")
         return 0
-    ch.send("You increase your {} by 2.\r\n", it.name)
+    ch.send(f"You increase your {it.name} by 2.\r\n")
     it.stat.set_in(ch.real_abils, it.stat.of(ch.real_abils) + 2)
     return 2
 
@@ -242,7 +237,7 @@ def _experience(ch: Character, arg: str) -> int:
         ch.send("You can not buy experience anymore UNTIL you level.\r\n")
         return 0
     ch.exp = int(ch.exp + (level_exp(ch, ch.total_level() + 1) * 0.52))
-    ch.send("You gained 50{} of the entire experience needed for your next level.\r\n", "%")
+    ch.send(f"You gained 50{'%'} of the entire experience needed for your next level.\r\n")
     return pay
 
 
@@ -257,10 +252,10 @@ def _aura(ch: Character, arg: str) -> int:
         return 0
     it = next((a for a in AuraColor if arg.lower() == a.label.lower()), None)
     if it is None:
-        ch.send("{}", _NOT_ACCEPTABLE)
+        ch.send(f"{_NOT_ACCEPTABLE}")
         return 0
     ch.aura = it
-    ch.send("You change your aura to {}.\r\n", it.label)
+    ch.send(f"You change your aura to {it.label}.\r\n")
     return 2
 
 
@@ -508,7 +503,7 @@ def hint_system(ch: Character, num: int) -> None:
         num = rand_number(g, 0, 21)
     if num == 1 and (ch.race is Race.ANDROID or ch.race is Race.NAMEK):  # who never eat or drink
         num = 0
-    ch.send("@D[@GHint@D] @G{}@n\r\n", _HINTS[num])
+    ch.send(f"@D[@GHint@D] @G{_HINTS[num]}@n\r\n")
     ch.send("@D(@gYou can turn off hints with the command 'hints'@D)@n\r\n")
 
 
@@ -535,13 +530,8 @@ class CmdThink(Command):
             return
         tch = ch.mindlink
         assert tch is not None
-        ch.send("@c{}@w reads your thoughts, '@C{}@w'@n\r\n", tch.display_name(), argument)
-        tch.send("@c{}@w thinks, '@C{}@w'@n\r\n", ch.display_name(), argument)
+        ch.send(f"@c{tch.display_name()}@w reads your thoughts, '@C{argument}@w'@n\r\n")
+        tch.send(f"@c{ch.display_name()}@w thinks, '@C{argument}@w'@n\r\n")
         g.send_to_imm(
-            str_format(
-                "@GTELEPATHY: @C{}@G telepaths @c{}, @W'@w{}@W'@n",
-                ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
-                tch.display_name() if tch.admlevel >= AdminLevel.IMMORTAL else tch.account_name(),
-                argument,
-            ),
+            f"@GTELEPATHY: @C{ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name()}@G telepaths @c{tch.display_name() if tch.admlevel >= AdminLevel.IMMORTAL else tch.account_name()}, @W'@w{argument}@W'@n",
         )

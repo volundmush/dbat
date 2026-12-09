@@ -11,7 +11,6 @@ from dbat.entities.flags import has_flag
 from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.ctype import is_digit
-from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int
 from dbat.vnum import mob_vnum, room_vnum
 lazy from dbat.dg import events
@@ -39,11 +38,11 @@ def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     if not arg1 or not arg2:
-        r.log(str_format("{}teleport called with too few args", r.letter))
+        r.log(f"{r.letter}teleport called with too few args")
         return
     target = r.destination(arg2)
     if target is None:
-        r.log(str_format("{}teleport target is an invalid room", r.letter))
+        r.log(f"{r.letter}teleport target is an invalid room")
     elif arg1.lower() == "all":
         rm = r.room()
         if target == rm:
@@ -56,7 +55,7 @@ def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:
     else:
         ch, _ = r.target(arg1)
         if ch is None:
-            r.log(str_format("{}teleport: no target found", r.letter))
+            r.log(f"{r.letter}teleport: no target found")
         elif is_valid_target(ch, Gods.allow):
             _move(ch, target)
 
@@ -66,11 +65,11 @@ def at(r: ObjectRunner | RoomRunner, argument: str) -> None:
     PurpleOnyx."""
     where, command = take_word(argument)
     if not where:
-        r.log(str_format("{}at called with no args", r.letter))
+        r.log(f"{r.letter}at called with no args")
         return
     command = skip_spaces(command)
     if not command:
-        r.log(str_format("{}at called without a command", r.letter))
+        r.log(f"{r.letter}at called without a command")
         return
     loc: room_vnum | None = None
     if is_digit(where[0]):
@@ -80,7 +79,7 @@ def at(r: ObjectRunner | RoomRunner, argument: str) -> None:
         if ch is not None:
             loc = ch.in_room
     if loc is None or r.g.room(loc) is None:
-        r.log(str_format("{}at: location not found ({})", r.letter, where))
+        r.log(f"{r.letter}at: location not found ({where})")
         return
     r.run_at(loc, command)
 
@@ -140,7 +139,7 @@ def do_mteleport(ch: Character, argument: str) -> None:
         t = SearchTarget(arg1)
         vict = r.victim(t, FindFlag.CHAR_WORLD)
         if vict is None:
-            r.log(str_format("mteleport: victim ({}) does not exist", t.name))
+            r.log(f"mteleport: victim ({t.name}) does not exist")
             return
         if is_valid_target(vict, Gods.allow):
             _move(vict, target)
@@ -206,12 +205,12 @@ def do_mfollow(ch: Character, argument: str) -> None:
     if first_char(t.name) == _UID:
         leader = g.find_character(t.name)
         if leader is None:
-            r.log(str_format("mfollow: victim ({}) does not exist", t.name))
+            r.log(f"mfollow: victim ({t.name}) does not exist")
             return
     else:
         leader = get_char_vis(ch, search_again(t), FindFlag.CHAR_ROOM)
         if leader is None:
-            r.log(str_format("mfollow: victim ({}) not found", t.name))
+            r.log(f"mfollow: victim ({t.name}) not found")
             return
     if ch.master is leader:  # already following
         return

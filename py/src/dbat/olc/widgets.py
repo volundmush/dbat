@@ -18,7 +18,7 @@ def list_columns(e: Editor, names: Sequence[str], count: int, first: int, gap: s
     """A numbered menu of names, `columns` to a line: "@g%2d@n) %-20.20s" then gap after each name. Numbering starts at
     first."""
     for i in range(min(count, len(names))):
-        e.send("@g{:>2d}@n) {:<20.20}{}{}", i + first, names[i], gap, "\r\n" if not (i + 1) % columns else "")
+        e.send(f"@g{i + first:>2}@n) {names[i]:<20.20}{gap}{'\r\n' if not (i + 1) % columns else ''}")
 
 
 @dataclass(slots=True)

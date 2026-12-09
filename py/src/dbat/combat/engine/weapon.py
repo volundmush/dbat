@@ -365,7 +365,7 @@ class MainBlow(WeaponBlow):
     def pays_for_shot(self) -> bool:
         cost = GUN_COSTS[self.level]
         if self.ch.gold < cost:
-            self.send("You do not have enough zenni. You need {:d} zenni per shot for that level of gun.\r\n", cost)
+            self.send(f"You do not have enough zenni. You need {cost} zenni per shot for that level of gun.\r\n")
             return False
         self.ch.gold -= cost
         return True
@@ -432,7 +432,7 @@ def _learn_or_practise(ch: Character, skill: Skill, may: bool, learnt: str) -> N
     """Learns skill (at 10 to 15) if it hasn't it, has a slot for it, and may; or else practises it."""
     if not ch.skill(skill) and slot_count(ch) + 1 <= ch.skill_slots and may:
         ch.set_skill_base(skill, rand_number(ch.world, 10, 15))
-        ch.send("{}", learnt)
+        ch.send(f"{learnt}")
     else:
         ch.improve_skill(skill, 0)
 

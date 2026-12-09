@@ -56,9 +56,9 @@ def get_max_players(g: GameWorld) -> int:
     # now calculate max _players_ based on max descs
     max_descs = min(g.config_info.operation.max_playing, max_descs - NUM_RESERVED_DESCS)
     if max_descs <= 0:
-        mud_log("SYSERR: Non-positive max player limit!  (Set at {:d} using {}).", max_descs, how)
+        mud_log(f"SYSERR: Non-positive max player limit!  (Set at {max_descs} using {how}).")
         sys.exit(1)
-    mud_log("   Setting player limit to {:d} using {}.", max_descs, how)
+    mud_log(f"   Setting player limit to {max_descs} using {how}.")
     return max_descs
 
 
@@ -74,12 +74,10 @@ def _greet(d: GameSession) -> None:
     set_flag(d.character, PrefFlag.COLOR, True)
     d.send(g.GREETANSI)
     d.send("\r\n@w                  Welcome to Dragonball Advent Truth\r\n")
-    d.send("@D                 ---(@CPeak Logon Count Today@W: @w{:>4d}@D)---@n\r\n", g.PCOUNT)
-    d.send("@D                 ---(@CHighest Logon Count   @W: @w{:>4d}@D)---@n\r\n", g.HIGHPCOUNT)
+    d.send(f"@D                 ---(@CPeak Logon Count Today@W: @w{g.PCOUNT:>4}@D)---@n\r\n")
+    d.send(f"@D                 ---(@CHighest Logon Count   @W: @w{g.HIGHPCOUNT:>4}@D)---@n\r\n")
     d.send(
-        "@D                 ---(@CTotal Era {:d} Characters@W: @w{:>4}@D)---@n\r\n",
-        CURRENT_ERA,
-        add_commas(g.ERAPLAYERS),
+        f"@D                 ---(@CTotal Era {CURRENT_ERA} Characters@W: @w{add_commas(g.ERAPLAYERS):>4}@D)---@n\r\n"
     )
     d.send("\r\n@cEnter your desired username or the username you have already made.\n@CEnter Username:@n\r\n")
     d.account.set_empty()
@@ -111,14 +109,14 @@ def admit(g: GameWorld, transport: Transport, host: str) -> GameSession | None:
     from_same_ip = sum(1 for other in g.each_connection() if other.host == site)
     if from_same_ip >= MAX_CONNECTIONS_PER_IP:
         _refuse(transport, "Too many connections from your address. Please close some and try again.\r\n")
-        refused = "Connection from [{}] refused: already {:d} connections from it"
-        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, refused, site, from_same_ip)
+        refused = f"Connection from [{site}] refused: already {from_same_ip} connections from it"
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, refused)
         return None
 
     # determine if the site is banned
     if isbanned(g, site) == Ban.ALL:
         _refuse(transport, "")
-        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "Connection attempt denied from [{}]", site)
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, f"Connection attempt denied from [{site}]")
         return None
 
     d = g.accept(transport, site)
@@ -160,7 +158,7 @@ def close_session(d: GameSession) -> None:
             act("$n has lost $s link.", link_challenged)
             save_player(link_challenged)
             level = max(AdminLevel.IMMORTAL, link_challenged.invis_level)
-            mudlog(g, LogLevel.NORMAL, level, True, "Closing link to: {}.", link_challenged.display_name())
+            mudlog(g, LogLevel.NORMAL, level, True, f"Closing link to: {link_challenged.display_name()}.")
         else:
             d.character.free()
             d.character = None  # (free_char() can't clear it: ->desc was cut above)
@@ -173,7 +171,7 @@ def close_session(d: GameSession) -> None:
 
     # the account's strings go with d; only a real one (not _greet()'s "Empty") is worth a word
     if d.account.user and d.account.user.lower() != "empty":
-        mud_log("Freeing User: {}", d.account.user)
+        mud_log(f"Freeing User: {d.account.user}")
 
     # Kill any OLC stuff (every editor, and character creation's stat points, keep theirs in d.olc)
     if isinstance(d.olc, Editor):
@@ -217,4 +215,4 @@ def log_usage(g: GameWorld) -> None:
         connected += 1
         if desc_is_playing(d):
             playing += 1
-    mud_log("nusage: {:<3d} sockets connected, {:<3d} sockets playing", connected, playing)
+    mud_log(f"nusage: {connected:<3} sockets connected, {playing:<3} sockets playing")

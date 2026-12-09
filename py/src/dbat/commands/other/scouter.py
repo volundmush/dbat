@@ -42,7 +42,6 @@ from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.graph import find_first_step
 from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import CAP, add_commas, fname, parse_int
 from dbat.vnum import vnum_range
@@ -209,19 +208,19 @@ def _telepathy_read(ch: Character, target: str) -> None:
         return
     ch.send("@wYou peer into their mind:\r\n")
     _telepathy_cost(ch)
-    ch.send("@GName      @D: @W{}@n\r\n", vict.display_name())
-    ch.send("@GRace      @D: @W{}@n\r\n", vict.true_race_name())
-    ch.send("@GSensei    @D: @W{}@n\r\n", vict.sensei_name())
-    ch.send("@GStr       @D: @W{:d}@n\r\n", vict.aff_abils.str)
-    ch.send("@GCon       @D: @W{:d}@n\r\n", vict.aff_abils.con)
-    ch.send("@GInt       @D: @W{:d}@n\r\n", vict.aff_abils.intel)
-    ch.send("@GWis       @D: @W{:d}@n\r\n", vict.aff_abils.wis)
-    ch.send("@GSpd       @D: @W{:d}@n\r\n", vict.aff_abils.cha)
-    ch.send("@GAgi       @D: @W{:d}@n\r\n", vict.aff_abils.dex)
-    ch.send("@GZenni     @D: @W{}@n\r\n", add_commas(vict.gold))
-    ch.send("@GBank Zenni@D: @W{}@n\r\n", add_commas(vict.bank_gold))
+    ch.send(f"@GName      @D: @W{vict.display_name()}@n\r\n")
+    ch.send(f"@GRace      @D: @W{vict.true_race_name()}@n\r\n")
+    ch.send(f"@GSensei    @D: @W{vict.sensei_name()}@n\r\n")
+    ch.send(f"@GStr       @D: @W{vict.aff_abils.str}@n\r\n")
+    ch.send(f"@GCon       @D: @W{vict.aff_abils.con}@n\r\n")
+    ch.send(f"@GInt       @D: @W{vict.aff_abils.intel}@n\r\n")
+    ch.send(f"@GWis       @D: @W{vict.aff_abils.wis}@n\r\n")
+    ch.send(f"@GSpd       @D: @W{vict.aff_abils.cha}@n\r\n")
+    ch.send(f"@GAgi       @D: @W{vict.aff_abils.dex}@n\r\n")
+    ch.send(f"@GZenni     @D: @W{add_commas(vict.gold)}@n\r\n")
+    ch.send(f"@GBank Zenni@D: @W{add_commas(vict.bank_gold)}@n\r\n")
     alignment = vict.alignment
-    ch.send("@GAlignment @D: @w{}@n\r\n", next(word for above, word in _ALIGNMENTS if alignment > above))
+    ch.send(f"@GAlignment @D: @w{next(word for above, word in _ALIGNMENTS if alignment > above)}@n\r\n")
     ch.improve_skill(Skill.TELEPATHY, 0)
 
 
@@ -242,15 +241,10 @@ def _telepathy_send(ch: Character, target: str, message: str, argument: str) -> 
     if vict.race is Race.ANDROID:
         ch.send(_ARTIFICIAL)
         return
-    ch.send("@WYou tell @c{}@W telepathically, @w'@C{}@w'@n\r\n", vict.display_name(), message)
-    vict.send("@c{}@W talks to you telepathically, @w'@C{}@w'@n\r\n", ch.display_name(), message)
+    ch.send(f"@WYou tell @c{vict.display_name()}@W telepathically, @w'@C{message}@w'@n\r\n")
+    vict.send(f"@c{ch.display_name()}@W talks to you telepathically, @w'@C{message}@w'@n\r\n")
     g.send_to_imm(
-        str_format(
-            "@GTELEPATHY: @C{}@G telepaths @c{}, @W'@w{}@W'@n",
-            ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
-            vict.display_name() if vict.admlevel >= AdminLevel.IMMORTAL else vict.account_name(),
-            message,
-        ),
+        f"@GTELEPATHY: @C{ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name()}@G telepaths @c{vict.display_name() if vict.admlevel >= AdminLevel.IMMORTAL else vict.account_name()}, @W'@w{message}@W'@n",
     )
     _telepathy_cost(ch)
 
@@ -312,7 +306,7 @@ class CmdEavesdrop(Command):
         if ex is None:
             ch.send("There is not a room there...\r\n")
         elif ExitFlag.CLOSED in ex.exit_info and ex.keyword:
-            ch.send("The {} is closed.\r\n", fname(ex.keyword))
+            ch.send(f"The {fname(ex.keyword)} is closed.\r\n")
         else:
             ch.listenroom = ex.to_room
             ch.eavesdir = dir_
@@ -405,15 +399,15 @@ class _Transmission:
         """quirk: CAP() capitalises arg itself, so on a band ch's own echo is capitalised only if someone heard it"""
         if self.kind == _BAND:
             self.arg = CAP(self.arg)
-            return str_format("{} {}", self.arg, self.arg2)
+            return f"{self.arg} {self.arg2}"
         self.arg2 = CAP(self.arg2)
         return self.arg2
 
     def band(self) -> str:
-        return str_format("@D[@WSNET FREQ@D: @Y{:d}@D]", self.freq)
+        return f"@D[@WSNET FREQ@D: @Y{self.freq}@D]"
 
     def broadcast(self) -> str:
-        return str_format("@D[@WSNET FREQ@D: @Y{:d} @mBroadcast@D]", self.freq)
+        return f"@D[@WSNET FREQ@D: @Y{self.freq} @mBroadcast@D]"
 
 
 class CmdSnet(Command):
@@ -446,7 +440,7 @@ class CmdSnet(Command):
                 ch.send("Call what personal scouter number?\r\n")
                 return
         if arg.lower() == "check":
-            ch.send("Your personal scouter number is: {:d}\r\n", ch.id)
+            ch.send(f"Your personal scouter number is: {ch.id}\r\n")
             return
         channel = parse_int(arg) if call <= -1 else 0
         if channel > 0:
@@ -480,9 +474,9 @@ def _transmit(ch: Character, t: _Transmission) -> bool:
                 if t.kind == _BAND
                 else t.broadcast()
                 if t.kind == _BROADCAST
-                else str_format("@D[@WCall to @R#@Y{:d}@D]", t.call)
+                else f"@D[@WCall to @R#@Y{t.call}@D]"
             )
-            hist = str_format("@C{} ({}) is heard, {} @G{}@n\r\n", t.voice, ch.display_name(), tag, t.said())
+            hist = f"@C{t.voice} ({ch.display_name()}) is heard, {tag} @G{t.said()}@n\r\n"
             who.send(hist)
             add_history(who, hist, History.SNET)
             continue
@@ -498,21 +492,15 @@ def _transmit(ch: Character, t: _Transmission) -> bool:
         elif t.kind == _BROADCAST:
             tag = t.broadcast()
         elif t.kind == _CALL and who.id == t.call:
-            tag = str_format("@D[@R#@W{:d} @Ycalling YOU@D]", ch.id)
+            tag = f"@D[@R#@W{ch.id} @Ycalling YOU@D]"
             reached = True
         else:
             continue
-        hist = str_format(
-            "@C{} is heard @W(@c{}@W), {} @G{}@n\r\n",
-            t.voice,
-            who.introduced_name(ch) if intro_known(who, ch) == 1 else "Unknown",
-            tag,
-            t.said(),
-        )
-        who.send("{}", hist)
+        hist = f"@C{t.voice} is heard @W(@c{who.introduced_name(ch) if intro_known(who, ch) == 1 else 'Unknown'}@W), {tag} @G{t.said()}@n\r\n"
+        who.send(f"{hist}")
         add_history(who, hist, History.SNET)
         if _has_scanner(who):
-            who.send("@WScanner@D: @Y{}@n\r\n", ch.sense_location())
+            who.send(f"@WScanner@D: @Y{ch.sense_location()}@n\r\n")
     return reached
 
 
@@ -522,16 +510,16 @@ def _snet_echo(ch: Character, t: _Transmission, reached: bool) -> None:
     g = ch.world
     ch.reveal_hiding(3)
     if t.kind == _BAND:
-        hist = str_format("@CYou {} @G{} {}@n\r\n", t.band(), t.arg, t.arg2)
+        hist = f"@CYou {t.band()} @G{t.arg} {t.arg2}@n\r\n"
     elif t.kind == _BROADCAST:
         t.arg2 = CAP(t.arg2)
-        hist = str_format("@CYou {} @G{}@n\r\n", t.broadcast(), t.arg2)
+        hist = f"@CYou {t.broadcast()} @G{t.arg2}@n\r\n"
     else:
         t.arg2 = CAP(t.arg2)
-        hist = str_format("@CYou call @D[@R#@W{:d}@D] @G{}@n\r\n", t.call, t.arg2)
-    ch.send("{}", hist)
+        hist = f"@CYou call @D[@R#@W{t.call}@D] @G{t.arg2}@n\r\n"
+    ch.send(f"{hist}")
     add_history(ch, hist, History.SNET)
-    act(str_format("@C$n@W says into $s scouter, '@G@G{}@W'@n\r\n", t.said()), ch)
+    act(f"@C$n@W says into $s scouter, '@G@G{t.said()}@W'@n\r\n", ch)
     if t.kind == _CALL:
         if not reached:
             ch.send("@mThe transmission didn't reach them.@n\r\n")
@@ -563,11 +551,11 @@ def _reading_top(ch: Character) -> None:
 
 
 def _reading_line(ch: Character, label: str, value: str) -> None:
-    ch.send("{} @Y{:>21}@n@D|@n\r\n", label, value)
+    ch.send(f"{label} @Y{value:>21}@n@D|@n\r\n")
 
 
 def _reading_error(ch: Character, label: str) -> None:
-    ch.send("{}                 @RERROR@n@D|@n\r\n", label)
+    ch.send(f"{label}                 @RERROR@n@D|@n\r\n")
 
 
 # How tired a stamina, in percent, looks: the first it's below
@@ -615,22 +603,20 @@ def _scouter_scan(ch: Character, obj: Object) -> None:
         ):  # quirk: these two are sent at once, and the reading after gets no way at all
             ch.send("@MUNKNOWN")
         else:
-            ch.send("@G{}\r\n", dir_.label)
+            ch.send(f"@G{dir_.label}\r\n")
         same_zone = ch.zone_number() == who.zone_number()
         where = who.sense_location()
         if _beyond_scouter(obj, who):
-            ch.send("@D<@GPowerlevel Detected@D:@w ?????????@D> @w---> @C{}@n\r\n", pathway if same_zone else where)
+            ch.send(f"@D<@GPowerlevel Detected@D:@w ?????????@D> @w---> @C{pathway if same_zone else where}@n\r\n")
         else:
             ch.send(
-                "@D<@GPowerlevel Detected@D: [@Y{}@D]@w ---> @C{}@n\r\n",
-                add_commas(who.current_power_level()),
-                pathway if same_zone else where,
+                f"@D<@GPowerlevel Detected@D: [@Y{add_commas(who.current_power_level())}@D]@w ---> @C{pathway if same_zone else where}@n\r\n"
             )
         count += 1
     if count == 0:
         ch.send("You didn't detect anyone of notice.\r\n")
     else:
-        ch.send("{:d} powerlevels detected.\r\n", count)
+        ch.send(f"{count} powerlevels detected.\r\n")
 
 
 _POINTED = ActMessages("", "$n points $s scouter at you.", "$n points $s scouter at $N.")
@@ -696,14 +682,14 @@ class CmdScouter(Command):
         tiredness = next((word for below, word in _STAMINAS if percent < below), "Energetic")
         _reading_line(ch, _READING_ST, tiredness)
         ch.send(_READING_EDGE)
-        ch.send("{} ", _READING_EXTRA)
+        ch.send(f"{_READING_EXTRA} ")
         noticed = False
         for aff, what in _NOTICED:
             if not has_flag(vict, aff) if aff is not None else not has_flag(vict, PlayerFlag.SELFD):
                 continue
-            ch.send("{}@Y{:>21}@n@D|@n\n", "@D|@1             " if noticed else "", what)
+            ch.send(f"{'@D|@1             ' if noticed else ''}@Y{what:>21}@n@D|@n\n")
             noticed = True
         if not noticed:
-            ch.send("@Y{:>21}@n@D|@n\n", "None Detected.")
+            ch.send(f"@Y{'None Detected.':>21}@n@D|@n\n")
         ch.send(_READING_EDGE)
         ch.send("@D`==================================|@n\r\n")

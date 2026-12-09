@@ -47,10 +47,7 @@ class CmdSong(Command):
         if not arg:
             ch.send("@YSongs Known\n@c-------------------@n\r\n")
             ch.send(
-                "@W{}{}{}Song of Safety\r\n",
-                "Song of Shielding\n" if skill > 99 else "",
-                "Melody of Teleportation\n" if skill > 80 else "",
-                "Shadow Stitch Minuet\n" if skill > 50 else "",
+                f"@W{'Song of Shielding\n' if skill > 99 else ''}{'Melody of Teleportation\n' if skill > 80 else ''}{'Shadow Stitch Minuet\n' if skill > 50 else ''}Song of Safety\r\n"
             )
             ch.send("@wSyntax: song (shielding | safety | teleport | shadow )\r\n")
             return

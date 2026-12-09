@@ -19,7 +19,6 @@ import shutil
 from dbat.legacy.text import TextReader
 from dbat.load_error import LoadError
 from dbat.util.encoding import decode, encode
-from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log
 
 __all__ = ["TextFile", "append", "decode", "encode", "open_text", "read", "replace", "write_bytes"]
@@ -45,7 +44,7 @@ def write_bytes(path: str | os.PathLike[str], data: bytes) -> None:
 
 
 def _log_failure(operation: str, filename: str, error: OSError) -> None:
-    mud_log("SYSERR: atomic save: {} failed for {}: {}", operation, filename, error.strerror or str(error))
+    mud_log(f"SYSERR: atomic save: {operation} failed for {filename}: {error.strerror or str(error)}")
 
 
 def _sync_directory(path: str) -> None:
@@ -150,9 +149,8 @@ class TextFile:
     def write(self, s: str) -> None:
         self._parts.append(s)
 
-    def print(self, fmt: str, *args: Formattable) -> None:
-        """Text formatted as str_format() formats it."""
-        self._parts.append(str_format(fmt, *args))
+    def print(self, text: str) -> None:
+        self._parts.append(text)
 
     def commit(self) -> bool:
         """Replaces the file with what was written; False, and logged, if it couldn't."""

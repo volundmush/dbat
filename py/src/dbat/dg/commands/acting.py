@@ -11,7 +11,6 @@ from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.systems.search import SearchTarget
 from dbat.util.args import take_arg
-from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int
 lazy from dbat.commands.offense.beasts import CmdBite
@@ -31,12 +30,12 @@ def damage(r: AnyRunner, argument: str) -> None:
     amount, rest = take_arg(rest)
     # who cares if it's a number ? if not it'll just be 0
     if not name or not amount:
-        r.log(str_format("{}damage: bad syntax", r.letter))
+        r.log(f"{r.letter}damage: bad syntax")
         return
     dam = parse_int(amount)
     victim, shown = r.target(name)
     if victim is None:
-        r.log(r.choose(str_format("mdamage: victim ({}) does not exist", shown), "odamage: target not found",
+        r.log(r.choose(f"mdamage: victim ({shown}) does not exist", "odamage: target not found",
                        "wdamage: target not found"))  # fmt: skip
         return
     hurt(victim, dam)
@@ -47,7 +46,7 @@ def force(r: ObjectRunner | RoomRunner, argument: str) -> None:
     g = r.g
     arg1, line = take_arg(argument)  # the command, as it is, spaces and all
     if not arg1 or not line:
-        r.log(str_format("{}force called with too few args", r.letter))
+        r.log(f"{r.letter}force called with too few args")
         return
     if arg1.lower() == "all":
         room = r.room()
@@ -60,7 +59,7 @@ def force(r: ObjectRunner | RoomRunner, argument: str) -> None:
         return
     ch, _ = r.target(arg1)
     if ch is None:
-        r.log(str_format("{}force: no target found", r.letter))
+        r.log(f"{r.letter}force: no target found")
     elif is_valid_target(ch, Gods.refuse):
         ch.execute_command(line)
 
@@ -103,7 +102,7 @@ def do_mforce(ch: Character, argument: str) -> None:
     by_uid = first_char(t.name) == _UID
     victim = r.victim(t)
     if victim is None:
-        r.log(str_format("mforce: victim ({}) does not exist", t.name) if by_uid else "mforce: no such victim")
+        r.log(f"mforce: victim ({t.name}) does not exist" if by_uid else "mforce: no such victim")
         return
     if victim is ch:
         r.log("mforce: forcing self")
@@ -125,7 +124,7 @@ def do_mkill(ch: Character, argument: str) -> None:
     t = SearchTarget(arg)
     victim = r.victim(t)
     if victim is None:
-        r.log(str_format("mkill: victim ({}) not found", t.name))
+        r.log(f"mkill: victim ({t.name}) not found")
         return
     if victim is ch:
         r.log("mkill: victim is self")
@@ -174,7 +173,7 @@ def do_mremember(ch: Character, argument: str) -> None:
     t = SearchTarget(arg)
     victim = r.victim(t, FindFlag.CHAR_WORLD)
     if victim is None:
-        r.log(str_format("mremember: victim ({}) does not exist", t.name))
+        r.log(f"mremember: victim ({t.name}) does not exist")
         return
     # create a structure and add it to the list
     mem = ScriptMemory()
@@ -197,6 +196,6 @@ def do_mforget(ch: Character, argument: str) -> None:
     t = SearchTarget(arg)
     victim = r.victim(t, FindFlag.CHAR_WORLD)
     if victim is None:
-        r.log(str_format("mforget: victim ({}) does not exist", t.name))
+        r.log(f"mforget: victim ({t.name}) does not exist")
         return
     ch.memory[:] = [m for m in ch.memory if m.id != victim.id]

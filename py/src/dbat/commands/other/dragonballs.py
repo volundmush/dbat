@@ -32,7 +32,6 @@ from dbat.storage.etc import save_time
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
 from dbat.vnum import mob_vnum, raw_or_none
@@ -94,7 +93,7 @@ class CmdSummon(Command):
         g.SHENRON = True
         g.DRAGONC = 300
         g.DRAGONR = ch.in_room
-        g.send_to_imm(str_format("Shenron summoned to room: {:d}\r\n", raw_or_none(g.DRAGONR)))
+        g.send_to_imm(f"Shenron summoned to room: {raw_or_none(g.DRAGONR)}\r\n")
         zone = g.zone_holding(g.DRAGONR)
         if zone is not None:
             g.DRAGONZ = zone.number
@@ -173,7 +172,7 @@ def _more_armor(wch: Character) -> None:
 def _more_skill_slots(wch: Character) -> None:
     g = wch.world
     roll = rand_number(g, 1, 3)
-    wch.send("@GYou suddenly feel like you could learn {:d} more skills!@n\r\n", roll)
+    wch.send(f"@GYou suddenly feel like you could learn {roll} more skills!@n\r\n")
     wch.skill_slots = wch.skill_slots + roll
 
 
@@ -201,12 +200,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
         wch = w.first()
         g.send_to_room(
             g.DRAGONR,
-            str_format(
-                "@wShenron says, '@CYour wish has been granted, {} {}!{}@w'@n\r\n",
-                wch.display_name(),
-                b.granted,
-                _second_wish(g),
-            ),
+            f"@wShenron says, '@CYour wish has been granted, {wch.display_name()} {b.granted}!{_second_wish(g)}@w'@n\r\n",
         )
         b.bestow(wch)
         if b.saves:
@@ -217,10 +211,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
             LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
-            "Shenron: {} has made {} on {}.",
-            w.ch.display_name(),
-            b.logged,
-            wch.display_name(),
+            f"Shenron: {w.ch.display_name()} has made {b.logged} on {wch.display_name()}.",
         )
         w.ch.wait = PULSE_4SEC
         return True
@@ -239,7 +230,7 @@ def _not_dead(wch: Character) -> None:
     g = wch.world
     g.send_to_room(
         g.DRAGONR,
-        str_format("@wShenron says, '@C{} is not dead, and can not be revived.@w'@n\r\n", wch.display_name()),
+        f"@wShenron says, '@C{wch.display_name()} is not dead, and can not be revived.@w'@n\r\n",
     )
 
 
@@ -274,11 +265,7 @@ def _revive(w: _wisher) -> bool:
             return False
         g.send_to_room(
             g.DRAGONR,
-            str_format(
-                "@wShenron says, '@CYour wish has been granted, {} has returned to life!{}@w'@n\r\n",
-                named[0].display_name(),
-                _second_wish(g),
-            ),
+            f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()} has returned to life!{_second_wish(g)}@w'@n\r\n",
         )
         _return_to_life(named[0], True)
         g.SELFISHMETER -= 2
@@ -287,9 +274,7 @@ def _revive(w: _wisher) -> bool:
             LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
-            "Shenron: {} has made a revive wish on {}.",
-            w.ch.display_name(),
-            named[0].display_name(),
+            f"Shenron: {w.ch.display_name()} has made a revive wish on {named[0].display_name()}.",
         )
         return True  # quirk: no wait for this one
 
@@ -306,23 +291,12 @@ def _revive(w: _wisher) -> bool:
     if count == 2:
         g.send_to_room(
             g.DRAGONR,
-            str_format(
-                "@wShenron says, '@CYour wish has been granted, {} and {} have returned to life!{}@w'@n\r\n",
-                named[0].display_name(),
-                named[1].display_name(),
-                _second_wish(g),
-            ),
+            f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()} and {named[1].display_name()} have returned to life!{_second_wish(g)}@w'@n\r\n",
         )
     else:
         g.send_to_room(
             g.DRAGONR,
-            str_format(
-                "@wShenron says, '@CYour wish has been granted, {}, {}, and {} have returned to life!!{}@w'@n\r\n",
-                named[0].display_name(),
-                named[1].display_name(),
-                named[2].display_name(),
-                _second_wish(g),
-            ),
+            f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()}, {named[1].display_name()}, and {named[2].display_name()} have returned to life!!{_second_wish(g)}@w'@n\r\n",
         )
     for c in named:
         _return_to_life(c, False)
@@ -334,9 +308,7 @@ def _revive(w: _wisher) -> bool:
             LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
-            "Shenron: {} has made a revive wish on {}.",
-            w.ch.display_name(),
-            named[1].display_name(),
+            f"Shenron: {w.ch.display_name()} has made a revive wish on {named[1].display_name()}.",
         )
     else:
         mudlog(
@@ -344,10 +316,7 @@ def _revive(w: _wisher) -> bool:
             LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
-            "Shenron: {} has made a revive wish on {} and {}.",
-            w.ch.display_name(),
-            named[1].display_name(),
-            named[2].display_name(),
+            f"Shenron: {w.ch.display_name()} has made a revive wish on {named[1].display_name()} and {named[2].display_name()}.",
         )
     w.ch.wait = PULSE_4SEC
     return True
@@ -360,9 +329,7 @@ def _immortality(w: _wisher) -> bool:
         return False
     g.send_to_room(
         g.DRAGONR,
-        str_format(
-            "@wShenron says, '@CYour wish has been granted, {} is now immortal!@w'@n\r\n", w.first().display_name()
-        ),
+        f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} is now immortal!@w'@n\r\n",
     )
     set_flag(w.first(), PlayerFlag.IMMORTAL, True)
     g.WISH[0] = 1
@@ -373,9 +340,7 @@ def _immortality(w: _wisher) -> bool:
         LogLevel.NORMAL,
         AdminLevel.GOD,
         True,
-        "Shenron: {} has made a immortal wish on {}.",
-        w.ch.display_name(),
-        w.first().display_name(),
+        f"Shenron: {w.ch.display_name()} has made a immortal wish on {w.first().display_name()}.",
     )
     w.ch.wait = PULSE_4SEC
     return True
@@ -394,11 +359,7 @@ def _mortality(w: _wisher) -> bool:
     g = w.g
     g.send_to_room(
         g.DRAGONR,
-        str_format(
-            "@wShenron says, '@CYour wish has been granted, {} is now mortal!{}@w'@n\r\n",
-            w.first().display_name(),
-            _second_wish(g),
-        ),
+        f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} is now mortal!{_second_wish(g)}@w'@n\r\n",
     )
     set_flag(w.first(), PlayerFlag.IMMORTAL, False)
     g.SELFISHMETER += 4
@@ -407,9 +368,7 @@ def _mortality(w: _wisher) -> bool:
         LogLevel.NORMAL,
         AdminLevel.GOD,
         True,
-        "Shenron: {} has made a mortal wish on {}.",
-        w.ch.display_name(),
-        w.first().display_name(),
+        f"Shenron: {w.ch.display_name()} has made a mortal wish on {w.first().display_name()}.",
     )
     w.ch.wait = PULSE_4SEC
     return True
@@ -422,14 +381,10 @@ def _senzus(w: _wisher) -> bool:
         w.ch.inventory.add(g.read_object(obj_vnum(1)))
     g.send_to_room(
         g.DRAGONR,
-        str_format(
-            "@wShenron says, '@CYour wish has been granted, {} now possesses 10 senzus!{}@w'@n\r\n",
-            w.first().display_name(),
-            _second_wish(g),
-        ),
+        f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} now possesses 10 senzus!{_second_wish(g)}@w'@n\r\n",
     )
     g.SELFISHMETER += 1
-    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "Shenron: {} has made a senzu wish.", w.ch.display_name())
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"Shenron: {w.ch.display_name()} has made a senzu wish.")
     return True
 
 
@@ -437,11 +392,9 @@ def _roleplay(w: _wisher) -> bool:
     g = w.g
     g.send_to_room(
         g.DRAGONR,
-        str_format(
-            "@wShenron says, '@CYour wish has been granted, {}!{}@w'@n\r\n", w.first().display_name(), _second_wish(g)
-        ),
+        f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()}!{_second_wish(g)}@w'@n\r\n",
     )
-    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "Shenron: {} has made a roleplay wish.", w.ch.display_name())
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"Shenron: {w.ch.display_name()} has made a roleplay wish.")
     w.ch.wait = PULSE_4SEC
     return True
 

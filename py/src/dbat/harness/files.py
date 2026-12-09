@@ -27,6 +27,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from dbat.entities.zone import ResetCommand
 from dbat.harness.cases import Tally, fork_case, read_transcripts
 
 __all__ = ["main", "run_shard"]
@@ -105,6 +106,11 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
         try:
             v = getattr(x, name)
         except AttributeError:
+            continue
+        if name == "command" and isinstance(x, ResetCommand):
+            # recorded when the letter was a Char (a byte): its byte as .code, as the references hold it
+            code = ord(v)
+            out[f"{path}.command.code"] = str(code - 0xDC00 if 0xDC80 <= code <= 0xDCFF else code)
             continue
         _flatten(v, f"{path}.{name}", out, seen, depth + 1)
 

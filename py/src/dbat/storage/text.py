@@ -92,7 +92,7 @@ def read_page(path: str) -> str | None:
     try:
         text = files.read(path)
     except OSError:
-        mud_log("SYSERR: reading {}: {}", path, why_unreadable(path))
+        mud_log(f"SYSERR: reading {path}: {why_unreadable(path)}")
         return None
     return text_pages.loads(text, path)
 
@@ -117,7 +117,7 @@ def load_levels(g: GameWorld) -> int:
     try:
         reader = files.open_text(LEVEL_CONFIG)
     except LoadError:
-        mud_log("SYSERR: Could not open level configuration file, error: {}!", why_unreadable(LEVEL_CONFIG))
+        mud_log(f"SYSERR: Could not open level configuration file, error: {why_unreadable(LEVEL_CONFIG)}!")
         return -1
     return levels.loads(g, reader)
 
@@ -129,12 +129,12 @@ def load_context_help(g: GameWorld) -> None:
     try:
         reader = files.open_text(CONTEXT_HELP_FILE)
     except LoadError:
-        mud_log("No context help found : {}", why_unreadable(CONTEXT_HELP_FILE))
+        mud_log(f"No context help found : {why_unreadable(CONTEXT_HELP_FILE)}")
         return
     try:
         context_help.loads(g, reader)
     except LoadError as e:
-        mud_log("SYSERR: {}; the contexts after it have no help.", e.text())
+        mud_log(f"SYSERR: {e.text()}; the contexts after it have no help.")
 
 
 def news_entry(lookup: int) -> str | None:

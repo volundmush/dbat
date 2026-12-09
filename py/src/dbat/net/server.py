@@ -61,7 +61,7 @@ def _load_surface_map(g: GameWorld) -> None:
         # in the world directory, whatever it is called (the C++ opens ../data/surface.map: changed on purpose)
         words = read_text("surface.map").split()
     except OSError as e:
-        mud_log("SYSERR: Unable to open surface.map: {}", e.strerror or "")
+        mud_log(f"SYSERR: Unable to open surface.map: {e.strerror or ''}")
         sys.exit(1)
     at = 0
     for row in range(MAP_ROWS + 1):
@@ -326,19 +326,19 @@ def main(argv: list[str] | None = None) -> int:
 
     # All arguments have been parsed, try to open log file.
     setup_log(g.config_info.operation.LOGNAME, g.fCopyOver)
-    mud_log("Using {} for configuration.", g.config_info.CONFFILE)
+    mud_log(f"Using {g.config_info.CONFFILE} for configuration.")
     try:
         os.chdir(launch.dir)
     except OSError as e:
         print(f"SYSERR: Fatal error changing to data directory: {e.strerror}", file=sys.stderr)
         sys.exit(1)
-    mud_log("Using {} as data directory.", launch.dir)
+    mud_log(f"Using {launch.dir} as data directory.")
 
     if g.scheck:
         boot_world(g)
-        world_audit(g, lambda problem: mud_log("SYSERR: World audit: {}", problem))
+        world_audit(g, lambda problem: mud_log(f"SYSERR: World audit: {problem}"))
     else:
-        mud_log("Running game on port {:d}.", g.port)
+        mud_log(f"Running game on port {g.port}.")
         GameServer(g).serve(g.port)
     # game_world_free_contents() frees the world here, which the collector does for Python; only its log lines are
     # left (destroy_db() sends and writes nothing: every connection is closed by now)

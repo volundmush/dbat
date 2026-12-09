@@ -134,28 +134,25 @@ class ShopEditor(Editor):
         self.clear_screen()
         keeper = nn(g.mob_proto(shop.keeper)) if shop.keeper is not None else None
         self.send(
-            "-- Shop Number : [@c{:d}@n]\r\n"
-            "@g0@n) Keeper      : [@c{:d}@n] @y{}\r\n"
-            "@g1@n) Open 1      : @c{:>4d}@n          @g2@n) Close 1     : @c{:>4d}\r\n"
-            "@g3@n) Open 2      : @c{:>4d}@n          @g4@n) Close 2     : @c{:>4d}\r\n"
-            "@g5@n) Sell rate   : @c{:>1.2f}@n          @g6@n) Buy rate    : @c{:>1.2f}\r\n"
-            "@g7@n) Keeper no item : @y{}\r\n"
-            "@g8@n) Player no item : @y{}\r\n"
-            "@g9@n) Keeper no cash : @y{}\r\n"
-            "@gA@n) Player no cash : @y{}\r\n"
-            "@gB@n) Keeper no buy  : @y{}\r\n"
-            "@gC@n) Buy success    : @y{}\r\n"
-            "@gD@n) Sell success   : @y{}\r\n"
-            "@gE@n) No Trade With  : @c{}\r\n"
-            "@gF@n) Shop flags     : @c{}\r\n"
+            f"-- Shop Number : [@c{self.number}@n]\r\n"
+            f"@g0@n) Keeper      : [@c{keeper.vnum.value if keeper is not None else -1}@n] "
+            f"@y{keeper.short_descr if keeper is not None else 'None'}\r\n"
+            f"@g1@n) Open 1      : @c{shop.open1:>4}@n          @g2@n) Close 1     : @c{shop.close1:>4}\r\n"
+            f"@g3@n) Open 2      : @c{shop.open2:>4}@n          @g4@n) Close 2     : @c{shop.close2:>4}\r\n"
+            f"@g5@n) Sell rate   : @c{shop.profit_buy:>1.2f}@n          @g6@n) Buy rate    : "
+            f"@c{shop.profit_sell:>1.2f}\r\n"
+            f"@g7@n) Keeper no item : @y{shop.no_such_item1}\r\n"
+            f"@g8@n) Player no item : @y{shop.no_such_item2}\r\n"
+            f"@g9@n) Keeper no cash : @y{shop.missing_cash1}\r\n"
+            f"@gA@n) Player no cash : @y{shop.missing_cash2}\r\n"
+            f"@gB@n) Keeper no buy  : @y{shop.do_not_buy}\r\n"
+            f"@gC@n) Buy success    : @y{shop.message_buy}\r\n"
+            f"@gD@n) Sell success   : @y{shop.message_sell}\r\n"
+            f"@gE@n) No Trade With  : @c{shop.with_who.label_list() or 'None '}\r\n"
+            f"@gF@n) Shop flags     : @c{shop.bitvector.mask_label_list() or 'None '}\r\n"
             "@gR@n) Rooms Menu\r\n@gP@n) Products Menu\r\n@gT@n) Accept Types Menu\r\n@gW@n) Copy Shop\r\n"
-            "@gQ@n) Quit\r\nEnter Choice : ",
-            self.number, keeper.vnum.value if keeper is not None else -1,
-            keeper.short_descr if keeper is not None else "None", shop.open1, shop.close1, shop.open2, shop.close2,
-            shop.profit_buy, shop.profit_sell, shop.no_such_item1, shop.no_such_item2, shop.missing_cash1,
-            shop.missing_cash2, shop.do_not_buy, shop.message_buy, shop.message_sell,
-            (shop.with_who.label_list() or "None "), (shop.bitvector.mask_label_list() or "None "),
-        )  # fmt: skip
+            "@gQ@n) Quit\r\nEnter Choice : "
+        )
         self.ask(self.main_choice, help=ContextHelp.SEDIT_MAIN_MENU)
 
     def main_choice(self, line: str) -> None:
@@ -202,8 +199,13 @@ class ShopEditor(Editor):
         if save:
             self.shop.vnum = self.number
             self.world.put_shop(self.shop)
-            mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits shop {:d}",
-                   ch.display_name(), self.number)  # fmt: skip
+            mudlog(
+                g,
+                LogLevel.COMPLETE,
+                max(AdminLevel.BUILDER, ch.invis_level),
+                True,
+                f"OLC: {ch.display_name()} edits shop {self.number}",
+            )
             if g.config_info.operation.auto_save_olc:
                 save_shops(g, g.zone_holding(self.number.value))
                 self.send("Shop saved to disk.\r\n")
@@ -250,10 +252,8 @@ class ShopEditor(Editor):
     def flags_menu(self) -> None:
         self.clear_screen()
         for i in range(NUM_SHOP_FLAGS):
-            self.send("@g{:>2d}@n) {:<20.20}   {}", i + 1, ShopFlag.labels()[i], "" if (i + 1) % 2 else "\r\n")
-        self.send(
-            "\r\nCurrent Shop Flags : @c{}@n\r\nEnter choice : ", (self.shop.bitvector.mask_label_list() or "None ")
-        )
+            self.send(f"@g{i + 1:>2}@n) {ShopFlag.labels()[i]:<20.20}   {'' if (i + 1) % 2 else '\r\n'}")
+        self.send(f"\r\nCurrent Shop Flags : @c{self.shop.bitvector.mask_label_list() or 'None '}@n\r\nEnter choice : ")
         self.ask_number(self.toggle_flag, help=ContextHelp.SEDIT_SHOP_FLAGS)
 
     def toggle_flag(self, line: str) -> None:
@@ -267,9 +267,9 @@ class ShopEditor(Editor):
     def no_trade_menu(self) -> None:
         self.clear_screen()
         for i in range(NUM_TRADERS):
-            self.send("@g{:>2d}@n) {:<20.20}   {}", i + 1, TradeFlag.labels()[i], "" if (i + 1) % 2 else "\r\n")
+            self.send(f"@g{i + 1:>2}@n) {TradeFlag.labels()[i]:<20.20}   {'' if (i + 1) % 2 else '\r\n'}")
         self.send(
-            "\r\nCurrently won't trade with: @c{}@n\r\nEnter choice : ", (self.shop.with_who.label_list() or "None ")
+            f"\r\nCurrently won't trade with: @c{self.shop.with_who.label_list() or 'None '}@n\r\nEnter choice : "
         )
         self.ask_number(self.toggle_trader, help=ContextHelp.SEDIT_NOTRADE)
 
@@ -289,7 +289,7 @@ class ShopEditor(Editor):
         self.send("##     VNUM     Product\r\n")
         for i, p in enumerate(self.shop.producing):
             proto = nn(g.obj_proto(p))
-            self.send("{:>2d} - [@c{:>5d}@n] - @y{}@n\r\n", i, proto.vnum, proto.short_description)
+            self.send(f"{i:>2} - [@c{proto.vnum:>5}@n] - @y{proto.short_description}@n\r\n")
         self.send("\r\n@gA@n) Add a new product.\r\n@gD@n) Delete a product.\r\n@gQ@n) Quit\r\nEnter choice : ")
         self.ask(self.products_choice, help=ContextHelp.SEDIT_PRODUCTS_MENU)
 
@@ -324,9 +324,9 @@ class ShopEditor(Editor):
         for i, r in enumerate(self.shop.in_room):
             room = g.room(r)
             if room is not None:
-                self.send("{:>2d} - [@c{:>5d}@n] - @y{}@n\r\n", i, r, room.name)
+                self.send(f"{i:>2} - [@c{r:>5}@n] - @y{room.name}@n\r\n")
             else:
-                self.send("{:>2d} - [@R!Removed Room!@n]\r\n", i)
+                self.send(f"{i:>2} - [@R!Removed Room!@n]\r\n")
         self.send("\r\n@gA@n) Add a new room.\r\n@gD@n) Delete a room.\r\n@gC@n) Compact Display.\r\n@gQ@n) Quit\r\n"
                   "Enter choice : ")  # fmt: skip
         self.ask(self.rooms_choice, help=ContextHelp.SEDIT_ROOMS_MENU)
@@ -334,7 +334,7 @@ class ShopEditor(Editor):
     def compact_rooms_menu(self) -> None:
         self.clear_screen()
         for i, r in enumerate(self.shop.in_room):
-            self.send("{:>2d} - [@c{:>5d}@n]  | {}", i, r, "" if (i + 1) % 5 else "\r\n")
+            self.send(f"{i:>2} - [@c{r:>5}@n]  | {'' if (i + 1) % 5 else '\r\n'}")
         self.send("\r\n@gA@n) Add a new room.\r\n@gD@n) Delete a room.\r\n@gL@n) Long display.\r\n@gQ@n) Quit\r\n"
                   "Enter choice : ")  # fmt: skip
         self.ask(self.rooms_choice, help=ContextHelp.SEDIT_ROOMS_MENU)
@@ -371,7 +371,7 @@ class ShopEditor(Editor):
         self.clear_screen()
         self.send("##              Type   Namelist\r\n\r\n")
         for i, t in enumerate(self.shop.type):
-            self.send("{:>2d} - @c{:>15}@n - @y{}@n\r\n", i, t.type.label, t.keywords or "<None>")
+            self.send(f"{i:>2} - @c{t.type.label:>15}@n - @y{t.keywords or '<None>'}@n\r\n")
         self.send("\r\n@gA@n) Add a new entry.\r\n@gD@n) Delete an entry.\r\n@gQ@n) Quit\r\nEnter choice : ")
         self.ask(self.namelist_choice, help=ContextHelp.SEDIT_NAMELIST_MENU)
 
@@ -387,7 +387,7 @@ class ShopEditor(Editor):
     def types_menu(self) -> None:
         self.clear_screen()
         for i in ItemType:
-            self.send("@g{:>2d}@n) @c{:<20}@n  {}", i.id, i.label, "" if (i.id + 1) % 3 else "\r\n")
+            self.send(f"@g{i.id:>2}@n) @c{i.label:<20}@n  {'' if (i.id + 1) % 3 else '\r\n'}")
         self.send("@nEnter choice : ")
         self.ask_number(self.set_new_type, help=ContextHelp.SEDIT_TYPE_MENU)
 
@@ -416,5 +416,11 @@ def start_shop_editor(d: GameSession, editor: ShopEditor, number: int) -> None:
         editor.edit_new()
     editor.menu()
     editor.open(ConnectionState.SEDIT)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}",
-           ch.display_name(), nn(editor.zone).number, raw_or_none(ch.olc_zone))  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.BRIEF,
+        AdminLevel.IMMORTAL,
+        True,
+        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
+        f"{raw_or_none(ch.olc_zone)}",
+    )

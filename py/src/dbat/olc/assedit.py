@@ -46,18 +46,23 @@ class AssemblyEditor(Editor):
     def menu(self) -> None:
         g = self.world
         ch = self.ch
-        ch.send("Assembly Number: @c{:d}@n\r\nAssembly Name  : @y{}@n\r\nAssembly Type  : @y{}@n\r\nComponents:\r\n",
-                self.vnum, nn(g.obj_proto(self.vnum)).short_description, self.type.label)  # fmt: skip
+        ch.send(
+            f"Assembly Number: @c{self.vnum}@n\r\nAssembly Name  : "
+            f"@y{nn(g.obj_proto(self.vnum)).short_description}@n\r\nAssembly Type  : @y{self.type.label}@n\r\n"
+            "Components:\r\n"
+        )
         if not self.components:
             ch.send("   < NONE > \r\n")
         for i, part in enumerate(self.components):
             proto = g.obj_proto(part.lVnum)
             if proto is not None:
-                ch.send("@g{:>2d}@n) [@c{:>5d}@n] {:<20.20}  In room: @c{:<3.3}@n    Extract: @y{:<3.3}@n\r\n", i + 1,
-                        part.lVnum, proto.short_description, "Yes" if part.bInRoom else "No",
-                        "Yes" if part.bExtract else "No")  # fmt: skip
+                ch.send(
+                    f"@g{i + 1:>2}@n) [@c{part.lVnum:>5}@n] {proto.short_description:<20.20}  In room: "
+                    f"@c{'Yes' if part.bInRoom else 'No':<3.3}@n    Extract: "
+                    f"@y{'Yes' if part.bExtract else 'No':<3.3}@n\r\n"
+                )
             else:
-                ch.send("@g{:>2d}@n) @y ERROR --- Contact an Implementor @n\r\n ", i + 1)
+                ch.send(f"@g{i + 1:>2}@n) @y ERROR --- Contact an Implementor @n\r\n ")
         ch.send(
             "@gA@n) Add a new component.\r\n@gE@n) Edit a component.\r\n@gD@n) Delete a component.\r\n"
             "@gT@n) Change Assembly Type.\r\n@gQ@n) Quit.\r\n\r\nEnter your choice : "
@@ -93,7 +98,7 @@ class AssemblyEditor(Editor):
 
     def type_menu(self) -> None:
         for kind in AssemblyType:
-            self.ch.send("@g{:>2d}@n) {:<20.20} {}", kind.id + 1, kind.label, "\r\n" if kind.id % 2 else "")
+            self.ch.send(f"@g{kind.id + 1:>2}@n) {kind.label:<20.20} {'\r\n' if kind.id % 2 else ''}")
         self.ch.send("Enter the assembly type : ")
         self.ask(self.set_type)
 

@@ -93,9 +93,7 @@ def auto_equip(ch: Character, obj: Object, location: int) -> None:
                     LogLevel.BRIEF,
                     AdminLevel.IMMORTAL,
                     True,
-                    "SYSERR: autoeq: '{}' already equipped in position {:d}.",
-                    ch.display_name(),
-                    location,
+                    f"SYSERR: autoeq: '{ch.display_name()}' already equipped in position {location}.",
                 )
                 location = LOC_INVENTORY
     if location <= 0:  # Inventory

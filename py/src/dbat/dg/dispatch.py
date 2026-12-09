@@ -34,7 +34,6 @@ from dbat.registry import IdList
 from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_punct, is_space, to_lower
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
 lazy from dbat.dg.uids import uid_text
@@ -210,7 +209,7 @@ def _set_spell(g: GameWorld, t: Trigger, spellnum: int) -> None:
     """Sets %spell% and %spellname%."""
     from dbat.systems.spell_parser import skill_name
 
-    t.var_list.set("spell", str_format("{:d}", spellnum), 0)
+    t.var_list.set("spell", f"{spellnum}", 0)
     t.var_list.set("spellname", skill_name(spellnum), 0)
 
 
@@ -219,9 +218,7 @@ def _has_text(g: GameWorld, t: Trigger, what: str) -> bool:
     if t.arglist:
         return True
 
-    mudlog(
-        g, LogLevel.NORMAL, AdminLevel.BUILDER, True, "SYSERR: {} Trigger #{:d} has no text argument!", what, t.vnum()
-    )
+    mudlog(g, LogLevel.NORMAL, AdminLevel.BUILDER, True, f"SYSERR: {what} Trigger #{t.vnum()} has no text argument!")
     return False
 
 
@@ -342,7 +339,7 @@ def mob_bribe(ch: Character, actor: Character, amount: int) -> None:
         return
 
     def vars_(t: Trigger) -> None:
-        t.var_list.set("amount", str_format("{:d}", amount), 0)
+        t.var_list.set("amount", f"{amount}", 0)
         add_char_uid_var(t, "actor", actor, 0)
 
     _fire(g, ch, _bits(MobTrig.BRIBE), lambda t: _ready(g, t) and amount >= t.narg, vars_, _stop_at_first)
@@ -691,7 +688,7 @@ def _at_its_hour(g: GameWorld) -> Callable[[Trigger], bool]:
 
 
 def _set_time(g: GameWorld) -> Callable[[Trigger], None]:
-    return lambda t: t.var_list.set("time", str_format("{:d}", g.time_info.hours), 0)
+    return lambda t: t.var_list.set("time", f"{g.time_info.hours}", 0)
 
 
 def mob_hour(ch: Character) -> None:

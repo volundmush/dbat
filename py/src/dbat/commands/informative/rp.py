@@ -37,7 +37,6 @@ from dbat.storage.players import account_exists, intro_known, save_player, write
 from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.match import partial_match
 from dbat.util.rng import axion_dice, rand_number
@@ -83,11 +82,11 @@ class CmdMimic(Command):
             ch.send("@CMimic Menu\n@c--------------------@W\r\n")
             for r in Race.all():
                 if can_mimic(r):
-                    ch.send("{}\n", r.name)
+                    ch.send(f"{r.name}\n")
             ch.send("Stop@n\r\n")
             mimicked = ch.mimic
             if mimicked is not None:
-                ch.send("You currently Mimic a {}", mimicked.pc_name)
+                ch.send(f"You currently Mimic a {mimicked.pc_name}")
             return
 
         if arg.lower() == "stop":
@@ -133,15 +132,9 @@ class CmdMimic(Command):
             return
         ch.mimic = race
         ch.lose_ki(cost, 0)
-        buf = str_format(
-            "@M$n@m concentrates for a moment and $s features start to blur as light bends around $m. Now $e appears to be {} @M{}!@n",
-            AN(ch.apparent_race_name(True)),
-            ch.apparent_race_name(False),
-        )
+        buf = f"@M$n@m concentrates for a moment and $s features start to blur as light bends around $m. Now $e appears to be {AN(ch.apparent_race_name(True))} @M{ch.apparent_race_name(False)}!@n"
         ch.send(
-            "@mYou concentrate for a moment and your features start to blur as you use your ki to bend the light around your body. You now appear to be {} {}.@n\r\n",
-            AN(ch.apparent_race_name(True)),
-            ch.apparent_race_name(False),
+            f"@mYou concentrate for a moment and your features start to blur as you use your ki to bend the light around your body. You now appear to be {AN(ch.apparent_race_name(True))} {ch.apparent_race_name(False)}.@n\r\n"
         )
         act(buf, ch)
 
@@ -190,9 +183,9 @@ class CmdTable(Command):
         if self.reject(card):
             return
 
-        buf = str_format("$n looks at {} on {}.\r\n", card.short_description, table.short_description)
+        buf = f"$n looks at {card.short_description} on {table.short_description}.\r\n"
         act(buf, ch)
-        ch.send("{}", card.action_description)
+        ch.send(f"{card.action_description}")
 
 
 def _at_duel_table(ch: Character) -> bool:
@@ -234,7 +227,7 @@ class CmdDraw(Command):
         card.leave()
         ch.inventory.add(card)
         act("$n draws a card from $s $p.\r\n", ch, box)
-        ch.send("You draw a card.\r\n{}\r\n", card.action_description)
+        ch.send(f"You draw a card.\r\n{card.action_description}\r\n")
 
 
 class CmdShuffle(Command):
@@ -272,7 +265,7 @@ class CmdShuffle(Command):
                 box.inventory.add(card)
         ch.send("You shuffle the cards carefully.\r\n")
         act("$n shuffles their deck.", ch)
-        g.send_to_room(ch.in_room, str_format("There were {:d} cards in the deck.\r\n", total))
+        g.send_to_room(ch.in_room, f"There were {total} cards in the deck.\r\n")
 
 
 class CmdHand(Command):
@@ -290,7 +283,7 @@ class CmdHand(Command):
             for card in ch.inventory:
                 if _is_card(card):
                     count += 1
-                    ch.send("{}\r\n", card.short_description)
+                    ch.send(f"{card.short_description}\r\n")
             act("$n looks at $s hand.", ch)
             if count == 0:
                 ch.send("No cards.")
@@ -299,7 +292,7 @@ class CmdHand(Command):
                 act("You have more than seven cards in your hand.", ch, to=To.ACTOR)
                 act("$n has more than seven cards in $s hand.", ch)
             else:
-                act(str_format("There are {:d} cards in the hand.", count), ch)
+                act(f"There are {count} cards in the hand.", ch)
         elif arg.lower() == "show":
             ch.send("You show off your hand to the room.\r\n")
             act("@C$n's hand contains:\r\n@D---------------------------@n", ch)
@@ -357,8 +350,8 @@ class CmdPost(Command):
         if obj2.type_flag == ItemType.BOARD:
             ch.send("Boards come with their own means of posting messages.\r\n")
             return
-        buf = str_format("@C$n@W posts {}@W on {}@W.@n", obj.short_description, obj2.short_description)
-        ch.send("@WYou post {}@W on {}@W.@n\r\n", obj.short_description, obj2.short_description)
+        buf = f"@C$n@W posts {obj.short_description}@W on {obj2.short_description}@W.@n"
+        ch.send(f"@WYou post {obj.short_description}@W on {obj2.short_description}@W.@n\r\n")
         act(buf, ch)
         obj.leave()
         obj_to_room(obj, ch.in_room)
@@ -457,15 +450,15 @@ class CmdNickname(Command):
         assert not isinstance(item, Rejected)
         obj = item
         if "nicknamed" in obj.short_description:
-            ch.send("{}@w has already been nicknamed.@n\r\n", obj.short_description)
+            ch.send(f"{obj.short_description}@w has already been nicknamed.@n\r\n")
             return
         if "corpse" in obj.name:
-            ch.send("{}@w is a corpse!@n\r\n", obj.short_description)
+            ch.send(f"{obj.short_description}@w is a corpse!@n\r\n")
             return
-        ch.send("@wYou nickname {}@w as '@C{}@w'.@n\r\n", obj.short_description, arg2)
+        ch.send(f"@wYou nickname {obj.short_description}@w as '@C{arg2}@w'.@n\r\n")
         arg2 = CAP(arg2)
-        nick = str_format("{} @wnicknamed @D(@C{}@D)@n", obj.short_description, arg2)
-        nick2 = str_format("{} {}", obj.name, arg2)
+        nick = f"{obj.short_description} @wnicknamed @D(@C{arg2}@D)@n"
+        nick2 = f"{obj.name} {arg2}"
         obj.short_description = nick
         obj.name = nick2
 
@@ -576,7 +569,7 @@ class CmdExchange(Command):
             ch.send("Are you being funny?\r\n")
             return
         if amt > ch.rp:
-            ch.send("@WYou only have @C{:d}@W RPP!@n\r\n", ch.rp)
+            ch.send(f"@WYou only have @C{ch.rp}@W RPP!@n\r\n")
             return
         if not account_exists(arg):
             ch.send("That is not a recognised user file.\r\n")
@@ -599,21 +592,18 @@ class CmdExchange(Command):
             nn(vict.desc).account.save()
             vict.trp = vict.trp + amt
             save_player(vict)
-            vict.send("@W{} gives @C{:d}@W of their RPP to you. How nice!\r\n", ch.display_name(), amt)
+            vict.send(f"@W{ch.display_name()} gives @C{amt}@W of their RPP to you. How nice!\r\n")
         ch.rp = ch.rp - amt
         nn(ch.desc).account.rpp -= amt
         nn(ch.desc).account.save()
         arg = CAP(arg)
-        ch.send("@WYou exchange @C{:d}@W RPP to user @c{}@W for a warm fuzzy feeling.\r\n", amt, arg)
+        ch.send(f"@WYou exchange @C{amt}@W RPP to user @c{arg}@W for a warm fuzzy feeling.\r\n")
         mudlog(
             g,
             LogLevel.NORMAL,
             max(AdminLevel.IMPLEMENTOR, ch.invis_level),
             True,
-            "EXCHANGE: {} gave {:d} RPP to user {}",
-            ch.display_name(),
-            amt,
-            arg,
+            f"EXCHANGE: {ch.display_name()} gave {amt} RPP to user {arg}",
         )
         save_player(ch)
 
@@ -633,5 +623,5 @@ class CmdRoomdisplay(Command):
             ch.send("Clearing room display.\r\n")
             ch.rdisplay = "Empty"
         else:
-            ch.send("You set your display to; {}\r\n", text)
+            ch.send(f"You set your display to; {text}\r\n")
             ch.rdisplay = text

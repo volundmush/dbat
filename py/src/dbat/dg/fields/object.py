@@ -18,7 +18,6 @@ from dbat.dg.uids import count_items, object_uid, room_uid, uid_text
 from dbat.entities import Object
 from dbat.entities.flags import set_flag
 from dbat.flags import GameFlag
-from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 
@@ -74,14 +73,14 @@ def _health(q: FieldQuery, o: Object) -> str:
 def _name_obj(q: FieldQuery, o: Object) -> str | None:
     if not q.has_arg():
         return o.name
-    o.name = str_format("{} {}", o.name, q.subfield)
+    o.name = f"{o.name} {q.subfield}"
     return None  # quirk: renaming gives the value of a global called "name", or logs
 
 
 def _shortdesc(q: FieldQuery, o: Object) -> str | None:
     if not q.has_arg():
         return o.short_description
-    o.short_description = str_format("{} @wnicknamed @D(@C{}@D)@n", o.short_description, q.subfield)
+    o.short_description = f"{o.short_description} @wnicknamed @D(@C{q.subfield}@D)@n"
     return None  # quirk: as for name
 
 
@@ -148,8 +147,9 @@ def _unknown(q: FieldQuery, o: Object, in_table: bool) -> str:
             return vd.value
     assert q.trig is not None
     if q.trig.name.lower() != _RENAME_TRIGGER.lower():
-        script_log(q.g, "Trigger: {}, VNum {:d}, type: {:d}. unknown object field: '{}'", q.trig.name,
-                   q.trig.vnum(), q.type.id, q.field)  # fmt: skip
+        script_log(
+            q.g, f"Trigger: {q.trig.name}, VNum {q.trig.vnum()}, type: {q.type.id}. unknown object field: '{q.field}'"
+        )
     return ""
 
 

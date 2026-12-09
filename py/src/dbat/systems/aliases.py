@@ -59,7 +59,7 @@ def do_alias(ch: Character, argument: str) -> None:
             ch.send(" None.\r\n")
         else:
             for each in aliases:
-                ch.send("{:<15} {}\r\n", each.alias, each.replacement)
+                ch.send(f"{each.alias:<15} {each.replacement}\r\n")
         return
 
     # otherwise, add or remove aliases: is this an alias we've already defined?

@@ -64,7 +64,6 @@ from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.systems.songs import grouped_with
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int
 from dbat.vnum import vnum_range
@@ -112,9 +111,9 @@ def _generate_multiform(ch: Character) -> None:
         g.send_to_imm("Multiform Clone doesn't exist!")
         return
 
-    clone_name = str_format("{}'s Clone", ch.name)
-    clone_sdesc = str_format("{}'s @CClone@n", ch.name)
-    clone_ldesc = str_format("{}'s @CClone@w is standing here.@n\n", ch.name)
+    clone_name = f"{ch.name}'s Clone"
+    clone_sdesc = f"{ch.name}'s @CClone@n"
+    clone_ldesc = f"{ch.name}'s @CClone@w is standing here.@n\n"
 
     clone = nn(g.read_mobile(clone_vnum))
     clone.name = clone_name
@@ -403,11 +402,11 @@ def _hydromancy_flood(ch: Character, where: str, skill: int, chance: int, cost: 
         return  # quirk: lastattack stays the flood
     ch.lose_ki(cost, 0)
     act(
-        str_format("@BUsing your ki you create a rush of water flooding away toward the @C{}@B!@n", dir_.label),
+        f"@BUsing your ki you create a rush of water flooding away toward the @C{dir_.label}@B!@n",
         ch,
         to=To.ACTOR,
     )
-    act(str_format("@B$n@B uses $s ki to create a rush of water flooding away toward the @C{}@B!@n", dir_.label), ch)
+    act(f"@B$n@B uses $s ki to create a rush of water flooding away toward the @C{dir_.label}@B!@n", ch)
     for vict in g.room_people(ch.in_room):
         if vict is not ch:
             _flood_over(ch, vict, dir_, cost)
@@ -699,7 +698,7 @@ class CmdMoondust(Command):
             "@g$n@G spreads $s wings and seems to concentrate for a moment. Suddenly $s wings begin to glow a soft sea green color. This soft glow grows brighter and as $e flexes $s wings to their full extent a shockwave of energy explodes outward. Carried on this shockwave is a cloud of glowing dust! You notice some of the dust being breathed in by $s!@n",
             ch,
         )
-        ch.send("@RHeal@Y: @C{}@n\r\n", add_commas(heal))
+        ch.send(f"@RHeal@Y: @C{add_commas(heal)}@n\r\n")
 
         for vict in g.room_people(ch.in_room):
             if vict is ch or not grouped_with(ch, vict):
@@ -707,7 +706,7 @@ class CmdMoondust(Command):
             vict.gain_health(heal, True)
             act("@CYou breathe in the dust and are healed by it somewhat!@n", vict, to=To.ACTOR)
             act("@c$n@C breathes in the dust and is healed somewhat!@n", vict)
-            vict.send("@RHeal@Y: @C{}@n\r\n", add_commas(heal))
+            vict.send(f"@RHeal@Y: @C{add_commas(heal)}@n\r\n")
 
 
 class CmdShell(Command):
@@ -823,7 +822,7 @@ class CmdLife(Command):
 
         setting = parse_int(arg)
         if setting > 99:
-            ch.send("Syntax: life (1 - 99)\n{} isn't an acceptable percent.\r\n", add_commas(setting))
+            ch.send(f"Syntax: life (1 - 99)\n{add_commas(setting)} isn't an acceptable percent.\r\n")
             return
         if setting <= 0:
             ch.send(
@@ -831,7 +830,7 @@ class CmdLife(Command):
             )
             ch.lifeperc = 0
             return
-        ch.send("Your life force will automatically kick in at {:d}% of your optimal PL.\r\n", setting)
+        ch.send(f"Your life force will automatically kick in at {setting}% of your optimal PL.\r\n")
         ch.lifeperc = setting
 
 
@@ -1148,7 +1147,7 @@ class CmdMetamorph(Command):
             ch.send("You are already surrounded by a dark aura!\r\n")
             return
         if ch.current_ki() < cost:
-            ch.send("You do not have enough ki. You need {}.\r\n", add_commas(cost))
+            ch.send(f"You do not have enough ki. You need {add_commas(cost)}.\r\n")
             return
 
         chance, perc = axion_dice(g, 0), ch.aff_abils.wis * 2
@@ -1896,10 +1895,7 @@ def _raise_wall(ch: Character, dir_: Direction, newroom: room_vnum | None, skill
     )
     g.send_to_room(
         newroom,
-        str_format(
-            "@cA wall of water forms slowly upward blocking off the {} direction. This wall of water then freezes instantly once it stops growing.@n\r\n",
-            dir2.label,
-        ),
+        f"@cA wall of water forms slowly upward blocking off the {dir2.label} direction. This wall of water then freezes instantly once it stops growing.@n\r\n",
     )
     ch.improve_skill(Skill.HYOGA_KABE, 0)
     ch.lose_ki(cost, 0)

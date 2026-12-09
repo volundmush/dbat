@@ -61,7 +61,7 @@ def _command_pass(cmd: str, ch: Character) -> bool:
     if held:
         if _allowed_while_restrained(cmd, liquefied):
             return True
-        ch.send("You are not capable of performing that action while {}!\r\n", held)
+        ch.send(f"You are not capable of performing that action while {held}!\r\n")
         return False
     if (
         has_flag(ch, AffFlag.PARA)

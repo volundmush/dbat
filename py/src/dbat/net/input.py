@@ -97,7 +97,7 @@ def _take_line(t: GameSession, line: str, cut: bool) -> bool:
     if cut and send_now(t.transport, f"Line too long.  Truncated to:\r\n{line}\r\n") is None:
         return False
     if t.snoop_by is not None:
-        t.snoop_by.send("% {}\r\n", line)
+        t.snoop_by.send(f"% {line}\r\n")
     queue = True
     if line == "!":
         line = t.history.last
@@ -105,7 +105,7 @@ def _take_line(t: GameSession, line: str, cut: bool) -> bool:
         found = t.history.recall(skip_spaces(line[1:]))
         if found is not None:
             line = found
-            t.send("{}\r\n", line)
+            t.send(f"{line}\r\n")
     elif line.startswith("^"):
         changed = substitute(t.history.last, line)
         if changed is None:
@@ -124,8 +124,8 @@ def _take_line(t: GameSession, line: str, cut: bool) -> bool:
     # commands run at most one a pulse; a client sending far faster is flooding
     if t.commands.typed >= MAX_QUEUED_INPUT:
         send_now(t.transport, "\r\nToo many commands waiting to run; disconnecting.\r\n")
-        text = "Input flood from [{}]: more than {:d} commands queued; disconnecting."
-        mudlog(t.world, LogLevel.COMPLETE, AdminLevel.GOD, True, text, t.host, MAX_QUEUED_INPUT)
+        text = f"Input flood from [{t.host}]: more than {MAX_QUEUED_INPUT} commands queued; disconnecting."
+        mudlog(t.world, LogLevel.COMPLETE, AdminLevel.GOD, True, text)
         return False
     t.commands.put(line, False)
     return True

@@ -40,6 +40,15 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
   record, and so does the vnum family (`room_vnum(300)` is in its references). `find_dots` and `consume_cmd` became
   Enums and `c_enum` went; `consts/other` folded into `consts`, its modules named by topic. Every module imports on
   its own.
+- **Python formatting** (X6): about 2,400 `str_format` and `send(fmt, *args)` calls became f-strings by a codemod,
+  each field's type read from pyright (`reveal_type` on every argument); the literal text and field count of every
+  template were checked equal to the old ones, file by file. An int's or vnum's "d" was dropped (a vnum formats as its
+  number now; repr() still names its family). Floats, bools, chars and `Any` (about 60 fields) were done by hand, as
+  were the 51 formats that weren't literals (tables of templates kept `str.format`). `test_formatting` checks Python's
+  own format() against the C++ fixture for every int, string and typed-double spec; the harness's untyped doubles use
+  `statedump.shortest()`. `str_format`, `FormatError`, `Formattable` and `Char` went (a reset command's letter is a
+  one-letter str; the files driver records it as `.command.code`, as the references hold it), and `printf_width`
+  became `pad_coloured`.
 - **The X7 stages** add scenes for their own files before rewriting them. Many systems are never called by any
   driver: the shops' buy, appraise and list, the guilds' practice and teach, vehicles, the heal tank, the gravity and
   augmenter procedures, the mail's receive, and several spells (identify, charm, summon, portal, locate object).
@@ -60,6 +69,13 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
  B1  X4  case-insensitive matching folds every letter, not only ASCII's: "É" now matches "é" where the game
          compares names, keywords and commands (and a typed KELVIN SIGN reads as "k"). Help's search orders by the
          same folding. Only text with non-ASCII letters is affected
+ B2  X6  a padded or cut field counts characters (code points), not std::format's columns: a wide character
+         (East Asian, emoji) counts one, not two, and a combining accent counts on its own. Only text with such
+         characters in a padded column (who, OLC lists, shops, bans, the party prompt) is affected; the C++
+         fixture's non-ASCII strings all came out the same
+ B3  X6  a field formatted without a type the probe could see: an int-typed value that is a bool at run time now
+         prints "True"/"False" (std::format printed "true"/"false"). No reached game line does; one harness scene
+         did (g.SHENRON, fixed in the scene). Unreached lines with such a value would show it
 ```
 
 ## Quirks found (kept byte-identical until X8)

@@ -65,10 +65,9 @@ class CmdEnergize(Command):
             return
         on = not has_flag(ch, PrefFlag.ENERGIZE)
         self.send(
-            "{}\r\n",
-            "You start focusing your latent ki into your fingertips."
+            "You start focusing your latent ki into your fingertips.\r\n"
             if on
-            else "You stop focusing ki into your fingertips.",
+            else "You stop focusing ki into your fingertips.\r\n"
         )
         set_flag(ch, PrefFlag.ENERGIZE, on)
 

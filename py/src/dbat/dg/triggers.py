@@ -49,7 +49,7 @@ class TriggerTemplate:
         else:
             self.name = "unnamed trigger"
             counted = source.counted_as()
-            mud_log("Trigger with no name! ({:d})", counted.vnum.value if counted is not None else -1)
+            mud_log(f"Trigger with no name! ({counted.vnum.value if counted is not None else -1})")
         self.trigger_type = source.trigger_type
         self.program = source.program
         self.narg = source.narg

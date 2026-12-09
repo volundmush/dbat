@@ -34,7 +34,6 @@ from dbat.legacy.text import TextReader, count_hash_records, index_entries, inde
 from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.structs import SIZEOF, GameWorld
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import room_vnum, zone_vnum
 
@@ -60,7 +59,7 @@ def _count_one(reader: TextReader) -> int:
 
 def _report(text: str, *sizes: str) -> Callable[[int], None]:
     """A kind's count logged, with how many bytes its records take by each of sizes."""
-    return lambda count: mud_log(text, count, *(SIZEOF[s] * count for s in sizes))
+    return lambda count: mud_log(text.format(count, *(SIZEOF[s] * count for s in sizes)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,7 +119,7 @@ def boot_index(g: GameWorld, mode: BootMode) -> None:
         try:
             readers.append(files.open_text(f"{kind.prefix}{name}"))
         except LoadError as e:
-            mud_log("SYSERR: {}: can't be opened, and {} lists it", e.path, index)
+            mud_log(f"SYSERR: {e.path}: can't be opened, and {index} lists it")
             if missing is None:
                 missing = LoadError(e.path, 0, f"can't be opened, and {index} lists it")
     count = sum(kind.count(r) for r in readers)
@@ -144,7 +143,7 @@ def index_boot(g: GameWorld, mode: BootMode) -> None:
     try:
         boot_index(g, mode)
     except LoadError as e:
-        mud_log("SYSERR: {}", e.text())
+        mud_log(f"SYSERR: {e.text()}")
         sys.exit(1)
 
 
@@ -163,7 +162,7 @@ def update_index(g: GameWorld, znum: zone_vnum, type_: str) -> None:
     try:
         old = files.open_text(path)
     except LoadError:
-        mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, "SYSERR: OLC: Failed to open {}.", path)
+        mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, f"SYSERR: OLC: Failed to open {path}.")
         return
     files.replace(path, index_with(old, f"{znum.value:d}.{type_}", znum.value))
 
@@ -173,7 +172,7 @@ def _after_olc_save(g: GameWorld, zone: Zone, kind: SaveKind, type_: str, verb: 
     if g.is_unsaved(zone.number, kind):
         g.mark_saved(zone.number, kind)
         update_index(g, zone.number, type_)
-        mud_log("GenOLC: save_{}: Saving {} '{}'", verb, verb, path)
+        mud_log(f"GenOLC: save_{verb}: Saving {verb} '{path}'")
 
 
 def save_zone(g: GameWorld, zone: Zone | None) -> bool:
@@ -183,8 +182,9 @@ def save_zone(g: GameWorld, zone: Zone | None) -> bool:
         return False
     path = f"{ZON_PREFIX}{zone.number.value:d}.zon"
     if not files.replace(path, zones.dumps(g, zone)):
-        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, "SYSERR: OLC: save_zones:  Can't write zone {:d}.",
-               zone.number)  # fmt: skip
+        mudlog(
+            g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: OLC: save_zones:  Can't write zone {zone.number}."
+        )
         return False
     _after_olc_save(g, zone, SaveKind.ZON, "zon", "zone", path)
     return True
@@ -195,11 +195,10 @@ def save_rooms(g: GameWorld, zone: Zone | None) -> bool:
     if zone is None:
         mud_log("SYSERR: no zone given.")
         return False
-    mud_log("GenOLC: save_rooms: Saving rooms in zone #{:d} ({:d}-{:d}).", zone.number, zone.bot,
-            zone.top)  # fmt: skip
+    mud_log(f"GenOLC: save_rooms: Saving rooms in zone #{zone.number} ({zone.bot}-{zone.top}).")
     path = f"{WLD_PREFIX}{zone.number.value:d}.wld"
     if not files.replace(path, rooms.dumps(g, zone)):
-        mud_log("SYSERR: save_rooms: can't write {}", path)
+        mud_log(f"SYSERR: save_rooms: can't write {path}")
         return False
     _after_olc_save(g, zone, SaveKind.WLD, "wld", "rooms", path)
     return True
@@ -225,7 +224,7 @@ def save_objects(g: GameWorld, zone: Zone | None) -> bool:
         return False
     path = f"{OBJ_PREFIX}{zone.number.value:d}.obj"
     if not files.replace(path, objects.dumps(g, zone)):
-        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "SYSERR: OLC: Cannot open objects file {}!", path)
+        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, f"SYSERR: OLC: Cannot open objects file {path}!")
         return False
     _after_olc_save(g, zone, SaveKind.OBJ, "obj", "objects", path)
     return True
@@ -251,7 +250,7 @@ def save_guilds(g: GameWorld, zone: Zone | None) -> bool:
         return False
     path = f"{GLD_PREFIX}{zone.number.value:d}.gld"
     if not files.replace(path, guilds.dumps(g, zone)):
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot write guild file {}!", path)
+        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, f"SYSERR: OLC: Cannot write guild file {path}!")
         return False
     _after_olc_save(g, zone, SaveKind.GLD, "gld", "guilds", path)
     return True
@@ -263,7 +262,7 @@ def save_triggers(zone: Zone) -> bool:
     g = zone.world
     path = f"{TRG_PREFIX}{zone.number.value:d}.trg"
     if not files.replace(path, triggers.dumps(zone)):
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, 'SYSERR: OLC: Can\'t write trig file "{}"', path)
+        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, f'SYSERR: OLC: Can\'t write trig file "{path}"')
         return False
     update_index(g, zone.number, "trg")
     return True
@@ -273,26 +272,26 @@ def create_zone_files(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum) -> 
     """A new zone's world files, empty but for the zone and its first room, and their index entries; or, if one
     can't be written, why not (logged)."""
     new_files = (
-        (str_format("{}{:d}.zon", ZON_PREFIX, vzone_num),
-         str_format("#{:d}\nNew Zone~\n{:d} 30 2\nS\n$\n", vzone_num, vzone_num.value * 100 + 99),
+        (f"{ZON_PREFIX}{vzone_num}.zon",
+         f"#{vzone_num}\nNew Zone~\n{vzone_num.value * 100 + 99} 30 2\nS\n$\n",
          "SYSERR: OLC: Can't write new zone file.", "Could not write zone file.\r\n"),
-        (str_format("{}{:d}.wld", WLD_PREFIX, vzone_num),
-         str_format("#{:d}\nThe Beginning~\nNot much here.\n~\n{:d} 0 0\nS\n$\n", bottom, vzone_num),
+        (f"{WLD_PREFIX}{vzone_num}.wld",
+         f"#{bottom}\nThe Beginning~\nNot much here.\n~\n{vzone_num} 0 0\nS\n$\n",
          "SYSERR: OLC: Can't write new world file.", "Could not write world file.\r\n"),
-        (str_format("{}{:d}.mob", MOB_PREFIX, vzone_num), "$\n", "SYSERR: OLC: Can't write new mob file.",
+        (f"{MOB_PREFIX}{vzone_num}.mob", "$\n", "SYSERR: OLC: Can't write new mob file.",
          "Could not write mobile file.\r\n"),
-        (str_format("{}{:d}.obj", OBJ_PREFIX, vzone_num), "$\n", "SYSERR: OLC: Can't write new obj file.",
+        (f"{OBJ_PREFIX}{vzone_num}.obj", "$\n", "SYSERR: OLC: Can't write new obj file.",
          "Could not write object file.\r\n"),
-        (str_format("{}{:d}.shp", SHP_PREFIX, vzone_num), "$~\n", "SYSERR: OLC: Can't write new shop file.",
+        (f"{SHP_PREFIX}{vzone_num}.shp", "$~\n", "SYSERR: OLC: Can't write new shop file.",
          "Could not write shop file.\r\n"),
-        (str_format("{}{:d}.trg", TRG_PREFIX, vzone_num), "$~\n", "SYSERR: OLC: Can't write new trigger file",
+        (f"{TRG_PREFIX}{vzone_num}.trg", "$~\n", "SYSERR: OLC: Can't write new trigger file",
          "Could not write trigger file.\r\n"),
-        (str_format("{}{:d}.gld", GLD_PREFIX, vzone_num), "$~\n", "SYSERR: OLC: Can't write new guild file",
+        (f"{GLD_PREFIX}{vzone_num}.gld", "$~\n", "SYSERR: OLC: Can't write new guild file",
          "Could not write guild file.\r\n"),
     )  # fmt: skip
     for path, text, log, error in new_files:
         if not files.replace(path, text, False):
-            mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, "{}", log)
+            mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, f"{log}")
             return error
     for kind in ("zon", "wld", "mob", "obj", "shp", "trg", "gld"):
         update_index(g, vzone_num, kind)

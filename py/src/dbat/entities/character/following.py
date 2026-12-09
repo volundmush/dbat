@@ -14,7 +14,6 @@ lazy from dbat.consts import AffFlag
 lazy from dbat.entities import Character
 lazy from dbat.entities.character_utils import PARTY_EXCOL, PARTY_EXHAUST, PARTY_PLCOL, party_member
 lazy from dbat.entities.flags import has_flag
-lazy from dbat.util.formatting import str_format
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.stringutils import add_commas
 
@@ -106,8 +105,7 @@ class Following:
             health.append(party_member(member))
 
         if self.follower_ids:
-            heading = str_format("@D[@BG@D]-------@mF@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D] <@RV@Y{}@R>@n\n",
-                                 add_commas(self.combatexpertise))  # fmt: skip
+            heading = f"@D[@BG@D]-------@mF@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D] <@RV@Y{add_commas(self.combatexpertise)}@R>@n\n"
             count = 0
             for fol in self.followers:
                 if not has_flag(fol, AffFlag.GROUP):
@@ -135,12 +133,9 @@ class Following:
 
         names = [self.introduced_name(party[i]) if i < len(party) else "Empty" for i in range(4)]
         stats = [health[i] if i < len(health) else (0, 4, 0, 8) for i in range(4)]
-        result2 = str_format("@D[@BR@D]@C{:<15} {:<15} {:<15} {:<15}@D[@BR@D]@n\n", *names)
-        result3 = str_format("@D[@BO@D]@RPL@D:{}{:>11d}@w{} @RPL@D:{}{:>11d}@w{} @RPL@D:{}{:>11d}@w{} @RPL@D:{}{:>11d}@w{}@D[@BO@D]@n\n",
-                             *[x for p, c, _, _ in stats for x in (PARTY_PLCOL[c], p, "%")])  # fmt: skip
-        result4 = str_format("@D[@BU@D]@cCharge@D:@B{:>7d}@w{} @cCharge@D:@B{:>7d}@w{} @cCharge@D:@B{:>7d}@w{} @cCharge@D:@B{:>7d}@w{}@D[@BU@D]@n\n",
-                             *[x for _, _, k, _ in stats for x in (k, "%")])  # fmt: skip
-        result5 = str_format("@D[@BP@D]@gSt@D:{}{:>12} @gSt@D:{}{:>12} @gSt@D:{}{:>12} @gSt@D:{}{:>12}@D[@BP@D]@n",
-                             *[x for _, _, _, st in stats for x in (PARTY_EXCOL[st], PARTY_EXHAUST[st])])  # fmt: skip
-        self.temp_prompt = str_format("{}{}{}{}{}\n", heading, result2, result3, result4, result5)
+        result2 = f"@D[@BR@D]@C{' '.join(f'{name:<15}' for name in names)}@D[@BR@D]@n\n"
+        result3 = f"@D[@BO@D]{' '.join(f'@RPL@D:{PARTY_PLCOL[c]}{p:>11}@w%' for p, c, _, _ in stats)}@D[@BO@D]@n\n"
+        result4 = f"@D[@BU@D]{' '.join(f'@cCharge@D:@B{k:>7}@w%' for _, _, k, _ in stats)}@D[@BU@D]@n\n"
+        result5 = f"@D[@BP@D]{' '.join(f'@gSt@D:{PARTY_EXCOL[st]}{PARTY_EXHAUST[st]:>12}' for _, _, _, st in stats)}@D[@BP@D]@n"
+        self.temp_prompt = f"{heading}{result2}{result3}{result4}{result5}\n"
         return self.temp_prompt

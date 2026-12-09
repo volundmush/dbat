@@ -37,9 +37,9 @@ class PulseClock:
         """The pulses to run now: this one and those missed, at least one and at most 30 seconds' worth."""
         pulses = missed + 1
         if pulses <= 0:
-            mud_log("SYSERR: **BAD** MISSED_PULSES NONPOSITIVE ({:d}), TIME GOING BACKWARDS!!", pulses)
+            mud_log(f"SYSERR: **BAD** MISSED_PULSES NONPOSITIVE ({pulses}), TIME GOING BACKWARDS!!")
             pulses = 1
         if pulses > MOST_OWED:
-            mud_log("SYSERR: Missed {:d} seconds worth of pulses.", pulses // PASSES_PER_SEC)
+            mud_log(f"SYSERR: Missed {pulses // PASSES_PER_SEC} seconds worth of pulses.")
             pulses = MOST_OWED
         return pulses

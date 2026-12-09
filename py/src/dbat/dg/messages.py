@@ -64,7 +64,7 @@ def _sub_write_to_char(ch: Character, pieces: list[_SubPiece]) -> None:
             sb.append("something" if piece.obj is None else piece.obj.short_description_for(ch))
     text = "".join(sb) + "\n\r"
     text = to_upper(text[0]) + text[1:]
-    ch.send("{}", text)
+    ch.send(f"{text}")
 
 
 def write_with_names(arg: str, ch: Character, targets: To) -> None:

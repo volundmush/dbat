@@ -44,7 +44,7 @@ def loads(g: GameWorld, reader: TextReader) -> int:
         line = reader.raw_line()
         linenum += 1
         if line is None:
-            mud_log("SYSERR: Unexpected EOF in file {}.", path)
+            mud_log(f"SYSERR: Unexpected EOF in file {path}.")
             return -1
         if line.startswith("$"):  # end of file
             break
@@ -53,16 +53,16 @@ def loads(g: GameWorld, reader: TextReader) -> int:
         if line.startswith("#"):  # start of a section
             (word,) = scanf(line[1:], "%s")
             if word is None:
-                mud_log("SYSERR: Format error in file {}, line number {:d} - text: {}.", path, linenum, line)
+                mud_log(f"SYSERR: Format error in file {path}, line number {linenum} - text: {line}.")
                 return -1
             sect_name = lower(word)  # as search_block() left it
             sect_type = search_block(sect_name, _SECTIONS, False)
             if sect_type == -1:
-                mud_log("SYSERR: Invalid section in file {}, line number {:d}: {}.", path, linenum, sect_name)
+                mud_log(f"SYSERR: Invalid section in file {path}, line number {linenum}: {sect_name}.")
                 return -1
         elif sect_type == _VERSION:
             if line.startswith("Suntzu"):
-                mud_log("SYSERR: Suntzu {} config files are not compatible with rasputin", path)
+                mud_log(f"SYSERR: Suntzu {path} config files are not compatible with rasputin")
                 return -1
             g.level_version = line
         elif sect_type == _VERNUM:
@@ -74,8 +74,7 @@ def loads(g: GameWorld, reader: TextReader) -> int:
             while at < len(line) and not is_digit(line[at]):
                 at += 1
             if at >= len(line):
-                mud_log("SYSERR: Cannot find class number in file {}, line number {:d}, section {}.", path,
-                        linenum, sect_name)  # fmt: skip
+                mud_log(f"SYSERR: Cannot find class number in file {path}, line number {linenum}, section {sect_name}.")
                 return -1
             cls = _atoi(line[at:])
             while at < len(line) and is_digit(line[at]):
@@ -83,11 +82,11 @@ def loads(g: GameWorld, reader: TextReader) -> int:
             while at < len(line) and not is_digit(line[at]):
                 at += 1
             if at >= len(line):
-                mud_log("SYSERR: Need 1 value in {}, line number {:d}, section {}.", path, linenum, sect_name)
+                mud_log(f"SYSERR: Need 1 value in {path}, line number {linenum}, section {sect_name}.")
                 return -1
             tp = _atoi(line[at:])
             if cls < 0 or cls >= NUM_CLASSES:
-                mud_log("SYSERR: Invalid class number {:d} in file {}, line number {:d}.", cls, path, linenum)
+                mud_log(f"SYSERR: Invalid class number {cls} in file {path}, line number {linenum}.")
                 return -1
             if sect_type == _BASEHIT:
                 g.basehit_classes[cls] = tp

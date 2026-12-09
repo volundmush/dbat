@@ -37,7 +37,6 @@ from dbat.systems.guild import slot_count
 from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis, isname
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
@@ -795,10 +794,7 @@ def _theft_logged(ch: Character, vict: Character, what: str) -> None:
         LogLevel.NORMAL,
         max(AdminLevel.GREATER_GOD, ch.invis_level),
         True,
-        "THEFT: {} has stolen {}@n from {}",
-        ch.display_name(),
-        what,
-        vict.display_name(),
+        f"THEFT: {ch.display_name()} has stolen {what}@n from {vict.display_name()}",
     )
 
 
@@ -828,9 +824,9 @@ def _steal_zenni(ch: Character, vict: Character, prob: int, perc: int) -> None:
         return
     vict.gold = vict.gold - gold
     ch.gold = ch.gold + gold
-    _theft_logged(ch, vict, str_format("{} zenni", add_commas(gold)))
+    _theft_logged(ch, vict, f"{add_commas(gold)} zenni")
     if gold > 1:
-        ch.send("Bingo!  You got {:d} zenni.\r\n", gold)
+        ch.send(f"Bingo!  You got {gold} zenni.\r\n")
     else:
         ch.send("You manage to swipe a solitary zenni.\r\n")
     if axion_dice(g, 0) > prob:

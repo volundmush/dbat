@@ -12,7 +12,6 @@ from dbat.systems.search import SearchTarget, get_obj_in_list_vis, get_obj_pos_i
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
-from dbat.util.formatting import str_format
 from dbat.util.stringutils import is_abbrev, is_number, parse_int
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 lazy from dbat.dg import events
@@ -31,7 +30,7 @@ def load(r: AnyRunner, argument: str) -> None:
     target = skip_spaces(rest)  # what follows the type and number (fixed: the C++'s oload and wload kept the space)
     number = parse_int(vnum) if vnum and is_number(vnum) else 0
     if not type_ or not vnum or not is_number(vnum) or number < 0:
-        r.log(str_format("{}load: bad syntax", r.letter))
+        r.log(f"{r.letter}load: bad syntax")
         return
     room = r.room()
     if room is None and isinstance(r, ObjectRunner):
@@ -43,8 +42,7 @@ def load(r: AnyRunner, argument: str) -> None:
         if target:
             rnum = room_vnum(parse_int(target)) if is_digit(target[0]) else None
             if rnum is None or g.room(rnum) is None:
-                r.log(str_format("{}load: room target vnum doesn't exist (loading mob vnum {:d} to room {})", r.letter,
-                                 number, target))  # fmt: skip
+                r.log(f"{r.letter}load: room target vnum doesn't exist (loading mob vnum {number} to room {target})")
                 return
         loaded = g.read_mobile(mob_vnum(number))
         if loaded is None:
@@ -55,12 +53,12 @@ def load(r: AnyRunner, argument: str) -> None:
         events.load(loaded)
         return
     if not is_abbrev(type_, "obj"):
-        r.log(str_format("{}load: bad type", r.letter))
+        r.log(f"{r.letter}load: bad type")
         return
 
     object_ = g.read_object(obj_vnum(number))
     if object_ is None:
-        r.log(str_format("{}load: bad object vnum", r.letter))
+        r.log(f"{r.letter}load: bad object vnum")
         return
     if not room_runs:  # quirk: a room's lastloaded is only what it loads to itself, below
         r.set_lastloaded(object_)
@@ -118,10 +116,10 @@ def purge(r: AnyRunner, argument: str) -> None:
 
     found = r.nearby(arg) if isinstance(r, MobRunner) else r.nearby_for_purge(arg)
     if found is None:
-        r.log(str_format("{}purge: bad argument", r.letter))
+        r.log(f"{r.letter}purge: bad argument")
         return
     if isinstance(found, Character) and not found.is_npc():
-        r.log(str_format("{}purge: purging a PC", r.letter))
+        r.log(f"{r.letter}purge: purging a PC")
         return
     if found is r.owner:
         g.dg_owner_purged = True

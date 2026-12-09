@@ -59,7 +59,7 @@ def _House_list_guests(ch: Character, house: House, quiet: bool) -> None:
         if temp is None:
             continue
         num_printed += 1
-        ch.send("{} ", upper_first(temp))
+        ch.send(f"{upper_first(temp)} ")
     if num_printed == 0:
         ch.send("all dead")
     ch.send("\r\n")
@@ -82,12 +82,7 @@ def hcontrol_list_houses(ch: Character) -> None:
         built_on = asctime_text(house.built_on)[:10] if house.built_on else "Unknown"
         last_pay = asctime_text(house.last_payment)[:10] if house.last_payment else "None"
         ch.send(
-            "{:>7d} {:<10}    {:>2d}    {:<12} {}\r\n",
-            raw_or_none(house.vnum),
-            built_on,
-            len(house.guests),
-            CAP(temp),
-            last_pay,
+            f"{raw_or_none(house.vnum):>7} {built_on:<10}    {len(house.guests):>2}    {CAP(temp):<12} {last_pay}\r\n"
         )
         _House_list_guests(ch, house, True)
 
@@ -129,11 +124,11 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
         return
     way = Direction.find(arg1)
     if way is None:
-        ch.send("'{}' is not a valid direction.\r\n", arg1)
+        ch.send(f"'{arg1}' is not a valid direction.\r\n")
         return
     exit_ = room_get_dir_option(g, real_house, way)
     if exit_ is None or exit_.to_room is None:
-        ch.send("There is no exit {} from room {:d}.\r\n", way.label, virt_house)
+        ch.send(f"There is no exit {way.label} from room {virt_house}.\r\n")
         return
 
     # third arg: player's name
@@ -143,7 +138,7 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
         return
     owner = g.player_id(arg1)
     if owner < 0:
-        ch.send("Unknown player '{}'.\r\n", arg1)
+        ch.send(f"Unknown player '{arg1}'.\r\n")
         return
 
     temp_house = House()
@@ -174,13 +169,13 @@ def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
         return
     real_atrium = house.atrium
     if g.room(real_atrium) is None:
-        mud_log("SYSERR: House {:d} had invalid atrium {:d}!", parse_int(arg), raw_or_none(real_atrium))
+        mud_log(f"SYSERR: House {parse_int(arg)} had invalid atrium {raw_or_none(real_atrium)}!")
     else:
         set_flag(g.room(real_atrium), RoomFlag.ATRIUM, False)
 
     real_house = house.vnum
     if g.room(real_house) is None:
-        mud_log("SYSERR: House {:d} had invalid vnum {:d}!", parse_int(arg), raw_or_none(real_house))
+        mud_log(f"SYSERR: House {parse_int(arg)} had invalid vnum {raw_or_none(real_house)}!")
     else:
         set_flag(g.room(real_house), RoomFlag.HOUSE, False)
         set_flag(g.room(real_house), RoomFlag.HOUSE_CRASH, False)
@@ -209,8 +204,13 @@ def _hcontrol_pay_house(ch: Character, arg: str) -> None:
     if house is None:
         ch.send("Unknown house.\r\n")
         return
-    mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "Payment for house {} collected by {}.",
-           arg, ch.display_name())  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.NORMAL,
+        max(AdminLevel.IMMORTAL, ch.invis_level),
+        True,
+        f"Payment for house {arg} collected by {ch.display_name()}.",
+    )
     house.last_payment = g.now()
     save_house_control(g)
     ch.send("Payment recorded.\r\n")

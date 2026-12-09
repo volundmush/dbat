@@ -11,7 +11,6 @@ from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dir_option
 from dbat.storage.files import read as read_text
 from dbat.structs import GameWorld
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
@@ -92,9 +91,9 @@ def _getmapchar(rnum: room_vnum | None, ch: Character, start: room_vnum | None, 
     color = rand_number(g, 1, 30)
     shade = "@w" if color > 15 else ("@Y" if color >= 7 else ("@R" if color > 3 else "@B"))
     if rand_number(g, 1, 40) == 2:
-        return str_format("{}. ", shade)
+        return f"{shade}. "
     if rand_number(g, 1, 40) == 2:
-        return str_format("{} .", shade)
+        return f"{shade} ."
     return "@w  "
 
 
@@ -140,18 +139,15 @@ def printmap(rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum |
             if count == 0:
                 buf += "      @RCompass@n           "
             elif count == 2:
-                buf += str_format("@w       @w|{}@w|            ", " @CN " if has(Direction.NORTH) else "   ")
+                buf += f"@w       @w|{' @CN ' if has(Direction.NORTH) else '   '}@w|            "
             elif count == 3:
-                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", " @CNW" if has(Direction.NORTHWEST) else "   ", " @YU " if has(Direction.UP) else "   ",
-                                  "@CNE " if has(Direction.NORTHEAST) else "   ")  # fmt: skip
+                buf += f"@w @w|{' @CNW' if has(Direction.NORTHWEST) else '   '}@w| |{' @YU ' if has(Direction.UP) else '   '}@w| |{'@CNE ' if has(Direction.NORTHEAST) else '   '}@w|      "
             elif count == 4:
-                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", "  @CW" if has(Direction.WEST) else "   ",
-                                  "@m I " if has(Direction.INSIDE) else ("@mOUT" if has(Direction.OUTSIDE) else "   "), "@CE  " if has(Direction.EAST) else "   ")  # fmt: skip
+                buf += f"@w @w|{'  @CW' if has(Direction.WEST) else '   '}@w| |{'@m I ' if has(Direction.INSIDE) else ('@mOUT' if has(Direction.OUTSIDE) else '   ')}@w| |{'@CE  ' if has(Direction.EAST) else '   '}@w|      "
             elif count == 5:
-                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", " @CSW" if has(Direction.SOUTHWEST) else "   ", " @YD " if has(Direction.DOWN) else "   ",
-                                  "@CSE " if has(Direction.SOUTHEAST) else "   ")  # fmt: skip
+                buf += f"@w @w|{' @CSW' if has(Direction.SOUTHWEST) else '   '}@w| |{' @YD ' if has(Direction.DOWN) else '   '}@w| |{'@CSE ' if has(Direction.SOUTHEAST) else '   '}@w|      "
             elif count == 6:
-                buf += str_format("@w       @w|{}@w|            ", " @CS " if has(Direction.SOUTH) else "   ")
+                buf += f"@w       @w|{' @CS ' if has(Direction.SOUTH) else '   '}@w|            "
             else:
                 buf += "                        "
             count += 1
@@ -181,7 +177,7 @@ def update_space(g: GameWorld) -> None:
         # in the world directory, whatever it is called (the C++ opens ../data/surface.map: changed on purpose)
         words = read_text("surface.map").split()
     except OSError as e:
-        mud_log("SYSERR: update_space: can't open surface.map: {}", e.strerror or "")
+        mud_log(f"SYSERR: update_space: can't open surface.map: {e.strerror or ''}")
         return
     at = 0
     for row in range(MAP_ROWS + 1):

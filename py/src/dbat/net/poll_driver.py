@@ -76,7 +76,7 @@ class PollDriver:
         while not g.circle_shutdown:
             # SIGHUP/SIGINT/SIGTERM: leave the loop so the server's shut_down() saves everyone and closes down properly
             if heard.shutdown:
-                mud_log("Received signal {:d} (SIGHUP, SIGINT or SIGTERM).  Shutting down...", heard.shutdown)
+                mud_log(f"Received signal {heard.shutdown} (SIGHUP, SIGINT or SIGTERM).  Shutting down...")
                 g.circle_shutdown = 1
                 break
 

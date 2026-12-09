@@ -34,7 +34,7 @@ def do_disable(ch: Character, argument: str) -> None:
         else:
             ch.send("Commands that are currently disabled:\r\n\r\n Command       Disabled by     Level\r\n-----------   --------------  -------\r\n")  # fmt: skip
             for p in g.disabled:
-                ch.send(" {:<12}   {:<12}    {:>3d}\r\n", nn(p.command).name, p.disabled_by, p.level)
+                ch.send(f" {nn(p.command).name:<12}   {p.disabled_by:<12}    {p.level:>3}\r\n")
         return
 
     # command given - first check if it is one of the disabled commands
@@ -46,9 +46,14 @@ def do_disable(ch: Character, argument: str) -> None:
             ch.send("This command was disabled by a higher power.\r\n")
             return
         g.disabled.remove(p)
-        ch.send("Command '{}' enabled.\r\n", nn(p.command).name)
-        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "(GC) {} has enabled the command '{}'.", ch.display_name(),
-               nn(p.command).name)  # fmt: skip
+        ch.send(f"Command '{nn(p.command).name}' enabled.\r\n")
+        mudlog(
+            g,
+            LogLevel.BRIEF,
+            AdminLevel.IMMORTAL,
+            True,
+            f"(GC) {ch.display_name()} has enabled the command '{nn(p.command).name}'.",
+        )
         save_disabled(g)  # save to disk
         return
 
@@ -67,7 +72,12 @@ def do_disable(ch: Character, argument: str) -> None:
     p.disabled_by = ch.display_name()  # save name of disabler
     p.level = ch.admlevel  # save level of disabler
     g.disabled.insert(0, p)
-    ch.send("Command '{}' disabled.\r\n", found.name)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "(GC) {} has disabled the command '{}'.", ch.display_name(),
-           found.name)  # fmt: skip
+    ch.send(f"Command '{found.name}' disabled.\r\n")
+    mudlog(
+        g,
+        LogLevel.BRIEF,
+        AdminLevel.IMMORTAL,
+        True,
+        f"(GC) {ch.display_name()} has disabled the command '{found.name}'.",
+    )
     save_disabled(g)  # save to disk

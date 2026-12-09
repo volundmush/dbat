@@ -78,9 +78,13 @@ def _void(q: FieldQuery, r: Room) -> str | None:
     if r.number != room_vnum(0):
         return None
     if r.script is None:
-        script_log(q.g, "Trigger: {}, Vnum {:d}, type {:d}. Trying to access Global var list of void. Apparently "
-                   "this has not been set up!", q.trig.name if q.trig is not None else "none",
-                   q.trig.vnum().value if q.trig is not None else -1, q.type.id)  # fmt: skip
+        script_log(
+            q.g,
+            f"Trigger: {q.trig.name if q.trig is not None else 'none'}, Vnum "
+            f"{q.trig.vnum().value if q.trig is not None else -1}, type {q.type.id}. Trying to access Global var list "
+            "of void. Apparently "
+            "this has not been set up!",
+        )
         return ""
     vd = r.script.global_vars.find(q.field)
     return vd.value if vd is not None else ""
@@ -93,8 +97,7 @@ def _unknown(q: FieldQuery, r: Room, in_table: bool) -> str:
         if vd is not None:
             return vd.value
     assert q.trig is not None
-    script_log(q.g, "Trigger: {}, VNum {:d}, type: {:d}. unknown room field: '{}'", q.trig.name,
-               q.trig.vnum(), q.type.id, q.field)  # fmt: skip
+    script_log(q.g, f"Trigger: {q.trig.name}, VNum {q.trig.vnum()}, type: {q.type.id}. unknown room field: '{q.field}'")
     return ""
 
 

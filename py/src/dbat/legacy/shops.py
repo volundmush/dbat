@@ -75,7 +75,7 @@ def _add_to_list(g: GameWorld, vnum: shop_vnum, items: list[int], type_: ShopLis
     if val < 0:
         return False, val
     if type_ == ShopList.TRADE and ItemType.by_id(val) is None:
-        mud_log("SYSERR: Shop #{:d} buys item type {:d}, which doesn't exist; ignoring it.", vnum, val)
+        mud_log(f"SYSERR: Shop #{vnum} buys item type {val}, which doesn't exist; ignoring it.")
         return False, val
     if len(items) >= MAX_SHOP_OBJ:
         return True, val
@@ -88,7 +88,7 @@ def _add_to_list(g: GameWorld, vnum: shop_vnum, items: list[int], type_: ShopLis
 
 def _log_full_list(items: list[int], dropped: int) -> None:
     if dropped:  # the count includes the -1 that ended the old lists
-        mud_log("SYSERR: Raise MAX_SHOP_OBJ constant in shop.hpp to {:d}", len(items) + 1 + dropped)
+        mud_log(f"SYSERR: Raise MAX_SHOP_OBJ constant in shop.hpp to {len(items) + 1 + dropped}")
 
 
 def _read_list(g: GameWorld, reader: TextReader, vnum: shop_vnum, type_: ShopList, what: str) -> list[int]:
@@ -166,7 +166,7 @@ def _read_message(reader: TextReader, vnum: shop_vnum, which: ShopMessage) -> st
         return shop_default_msgs[which.id]
     problem = npc_msg_format_problem(until_nul(text), which in (ShopMessage.BUY, ShopMessage.SELL))
     if problem is not None:
-        mud_log("SYSERR: Shop #{:d} message #{:d}: {}; using the default.", vnum, which.id, problem)
+        mud_log(f"SYSERR: Shop #{vnum} message #{which.id}: {problem}; using the default.")
         return shop_default_msgs[which.id]
     return text
 
@@ -180,7 +180,7 @@ def _with_whom(text: str, first_slot: int, context: str, what: str) -> list[int]
     while slot < FLAG_WORDS and at < len(text):
         (n,) = scanf(text[at:], "%d")
         if n is None:
-            mud_log("SYSERR: Can't parse {} line in {}: '{}'", what, context, text)
+            mud_log(f"SYSERR: Can't parse {what} line in {context}: '{text}'")
             break
         words.append(uint32(n))
         while at < len(text) and (is_digit(text[at]) or text[at] == "-"):
@@ -222,7 +222,7 @@ def _read_shop(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> None:
     shop.lastsort = 0
     shop.func = None
     if g.shops.find(vnum) is not None:
-        mud_log("SYSERR: Shop #{:d} is defined twice; ignoring the second one.", vnum)
+        mud_log(f"SYSERR: Shop #{vnum} is defined twice; ignoring the second one.")
     else:
         g.shops.insert(vnum, shop)
 
@@ -234,7 +234,7 @@ def loads(g: GameWorld, reader: TextReader) -> None:
     while True:
         record = reader.tilde_string(context)
         if not record:  # nothing to read, and no end of the file either
-            mud_log("SYSERR: Empty record in {}; skipping it.", context)
+            mud_log(f"SYSERR: Empty record in {context}; skipping it.")
             continue
         if record[0] == "$":
             return

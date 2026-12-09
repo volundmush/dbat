@@ -29,7 +29,6 @@ from dbat.net.messages import To, act
 from dbat.skills import Spell
 from dbat.structs import GameWorld, obj_vnum
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import dice, rand_number
 lazy from dbat.dg import events
@@ -62,7 +61,7 @@ def affect_update(g: GameWorld) -> None:
             elif af.duration == 0:
                 if af.type is not None and (next_ is None or next_.type != af.type or next_.duration > 0):
                     if isinstance(af.type, Spell) and af.type.wear_off_msg:  # (a skill's says nothing)
-                        i.send(str_format("{}\r\n", af.type.wear_off_msg))
+                        i.send(f"{af.type.wear_off_msg}\r\n")
                     if i.speedboost > 0 and af.type == Spell.HAYASA:
                         i.speedboost = 0
                 i.remove_affect(af)
@@ -476,7 +475,7 @@ def mag_creations(level: int, ch: Character | None, spellnum: Spell) -> None:
     tobj = g.read_object(z)
     if tobj is None:
         ch.send("I seem to have goofed.\r\n")
-        mud_log(str_format("SYSERR: spell_creations, spell {:d}, obj {:d}: obj not found", spellnum.id, z))
+        mud_log(f"SYSERR: spell_creations, spell {spellnum.id}, obj {z}: obj not found")
         return
     tobj.add_unique_id()
     ch.inventory.add(tobj)

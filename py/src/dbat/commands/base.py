@@ -28,7 +28,6 @@ if TYPE_CHECKING:
     from dbat.entities import Character, Object
     from dbat.structs import GameWorld
     from dbat.systems.search import SearchTarget
-    from dbat.util.formatting import Formattable
 
 __all__ = ["Command", "Entry", "Match", "Name", "all_commands", "cmd_is", "load"]
 
@@ -145,8 +144,8 @@ class Command:
     def parse(self) -> None:
         """Breaks self.args up, before execute(); most commands do it themselves."""
 
-    def send(self, text: str, *args: Formattable) -> None:
-        self.ch.send(text, *args)
+    def send(self, text: str) -> None:
+        self.ch.send(text)
 
     # What the arguments name, or a Rejected to pass to reject(): dbat.commands.cmdargs, for self.ch
 

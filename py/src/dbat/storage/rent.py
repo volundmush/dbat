@@ -17,7 +17,6 @@ from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import take_int
 from dbat.vnum import obj_vnum
@@ -46,7 +45,7 @@ def _open(name: str, doing: str, number: int) -> tuple[TextReader | None, str | 
         return files.open_text(path), path
     except LoadError:
         if doing and os.path.exists(path):
-            mud_log("SYSERR: {} {} ({:d}): {}", doing, path, number, why_unreadable(path))
+            mud_log(f"SYSERR: {doing} {path} ({number}): {why_unreadable(path)}")
         return None, path
 
 
@@ -55,7 +54,7 @@ def write_rent(ch: Character, rentcode: Rent, cost: int, save_type: str) -> bool
     couldn't be."""
     path = player_file(PlayerFile.RENT, ch.display_name())
     if path is None:
-        mud_log("SYSERR: {}:{:d}: get_filename failed for {} of {}", "objsave.cpp", 0, save_type, ch.display_name())
+        mud_log(f"SYSERR: {'objsave.cpp'}:{0}: get_filename failed for {save_type} of {ch.display_name()}")
         return False
     return files.replace(path, rent.dumps(ch, rentcode, cost), True)
 
@@ -81,7 +80,7 @@ def delete_rent_file(name: str) -> bool:
     except FileNotFoundError:
         pass
     except OSError as e:
-        mud_log("SYSERR: deleting crash file {} (2): {}", path, e.strerror or str(e))
+        mud_log(f"SYSERR: deleting crash file {path} (2): {e.strerror or str(e)}")
     return True
 
 
@@ -114,12 +113,12 @@ def clean_rent_file(g: GameWorld, name: str) -> bool:
             filetype = (
                 "crash" if h.rentcode == Rent.CRASH else "forced rent" if h.rentcode == Rent.FORCED else "idlesave"
             )
-            mud_log("    Deleting {}'s {} file.", name, filetype)
+            mud_log(f"    Deleting {name}'s {filetype} file.")
             return True
         # Must retrieve rented items w/in 30 days
     elif h.rentcode == Rent.RENTED and h.timed < g.now() - (csd.rent_file_timeout * SECS_PER_REAL_DAY):
         delete_rent_file(name)
-        mud_log("    Deleting {}'s rent file.", name)
+        mud_log(f"    Deleting {name}'s rent file.")
         return True
     return False
 
@@ -149,7 +148,7 @@ def load_rent(ch: Character) -> int:
     if not os.path.exists(path) and not os.path.exists(backup):
         return 1  # never had any, or lost them all and saved that
 
-    mud_log("SYSERR: READING OBJECT FILE {} (5): {}", path, why_unreadable(path))
+    mud_log(f"SYSERR: READING OBJECT FILE {path} (5): {why_unreadable(path)}")
     ch.send(
         "\r\n********************* NOTICE *********************\r\nThere was a problem loading your objects from "
         "disk.\r\nTrying your backup object file.\r\n"
@@ -160,14 +159,23 @@ def load_rent(ch: Character) -> int:
     except LoadError:
         pass
     else:
-        mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "{} loading backup object file {}.",
-               ch.display_name(), backup)  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.NORMAL,
+            max(AdminLevel.IMMORTAL, ch.invis_level),
+            True,
+            f"{ch.display_name()} loading backup object file {backup}.",
+        )
         return _load_file(ch, reader)
 
-    mud_log("SYSERR: {}:{:d}: fopen backup object file failed for {}: {}", "objsave.cpp", 0, backup,
-            why_unreadable(backup))  # fmt: skip
-    mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True,
-           "{} entering game with no equipment. Loading backup failed.", ch.display_name())  # fmt: skip
+    mud_log(f"SYSERR: {'objsave.cpp'}:{0}: fopen backup object file failed for {backup}: {why_unreadable(backup)}")
+    mudlog(
+        g,
+        LogLevel.NORMAL,
+        max(AdminLevel.IMMORTAL, ch.invis_level),
+        True,
+        f"{ch.display_name()} entering game with no equipment. Loading backup failed.",
+    )
     ch.send(
         "\r\n********************* NOTICE *********************\r\nThere was a problem loading your objects from "
         "backup.\r\nContact staff for assistance.\r\n"
@@ -194,7 +202,7 @@ def _load_file(ch: Character, reader: TextReader) -> int:
     level, message = _RENT_MESSAGES.get(
         orig_rent_code, (LogLevel.BRIEF, "WARNING: {} entering game with undefined rent code.")
     )
-    mudlog(g, level, max(AdminLevel.IMMORTAL, ch.invis_level), True, message, ch.display_name())
+    mudlog(g, level, max(AdminLevel.IMMORTAL, ch.invis_level), True, message.format(ch.display_name()))
 
     if not in_.eof:
         in_.next()
@@ -211,13 +219,19 @@ def _load_file(ch: Character, reader: TextReader) -> int:
     try:
         load_records(g, in_, RecordKind.rent, loaded)
     except LoadError as e:
-        mud_log("SYSERR: {}", e.text())
+        mud_log(f"SYSERR: {e.text()}")
         return False
     rows.spill_all()  # those whose container never came, to the inventory
 
     # Little hoarding check. -gg 3/1/98
-    mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "{} (level {:d}) has {:d} objects (max "
-           "{:d}).", ch.display_name(), ch.total_level(), num_objs, g.config_info.csd.max_obj_save)  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.NORMAL,
+        max(AdminLevel.IMMORTAL, ch.invis_level),
+        True,
+        f"{ch.display_name()} (level {ch.total_level()}) has {num_objs} objects (max "
+        f"{g.config_info.csd.max_obj_save}).",
+    )
     return orig_rent_code not in (Rent.RENTED, Rent.CRYO)
 
 
@@ -226,9 +240,9 @@ def list_rent(ch: Character, name: str) -> None:
     g = ch.world
     reader, path = _open(name, "", 0)
     if reader is None:
-        ch.send("{} has no rent file.\r\n", name)
+        ch.send(f"{name} has no rent file.\r\n")
         return
-    ch.send("{}\r\n", path or "")
+    ch.send(f"{path or ''}\r\n")
 
     h, lines = _header(reader, None)
     kinds = {Rent.RENTED: "Rent", Rent.CRASH: "Crash", Rent.CRYO: "Cryo", Rent.TIMED_OUT: "TimedOut",
@@ -246,10 +260,10 @@ def list_rent(ch: Character, name: str) -> None:
         if nr != -1:
             if g.obj_proto(obj_vnum(nr)) is not None:
                 obj = nn(g.read_object(obj_vnum(nr)))
-                buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, obj.cost_per_day, obj.short_description)
+                buf += f"[{nr:>5}] ({obj.cost_per_day:>5}au) {obj.short_description:<20}\r\n"
                 obj.extract()
             else:
-                buf += str_format("[-----] NONEXISTANT OBJECT #{:d}\r\n", nr)
+                buf += f"[-----] NONEXISTANT OBJECT #{nr}\r\n"
             continue
         # a unique item: past its values and XAP lines, its name, its short description kept, its long and action
         # descriptions, then the line whose last number is its cost per day
@@ -260,7 +274,7 @@ def list_rent(ch: Character, name: str) -> None:
             for _ in range(4):
                 strings.append(lines.string("a listed rent file's object"))
         except LoadError as e:
-            mud_log("SYSERR: {}", e.text())
+            mud_log(f"SYSERR: {e.text()}")
             break
         lines.next()
         numbers: list[int] = []  # the line's first eight numbers, as far as they go
@@ -269,5 +283,5 @@ def list_rent(ch: Character, name: str) -> None:
             numbers.append(taken[0])
             rest = taken[1]
         cost_per_day = numbers[7] if len(numbers) == 8 else 0
-        buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, cost_per_day, strings[1] or "(null)")
+        buf += f"[{nr:>5}] ({cost_per_day:>5}au) {strings[1] or '(null)':<20}\r\n"
     ch.send(buf)

@@ -57,7 +57,6 @@ from dbat.systems.weather import star_phase
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit, is_space
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import (
     CAP,
@@ -111,9 +110,9 @@ def _print_lockout(ch: Character) -> None:
     for filler in names:
         if first or filler not in buf:
             if odd and not first:
-                buf += str_format("{:<23}\n", filler)
+                buf += f"{filler:<23}\n"
             else:
-                buf += str_format("{:<23}@D|@n", filler)
+                buf += f"{filler:<23}@D|@n"
             odd = first or not odd
             first = False
     if odd:
@@ -144,24 +143,16 @@ def _lock_write(ch: Character, name: str) -> None:
     if not found:
         kept.append(capped)
         g.send_to_all(
-            str_format(
-                "@rLOCKOUT@D: @WThe character, @C{}@W, was locked out of the MUD by @c{}@W.@n\r\n",
-                capped,
-                ch.display_name(),
-            ),
+            f"@rLOCKOUT@D: @WThe character, @C{capped}@W, was locked out of the MUD by @c{ch.display_name()}@W.@n\r\n",
         )
     else:
         g.send_to_all(
-            str_format(
-                "@rLOCKOUT@D: @WThe character, @C{}@W, has had lockout removed by @c{}@W.@n\r\n",
-                capped,
-                ch.display_name(),
-            ),
+            f"@rLOCKOUT@D: @WThe character, @C{capped}@W, has had lockout removed by @c{ch.display_name()}@W.@n\r\n",
         )
-    mud_log("LOCKOUT: {} sentenced by {}.", capped, ch.display_name())
-    g.log_imm_action(str_format("LOCKOUT: {} sentenced by {}.", capped, ch.display_name()))
+    mud_log(f"LOCKOUT: {capped} sentenced by {ch.display_name()}.")
+    g.log_imm_action(f"LOCKOUT: {capped} sentenced by {ch.display_name()}.")
     if not write_lockout(kept):
-        mud_log("ERROR: could not save Lockout File, {}.", lockout_path() or "")
+        mud_log(f"ERROR: could not save Lockout File, {lockout_path() or ''}.")
 
 
 def _perform_immort_invis(ch: Character, level: int) -> None:
@@ -174,7 +165,7 @@ def _perform_immort_invis(ch: Character, level: int) -> None:
         if tch.admlevel < ch.invis_level and tch.admlevel >= level:
             act("You suddenly realize that $n is standing beside you.", ch, vict=tch, to=To.VICT)
     ch.invis_level = level
-    ch.send("Your invisibility level is {:d}.\r\n", level)
+    ch.send(f"Your invisibility level is {level}.\r\n")
 
 
 # The senior immortals, whom no one can lock out
@@ -236,48 +227,36 @@ class CmdReward(Command):
 
         if vict is None:  # offline: the user file takes it
             if amt > 0:
-                ch.send("@WYou award user @C{} @D(@G{:d}@D)@W RP points.@n\r\n", arg, amt)
+                ch.send(f"@WYou award user @C{arg} @D(@G{amt}@D)@W RP points.@n\r\n")
                 g.send_to_imm(
-                    str_format("ROLEPLAY: User {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name()),
+                    f"ROLEPLAY: User {arg} has been awarded {amt} RP points by {ch.display_name()}.",
                 )
             else:
-                ch.send("@WYou deduct @D(@G{:d}@D)@W RP points from user @C{}@W.@n\r\n", amt, arg)
+                ch.send(f"@WYou deduct @D(@G{amt}@D)@W RP points from user @C{arg}@W.@n\r\n")
                 g.send_to_imm(
-                    str_format("ROLEPLAY: User {} has had {:d} RP points deducted by {}.", arg, amt, ch.display_name()),
+                    f"ROLEPLAY: User {arg} has had {amt} RP points deducted by {ch.display_name()}.",
                 )
             g.log_imm_action(
-                str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
+                f"ROLEPLAY: {arg} has been awarded {amt} RP points by {ch.display_name()}."
             )  # quirk: says awarded for a deduction too
             reward_offline_user(g, arg, amt)
             return
 
         if amt > 0:
-            ch.send("@WYou award @C{} @D(@G{:d}@D)@W RP points.@n\r\n", vict.display_name(), amt)
+            ch.send(f"@WYou award @C{vict.display_name()} @D(@G{amt}@D)@W RP points.@n\r\n")
             vict.send(
-                "@D[@YROLEPLAY@D] @WYou have been awarded @D(@G{:d}@D)@W RP points by @C{}@W.@n\r\n",
-                amt,
-                ch.display_name(),
+                f"@D[@YROLEPLAY@D] @WYou have been awarded @D(@G{amt}@D)@W RP points by @C{ch.display_name()}@W.@n\r\n"
             )
-            g.send_to_imm(
-                str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
-            )
-            g.log_imm_action(
-                str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
-            )
+            g.send_to_imm(f"ROLEPLAY: {arg} has been awarded {amt} RP points by {ch.display_name()}.")
+            g.log_imm_action(f"ROLEPLAY: {arg} has been awarded {amt} RP points by {ch.display_name()}.")
         else:
-            ch.send("@WYou deduct @D(@G{:d}@D)@W RP points from @C{}@W.@n\r\n", amt, vict.display_name())
-            vict.send(
-                "@D[@YROLEPLAY@D] @C{}@W deducts @D(@G{:d}@D)@W RP points from you.@n\r\n", ch.display_name(), amt
-            )
+            ch.send(f"@WYou deduct @D(@G{amt}@D)@W RP points from @C{vict.display_name()}@W.@n\r\n")
+            vict.send(f"@D[@YROLEPLAY@D] @C{ch.display_name()}@W deducts @D(@G{amt}@D)@W RP points from you.@n\r\n")
             g.send_to_imm(
-                str_format(
-                    "ROLEPLAY: {} has had {:d} RP points deducted by {}.", vict.display_name(), amt, ch.display_name()
-                ),
+                f"ROLEPLAY: {vict.display_name()} has had {amt} RP points deducted by {ch.display_name()}.",
             )
             g.log_imm_action(
-                str_format(
-                    "ROLEPLAY: {} has had {:d} RP points deducted by {}.", vict.display_name(), amt, ch.display_name()
-                ),
+                f"ROLEPLAY: {vict.display_name()} has had {amt} RP points deducted by {ch.display_name()}.",
             )
         vict.rp = vict.rp + amt
         if 0 < amt <= 29:
@@ -298,7 +277,7 @@ class CmdPermission(Command):
 
         if arg.lower() == "restrict":
             ch.send("You have restricted character creation to standard race slection.\r\n")
-            g.send_to_imm(str_format("PERMISSION: {} restricted races again.", ch.display_name()))
+            g.send_to_imm(f"PERMISSION: {ch.display_name()} restricted races again.")
             g.MAJIN_ALLOWED = False  # quirk: saiyans stay allowed
             return
         if arg.lower() != "unrestrict":
@@ -306,11 +285,11 @@ class CmdPermission(Command):
             return
         if arg2.lower() == "saiyan":
             ch.send("You have unrestricted saiyans for the very next character creation.\r\n")
-            g.send_to_imm(str_format("PERMISSION: {} unrestricted saiyans.", ch.display_name()))
+            g.send_to_imm(f"PERMISSION: {ch.display_name()} unrestricted saiyans.")
             g.SAIYAN_ALLOWED = True
         elif arg2.lower() == "majin":
             ch.send("You have unrestricted majins for the very next character creation.\r\n")
-            g.send_to_imm(str_format("PERMISSION: {} unrestricted majins.", ch.display_name()))
+            g.send_to_imm(f"PERMISSION: {ch.display_name()} unrestricted majins.")
             g.MAJIN_ALLOWED = True
         else:
             ch.send("You want to unrestrict which race? @Gsaiyan @nor @Gmajin@n?\r\n")
@@ -326,7 +305,7 @@ class CmdInterest(Command):
             ch.send("Huh!?\r\n")
             return
         if g.INTERESTTIME > 0:
-            ch.send("INTEREST TIME: [{}]\r\n", asctime_text(g.INTERESTTIME))
+            ch.send(f"INTEREST TIME: [{asctime_text(g.INTERESTTIME)}]\r\n")
             return
         ch.send("Interest time has been initiated!\r\n")
         g.INTERESTTIME = g.now() + 86400
@@ -428,20 +407,10 @@ class CmdAdvance(Command):
         ch.send(g.config_info.play.OK)
 
         if newlevel < oldlevel:
-            mud_log(
-                "(GC) {} demoted {} from level {:d} to {:d}.",
-                ch.display_name(),
-                victim.display_name(),
-                oldlevel,
-                newlevel,
-            )
+            mud_log(f"(GC) {ch.display_name()} demoted {victim.display_name()} from level {oldlevel} to {newlevel}.")
         else:
             mud_log(
-                "(GC) {} has advanced {} to level {:d} (from {:d})",
-                ch.display_name(),
-                victim.display_name(),
-                newlevel,
-                oldlevel,
+                f"(GC) {ch.display_name()} has advanced {victim.display_name()} to level {newlevel} (from {oldlevel})"
             )
 
         gain_exp_regardless(victim, level_exp(victim, newlevel) - victim.exp)
@@ -469,9 +438,9 @@ class CmdHandout(Command):
             ):
                 who.practice_points = who.practice_points + 10
 
-        g.send_to_all(str_format("@g{}@G hands out 10 practice sessions to everyone!@n\r\n", ch.display_name()))
-        mud_log("{} gave a handout of 10 PS to everyone.", ch.display_name())
-        g.log_imm_action(str_format("HANDOUT: {} has handed out 10 PS to everyone.", ch.display_name()))
+        g.send_to_all(f"@g{ch.display_name()}@G hands out 10 practice sessions to everyone!@n\r\n")
+        mud_log(f"{ch.display_name()} gave a handout of 10 PS to everyone.")
+        g.log_imm_action(f"HANDOUT: {ch.display_name()} has handed out 10 PS to everyone.")
 
 
 class CmdRestore(Command):
@@ -486,8 +455,8 @@ class CmdRestore(Command):
             ch.send("Whom do you wish to restore?\r\n")
             return
         if is_abbrev(buf, "all"):
-            g.send_to_imm(str_format("[Log: {} restored all.]", ch.display_name()))
-            g.log_imm_action(str_format("RESTORE: {} has restored all players.", ch.display_name()))
+            g.send_to_imm(f"[Log: {ch.display_name()} restored all.]")
+            g.log_imm_action(f"RESTORE: {ch.display_name()} has restored all players.")
             for j in g.each_connection():
                 if desc_is_playing(j) and j.character is not None:
                     j.character.restore_by(ch)
@@ -501,8 +470,8 @@ class CmdRestore(Command):
             return
         vict.restore_by(ch)
         ch.send(g.config_info.play.OK)
-        g.send_to_imm(str_format("[Log: {} restored {}.]", ch.display_name(), vict.display_name()))
-        g.log_imm_action(str_format("RESTORE: {} has restored {}.", ch.display_name(), vict.display_name()))
+        g.send_to_imm(f"[Log: {ch.display_name()} restored {vict.display_name()}.]")
+        g.log_imm_action(f"RESTORE: {ch.display_name()} has restored {vict.display_name()}.")
 
 
 def perform_immort_vis(ch: Character) -> None:
@@ -573,8 +542,10 @@ class CmdReroll(WizUtil):
     def change(self, vict: Character) -> bool:
         ch = self.ch
         ch.send("Rerolling is not possible at this time, bug Iovan about it...\r\n")
-        mud_log("(GC) {} has rerolled {}.", ch.display_name(), vict.display_name())
-        ch.send("New stats: Str {:d}, Int {:d}, Wis {:d}, Dex {:d}, Con {:d}, Cha {:d}\r\n", vict.aff_abils.str, vict.aff_abils.intel, vict.aff_abils.wis, vict.aff_abils.dex, vict.aff_abils.con, vict.aff_abils.cha)  # fmt: skip
+        mud_log(f"(GC) {ch.display_name()} has rerolled {vict.display_name()}.")
+        ch.send(
+            f"New stats: Str {vict.aff_abils.str}, Int {vict.aff_abils.intel}, Wis {vict.aff_abils.wis}, Dex {vict.aff_abils.dex}, Con {vict.aff_abils.con}, Cha {vict.aff_abils.cha}\r\n"
+        )
         return True
 
 
@@ -590,12 +561,9 @@ class CmdNotitle(WizUtil):
             LogLevel.NORMAL,
             _wiz_log_level(ch),
             True,
-            "(GC) Notitle {} for {} by {}.",
-            _onoff(result),
-            vict.display_name(),
-            ch.display_name(),
+            f"(GC) Notitle {_onoff(result)} for {vict.display_name()} by {ch.display_name()}.",
         )
-        ch.send("(GC) Notitle {} for {} by {}.\r\n", _onoff(result), vict.display_name(), ch.display_name())
+        ch.send(f"(GC) Notitle {_onoff(result)} for {vict.display_name()} by {ch.display_name()}.\r\n")
         return True
 
 
@@ -611,19 +579,11 @@ class CmdMute(WizUtil):
             LogLevel.BRIEF,
             _wiz_log_level(ch),
             True,
-            "(GC) Squelch {} for {} by {}.",
-            _onoff(result),
-            vict.display_name(),
-            ch.display_name(),
+            f"(GC) Squelch {_onoff(result)} for {vict.display_name()} by {ch.display_name()}.",
         )
-        ch.send("(GC) Mute turned {} for {} by {}.\r\n", _onoff(result), vict.display_name(), ch.display_name())
+        ch.send(f"(GC) Mute turned {_onoff(result)} for {vict.display_name()} by {ch.display_name()}.\r\n")
         g.send_to_all(
-            str_format(
-                "@D[@RMUTE@D] @C{}@W has had mute turned @r{}@W by @C{}@W.\r\n",
-                vict.display_name(),
-                _onoff(result),
-                ch.display_name(),
-            ),
+            f"@D[@RMUTE@D] @C{vict.display_name()}@W has had mute turned @r{_onoff(result)}@W by @C{ch.display_name()}@W.\r\n",
         )
         return True
 
@@ -650,13 +610,7 @@ class CmdFreeze(WizUtil):
         ch.send("Frozen.\r\n")
         act("A sudden cold wind conjured from nowhere freezes $n!", vict, hide_invisible=False)
         mudlog(
-            g,
-            LogLevel.BRIEF,
-            _wiz_log_level(ch),
-            True,
-            "(GC) {} frozen by {}.",
-            vict.display_name(),
-            ch.display_name(),
+            g, LogLevel.BRIEF, _wiz_log_level(ch), True, f"(GC) {vict.display_name()} frozen by {ch.display_name()}."
         )
         return True
 
@@ -672,20 +626,11 @@ class CmdThaw(WizUtil):
             return False
         if vict.freeze_level > ch.admlevel:
             ch.send(
-                "Sorry, a level {:d} God froze {}... you can't unfreeze {}.\r\n",
-                vict.freeze_level,
-                vict.display_name(),
-                vict.him_her(),
+                f"Sorry, a level {vict.freeze_level} God froze {vict.display_name()}... you can't unfreeze {vict.him_her()}.\r\n"
             )
             return False
         mudlog(
-            g,
-            LogLevel.BRIEF,
-            _wiz_log_level(ch),
-            True,
-            "(GC) {} un-frozen by {}.",
-            vict.display_name(),
-            ch.display_name(),
+            g, LogLevel.BRIEF, _wiz_log_level(ch), True, f"(GC) {vict.display_name()} un-frozen by {ch.display_name()}."
         )
         set_flag(vict, PlayerFlag.FROZEN, False)
         vict.send("A fireball suddenly explodes in front of you, melting the ice!\r\nYou feel thawed.\r\n")
@@ -732,7 +677,7 @@ class _setting:
         return self.value
 
     def says(self, text: str, done: bool) -> bool:
-        self.ch.send("{}", text)
+        self.ch.send(f"{text}")
         return done
 
     def logged(self, what: str, totals: bool = False) -> bool:
@@ -743,12 +688,9 @@ class _setting:
             LogLevel.NORMAL,
             max(AdminLevel.GOD, ch.invis_level),
             True,
-            "SET: {} has set {} for {}.",
-            ch.display_name(),
-            what,
-            vict.display_name(),
+            f"SET: {ch.display_name()} has set {what} for {vict.display_name()}.",
         )
-        g.log_imm_action(str_format("SET: {} has set {} for {}.", ch.display_name(), what, vict.display_name()))
+        g.log_imm_action(f"SET: {ch.display_name()} has set {what} for {vict.display_name()}.")
         if totals:
             vict.affect_total()
         return True
@@ -786,13 +728,13 @@ def _condition(condition: Condition) -> Callable[[_setting], bool]:
     def apply(s: _setting) -> bool:
         if s.val.lower() == "off":
             s.vict.set_condition(condition, -1)
-            s.ch.send("{}'s {} now off.\r\n", s.vict.display_name(), s.field)
+            s.ch.send(f"{s.vict.display_name()}'s {s.field} now off.\r\n")
             return True
         if not is_number(s.val):
             return s.says("Must be 'off' or a value from 0 to 48.\r\n", False)
         s.value = parse_int(s.val)
         s.vict.set_condition(condition, s.clamp(0, 48))
-        s.ch.send("{}'s {} set to {:d}.\r\n", s.vict.display_name(), s.field, s.value)
+        s.ch.send(f"{s.vict.display_name()}'s {s.field} set to {s.value}.\r\n")
         return True
 
     return apply
@@ -834,13 +776,13 @@ def _practices(s: _setting) -> bool:
 
 def _set_title(s: _setting) -> bool:
     set_title(s.vict, s.val)
-    s.ch.send("{}'s title is now: {}\r\n", s.vict.display_name(), s.vict.display_title())
+    s.ch.send(f"{s.vict.display_name()}'s title is now: {s.vict.display_title()}\r\n")
     return True
 
 
 def _set_nosummon(s: _setting) -> bool:
     _pref(PrefFlag.SUMMONABLE)(s)
-    s.ch.send("Nosummon {} for {}.\r\n", _onoff(not s.on), s.vict.display_name())
+    s.ch.send(f"Nosummon {_onoff(not s.on)} for {s.vict.display_name()}.\r\n")
     return True
 
 
@@ -894,7 +836,7 @@ def _set_loadroom(s: _setting) -> bool:
         return s.says("That room does not exist!\r\n", False)
     set_flag(s.vict, PlayerFlag.LOADROOM, True)
     s.vict.load_room = room
-    s.ch.send("{} will enter at room #{:d}.\r\n", s.vict.display_name(), raw_or_none(s.vict.load_room))
+    s.ch.send(f"{s.vict.display_name()} will enter at room #{raw_or_none(s.vict.load_room)}.\r\n")
     return True
 
 
@@ -1210,10 +1152,10 @@ def _perform_set(ch: Character, vict: Character, f: _SetField, val_arg: str) -> 
         if not s.on and not off:
             ch.send("Value must be 'on' or 'off'.\r\n")
             return False
-        ch.send("{} {} for {}.\r\n", f.name, _onoff(s.on), vict.display_name())
+        ch.send(f"{f.name} {_onoff(s.on)} for {vict.display_name()}.\r\n")
     elif f.type == _NUMBER:
         s.value = _strtoll(val_arg)
-        ch.send("{}'s {} set to {:d}.\r\n", vict.display_name(), f.name, s.value)
+        ch.send(f"{vict.display_name()}'s {f.name} set to {s.value}.\r\n")
     else:
         ch.send(g.config_info.play.OK)
 
@@ -1331,7 +1273,7 @@ class CmdChown(Command):
         obj = get_obj_in_list_vis(victim, t, victim.carrying)
         buf2 = t.name  # the finder took off any "2."
         if obj is None and not taken_off:
-            ch.send("{} does not appear to have the {}.\r\n", victim.display_name(), buf2)
+            ch.send(f"{victim.display_name()} does not appear to have the {buf2}.\r\n")
             return
         # quirk: if something came off but can't be found, the gestures are made with nothing
 
@@ -1364,7 +1306,7 @@ def do_skillset(ch: Character, argument: str) -> None:
         for i in range(SKILL_TABLE_SIZE):
             if label_of(i) == UNUSED_LABEL:  # This is valid.
                 continue
-            ch.send("{:>18}", label_of(i))
+            ch.send(f"{label_of(i):>18}")
             if qend % 4 == 3:
                 ch.send("\r\n")
             qend += 1
@@ -1418,9 +1360,14 @@ def do_skillset(ch: Character, argument: str) -> None:
         return
 
     vict.set_skill_base(skill, value)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "skillset: {} changed {}'s '{}' to {:d}.", ch.display_name(),
-           vict.display_name(), skill.label, value)  # fmt: skip
-    ch.send("You change {}'s {} to {:d}.\r\n", vict.display_name(), skill.label, value)
+    mudlog(
+        g,
+        LogLevel.BRIEF,
+        AdminLevel.IMMORTAL,
+        True,
+        f"skillset: {ch.display_name()} changed {vict.display_name()}'s '{skill.label}' to {value}.",
+    )
+    ch.send(f"You change {vict.display_name()}'s {skill.label} to {value}.\r\n")
 
 
 class CmdSkillset(Command):

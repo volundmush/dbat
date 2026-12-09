@@ -17,7 +17,6 @@ lazy from dbat.net.platform import Readiness
 lazy from dbat.olc.obj_edit import EquipmentOrder
 lazy from dbat.olc.text_editor import TextEditor
 lazy from dbat.structs import GameWorld
-lazy from dbat.util.formatting import Formattable
 
 __all__ = ["OVERFLOW", "ChargenDraft", "CommandQueue", "GameSession", "History", "OutputBuffer", "QueuedLine"]
 
@@ -181,15 +180,14 @@ class GameSession:
     order: EquipmentOrder | None = None  # an order at the equipment menus (CON_POBJ)
     title: str = ""
 
-    def send(self, fmt: str, *args: Formattable) -> int:
-        """Queues the text to be sent (formatted as str_format() formats it, if there are args), its colour codes
-        worked out for the character: the room left in the output (nothing is queued once it overflowed)."""
+    def send(self, text: str) -> int:
+        """Queues the text to be sent, its colour codes worked out for the character: the room left in the output
+        (nothing is queued once it overflowed)."""
         from dbat.net.output import colour_for
-        from dbat.util.formatting import str_format
 
         if self.output.room() == 0:
             return 0
-        text, wanted = colour_for(self, str_format(fmt, *args) if args else fmt)
+        text, wanted = colour_for(self, text)
         if self.output.write(self.world, text, wanted) and self.character is not None:
             self.character.overf = True
         return self.output.room()

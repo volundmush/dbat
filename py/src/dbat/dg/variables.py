@@ -53,11 +53,10 @@ class Variables:
         belongs to another context; then a new variable does, as the newest. A name with a dot in it is refused (it
         would read as a field), and a value longer than MAX_DG_VAR_LENGTH is cut there, each logged."""
         if "." in name:
-            mud_log("add_var() : Attempt to add illegal var: {}", name)
+            mud_log(f"add_var() : Attempt to add illegal var: {name}")
             return
         if len(value) > MAX_DG_VAR_LENGTH:
-            mud_log("SYSERR: Script variable {} is longer than {:d} characters; cutting it there.", name,
-                    MAX_DG_VAR_LENGTH)  # fmt: skip
+            mud_log(f"SYSERR: Script variable {name} is longer than {MAX_DG_VAR_LENGTH} characters; cutting it there.")
             value = value[:MAX_DG_VAR_LENGTH]
         v = self.find(name)
         if v is None or (v.context and v.context != context):
@@ -268,8 +267,7 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
         rrnum = room_vnum(parse_int(field))
         room = g.rooms.find(rrnum)
         if room is None:
-            script_log(g, "findmob.vnum(ovnum): No room with vnum {:d}" if mob else
-                       "findobj.vnum(ovnum): No room with vnum {:d}", rrnum)  # fmt: skip
+            script_log(g, f"{'findmob' if mob else 'findobj'}.vnum(ovnum): No room with vnum {rrnum}")
             return "0"
         if not mob:  # item_in_list looks within containers as well
             return str(count_items(g, subfield, room.contents))

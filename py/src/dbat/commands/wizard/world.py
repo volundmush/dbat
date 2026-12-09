@@ -32,7 +32,6 @@ from dbat.systems.search import SearchTarget, get_char_vis, get_number, get_obj_
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import is_abbrev, is_number, parse_int
 from dbat.vnum import raw_or_none, room_vnum
@@ -247,10 +246,10 @@ class CmdGoto(Command):
             ch.send("They are inside a healing tank!\r\n")
             return
 
-        act(str_format("$n {}", ch.poofout or "disappears in a puff of smoke."), ch)
+        act(f"$n {ch.poofout or 'disappears in a puff of smoke.'}", ch)
         ch.leave()
         char_to_room(ch, location)
-        act(str_format("$n {}", ch.poofin or "appears with an ear-splitting bang."), ch)
+        act(f"$n {ch.poofin or 'appears with an ear-splitting bang.'}", ch)
         look_at_room(ch.in_room, ch, 0)
         events.enter(nn(g.room(ch.in_room)), ch, None)
 
@@ -494,8 +493,8 @@ class CmdLoad(Command):
             obj = nn(g.read_object(ovnum))
             obj.add_unique_id()
             if ch.admlevel >= AdminLevel.IMMORTAL:
-                g.send_to_imm(str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
-                g.log_imm_action(str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
+                g.send_to_imm(f"LOAD: {ch.display_name()} has loaded a {obj.short_description}")
+                g.log_imm_action(f"LOAD: {ch.display_name()} has loaded a {obj.short_description}")
             if g.config_info.play.load_into_inventory:
                 ch.inventory.add(obj)
             else:
@@ -542,23 +541,17 @@ class CmdPurge(Command):
             act("$n disintegrates $N.", ch, vict=vict, to=To.NOT_VICT, hide_invisible=False)
             if not vict.is_npc():
                 g.send_to_all(
-                    str_format(
-                        "@R{}@r purges @R{}'s@r sorry ass right off the MUD!@n\r\n",
-                        ch.display_name(),
-                        vict.display_name(),
-                    ),
+                    f"@R{ch.display_name()}@r purges @R{vict.display_name()}'s@r sorry ass right off the MUD!@n\r\n",
                 )
                 mudlog(
                     g,
                     LogLevel.BRIEF,
                     max(AdminLevel.GOD, ch.invis_level),
                     True,
-                    "(GC) {} has purged {}.",
-                    ch.display_name(),
-                    vict.display_name(),
+                    f"(GC) {ch.display_name()} has purged {vict.display_name()}.",
                 )
                 g.log_imm_action(
-                    str_format("PURGED: {} burned {}'s sorry ass off the MUD!", ch.display_name(), vict.display_name()),
+                    f"PURGED: {ch.display_name()} burned {vict.display_name()}'s sorry ass off the MUD!",
                 )
                 d = vict.desc
                 if d is not None:
@@ -585,7 +578,7 @@ class CmdForce(Command):
         g, ch, argument = self.g, self.ch, self.args
         arg, rest = take_word(argument)
         to_force = skip_spaces(rest)
-        forced = str_format("$n has forced you to '{}'.", to_force)
+        forced = f"$n has forced you to '{to_force}'."
         log_level = max(AdminLevel.GOD, ch.invis_level)
 
         if not arg or not to_force:
@@ -606,10 +599,7 @@ class CmdForce(Command):
                 LogLevel.NORMAL,
                 log_level,
                 True,
-                "(GC) {} forced {} to {}",
-                ch.display_name(),
-                vict.display_name(),
-                to_force,
+                f"(GC) {ch.display_name()} forced {vict.display_name()} to {to_force}",
             )
             vict.execute_command(to_force)
             return
@@ -621,10 +611,7 @@ class CmdForce(Command):
                 LogLevel.NORMAL,
                 log_level,
                 True,
-                "(GC) {} forced room {:d} to {}",
-                ch.display_name(),
-                raw_or_none(ch.in_room),
-                to_force,
+                f"(GC) {ch.display_name()} forced room {raw_or_none(ch.in_room)} to {to_force}",
             )
             for tch in g.room_people(ch.in_room):
                 if not tch.is_npc() and tch.admlevel >= ch.admlevel:
@@ -632,7 +619,7 @@ class CmdForce(Command):
                 act(forced, ch, vict=tch, to=To.VICT)
                 tch.execute_command(to_force)
             return
-        mudlog(g, LogLevel.NORMAL, log_level, True, "(GC) {} forced all to {}", ch.display_name(), to_force)
+        mudlog(g, LogLevel.NORMAL, log_level, True, f"(GC) {ch.display_name()} forced all to {to_force}")
         for i in g.each_connection():
             vict = i.character
             if (
@@ -668,29 +655,25 @@ class CmdZreset(Command):
                 LogLevel.NORMAL,
                 max(AdminLevel.GREATER_GOD, ch.invis_level),
                 True,
-                "(GC) {} reset all MUD zones.",
-                ch.display_name(),
+                f"(GC) {ch.display_name()} reset all MUD zones.",
             )
-            g.log_imm_action(str_format("RESET: {} has reset all MUD zones.", ch.display_name()))
+            g.log_imm_action(f"RESET: {ch.display_name()} has reset all MUD zones.")
             return
 
         zone = room_get_zone(g, ch.in_room) if not arg or arg[0] == "." else g.zone(zone_vnum(parse_int(arg)))
         if zone is None or (not ch.can_edit_zone(zone) and ch.admlevel <= AdminLevel.IMMORTAL):
-            ch.send("You do not have permission to reset this zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
+            ch.send(f"You do not have permission to reset this zone. Try {raw_or_none(ch.olc_zone)}.\r\n")
             return
         zone.reset()
-        ch.send("Reset zone #{:d}: {}.\r\n", zone.number, zone.name)
+        ch.send(f"Reset zone #{zone.number}: {zone.name}.\r\n")
         mudlog(
             g,
             LogLevel.NORMAL,
             max(AdminLevel.GREATER_GOD, ch.invis_level),
             True,
-            "(GC) {} reset zone {:d} ({})",
-            ch.display_name(),
-            zone.number,
-            zone.name,
+            f"(GC) {ch.display_name()} reset zone {zone.number} ({zone.name})",
         )
-        g.log_imm_action(str_format("RESET: {} has reset zone #{:d}: {}.", ch.display_name(), zone.number, zone.name))
+        g.log_imm_action(f"RESET: {ch.display_name()} has reset zone #{zone.number}: {zone.name}.")
 
 
 class CmdPeace(Command):
@@ -729,10 +712,10 @@ class CmdRaise(Command):
             return
 
         vict.resurrect(1 if ch.admlevel >= AdminLevel.IMMORTAL else 0)
-        ch.send("@wYou return {} from the @Bspirit@w world, to the world of the living!@n\r\n", vict.display_name())
-        vict.send("@wYour @Bspirit@w has been returned to the world of the living by {}!@n\r\n", ch.display_name())
-        g.send_to_imm(str_format("Log: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
-        g.log_imm_action(str_format("RAISE: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
+        ch.send(f"@wYou return {vict.display_name()} from the @Bspirit@w world, to the world of the living!@n\r\n")
+        vict.send(f"@wYour @Bspirit@w has been returned to the world of the living by {ch.display_name()}!@n\r\n")
+        g.send_to_imm(f"Log: {ch.display_name()} has raised {vict.display_name()} from the dead.")
+        g.log_imm_action(f"RAISE: {ch.display_name()} has raised {vict.display_name()} from the dead.")
 
 
 class CmdZpurge(Command):
@@ -746,7 +729,7 @@ class CmdZpurge(Command):
         stored = g.zone(zone)
 
         if stored is None or not ch.can_edit_zone(stored):
-            ch.send("You cannot purge that zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
+            ch.send(f"You cannot purge that zone. Try {raw_or_none(ch.olc_zone)}.\r\n")
             return
         room = stored.bot
         while room <= stored.top:
@@ -757,13 +740,11 @@ class CmdZpurge(Command):
                 for obj in g.room_contents(room_vnum(room)):
                     obj.extract()
             room += 1
-        ch.send("All mobiles and objects in zone {:d} purged.\r\n", raw_or_none(zone))
+        ch.send(f"All mobiles and objects in zone {raw_or_none(zone)} purged.\r\n")
         mudlog(
             g,
             LogLevel.NORMAL,
             max(AdminLevel.GOD, ch.invis_level),
             True,
-            "(GC) {} has purged zone {:d}.",
-            ch.display_name(),
-            raw_or_none(zone),
+            f"(GC) {ch.display_name()} has purged zone {raw_or_none(zone)}.",
         )

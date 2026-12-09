@@ -15,7 +15,6 @@ from dbat.dg.commands.runner import ObjectRunner, RoomRunner
 from dbat.dg.commands.world import door, osetval, otimer, weffect
 from dbat.entities import Object, Room
 from dbat.util.args import skip_spaces, take_word
-from dbat.util.formatting import str_format
 
 __all__ = ["OBJECT_COMMANDS", "ROOM_COMMANDS", "obj_command_interpreter", "wld_command_interpreter"]
 
@@ -83,7 +82,7 @@ def obj_command_interpreter(obj: Object, argument: str) -> None:
     runner = ObjectRunner(obj)
     fn = _command(OBJECT_COMMANDS, word)
     if fn is None:
-        runner.log(str_format("Unknown object cmd: '{}'", argument))
+        runner.log(f"Unknown object cmd: '{argument}'")
     else:
         fn(runner, line)
 
@@ -97,6 +96,6 @@ def wld_command_interpreter(room: Room, argument: str) -> None:
     runner = RoomRunner(room)
     fn = _command(ROOM_COMMANDS, word)
     if fn is None:
-        runner.log(str_format("Unknown world cmd: '{}'", argument))
+        runner.log(f"Unknown world cmd: '{argument}'")
     else:
         fn(runner, line)

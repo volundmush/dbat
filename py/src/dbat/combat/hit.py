@@ -37,7 +37,6 @@ from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
@@ -280,7 +279,7 @@ def _combo_experience(ch: Character) -> None:
         if share is not None:
             gain = add_share(gain, share)
     gain_exp(ch, gain)
-    ch.send("@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
+    ch.send(f"@D[@mExp@W: @G{add_commas(gain)}@D]@n\r\n")
 
 
 def burned_back(hit: Hit) -> None:
@@ -309,7 +308,7 @@ def barrier(hit: Hit) -> None:
         hit.damage = int(hit.damage * (0.75 if room_sunken(hit.world, hit.attacker.in_room) else 0.85))
     if vict.barrier > hit.damage:
         absorbs = "@c$N's@C barrier absorbs the damage!@n"
-        told = str_format("@CYour barrier absorbs the damage! @D[@B{}@D]@n", add_commas(hit.damage))
+        told = f"@CYour barrier absorbs the damage! @D[@B{add_commas(hit.damage)}@D]@n"
         hit.tell(ActMessages(absorbs, told, absorbs, True))
         vict.barrier -= hit.damage
         hit.damage = 0
@@ -723,7 +722,7 @@ def immortal(hit: Hit) -> None:
     hit.end()
     if vict.in_arena():
         g.send_to_all(
-            str_format("@R{}@r manages to defeat @R{}@r in the Arena!@n\r\n", ch.display_name(), vict.display_name()),
+            f"@R{ch.display_name()}@r manages to defeat @R{vict.display_name()}@r in the Arena!@n\r\n",
         )
         ch.leave()
         char_to_room(ch, ARENA_LOBBY)
@@ -811,7 +810,7 @@ def _cling_to_life(hit: Hit, lifeloss: int) -> None:
     vict = hit.victim
     hit.tell(_CLINGS_TO_LIFE)
     vict.lose_life_force(lifeloss, 0)
-    vict.send("@D[@CLifeforce@D: @R-{}@D]\n", add_commas(lifeloss))
+    vict.send(f"@D[@CLifeforce@D: @R-{add_commas(lifeloss)}@D]\n")
     if vict.current_life_force() >= vict.maximum_life_force() * 0.05:
         vict.send("@YYou recover a bit thanks to your strong life force.@n\r\n")
         vict.gain_health(int(vict.maximum_life_force() * 0.05), True)
@@ -837,8 +836,8 @@ def _last_blow(hit: Hit) -> None:
     g, ch, vict = hit.world, hit.attacker, hit.victim
     if hit.sort.bodily:
         _spirited(ch)
-    ch.send("@D[@GDamage@W: @R{}@D]@n\r\n", add_commas(hit.damage))
-    vict.send("@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(hit.damage))
+    ch.send(f"@D[@GDamage@W: @R{add_commas(hit.damage)}@D]@n\r\n")
+    vict.send(f"@D[@rDamage@W: @R{add_commas(hit.damage)}@D]@n\r\n")
     drained = int(vict.effective_maximum_power_level() * 0.12)
     if has_flag(ch, AffFlag.METAMORPH) and ch.current_power_level() <= ch.effective_maximum_power_level():
         act("@RYour dark aura saps some of @r$N's@R life energy!@n", ch, vict=vict, to=To.ACTOR)
@@ -850,7 +849,7 @@ def _last_blow(hit: Hit) -> None:
         if rand_number(g, 1, 100) >= (97 if blow else 93):
             bonus = int(vict.exp * 0.05) + 1
             gained = "@YY@yo@Yu @yg@Ya@yi@Yn@y s@Yo@ym@Ye @yb@Yo@yn@Yu@ys @Ye@yx@Yp@ye@Yr@yi@Ye@yn@Yc@ye@Y!"
-            ch.send("{} @D[@G+{}@D]@n\r\n", gained, add_commas(bonus))
+            ch.send(f"{gained} @D[@G+{add_commas(bonus)}@D]@n\r\n")
             gain_exp(ch, bonus)
     if vict.has_affect_setting(AffFlag.ECHAINS) and hit.sort is DamageSort.PHYSICAL:
         chains = "@CEthereal chains burn into existence! They quickly latch onto "
@@ -878,8 +877,8 @@ def _wound(hit: Hit) -> None:
     amount = f"@R{add_commas(hit.damage)}" if hurts else "@BPitiful..."
     told = hurts or not (ch.is_npc() or has_flag(ch, PrefFlag.NODEC))  # NODEC quiets their own weak hits
     if told:
-        ch.send("@D[@GDamage@W: {}@D]@n", amount)
-    vict.send("@D[@rDamage@W: {}@D]@n\r\n", amount)
+        ch.send(f"@D[@GDamage@W: {amount}@D]@n")
+    vict.send(f"@D[@rDamage@W: {amount}@D]@n\r\n")
     if told:
         _scouter_reading(ch, vict)
 
@@ -900,7 +899,7 @@ def _scouter_reading(ch: Character, vict: Character) -> None:
     ):
         ch.send(" @D<@YProcessing@D: @c?????????????@D>@n\r\n")
     else:
-        ch.send(" @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(vict.current_power_level()))
+        ch.send(f" @D<@YProcessing@D: @c{add_commas(vict.current_power_level())}@D>@n\r\n")
 
 
 # ---- what comes of it ----

@@ -15,7 +15,6 @@ from dbat.entities.room_utils import room_get_gravity
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
-from dbat.util.formatting import str_format
 from dbat.util.rng import large_rand, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
@@ -97,7 +96,7 @@ def solo_gain(ch: Character, victim: Character) -> None:
         exp = add_share(exp, 0.25)
     exp = max(ch.gear_experience(exp), 1)
     if exp > 1:
-        ch.send("You receive {} experience points.\r\n", add_commas(exp))
+        ch.send(f"You receive {add_commas(exp)} experience points.\r\n")
     else:
         ch.send("You receive one lousy experience point. That fight was hardly worth it...\r\n")
     if not ch.is_npc():
@@ -172,7 +171,7 @@ def _share_gain(ch: Character, base: int, victim: Character) -> None:
     share = add_share(share, 0.16) if expertise > share * 0.16 else int(share + (share * 0.02) * expertise)
     share = ch.gear_experience(_leaders_gift(ch, share))
     if share > 1:
-        ch.send("You receive your share of experience -- {} points.\r\n", add_commas(share))
+        ch.send(f"You receive your share of experience -- {add_commas(share)} points.\r\n")
     else:
         ch.send("You receive your share of experience -- one measly little point!\r\n")
     gain_exp(ch, share)
@@ -182,7 +181,7 @@ def _leaders_gift(ch: Character, share: int) -> int:
     """What the leader's sensei gives each of the group for a kill: the share of experience, as it changes it."""
 
     def told(gift: str) -> None:
-        ch.send("You receive a bonus from your group's leader! @D[@G{}@D]@n\r\n", gift)
+        ch.send(f"You receive a bonus from your group's leader! @D[@G{gift}@D]@n\r\n")
 
     leader = ch.master or ch
     match leader_sensei(ch):
@@ -220,7 +219,7 @@ def _androids_gift(ch: Character, leader: Character) -> None:
     """An android leader's, by how the leader is built."""
 
     def told(gift: str) -> None:
-        ch.send("You receive a bonus from your group's leader! @D[@G{}@D]@n\r\n", gift)
+        ch.send(f"You receive a bonus from your group's leader! @D[@G{gift}@D]@n\r\n")
 
     if ch.race is not Race.ANDROID:
         ch.gain_health_percent(0.01, True)
@@ -253,12 +252,7 @@ def kill_points(ch: Character, killer: Character) -> None:
     g = killer.world
     if not ch.is_npc():
         g.send_to_imm(
-            str_format(
-                "[PK] {} killed {} at room [{:d}]\r\n",
-                killer.display_name(),
-                ch.display_name(),
-                raw_or_none(killer.in_room),
-            ),
+            f"[PK] {killer.display_name()} killed {ch.display_name()} at room [{raw_or_none(killer.in_room)}]\r\n",
         )
     if killer.race is not Race.SAIYAN or rand_number(g, 1, 2) == 2:
         _practice_points(ch, killer)
@@ -284,7 +278,7 @@ def _practice_points(ch: Character, killer: Character) -> None:
         killer.send("@D[@G+0 @BPS @cCapped at 50 for Absorb@D]@n\r\n")
     else:
         killer.practice_points += points
-        killer.send("@D[@G+{:d} @BPS@D]@n\r\n", points)
+        killer.send(f"@D[@G+{points} @BPS@D]@n\r\n")
 
 
 def _upgrade_points(ch: Character, killer: Character) -> None:
@@ -295,7 +289,7 @@ def _upgrade_points(ch: Character, killer: Character) -> None:
         killer.send("@D[@G+0 @mUpgrade Point @r-WEAK-@D]@n\r\n")
         return
     killer.upgrade += points
-    killer.send("@D[@G+{:d} @mUpgrade {}@D]@n\r\n", points, unit)
+    killer.send(f"@D[@G+{points} @mUpgrade {unit}@D]@n\r\n")
 
 
 # ---- a saiyan's blood ----
@@ -333,7 +327,7 @@ def saiyan_gain(ch: Character, vict: Character) -> None:
         case _:
             ch.gain_base_stamina(gain, False)
             feels = "slightly more vigorous"
-    ch.send("@D[@YSaiyan @RBlood@D] @WYou feel {}. @D[@G+{}@D]@n\r\n", feels, add_commas(gain))
+    ch.send(f"@D[@YSaiyan @RBlood@D] @WYou feel {feels}. @D[@G+{add_commas(gain)}@D]@n\r\n")
 
 
 # ---- sparring ----
@@ -389,7 +383,10 @@ def _gravity(ch: Character, at: Character) -> int:
 
 
 TOO_DIFFERENT: Final = "The difference in your levels is too great for you to gain anything.\r\n"
-TOO_FEW_SESSIONS: Final = "@RYou need at least {:d} Practice Sessions in order to gain while sparring here.@n\r\n"
+
+
+def _too_few_sessions(cost: int) -> str:
+    return f"@RYou need at least {cost} Practice Sessions in order to gain while sparring here.@n\r\n"
 
 
 def spar_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int) -> None:
@@ -445,20 +442,20 @@ def _attacker_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int, c
         gain = int(gain * (1.5 if _in_hbtc(ch) else 1.25))
     gain = ch.gear_experience(gain)
     if ch.practice_points < cost:
-        ch.send(TOO_FEW_SESSIONS, cost)
+        ch.send(_too_few_sessions(cost))
         return True
     ch.practice_points -= cost
     gain *= bonus
     gain_exp(ch, gain)
-    ch.send("@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
+    ch.send(f"@D[@Y+ @G{add_commas(gain)} @mExp@D]@n ")
     if not vict.is_npc():
         if sort is DamageSort.PHYSICAL and rand_number(g, 1, 5) >= 4:
-            ch.send("@D[@Y+ @R{} @rPL@D]@n ", add_commas(power) if power > 0 else "SOFT-CAP")
+            ch.send(f"@D[@Y+ @R{add_commas(power) if power > 0 else 'SOFT-CAP'} @rPL@D]@n ")
             ch.gain_base_power_level(power, False)
         elif sort is DamageSort.KI and rand_number(g, 1, 5) >= 4:
-            ch.send("@D[@Y+ @C{} @cKi@D]@n ", add_commas(ki) if ki > 0 else "SOFT-CAP")
+            ch.send(f"@D[@Y+ @C{add_commas(ki) if ki > 0 else 'SOFT-CAP'} @cKi@D]@n ")
             ch.gain_base_ki(ki, False)
-    ch.send("@D[@R- @M{:d} @mPS@D]@n ", cost)
+    ch.send(f"@D[@R- @M{cost} @mPS@D]@n ")
     ch.send("\r\n")
     return True
 
@@ -490,13 +487,13 @@ def _defender_gain(ch: Character, vict: Character, dmg: int, cost: int, differen
     if _working_out(ch):
         gain = int(gain * (1.5 if _in_hbtc(ch) else 1.25))
     if vict.practice_points < cost:
-        vict.send(TOO_FEW_SESSIONS, cost)
+        vict.send(_too_few_sessions(cost))
         return
     vict.practice_points -= cost
-    vict.send("@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
+    vict.send(f"@D[@Y+ @G{add_commas(gain)} @mExp@D]@n ")
     gain_exp(vict, vict.gear_experience(gain))
     if rand_number(g, 1, 5) >= 4:
-        vict.send("@D[@Y+ @G{} @gSt@D]@n ", add_commas(stamina) if stamina > 0 else "SOFT-CAP")
+        vict.send(f"@D[@Y+ @G{add_commas(stamina) if stamina > 0 else 'SOFT-CAP'} @gSt@D]@n ")
         vict.gain_base_stamina(stamina, False)
-    vict.send("@D[@R- @M{:d} @mPS@D]@n ", cost)
+    vict.send(f"@D[@R- @M{cost} @mPS@D]@n ")
     vict.send("\r\n")

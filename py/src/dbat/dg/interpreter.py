@@ -195,7 +195,7 @@ class _runner:
             schedule_wait(self.g, self.go, self.trig, 1)
             return _outcome.pause
         if run.passes >= MOST_PASSES:
-            script_log(self.g, "Trigger VNum {:d} has looped 5,000 times!!!", self.trig.vnum())
+            script_log(self.g, f"Trigger VNum {self.trig.vnum()} has looped 5,000 times!!!")
             return _outcome.end
         return None
 
@@ -254,9 +254,9 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: li
         return 1
     sc = go.script
     if g.script_depth > MAX_SCRIPT_DEPTH:
-        script_log(g, "Trigger {:d} recursed beyond maximum allowed depth.", trig.vnum())
+        script_log(g, f"Trigger {trig.vnum()} recursed beyond maximum allowed depth.")
         label, number = go.script_label()
-        script_log(g, "It was attached to {} [{:d}]", label, number)
+        script_log(g, f"It was attached to {label} [{number}]")
         # extracting works on rooms, but on mobiles and objects, it will be called again if the caller is
         # mob_load or object_load; if it is one of these, we must make sure the script is not just reloaded on
         # the next mob. We make the calling code decide how to handle it, so it doesn't get totally removed unless
@@ -315,8 +315,7 @@ def trigger_ready(g: GameWorld, t: Trigger, word: int) -> bool:
     if not proto.refusal_logged:
         proto.refusal_logged = True
         mud_log(
-            "SCRIPT ERR: trigger #{:d} '{}' does not run: its script has errors, logged when it was loaded or saved",
-            t.vnum(),
-            t.name,
+            f"SCRIPT ERR: trigger #{t.vnum()} '{t.name}' does not run: its script has errors, logged when it was "
+            "loaded or saved"
         )
     return False

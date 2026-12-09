@@ -11,7 +11,6 @@ from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.vnum import mob_vnum
 lazy from dbat.commands.base import Command
@@ -370,7 +369,7 @@ def _throws(ch: Character, target: str) -> bool:
         return False
     name = thing.name
     CmdGet.run(ch, name)
-    CmdThrow.run(ch, str_format("{} {}", name, target))
+    CmdThrow.run(ch, f"{name} {target}")
     return True
 
 

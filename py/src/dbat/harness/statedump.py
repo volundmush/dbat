@@ -3,7 +3,9 @@ C++'s (PYTHON_PORT.md §9.1, P2). Ported a section at a time, as the loaders are
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
+from decimal import Decimal
 from typing import TextIO
 
 from dbat.consts import (
@@ -22,7 +24,6 @@ from dbat.legacy.hcontrol import house_flags_number
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.cint import int16
 from dbat.util.encoding import encode
-from dbat.util.formatting import str_format
 from dbat.vnum import raw_or_none, trig_vnum
 
 __all__ = ["SECTIONS", "section_of", "state_dump"]
@@ -39,6 +40,28 @@ def text(s: str) -> str:
     return f"<{len(data):d} bytes {h:016x}>"
 
 
+def shortest(v: float) -> str:
+    """v as the C++ dump printed a double: its shortest round-trip digits, fixed or scientific, whichever is shorter
+    (fixed on a tie)."""
+    if not math.isfinite(v):
+        return ("-" if v < 0 else "") + ("inf" if math.isinf(v) else "nan")
+    if v == 0:
+        return "-0" if math.copysign(1.0, v) < 0 else "0"
+    _, digit_tuple, exponent = Decimal(repr(abs(v))).normalize().as_tuple()
+    assert isinstance(exponent, int)
+    digits = "".join(map(str, digit_tuple))
+    point = len(digits) + exponent  # where the decimal point goes in digits
+    if exponent >= 0:
+        fixed = digits + "0" * exponent
+    elif point > 0:
+        fixed = digits[:point] + "." + digits[point:]
+    else:
+        fixed = "0." + "0" * -point + digits
+    e = point - 1
+    scientific = digits[0] + ("." + digits[1:] if len(digits) > 1 else "") + ("e-" if e < 0 else "e+") + f"{abs(e):02d}"
+    return ("-" if v < 0 else "") + (fixed if len(fixed) <= len(scientific) else scientific)
+
+
 def bits(flags: GameFlag) -> str:
     return ",".join(str(flags.word(i)) for i in range(FLAG_WORDS))
 
@@ -46,36 +69,13 @@ def bits(flags: GameFlag) -> str:
 def zones(g: GameWorld, out: TextIO) -> None:
     for z in g.zones.all():
         out.write(
-            str_format(
-                "zone {:d} {} builders {} life {:d} age {:d} rooms {:d}-{:d} mode {:d} levels {:d}-{:d} flags {}\n",
-                z.number,
-                text(z.name),
-                text(z.builders),
-                z.lifespan,
-                z.age,
-                z.bot,
-                z.top,
-                z.reset_mode,
-                z.min_level,
-                z.max_level,
-                bits(z.zone_flags),  # pyright: ignore[reportArgumentType]
-            )
+            f"zone {z.number} {text(z.name)} builders {text(z.builders)} life {z.lifespan} age {z.age} rooms "
+            f"{z.bot}-{z.top} mode {z.reset_mode} levels {z.min_level}-{z.max_level} flags {bits(z.zone_flags)}\n"
         )
         for c in z.cmd:  # a command without a global name or value has none: "(null)", as the char * had it
             out.write(
-                str_format(
-                    "  {:c} if {:d} {:d} {:d} {:d} {:d} {:d} line {:d} {} {}\n",
-                    c.command,
-                    int(c.if_flag),
-                    c.arg1,
-                    c.arg2,
-                    c.arg3,
-                    c.arg4,
-                    c.arg5,
-                    c.line,
-                    "(null)" if not c.sarg1 else text(c.sarg1),
-                    "(null)" if not c.sarg2 else text(c.sarg2),
-                )
+                f"  {c.command} if {int(c.if_flag)} {c.arg1} {c.arg2} {c.arg3} {c.arg4} {c.arg5} line {c.line} "
+                f"{'(null)' if not c.sarg1 else text(c.sarg1)} {'(null)' if not c.sarg2 else text(c.sarg2)}\n"
             )
 
 
@@ -92,44 +92,21 @@ def scripts(protos: list[trig_vnum], out: TextIO) -> None:
 def rooms(g: GameWorld, out: TextIO) -> None:
     for vnum, r in g.rooms.visit():
         out.write(
-            str_format(
-                "room {:d} zone {:d} sector {:d} flags {} light {:d} timed {:d} dmg {:d} gravity {:d} geffect {:d} "
-                "func {:d}\n",
-                vnum,
-                r.zone.number.value if r.zone is not None else -1,
-                r.sector_type.id,
-                bits(r.room_flags),  # pyright: ignore[reportArgumentType]
-                r.light,
-                r.timed,
-                r.dmg,
-                r.gravity,
-                r.geffect,
-                int(r.func is not None),
-            )
+            f"room {vnum} zone {r.zone.number.value if r.zone is not None else -1} sector {r.sector_type.id} flags "
+            f"{bits(r.room_flags)} light {r.light} timed {r.timed} dmg {r.dmg} gravity {r.gravity} geffect "
+            f"{r.geffect} "
+            f"func {int(r.func is not None)}\n"
         )
         out.write(f"  {text(r.name)} {text(r.description)}\n")
         for d in Direction:
             e = r.exit(d)
             if e is not None:
                 out.write(
-                    str_format(
-                        "  exit {:d} to {:d} key {:d} info {:d} dc {:d} {:d} {:d} {:d} save {:d} {:d} "
-                        "fail {:d} {:d} {} {}\n",
-                        d.id,
-                        raw_or_none(e.to_room),
-                        raw_or_none(e.key),
-                        int16(e.exit_info.word(0)),
-                        e.dclock,
-                        e.dchide,
-                        e.dcskill.id if e.dcskill else 0,
-                        e.dcmove,
-                        e.failsavetype,
-                        e.dcfailsave,
-                        raw_or_none(e.failroom),
-                        raw_or_none(e.totalfailroom),
-                        text(e.keyword),
-                        text(e.general_description),
-                    )
+                    f"  exit {d.id} to {raw_or_none(e.to_room)} key {raw_or_none(e.key)} info "
+                    f"{int16(e.exit_info.word(0))} dc {e.dclock} {e.dchide} {e.dcskill.id if e.dcskill else 0} "
+                    f"{e.dcmove} save {e.failsavetype} {e.dcfailsave} "
+                    f"fail {raw_or_none(e.failroom)} {raw_or_none(e.totalfailroom)} {text(e.keyword)} "
+                    f"{text(e.general_description)}\n"
                 )
         ex_descs(r.ex_description, out)
         scripts(r.proto_script, out)
@@ -137,11 +114,11 @@ def rooms(g: GameWorld, out: TextIO) -> None:
         for id_ in r.contents.ids():
             o = g.objects.find(id_)
             if o is not None:
-                here += str_format(" o{:d}", raw_or_none(o.item_number))
+                here += f" o{raw_or_none(o.item_number)}"
         for id_ in r.people.ids():
             c = g.characters.find(id_)
             if c is not None:
-                here += str_format(" m{:d}", raw_or_none(c.mob_vnum()) if c.is_npc() else -1)
+                here += f" m{raw_or_none(c.mob_vnum()) if c.is_npc() else -1}"
         if here:
             out.write(f"  holds{here}\n")
 
@@ -150,57 +127,21 @@ def mobiles(g: GameWorld, out: TextIO) -> None:
     for vnum, m in g.mob_prototypes.visit():
         ix = g.mob_prototypes.find(vnum)
         out.write(
-            str_format(
-                "mob {:d} func {:d} {} level {:d} race {:d} class {:d} sex {:d} size {:d} align {:d} pos {:d}/{:d}\n",
-                vnum,
-                int(ix is not None and ix.func is not None),
-                text(m.short_descr),
-                m.total_level(),
-                m.race.id,
-                m.sensei.id,
-                m.sex.id,
-                m.size.id if m.size is not None else -1,
-                m.alignment,
-                m.position.id,
-                m.mob_specials.default_pos.id,
-            )
+            f"mob {vnum} func {int(ix is not None and ix.func is not None)} {text(m.short_descr)} level "
+            f"{m.total_level()} race {m.race.id} class {m.sensei.id} sex {m.sex.id} size "
+            f"{m.size.id if m.size is not None else -1} align {m.alignment} pos "
+            f"{m.position.id}/{m.mob_specials.default_pos.id}\n"
         )
         out.write(
-            str_format(
-                "  hit {:d} ki {:d} move {:d} gold {:d} exp {:d} armor {:d} race_level {:d} class_level {:d} adj {:d} "
-                "speaking {:d}\n",
-                m.max_hit,
-                0,  # a prototype has no ki of its own (the C++'s was always 0)
-                m.max_move,
-                m.gold,
-                m.exp,
-                m.armor,
-                m.race_level,
-                m.level,
-                m.level_adj,
-                SKILL_LANG_COMMON,  # what a character with no player data speaks
-            )
+            f"  hit {m.max_hit} ki {0} move {m.max_move} gold {m.gold} exp {m.exp} armor {m.armor} race_level "
+            f"{m.race_level} class_level {m.level} adj {m.level_adj} "
+            f"speaking {SKILL_LANG_COMMON}\n"
         )
         r, a = m.real_abils, m.aff_abils
         out.write(
-            str_format(
-                "  abils {:d} {:d} {:d} {:d} {:d} {:d} aff {:d} {:d} {:d} {:d} {:d} {:d} dice {:d}d{:d} attack {:d}\n",
-                r.str,
-                r.intel,
-                r.wis,
-                r.dex,
-                r.con,
-                r.cha,
-                a.str,
-                a.intel,
-                a.wis,
-                a.dex,
-                a.con,
-                a.cha,
-                m.mob_specials.damnodice,
-                m.mob_specials.damsizedice,
-                m.mob_specials.attack_type,
-            )
+            f"  abils {r.str} {r.intel} {r.wis} {r.dex} {r.con} {r.cha} aff {a.str} {a.intel} {a.wis} {a.dex} {a.con} "
+            f"{a.cha} dice {m.mob_specials.damnodice}d{m.mob_specials.damsizedice} attack "
+            f"{m.mob_specials.attack_type}\n"
         )
         out.write(f"  act {bits(m.mob_flags)} affected {bits(m.affected_by)}\n")  # pyright: ignore[reportArgumentType]
         # (no skills line: a prototype has no player data, which is where skills are kept)
@@ -213,20 +154,9 @@ def objects(g: GameWorld, out: TextIO) -> None:
     for vnum, o in g.object_prototypes.visit():
         values = "".join(f" {v:d}" for v in o.value[:NUM_OBJ_VAL_POSITIONS])
         out.write(
-            str_format(
-                "obj {:d} func {:d} {} type {:d} weight {:d} cost {:d}/{:d} level {:d} size {:d} timer {:d} values{}\n",
-                vnum,
-                int(o.func is not None),
-                text(o.short_description),
-                o.type_flag.id,
-                o.weight,
-                o.cost,
-                o.cost_per_day,
-                o.level,
-                o.size.id,
-                o.timer,
-                values,
-            )
+            f"obj {vnum} func {int(o.func is not None)} {text(o.short_description)} type {o.type_flag.id} weight "
+            f"{o.weight} cost {o.cost}/{o.cost_per_day} level {o.level} size {o.size.id} timer {o.timer} "
+            f"values{values}\n"
         )
         out.write(f"  extra {bits(o.extra_flags)} wear {bits(o.wear_flags)} affects {bits(o.bitvector)}\n")  # pyright: ignore[reportArgumentType]
         for af in o.affected:
@@ -245,17 +175,8 @@ def triggers(g: GameWorld, out: TextIO) -> None:
         p = t.program
         assert p is None or isinstance(p, Program)
         out.write(
-            str_format(
-                "trig {:d} {} attach {:d} types {:d} narg {:d} arg {} runs {:d} lines {:d}\n",
-                vnum,
-                text(t.name),
-                t.attach_type.id,
-                t.trigger_type,
-                t.narg,
-                text(t.arglist),
-                int(p is not None and p.runs()),
-                len(p.lines) if p is not None else 0,
-            )
+            f"trig {vnum} {text(t.name)} attach {t.attach_type.id} types {t.trigger_type} narg {t.narg} arg "
+            f"{text(t.arglist)} runs {int(p is not None and p.runs())} lines {len(p.lines) if p is not None else 0}\n"
         )
 
 
@@ -343,43 +264,29 @@ def tables(g: GameWorld, out: TextIO) -> None:
 
 def houses(g: GameWorld, out: TextIO) -> None:
     for h in g.houses:
-        guests = "".join(str_format(" {:d}", guest) for guest in h.guests)
+        guests = "".join(f" {guest}" for guest in h.guests)
         out.write(
-            str_format(
-                "house {:d} atrium {:d} exit {:d} built {:d} mode {:d} owner {:d} paid {:d} bits {:d} by {:d} "
-                "guests{}\n",
-                raw_or_none(h.vnum),
-                raw_or_none(h.atrium),
-                h.exit_num,
-                h.built_on,
-                h.mode.id,
-                h.owner,
-                h.last_payment,
-                house_flags_number(h.bitvector),  # pyright: ignore[reportArgumentType]
-                h.builtby,
-                guests,
-            )
+            f"house {raw_or_none(h.vnum)} atrium {raw_or_none(h.atrium)} exit {h.exit_num} built {h.built_on} mode "
+            f"{h.mode.id} owner {h.owner} paid {h.last_payment} bits {house_flags_number(h.bitvector)} by "
+            f"{h.builtby} "
+            f"guests{guests}\n"
         )
 
 
 def mail(g: GameWorld, out: TextIO) -> None:
     """The letters waiting, in the order they will be received."""
     for m in g.mail:
-        out.write(str_format("letter to {:d} from {:d} at {:d} {}\n", m.to, m.from_, m.time, text(m.text)))
+        out.write(f"letter to {m.to} from {m.from_} at {m.time} {text(m.text)}\n")
 
 
 def boards(g: GameWorld, out: TextIO) -> None:
     for b in g.bboards:
         for n, m in enumerate(b.messages):
-            out.write(
-                str_format(
-                    "board {:d} message {:d} at {:d} {} {}\n", b.vnum, n, m.timestamp, text(m.subject), text(m.data)
-                )
-            )
+            out.write(f"board {b.vnum} message {n} at {m.timestamp} {text(m.subject)} {text(m.data)}\n")
 
 
 def _ids(ids: list[int]) -> str:
-    return "".join(str_format(" {:d}", i) for i in ids)
+    return "".join(f" {i}" for i in ids)
 
 
 def _script_of(g: GameWorld, sc: ScriptData | None, out: TextIO) -> None:
@@ -388,88 +295,52 @@ def _script_of(g: GameWorld, sc: ScriptData | None, out: TextIO) -> None:
         return
     vnums = ""
     for t in sc.triggers:
-        vnums += str_format(" {:d}", t.vnum())
-    out.write(str_format("  script types {:d} purged 0 triggers{}\n", sc.types, vnums))
+        vnums += f" {t.vnum()}"
+    out.write(f"  script types {sc.types} purged 0 triggers{vnums}\n")
     for v in sc.global_vars:
-        out.write(str_format("  var {} {} context {:d}\n", text(v.name), text(v.value), v.context))
+        out.write(f"  var {text(v.name)} {text(v.value)} context {v.context}\n")
 
 
 def world(g: GameWorld, out: TextIO) -> None:
     """The world's counters: the RNG, the next ids, and how many instances each prototype has."""
     out.write(
-        str_format(
-            "world seed {:d} mob_id {:d} obj_id {:d} trig_id {:d} assassins {:d} boot {:d} resets {:d}\n",
-            g.rng_seed,
-            g.max_mob_id,
-            g.max_obj_id,
-            g.max_trig_id,
-            g.number_of_assassins,
-            g.boot_time,
-            len(g.reset_q),
-        )
+        f"world seed {g.rng_seed} mob_id {g.max_mob_id} obj_id {g.max_obj_id} trig_id {g.max_trig_id} assassins "
+        f"{g.number_of_assassins} boot {g.boot_time} resets {len(g.reset_q)}\n"
     )
     for vnum, ix in g.mob_prototypes.visit():
         if ix.number:
-            out.write(str_format("count mob {:d} {:d}\n", vnum, ix.number))
+            out.write(f"count mob {vnum} {ix.number}\n")
     for vnum, oix in g.object_prototypes.visit():
         if oix.number:
-            out.write(str_format("count obj {:d} {:d}\n", vnum, oix.number))
+            out.write(f"count obj {vnum} {oix.number}\n")
     for vnum, tix in g.trigger_prototypes.visit():
         if tix.number:
-            out.write(str_format("count trig {:d} {:d}\n", vnum, tix.number))
+            out.write(f"count trig {vnum} {tix.number}\n")
 
 
 def object_instances(g: GameWorld, out: TextIO) -> None:
     """Every object, newest first: where it is and what it is now."""
     for id_, o in g.objects.visit():
         out.write(
-            str_format(
-                "object {:d} vnum {:d} room {:d} in {:d} carried {:d} worn {:d} on {:d} loaded {:d} {}\n",
-                id_,
-                raw_or_none(o.item_number),
-                raw_or_none(o.in_room),
-                o.in_obj.id if o.in_obj is not None else 0,
-                o.carried_by.id if o.carried_by is not None else 0,
-                o.worn_by.id if o.worn_by is not None else 0,
-                o.worn_on.id if o.worn_on is not None else -1,
-                raw_or_none(o.room_loaded),
-                text(o.short_description),
-            )
+            f"object {id_} vnum {raw_or_none(o.item_number)} room {raw_or_none(o.in_room)} in "
+            f"{o.in_obj.id if o.in_obj is not None else 0} carried "
+            f"{o.carried_by.id if o.carried_by is not None else 0} worn {o.worn_by.id if o.worn_by is not None else 0} "
+            f"on {o.worn_on.id if o.worn_on is not None else -1} loaded {raw_or_none(o.room_loaded)} "
+            f"{text(o.short_description)}\n"
         )
         out.write(
-            str_format(
-                "  type {:d} level {:d} weight {:d} cost {:d}/{:d} timer {:d} size {:d} unique {:d} generation {:d} "
-                "lload {:d} values{}\n",
-                o.type_flag.id,
-                o.level,
-                o.weight,
-                o.cost,
-                o.cost_per_day,
-                o.timer,
-                o.size.id,
-                o.unique_id,
-                o.generation,
-                o.lload,
-                _ids(o.value),
-            )
+            f"  type {o.type_flag.id} level {o.level} weight {o.weight} cost {o.cost}/{o.cost_per_day} timer "
+            f"{o.timer} size {o.size.id} unique {o.unique_id} generation {o.generation} "
+            f"lload {o.lload} values{_ids(o.value)}\n"
         )
         out.write(
-            str_format(
-                "  extra {} wear {} affects {} name {} desc {} healcharge {:d} foob {:d} posted {:d}/{:d}\n",
-                bits(o.extra_flags),  # pyright: ignore[reportArgumentType]
-                bits(o.wear_flags),  # pyright: ignore[reportArgumentType]
-                bits(o.bitvector),  # pyright: ignore[reportArgumentType]
-                text(o.name),
-                text(o.description),
-                o.healcharge,
-                o.foob,
-                o.posted_to_uid or 0,
-                o.posttype,
-            )
+            f"  extra {bits(o.extra_flags)} wear {bits(o.wear_flags)} affects {bits(o.bitvector)} name {text(o.name)} "
+            f"desc {text(o.description)} healcharge {o.healcharge} foob {o.foob} posted "
+            f"{o.posted_to_uid or 0}/{o.posttype}\n"
         )
         for a in o.affected:
             if a.location is not Apply.NONE or a.modifier:
-                out.write(str_format("  apply {:d} {:d} {:d}\n", a.location.id, a.modifier, a.specific))
+                out.write(f"  apply {a.location.id} {a.modifier} {a.specific}\n")
         if o.contains:
             out.write(f"  contains{_ids(o.contains.ids())}\n")
         scripts(o.proto_script, out)
@@ -480,109 +351,37 @@ def char_instances(g: GameWorld, out: TextIO) -> None:
     """Every character, newest first."""
     for id_, c in g.characters.visit():
         out.write(
-            str_format(
-                "char {:d} vnum {:d} room {:d} home {:d} pos {:d} level {:d} race {:d} class {:d} sex {:d} size {:d} "
-                "align {:d} {}\n",
-                id_,
-                raw_or_none(c.nr),
-                raw_or_none(c.in_room),
-                raw_or_none(c.hometown),
-                c.position.id,
-                c.level,
-                c.race.id,
-                c.sensei.id,
-                c.sex.id,
-                c.size.id if c.size is not None else -1,
-                c.alignment,
-                text(c.short_descr),
-            )
+            f"char {id_} vnum {raw_or_none(c.nr)} room {raw_or_none(c.in_room)} home {raw_or_none(c.hometown)} pos "
+            f"{c.position.id} level {c.level} race {c.race.id} class {c.sensei.id} sex {c.sex.id} size "
+            f"{c.size.id if c.size is not None else -1} "
+            f"align {c.alignment} {text(c.short_descr)}\n"
         )
         out.write(
-            str_format(
-                "  base {:d} {:d} {:d} max {:d} {:d} {:d} {:d} health {} energy {} stamina {} life {} "
-                "suppression {:d}\n",
-                c.basepl,
-                c.baseki,
-                c.basest,
-                c.max_hit,
-                c.max_mana,
-                c.max_move,
-                c.max_ki,
-                c.health,
-                c.energy,
-                c.stamina,
-                c.life,
-                c.suppression,
-            )
+            f"  base {c.basepl} {c.baseki} {c.basest} max {c.max_hit} {c.max_mana} {c.max_move} {c.max_ki} "
+            f"health {shortest(c.health)} energy {shortest(c.energy)} stamina {shortest(c.stamina)} "
+            f"life {shortest(c.life)} suppression {c.suppression}\n"
         )
         out.write(
-            str_format(
-                "  gold {:d} exp {:d} looks {:d} {:d} {:d} {:d} {:d} height {:d} weight {:d} carry {:d} {:d} "
-                "lastpl {:d} timer {:d} cooldown {:d}\n",
-                c.gold,
-                c.exp,
-                c.hairl.id,
-                c.hairs.id,
-                c.hairc.id,
-                c.skin.id,
-                c.eye.id,
-                c.height,
-                c.weight,
-                c.carry_weight,
-                c.carry_items,
-                c.lastpl,
-                c.timer,
-                c.cooldown,
-            )
+            f"  gold {c.gold} exp {c.exp} looks {c.hairl.id} {c.hairs.id} {c.hairc.id} {c.skin.id} {c.eye.id} "
+            f"height {c.height} weight {c.weight} carry {c.carry_weight} {c.carry_items} "
+            f"lastpl {c.lastpl} timer {c.timer} cooldown {c.cooldown}\n"
         )
         t, r, a = c.time, c.real_abils, c.aff_abils
         out.write(
-            str_format(
-                "  time {:d} {:d} {:d} {:d} {:d} abils {:d} {:d} {:d} {:d} {:d} {:d} aff {:d} {:d} {:d} {:d} {:d} "
-                "{:d}\n",
-                t.birth,
-                t.created,
-                t.maxage,
-                t.logon,
-                t.played,
-                r.str,
-                r.intel,
-                r.wis,
-                r.dex,
-                r.con,
-                r.cha,
-                a.str,
-                a.intel,
-                a.wis,
-                a.dex,
-                a.con,
-                a.cha,
-            )
+            f"  time {t.birth} {t.created} {t.maxage} {t.logon} {t.played} abils {r.str} {r.intel} {r.wis} {r.dex} "
+            f"{r.con} {r.cha} aff {a.str} {a.intel} {a.wis} {a.dex} {a.con} "
+            f"{a.cha}\n"
         )
         out.write(
-            str_format(
-                "  act {} affected {} body {} armor {:d}\n",
-                bits(c.mob_flags),  # pyright: ignore[reportArgumentType]
-                bits(c.affected_by),  # pyright: ignore[reportArgumentType]
-                bits(c.bodyparts),  # pyright: ignore[reportArgumentType]
-                c.armor,
-            )
+            f"  act {bits(c.mob_flags)} affected {bits(c.affected_by)} body {bits(c.bodyparts)} armor {c.armor}\n"
         )
-        eq = "".join(str_format(" {:d}={:d}", i.id, e.id) for i in WearSlot if (e := c.worn.get(i)) is not None)
+        eq = "".join(f" {i.id}={e.id}" for i in WearSlot if (e := c.worn.get(i)) is not None)
         if eq:
             out.write(f"  equipment{eq}\n")
         if c.carrying:
             out.write(f"  carrying{_ids(c.carrying.ids())}\n")
         for af in c.affected:
-            out.write(
-                str_format(
-                    "  affect {:d} {:d} {:d} {:d}\n",
-                    af.type.id if af.type else 0,
-                    af.duration,
-                    af.modifier,
-                    af.location.id,
-                )
-            )
+            out.write(f"  affect {af.type.id if af.type else 0} {af.duration} {af.modifier} {af.location.id}\n")
         scripts(c.proto_script, out)
         _script_of(g, c.script, out)
 

@@ -28,7 +28,6 @@ from dbat.olc.widgets import FlagMenu
 from dbat.storage.world import save_zone
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.util.formatting import Char, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, room_vnum, shop_vnum, trig_vnum, zone_vnum
@@ -63,7 +62,7 @@ def _say(text: str) -> Callable[[ZoneEditor], None]:
 
 def _ask_door(e: ZoneEditor) -> None:
     for i in Direction:
-        e.send("{:d}) Exit {}.\r\n", i.id, i.label)
+        e.send(f"{i.id}) Exit {i.label}.\r\n")
     e.send("Enter exit number for door : ")
 
 
@@ -71,7 +70,7 @@ def _ask_wear(e: ZoneEditor) -> None:
     labels = WearSlot.labels()
     for i in range(0, len(labels), 2):
         pair = i + 1 < len(labels)
-        e.send("{:>2d}) {:>26.26} {:>2d}) {:>26.26}\r\n", i, labels[i], i + 1, labels[i + 1] if pair else "")
+        e.send(f"{i:>2}) {labels[i]:>26.26} {i + 1:>2}) {labels[i + 1] if pair else '':>26.26}\r\n")
         if not pair:
             break
     e.send("Location to equip : ")
@@ -158,45 +157,42 @@ def _attached_to(type_: int) -> str:
 
 
 def _letter(c: ResetCommand) -> str:
-    return chr(c.command.code)
+    return c.command
 
 
 def _describe(g: GameWorld, c: ResetCommand) -> str:
     """One of the room's reset commands, as the menu lists it"""
     then = " then " if c.if_flag else ""
 
-    def obj(n: int) -> tuple[str, obj_vnum]:
+    def obj(n: int) -> str:
+        """The object's name and vnum, as the menu shows them"""
         proto = nn(g.obj_proto(obj_vnum(n)))
-        return proto.short_description, proto.vnum
+        return f"{proto.short_description}@y [@c{proto.vnum}"
 
     match _letter(c):
         case "M":
             mob = nn(g.mob_proto(mob_vnum(c.arg1)))
-            return str_format("{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, mob.short_descr,
-                              mob.vnum, c.arg2, c.arg4, c.arg5)  # fmt: skip
+            return f"{then}Load {mob.short_descr}@y [@c{mob.vnum}@y], Max : {c.arg2}, MaxR {c.arg4}, Chance {c.arg5}"
         case "G":
-            return str_format("{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance {:d}", then, *obj(c.arg1), c.arg2, c.arg5)
+            return f"{then}Give it {obj(c.arg1)}@y], Max : {c.arg2}, Chance {c.arg5}"
         case "O":
-            return str_format("{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, *obj(c.arg1), c.arg2,
-                              c.arg4, c.arg5)  # fmt: skip
+            return f"{then}Load {obj(c.arg1)}@y], Max : {c.arg2}, MaxR {c.arg4}, Chance {c.arg5}"
         case "E":
-            return str_format("{}Equip with {}@y [@c{:d}@n], {}, Max : {:d}, Chance {:d}", then, *obj(c.arg1),
-                              WearSlot.label_of(c.arg3), c.arg2, c.arg5)  # fmt: skip
+            return f"{then}Equip with {obj(c.arg1)}@n], {WearSlot.label_of(c.arg3)}, Max : {c.arg2}, Chance {c.arg5}"
         case "P":
-            return str_format("{}Put {}@y [@c{:d}@n] in {} [@c{:d}@n], Max : {:d}, % Chance {:d}", then, *obj(c.arg1),
-                              *obj(c.arg3), c.arg2, c.arg5)  # fmt: skip
+            return f"{then}Put {obj(c.arg1)}@n] in {obj(c.arg3)}@n], Max : {c.arg2}, % Chance {c.arg5}"
         case "R":
-            return str_format("{}Remove {}@y [@c{:d}@n] from room.", then, *obj(c.arg2))
+            return f"{then}Remove {obj(c.arg2)}@n] from room."
         case "D":
             state = ("closed" if c.arg3 == 1 else "locked") if c.arg3 else "open"
-            return str_format("{}Set door {}@y as {}.", then, Direction.label_of(c.arg2), state)
+            return f"{then}Set door {Direction.label_of(c.arg2)}@y as {state}."
         case "T":
             trigger = nn(g.trigger_prototypes.find(trig_vnum(c.arg2)))
-            return str_format("{}Attach trigger @c{}@y [@c{:d}@y] to {}, % Chance {:d}", then, trigger.name, c.arg2,
-                              _attached_to(c.arg1), c.arg5)  # fmt: skip
+            return (
+                f"{then}Attach trigger @c{trigger.name}@y [@c{c.arg2}@y] to {_attached_to(c.arg1)}, % Chance {c.arg5}"
+            )
         case "V":
-            return str_format("{}Assign global {}:{:d} to {} = {}, % Chance {:d}", then, c.sarg1, c.arg2,
-                              _attached_to(c.arg1), c.sarg2, c.arg5)  # fmt: skip
+            return f"{then}Assign global {c.sarg1}:{c.arg2} to {_attached_to(c.arg1)} = {c.sarg2}, % Chance {c.arg5}"
         case _:
             return "<Unknown Command>"
 
@@ -243,8 +239,8 @@ class ZoneEditor(Editor):
         self.step = 0
         self.flags = FlagMenu(
             self, ZoneFlag.labels(), ZoneFlag.count(), 2, gap=" ",
-            footer=lambda: str_format("\r\nZone flags: @c{}@n\r\nEnter Zone flags, 0 to quit : ",
-                                      (self.edit.zone_flags.label_list() or "None ")),
+            footer=lambda: f"\r\nZone flags: @c{self.edit.zone_flags.label_list() or "None "}@n\r\nEnter Zone flags, 0 "
+            "to quit : ",
             toggle=self.toggle_flag, then=self.menu, invalid="That is not a valid choice!\r\n",
         )  # fmt: skip
 
@@ -282,32 +278,29 @@ class ZoneEditor(Editor):
         reset = {0: "Never reset", 1: "Reset when no players are in zone."}.get(edit.reset_mode, "Normal reset.")
         self.clear_screen()
         self.ch.send(
-            "Room number: [@c{:d}@n]\t\tRoom zone: @c{:d}\r\n"
-            "@g1@n) Builders       : @y{}\r\n"
-            "@gA@n) Zone name      : @y{}\r\n"
-            "@gL@n) Lifespan       : @y{:d} minutes\r\n"
-            "@gB@n) Bottom of zone : @y{:d}\r\n"
-            "@gT@n) Top of zone    : @y{:d}\r\n"
-            "@gR@n) Reset Mode     : @y{}@n\r\n"
-            "@gF@n) Zone Flags     : @y{}@n\r\n"
-            "@gM@n) Min Level      : @y{:d}@n\r\n"
-            "@gX@n) Max Level      : @y{:d}@n\r\n"
-            "@gZ@n) Wiznet         :\r\n[Command list]\r\n",
-            self.room, zone.number, edit.builders, edit.name, edit.lifespan, edit.bot, edit.top, reset,
-            edit.zone_flags.label_list() or "None ", edit.min_level, edit.max_level,
-        )  # fmt: skip
+            f"Room number: [@c{self.room}@n]\t\tRoom zone: @c{zone.number}\r\n"
+            f"@g1@n) Builders       : @y{edit.builders}\r\n"
+            f"@gA@n) Zone name      : @y{edit.name}\r\n"
+            f"@gL@n) Lifespan       : @y{edit.lifespan} minutes\r\n"
+            f"@gB@n) Bottom of zone : @y{edit.bot}\r\n"
+            f"@gT@n) Top of zone    : @y{edit.top}\r\n"
+            f"@gR@n) Reset Mode     : @y{reset}@n\r\n"
+            f"@gF@n) Zone Flags     : @y{edit.zone_flags.label_list() or 'None '}@n\r\n"
+            f"@gM@n) Min Level      : @y{edit.min_level}@n\r\n"
+            f"@gX@n) Max Level      : @y{edit.max_level}@n\r\n"
+            "@gZ@n) Wiznet         :\r\n[Command list]\r\n"
+        )
         counter = 0
         for c in edit.cmd:
             if _letter(c) == "S":
                 break
-            self.send("@n{:d} - @y", counter)
+            self.send(f"@n{counter} - @y")
             counter += 1
             self.send(_describe(self.world, c))
             self.send("\r\n")
         self.send(
-            "@n{:d} - <END OF LIST>\r\n@gN@n) Insert new command.\r\n@gE@n) Edit a command.\r\n"
-            "@gD@n) Delete a command.\r\n@gQ@n) Quit\r\nEnter your choice : ",
-            counter,
+            f"@n{counter} - <END OF LIST>\r\n@gN@n) Insert new command.\r\n@gE@n) Edit a command.\r\n"
+            "@gD@n) Delete a command.\r\n@gQ@n) Quit\r\nEnter your choice : "
         )
         self.ask(self.main_choice, help=ContextHelp.ZEDIT_MAIN_MENU)
 
@@ -342,7 +335,7 @@ class ZoneEditor(Editor):
         if not letter or self.kind is None:
             self.send("Invalid choice, try again : ")
             return
-        self.command().command = Char.of(letter)
+        self.command().command = letter
         if self.editing == 0:  # 'if-flag' not appropriate.
             self.command().if_flag = False
             self.start_arguments()
@@ -422,7 +415,7 @@ class ZoneEditor(Editor):
         g = self.world
         zone, edit = nn(self.zone), self.edit
         if g.room(self.room) is None:
-            mud_log("SYSERR: zedit_save_internally: OLC_NUM(d) room {:d} not found.", self.room)
+            mud_log(f"SYSERR: zedit_save_internally: OLC_NUM(d) room {self.room} not found.")
             return
         zone.remove_room_commands(self.room)
         mob_loaded = obj_loaded = False
@@ -476,8 +469,10 @@ class ZoneEditor(Editor):
                     else "guild" if g.guild(guild_vnum(vnum)) is not None
                     else "")  # fmt: skip
             if what:
-                self.send("That would leave {} {:d} outside the zone, and the next save would destroy it. "
-                          "Range not changed.\r\n", what, vnum)  # fmt: skip
+                self.send(
+                    f"That would leave {what} {vnum} outside the zone, and the next save would destroy it. "
+                    "Range not changed.\r\n"
+                )
                 return True
         return False
 
@@ -549,8 +544,13 @@ class ZoneEditor(Editor):
                 save_zone(g, self.zone)
             else:
                 self.send("Saving zone info in memory.\r\n")
-            mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True,
-                   "OLC: {} edits zone info for room {:d}.", ch.display_name(), self.room)  # fmt: skip
+            mudlog(
+                g,
+                LogLevel.COMPLETE,
+                max(AdminLevel.BUILDER, ch.invis_level),
+                True,
+                f"OLC: {ch.display_name()} edits zone info for room {self.room}.",
+            )
         self.leave()
 
     def new_entry(self, line: str) -> None:
@@ -570,7 +570,7 @@ class ZoneEditor(Editor):
         if line[:1].upper() == "A":  # Abort edit - idea from Mark Garringer zizazat@hotmail.com
             # the command last edited, if it's still there: deleting can have shortened the list since
             if self.editing < self.edit.command_count() and _letter(self.command()) == "N":
-                self.command().command = Char.of("*")
+                self.command().command = "*"
             self.menu()
         elif line[:1].isdigit() and self.start_change(parse_int(line)):
             self.command_types()
@@ -644,11 +644,16 @@ def new_zone(ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_v
     g = ch.world
     result = g.create_zone(vzone_num, bottom, top)
     if isinstance(result, str):
-        ch.send("{}", result)
+        ch.send(f"{result}")
         return
     save_zone(g, result)
-    mudlog(g, LogLevel.BRIEF, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} creates new zone #{:d}",
-           ch.display_name(), vzone_num)  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.BRIEF,
+        max(AdminLevel.BUILDER, ch.invis_level),
+        True,
+        f"OLC: {ch.display_name()} creates new zone #{vzone_num}",
+    )
     ch.send("Zone created successfully.\r\n")
 
 
@@ -664,5 +669,11 @@ def start_zone_editor(d: GameSession, editor: ZoneEditor, number: int) -> None:
     editor.setup()
     editor.menu()
     editor.open(ConnectionState.ZEDIT)
-    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}",
-           ch.display_name(), nn(editor.zone).number, raw_or_none(ch.olc_zone))  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.COMPLETE,
+        AdminLevel.IMMORTAL,
+        True,
+        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
+        f"{raw_or_none(ch.olc_zone)}",
+    )

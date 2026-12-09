@@ -25,7 +25,6 @@ from dbat.systems.disabled import do_disable
 from dbat.systems.local_limits import run_autowiz
 from dbat.systems.text_pages import do_reboot
 from dbat.util.args import take_arg
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int
 lazy from dbat.storage.houses import save_all_houses
@@ -95,7 +94,7 @@ class CmdShutdown(Command):
             ch.send("Unknown shutdown option.\r\n")
             return
         _, logged, announced, touched, reboot = mode
-        mud_log("(GC) {} by {}.", logged, ch.display_name())
+        mud_log(f"(GC) {logged} by {ch.display_name()}.")
         g.send_to_all(announced)
         if touched:
             touch(touched)
@@ -135,28 +134,20 @@ class CmdCopyover(Command):
                 ch.send("Type @ycopyover help@n for usage info.")
             else:
                 g.copyover_timer = secs
-                mud_log("-- Timed Copyover started by {} - {:d} seconds until copyover --", ch.display_name(), secs)
+                mud_log(f"-- Timed Copyover started by {ch.display_name()} - {secs} seconds until copyover --")
                 if secs >= 60:
                     if secs % 60:
                         game_info(
                             g,
-                            str_format(
-                                "A copyover will be performed in {:d} minutes and {:d} seconds.",
-                                g.copyover_timer // 60,
-                                g.copyover_timer % 60,
-                            ),
+                            f"A copyover will be performed in {g.copyover_timer // 60} minutes and {g.copyover_timer % 60} seconds.",
                         )
                     else:
                         game_info(
                             g,
-                            str_format(
-                                "A copyover will be performed in {:d} minute{}.",
-                                g.copyover_timer // 60,
-                                "s" if g.copyover_timer // 60 > 1 else "",
-                            ),
+                            f"A copyover will be performed in {g.copyover_timer // 60} minute{'s' if g.copyover_timer // 60 > 1 else ''}.",
                         )
                 else:
-                    game_info(g, str_format("A copyover will be performed in {:d} seconds.", g.copyover_timer))
+                    game_info(g, f"A copyover will be performed in {g.copyover_timer} seconds.")
 
 
 class CmdDc(Command):
@@ -192,8 +183,8 @@ class CmdDc(Command):
                 d.state = ConnectionState.DISCONNECT
             else:
                 d.state = ConnectionState.CLOSE
-            ch.send("Connection #{:d} closed.\r\n", num_to_dc)
-            mud_log("(GC) Connection closed by {}.", ch.display_name())
+            ch.send(f"Connection #{num_to_dc} closed.\r\n")
+            mud_log(f"(GC) Connection closed by {ch.display_name()}.")
 
 
 class CmdWizlock(Command):
@@ -210,7 +201,7 @@ class CmdWizlock(Command):
             elif g.circle_restrict == 1:
                 ch.send("The game is currently closed to new players.\r\n")
             else:
-                ch.send("Only level {:d} and above may enter the game currently.\r\n", g.circle_restrict)
+                ch.send(f"Only level {g.circle_restrict} and above may enter the game currently.\r\n")
             return
 
         value = parse_int(arg)
@@ -221,22 +212,22 @@ class CmdWizlock(Command):
         name = ch.display_name()
         if value == 0:
             ch.send("The game is now completely open.\r\n")
-            g.send_to_all(str_format("@RWIZLOCK@D: @WThe game has been completely opened by @C{}@W.@n", name))
-            mud_log("WIZLOCK: The game has been completely opened by {}.", name)
+            g.send_to_all(f"@RWIZLOCK@D: @WThe game has been completely opened by @C{name}@W.@n")
+            mud_log(f"WIZLOCK: The game has been completely opened by {name}.")
         elif value == 1:
             ch.send("The game is now closed to new players.\r\n")
-            g.send_to_all(str_format("@RWIZLOCK@D: @WThe game is now closed to new players by @C{}@W.@n", name))
-            mud_log("WIZLOCK: The game is now closed to new players by {}.", name)
+            g.send_to_all(f"@RWIZLOCK@D: @WThe game is now closed to new players by @C{name}@W.@n")
+            mud_log(f"WIZLOCK: The game is now closed to new players by {name}.")
         elif value == 101:
             ch.send("The game is now closed to non-imms.\r\n")
-            g.send_to_all(str_format("@RWIZLOCK@D: @WThe game is now closed to non-imms by @C{}@W.@n", name))
-            mud_log("WIZLOCK: The game is now closed to non-imms by {}.", name)
+            g.send_to_all(f"@RWIZLOCK@D: @WThe game is now closed to non-imms by @C{name}@W.@n")
+            mud_log(f"WIZLOCK: The game is now closed to non-imms by {name}.")
         else:
-            ch.send("Only level {:d}+ may enter the game now.\r\n", value)
+            ch.send(f"Only level {value}+ may enter the game now.\r\n")
             g.send_to_all(
-                str_format("@RWIZLOCK@D: @WLevel {:d}+ only can enter the game now, thanks to @C{}@W.@n", value, name),
+                f"@RWIZLOCK@D: @WLevel {value}+ only can enter the game now, thanks to @C{name}@W.@n",
             )
-            mud_log("WIZLOCK: Level {:d}+ only can enter the game now, thanks to {}.", value, name)
+            mud_log(f"WIZLOCK: Level {value}+ only can enter the game now, thanks to {name}.")
 
 
 class CmdSaveall(Command):

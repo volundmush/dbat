@@ -40,7 +40,6 @@ from dbat.systems.class_ import level_exp
 from dbat.systems.guild import do_teach
 from dbat.systems.search import SearchTarget, get_obj_in_list_vis
 from dbat.util.args import take_arg
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import vnum_range
@@ -111,13 +110,10 @@ def _training_status(ch: Character, weight: int) -> None:
     ch.send("@D-------------[ @GTraining Status @D]-------------@n\r\n")
     for i, s in enumerate(_STATS):
         ch.send(
-            "  @m{}@D: @R{:>6}/{:>6}@n\r\n",
-            s.label,
-            add_commas(ch.training(s.stat)),
-            "@rCAPPED" if s.stat.of(ch.real_abils) >= 80 else add_commas(_training_needed(ch, i)),
+            f"  @m{s.label}@D: @R{add_commas(ch.training(s.stat)):>6}/{'@rCAPPED' if s.stat.of(ch.real_abils) >= 80 else add_commas(_training_needed(ch, i)):>6}@n\r\n"
         )
     ch.send("@D  -----------------------------------------  @n\r\n")
-    ch.send("  @CCurrent Weight Held  @D: @c{}@n\r\n", add_commas(weight))
+    ch.send(f"  @CCurrent Weight Held  @D: @c{add_commas(weight)}@n\r\n")
     ch.send("@D---------------------------------------------@n\r\n")
     ch.send("Syntax: train (str | spd | agl | wis | int | con)\r\n")
 
@@ -188,7 +184,7 @@ class CmdTrain(Command):
             mult = next((m for least, m in _SENSEI_MULTS if ch.total_level() >= least), None)
             if mult is not None:
                 total = total * mult
-            ch.send("@G{} begins to instruct you in training technique.@n\r\n", ch.sensei_name())
+            ch.send(f"@G{ch.sensei_name()} begins to instruct you in training technique.@n\r\n")
 
         bonus = _training_difficulty(ch, total)
         cost = total // 25 + ch.maximum_stamina() // 60 if sensei else total // 20 + ch.maximum_stamina() // 50
@@ -208,10 +204,10 @@ class CmdTrain(Command):
         stat = _STATS[index]
 
         if stat.stat.of(ch.real_abils) == 80:
-            ch.send("Your base {} is maxed!\r\n", stat.name)
+            ch.send(f"Your base {stat.name} is maxed!\r\n")
             return
         if stat.stat.of(ch.real_abils) >= 70 and ch.has_bonus(stat.nega_trait):
-            ch.send("You're not able to withstand increasing your {} beyond 70.\r\n", stat.name)
+            ch.send(f"You're not able to withstand increasing your {stat.name} beyond 70.\r\n")
             return
         if stat.stat.of(ch.real_abils) >= _stat_cap(ch):
             ch.send("You have reached the stat cap for your level.\r\n")
@@ -256,7 +252,7 @@ class CmdTrain(Command):
         else:
             gain, feel, wait = _GAINS[bonus - 1]
             ch.set_training(stat.stat, ch.training(stat.stat) + gain + plus)
-            ch.send("You feel {} @D[@G+{:d}@D]@n\r\n", feel, plus + gain)
+            ch.send(f"You feel {feel} @D[@G+{plus + gain}@D]@n\r\n")
             ch.wait = wait
 
         if sensei:
@@ -266,7 +262,7 @@ class CmdTrain(Command):
         needed = _training_needed(ch, index)
         if ch.training(stat.stat) >= needed:
             ch.set_training(stat.stat, ch.training(stat.stat) - needed)
-            ch.send("You feel your {} improve!@n\r\n", stat.name)
+            ch.send(f"You feel your {stat.name} improve!@n\r\n")
             stat.stat.set_in(ch.real_abils, stat.stat.of(ch.real_abils) + 1)
             if (
                 ch.sensei is Sensei.PICCOLO
@@ -289,7 +285,7 @@ class CmdPotential(Command):
         if not ch.knows_skill(Skill.POTENTIAL_RELEASE):
             return
         if not arg:
-            ch.send("Who's potential do you want to release?\r\nPotential Releases: {:d}\r\n", ch.boosts)
+            ch.send(f"Who's potential do you want to release?\r\nPotential Releases: {ch.boosts}\r\n")
             return
         vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
         if self.reject(vict):
@@ -428,8 +424,8 @@ def _body_workout(ch: Character, gravity: int, what: str) -> int:
     if tier is None:
         return 0
     bonus = _roll(g, tier.body_lo, tier.body_hi)
-    act(str_format("@gYou do a {}{}@n", what, tier.to_char), ch, to=To.ACTOR)
-    act(str_format("@g$n does a {}{}@n", what, tier.to_room), ch)
+    act(f"@gYou do a {what}{tier.to_char}@n", ch, to=To.ACTOR)
+    act(f"@g$n does a {what}{tier.to_room}@n", ch)
     return bonus
 
 
@@ -452,10 +448,10 @@ def _challenge(ch: Character, bonus: int, cost: int, most: int, what: str, ellip
     just right"""
     row = next((r for r in _CHALLENGES if (cost >= most // r[0] if r[1] else cost < most // r[0])), None)
     if row is None:
-        ch.send("This gravity is just perfect for you{}\r\n", ellipsis)  # quirk: meditating, too
+        ch.send(f"This gravity is just perfect for you{ellipsis}\r\n")  # quirk: meditating, too
         return bonus * 4
     _, _, mult, how, has_ellipsis = row
-    ch.send("{} {}{}\r\n", what, how, ellipsis if has_ellipsis else "")
+    ch.send(f"{what} {how}{ellipsis if has_ellipsis else ''}\r\n")
     return bonus * mult if mult > 0 else bonus // -mult
 
 
@@ -519,7 +515,7 @@ def _fit_to_exercise(ch: Character, cost: int, limb: int, what: str) -> bool:
         ch.send("You are fighting you moron!\r\n")
         return False
     if has_flag(ch, AffFlag.FLYING):
-        ch.send("You can't do {}s in midair!\r\n", what)
+        ch.send(f"You can't do {what}s in midair!\r\n")
         return False
     return True
 
@@ -563,7 +559,7 @@ class CmdSitup(Command):
             bonus = int(bonus + bonus * 0.5)
         if ch.has_bonus(BonusTrait.LONER):
             bonus = int(bonus + bonus * 0.1)
-        ch.send("You feel slightly more vigorous @D[@G+{}@D]@n.\r\n", add_commas(bonus))
+        ch.send(f"You feel slightly more vigorous @D[@G+{add_commas(bonus)}@D]@n.\r\n")
         ch.gain_base_stamina(bonus, True)
         _exercise_wait(ch, gravity)
         ch.lose_stamina(cost, 0)
@@ -605,7 +601,7 @@ class CmdPushup(Command):
             bonus = int(bonus + bonus * 0.5)
         if ch.has_bonus(BonusTrait.LONER):
             bonus = int(bonus + bonus * 0.1)
-        ch.send("You feel slightly stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
+        ch.send(f"You feel slightly stronger @D[@G+{add_commas(bonus)}@D]@n.\r\n")
         if ch.race is Race.HUMAN:
             bonus = int(bonus * 0.8)  # quirk: after they're told
         ch.gain_base_power_level(bonus, True)
@@ -619,7 +615,7 @@ def _expand_mind(ch: Character) -> None:
 
     if ch.practice_points < slot_cost:
         ch.send("You do not have enough practice sessions to expand your mind and ability to remember skills.\r\n")
-        ch.send("{} needed.\r\n", add_commas(slot_cost))
+        ch.send(f"{add_commas(slot_cost)} needed.\r\n")
     elif (ch.skill_slots >= 60 and ch.bonus(BonusTrait.GOOD_MEMORY) == 0) or (
         ch.skill_slots >= 65 and ch.bonus(BonusTrait.GOOD_MEMORY) == 1
     ):
@@ -746,14 +742,14 @@ class CmdMeditate(Command):
             bonus = 0
         bonus = _place_bonus(ch, bonus, 1)
         if bonus != 1 and ch.race is Race.DEMON and rand_number(g, 1, 100) >= 80:
-            ch.send("Your spirit magnifies the strength of your body! @D[@G+{}@D]@n\r\n", add_commas(bonus // 2))
+            ch.send(f"Your spirit magnifies the strength of your body! @D[@G+{add_commas(bonus // 2)}@D]@n\r\n")
             ch.gain_base_power_level(bonus // 2, False)
         bonus += ch.total_level() // 20
         if ch.race is Race.NAMEK:
             bonus += bonus // 2
         if ch.has_bonus(BonusTrait.LONER):
             bonus = int(bonus + bonus * 0.1)
-        ch.send("You feel your spirit grow stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
+        ch.send(f"You feel your spirit grow stronger @D[@G+{add_commas(bonus)}@D]@n.\r\n")
         ch.gain_base_ki(bonus, True)
         _exercise_wait(ch, gravity)
         ch.lose_ki(cost, 0)

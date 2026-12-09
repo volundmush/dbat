@@ -59,7 +59,7 @@ def do_reboot(ch: Character, argument: str) -> None:
         for keyword in _RELOAD_ALL_ORDER:
             all_says = _CANT_READ[keyword][1]
             if not reload_page(g, keyword) and all_says:
-                ch.send("{}", all_says)
+                ch.send(f"{all_says}")
         _reload_help(g)
     elif arg.lower() == "levels":
         if load_levels(g) < 0:
@@ -68,7 +68,7 @@ def do_reboot(ch: Character, argument: str) -> None:
         _reload_help(g)
     elif (page := next((p[0] for p in PAGES if p[0].lower() == arg.lower()), None)) is not None:
         if not reload_page(g, page):
-            ch.send("{}", _CANT_READ[page][0])
+            ch.send(f"{_CANT_READ[page][0]}")
     else:
         ch.send("Unknown reload option.\r\n")
         return

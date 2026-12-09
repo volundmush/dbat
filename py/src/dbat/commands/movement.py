@@ -98,7 +98,6 @@ from dbat.systems.vehicles import drive_in_direction, find_control
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.ctype import upper
-from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import AN, add_commas, fname
@@ -482,7 +481,7 @@ class CmdLand(Command):
         where = ch.sense_location()
         ch.leave()
         char_to_room(ch, was_in)
-        act(str_format("@C$n@Y flies down through the atmosphere toward @G{}@Y!@n", where), ch)
+        act(f"@C$n@Y flies down through the atmosphere toward @G{where}@Y!@n", ch)
         ch.leave()
         char_to_room(ch, landing)
         zone = g.zone_holding(ch.in_room)
@@ -699,12 +698,12 @@ def _passes_exit(ch: Character, dir_: Direction, need_movement: int, need_specia
     ex = nn(ch.exit(dir_))
     if ex.dcskill is not None:
         if ex.dcmove > roll_skill(ch, ex.dcskill):
-            ch.send("Your skill in {} isn't enough to move that way!\r\n", ex.dcskill.label)
+            ch.send(f"Your skill in {ex.dcskill.label} isn't enough to move that way!\r\n")
             # A failed skill check still spends the movement points!
             if not has_flag(ch, AdminFlag.WALKANYWHERE) and not ch.is_npc() and not has_flag(ch, AffFlag.FLYING):
                 ch.lose_stamina(need_movement, 0)
             return False
-        ch.send("Your skill in {} aids in your movement.\r\n", ex.dcskill.label)
+        ch.send(f"Your skill in {ex.dcskill.label} aids in your movement.\r\n")
     return True
 
 
@@ -771,7 +770,7 @@ def _set_off(ch: Character, dir_: Direction, need_movement: int) -> None:
         ch.lose_stamina(need_movement, 0)
 
     if has_flag(ch, AffFlag.SNEAK) and not ch.is_npc():
-        buf2 = str_format("$n sneaks {}.", dir_.label)
+        buf2 = f"$n sneaks {dir_.label}."
         if ch.skill(Skill.MOVE_SILENTLY):
             ch.improve_skill(Skill.MOVE_SILENTLY, 0)
         elif slot_count(ch) + 1 > ch.skill_slots:
@@ -785,9 +784,9 @@ def _set_off(ch: Character, dir_: Direction, need_movement: int) -> None:
                 ch.wait = PULSE_1SEC
 
     if not has_flag(ch, AffFlag.SNEAK) and not has_flag(ch, AffFlag.FLYING):
-        act(str_format("$n leaves {}.", dir_.label), ch)
+        act(f"$n leaves {dir_.label}.", ch)
     if not has_flag(ch, AffFlag.SNEAK) and has_flag(ch, AffFlag.FLYING):
-        act(str_format("$n flies {}.", dir_.label), ch)
+        act(f"$n flies {dir_.label}.", ch)
 
 
 def _go(ch: Character, dir_: Direction, was_in: room_vnum | None) -> bool:
@@ -802,10 +801,7 @@ def _go(ch: Character, dir_: Direction, was_in: room_vnum | None) -> bool:
     char_to_room(ch, nn(room_get_dir_option(g, was_in, dir_)).to_room)
     if room_get_zone(g, ch.in_room) is not room_get_zone(g, was_in) and not ch.is_npc() and ch.race is not Race.ANDROID:
         send_to_sense(0, "You sense someone", ch)
-        buf3 = str_format(
-            "@D[@GBlip@D]@Y {}\r\n@RSomeone has entered your scouter detection range@n.",
-            add_commas(ch.current_power_level()),
-        )
+        buf3 = f"@D[@GBlip@D]@Y {add_commas(ch.current_power_level())}\r\n@RSomeone has entered your scouter detection range@n."
         send_to_scouter(buf3, ch, 0, 0)
     # move them first, then move them back if they aren't allowed to go.
     # see if an entry trigger disallows the move
@@ -821,11 +817,7 @@ def _arrive(ch: Character, dir_: Direction, was_in: room_vnum | None) -> None:
     """The room sees ch arrive, with whoever ch drags or carries; ch's foe may pursue; ch looks, and may make a
     noise."""
     g = ch.world
-    from_where = str_format(
-        "{}{}",
-        "" if dir_ in (Direction.UP, Direction.DOWN) else "the ",
-        "below" if dir_ is Direction.UP else "above" if dir_ is Direction.DOWN else dir_.reverse().label,
-    )
+    from_where = f"{'' if dir_ in (Direction.UP, Direction.DOWN) else 'the '}{'below' if dir_ is Direction.UP else 'above' if dir_ is Direction.DOWN else dir_.reverse().label}"
     act("$n arrives from $T.", ch, vict=from_where, sneaking=True)
     fighting = ch.fighting
     if fighting is not None:
@@ -919,7 +911,7 @@ def perform_move(ch: Character, dir_: Direction, need_specials_check: bool) -> b
         ch.send("Alas, you cannot go that way...\r\n")
     elif has_flag(ex, ExitFlag.CLOSED):
         if ex.keyword:
-            ch.send("The {} seems to be closed.\r\n", fname(ex.keyword))
+            ch.send(f"The {fname(ex.keyword)} seems to be closed.\r\n")
         else:
             ch.send("It seems to be closed.\r\n")
     elif ex.to_room in (room_vnum(0), room_vnum(1)):
@@ -1031,10 +1023,10 @@ def _strain(ch: Character, limb: Limb, falls: Limb, name: str) -> None:
     g = ch.world
     if ch.limb(limb) >= 50:
         return
-    ch.send("@RYour {} is damaged by the forced use!@n\r\n", name)
+    ch.send(f"@RYour {name} is damaged by the forced use!@n\r\n")
     ch.set_limb(limb, ch.limb(limb) - rand_number(g, 1, 5))
     if ch.limb(falls) <= 0:
-        _tell_both(ch, str_format("@RYour {} falls apart!@n", name), str_format("@r$n's@R {} falls apart!@n", name))
+        _tell_both(ch, f"@RYour {name} falls apart!@n", f"@r$n's@R {name} falls apart!@n")
 
 
 def _get_off_seat(ch: Character) -> None:
@@ -1082,13 +1074,13 @@ def _held_back(ch: Character) -> bool:
         return True
     absorbing = ch.absorbing
     if absorbing is not None:
-        ch.send("You are busy absorbing from {}!\r\n", absorbing.display_name())
+        ch.send(f"You are busy absorbing from {absorbing.display_name()}!\r\n")
         return True
     absorbby = ch.absorbby
     if absorbby is not None:
         if axion_dice(g, 0) < absorbby.skill(Skill.ABSORB):
-            ch.send("You are being held by {}, they are absorbing you!\r\n", absorbby.display_name())
-            absorbby.send("{} struggles in your grasp!\r\n", ch.display_name())
+            ch.send(f"You are being held by {absorbby.display_name()}, they are absorbing you!\r\n")
+            absorbby.send(f"{ch.display_name()} struggles in your grasp!\r\n")
             ch.wait = PULSE_2SEC
             return True
         act("@c$N@W manages to break loose of @C$n's@W hold!@n", absorbby, vict=ch, to=To.NOT_VICT)
@@ -1193,7 +1185,7 @@ class Move(Command):
             return
 
         if ch.fighting is not None and not ch.is_npc():
-            CmdFlee.run(ch, str_format("{}", self.dir.label))
+            CmdFlee.run(ch, f"{self.dir.label}")
             return
 
         if has_flag(ch, PlayerFlag.PILOTING):
@@ -1303,20 +1295,20 @@ def _find_door(ch: Character, type_: str, dir_: str, cmdname: str) -> Direction 
             if ex.keyword:
                 if is_name(type_, ex.keyword):
                     return door
-                ch.send("I see no {} there.\r\n", type_)
+                ch.send(f"I see no {type_} there.\r\n")
                 return None
             return door
-        ch.send("I really don't see how you can {} anything there.\r\n", cmdname)
+        ch.send(f"I really don't see how you can {cmdname} anything there.\r\n")
         return None
     # try to locate the keyword
     if not type_:
-        ch.send("What is it you want to {}?\r\n", cmdname)
+        ch.send(f"What is it you want to {cmdname}?\r\n")
         return None
     for door in Direction:
         ex = ch.exit(door)
         if ex is not None and ex.keyword and is_name(type_, ex.keyword):
             return door
-    ch.send("There doesn't seem to be {} {} that could be manipulated in that way here.\r\n", AN(type_), type_)
+    ch.send(f"There doesn't seem to be {AN(type_)} {type_} that could be manipulated in that way here.\r\n")
     return None
 
 
@@ -1425,7 +1417,7 @@ _DOOR_CHANGES = (
 
 def _send_to_room_of(room: room_vnum | None, fmt: str, about: Object) -> None:
     g = about.world
-    g.send_to_room(room, str_format(fmt, about.short_description))
+    g.send_to_room(room, fmt.format(about.short_description))
 
 
 def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd: DoorAct) -> None:
@@ -1449,7 +1441,7 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
     if not events.door(ch, scmd, door):
         return
 
-    buf = str_format("$n {}s ", _CMD_DOOR[scmd])
+    buf = f"$n {_CMD_DOOR[scmd]}s "
     if obj is None:
         other_room = nn(ch.exit(nn(door))).to_room
         if other_room is not None:
@@ -1502,24 +1494,15 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
             _change_door(g, other_room, obj, nn(door).reverse(), d.how, d.cont_bit, d.ex_bit)
         if obj is None:
             ch.send(
-                "You {} the {} that leads {}.\r\n",
-                _CMD_DOOR[scmd],
-                nn(ch.exit(nn(door))).keyword or "door",
-                nn(door).label,
+                f"You {_CMD_DOOR[scmd]} the {nn(ch.exit(nn(door))).keyword or 'door'} that leads {nn(door).label}.\r\n"
             )
         elif d.always_say_obj or (obj.type_flag != ItemType.VEHICLE and obj.type_flag != ItemType.HATCH):
-            ch.send("You {} {}.\r\n", _CMD_DOOR[scmd], obj.short_description)
+            ch.send(f"You {_CMD_DOOR[scmd]} {obj.short_description}.\r\n")
 
     # Notify the room.
     dbuf = "" if obj is not None else nn(door).label
     keyword = "" if obj is not None else nn(ch.exit(nn(door))).keyword  # NUL-ended: a std::string field
-    buf += str_format(
-        "{}{}{}{}.",
-        "" if obj is not None else "the ",
-        "$p" if obj is not None else "$F" if keyword else "door",
-        "" if obj is not None else " that leads ",
-        dbuf,
-    )
+    buf += f"{'' if obj is not None else 'the '}{'$p' if obj is not None else '$F' if keyword else 'door'}{'' if obj is not None else ' that leads '}{dbuf}."
     if obj is None or obj.in_room is not None:
         act(buf, ch, obj, keyword or None, hide_invisible=False)
 
@@ -1527,23 +1510,12 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
     if back is not None and scmd in (DoorAct.OPEN, DoorAct.CLOSE):
         g.send_to_room(
             nn(ch.exit(nn(door))).to_room,
-            str_format(
-                "The {} that leads {} is {}{} from the other side.\r\n",
-                "door" if not back.keyword else fname(back.keyword),
-                dbuf,
-                _CMD_DOOR[scmd],
-                "d" if scmd == DoorAct.CLOSE else "ed",
-            ),
+            f"The {'door' if not back.keyword else fname(back.keyword)} that leads {dbuf} is {_CMD_DOOR[scmd]}{'d' if scmd == DoorAct.CLOSE else 'ed'} from the other side.\r\n",
         )
     elif back is not None and scmd in (DoorAct.LOCK, DoorAct.UNLOCK):
         g.send_to_room(
             nn(ch.exit(nn(door))).to_room,
-            str_format(
-                "The {} that leads {} is {}ed from the other side.\r\n",
-                "door" if not back.keyword else fname(back.keyword),
-                dbuf,
-                _CMD_DOOR[scmd],
-            ),
+            f"The {'door' if not back.keyword else fname(back.keyword)} that leads {dbuf} is {_CMD_DOOR[scmd]}ed from the other side.\r\n",
         )
 
 
@@ -1626,7 +1598,7 @@ class DoorCommand(Command):
         argument = skip_spaces(argument)
         if not argument:
             word = _CMD_DOOR[self.act]
-            ch.send("{}{} what?\r\n", upper(word[0]), word[1:])
+            ch.send(f"{upper(word[0])}{word[1:]} what?\r\n")
             return
         type_, rest = take_arg(argument)
         dir_, rest = take_arg(rest)
@@ -1876,7 +1848,7 @@ class CmdEnter(Command):
                 if move_dir is not None:
                     perform_move(ch, move_dir, True)
                 else:
-                    ch.send("There is no {} here.\r\n", buf)
+                    ch.send(f"There is no {buf} here.\r\n")
         elif has_flag(g.room(ch.in_room), RoomFlag.INDOORS):
             ch.send("You are already indoors.\r\n")
         else:
@@ -1951,10 +1923,7 @@ def _do_simple_leave(ch: Character, obj: Object, need_specials_check: bool) -> b
     _bring_held(ch, False)
 
     send_to_sense(0, "You sense someone ", ch)
-    buf3 = str_format(
-        "@D[@GBlip@D]@Y {}\r\n@RSomeone has entered your scouter detection range.@n",
-        add_commas(ch.current_power_level()),
-    )
+    buf3 = f"@D[@GBlip@D]@Y {add_commas(ch.current_power_level())}\r\n@RSomeone has entered your scouter detection range.@n"
     send_to_scouter(buf3, ch, 0, 0)
 
     if ch.desc is not None:
@@ -2503,7 +2472,7 @@ class CmdSleep(Command):
         if not arg:
             seat = ch.sits
             if seat is not None and seat.type_flag != ItemType.BED:
-                ch.send("You can't sleep on {}.\r\n", seat.short_description)
+                ch.send(f"You can't sleep on {seat.short_description}.\r\n")
                 return
         else:
             bed = _seat_named(ch, arg, False, "You can't sleep on that!\r\n")

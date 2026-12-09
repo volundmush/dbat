@@ -319,10 +319,7 @@ def vnum_mobile(searchname: str, ch: Character) -> int:
         if isname(searchname, proto.name):
             found += 1
             ch.send(
-                "{:>3d}. [{:>5d}] {:<40} {}\r\n",
-                found,
-                raw_or_none(nn(g.mob_proto(nr)).vnum),
-                proto.short_descr,
-                "[TRIG]" if proto.proto_script else "",
+                f"{found:>3}. [{raw_or_none(nn(g.mob_proto(nr)).vnum):>5}] {proto.short_descr:<40} "
+                f"{'[TRIG]' if proto.proto_script else ''}\r\n"
             )
     return found

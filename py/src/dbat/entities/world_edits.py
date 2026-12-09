@@ -38,7 +38,6 @@ lazy from dbat.storage.world import (
 )
 lazy from dbat.structs import SaveListEntry
 lazy from dbat.util.asserts import nn
-lazy from dbat.util.formatting import Char
 lazy from dbat.util.log import mudlog
 
 __all__ = ["WorldEdits"]
@@ -77,7 +76,7 @@ class WorldEdits:
         if kind == SaveKind.CFG:
             return False
         if (zone is None or self.zone(zone) is None) and zone != AEDIT_PERMISSION and zone != HEDIT_PERMISSION:
-            mud_log("SYSERR: add_to_save_list: Invalid zone number passed. ({:d})", raw_or_none(zone))
+            mud_log(f"SYSERR: add_to_save_list: Invalid zone number passed. ({raw_or_none(zone)})")
             return False
         if self.is_unsaved(zone, kind):
             return False
@@ -88,7 +87,7 @@ class WorldEdits:
         """zone's files of kind taken off the list; False (logged) if they weren't on it."""
         item = self._unsaved_entry(zone, kind)
         if item is None:
-            mud_log("SYSERR: remove_from_save_list: Saved item not found. ({:d}/{:d})", raw_or_none(zone), kind.id)
+            mud_log(f"SYSERR: remove_from_save_list: Saved item not found. ({raw_or_none(zone)}/{kind.id})")
             return False
         self.save_list.remove(item)
         return True
@@ -118,7 +117,7 @@ class WorldEdits:
         kinds = _save_kinds()
         for item in reversed(self.save_list):
             if item.type != SaveKind.CFG:
-                ch.send(" - {} data for zone {:d}.\r\n", kinds[item.type][1], item.zone)
+                ch.send(f" - {kinds[item.type][1]} data for zone {item.zone}.\r\n")
             else:
                 ch.send(" - Game configuration data.\r\n")
 
@@ -140,12 +139,12 @@ class WorldEdits:
             slot.people = people
             slot.contents = contents
             self.mark_unsaved(nn(room.zone).number, SaveKind.WLD)
-            mud_log("GenOLC: add_room: Updated existing room #{:d}.", vnum)
+            mud_log(f"GenOLC: add_room: Updated existing room #{vnum}.")
             return vnum
 
         slot = self.rooms.emplace(vnum)
         _assign_room(slot, room)
-        mud_log("GenOLC: add_room: Added room {:d}.", vnum)
+        mud_log(f"GenOLC: add_room: Added room {vnum}.")
         self.mark_unsaved(nn(room.zone).number, SaveKind.WLD)
         return vnum
 
@@ -156,12 +155,12 @@ class WorldEdits:
 
         # Everyone with nowhere else to go ends up here.
         if vnum == self.r_mortal_start_room or vnum == self.config_info.room_nums.mortal_start_room:
-            mud_log("GenOLC: delete_room: Refusing to delete the mortal start room, #{:d}.", vnum)
+            mud_log(f"GenOLC: delete_room: Refusing to delete the mortal start room, #{vnum}.")
             return False
 
         self.mark_unsaved(nn(room.zone).number, SaveKind.WLD)
         # This is something you might want to read about in the logs.
-        mud_log("GenOLC: delete_room: Deleting room #{:d} ({}).", vnum, room.name)
+        mud_log(f"GenOLC: delete_room: Deleting room #{vnum} ({room.name}).")
 
         if self.r_immort_start_room == vnum:
             mud_log("WARNING: GenOLC: delete_room: Deleting immortal start room!")
@@ -196,13 +195,13 @@ class WorldEdits:
         # Cancel the zone commands that used this room.
         for zone in self.zones.all():
             j = 0
-            while (c := chr((cmd := zone.cmd[j]).command.code)) != "S":
+            while (c := (cmd := zone.cmd[j]).command) != "S":
                 if c in "MOTV":
                     if room_vnum(cmd.arg3) == vnum:
-                        cmd.command = Char.of("*")  # Cancel command.
+                        cmd.command = "*"  # Cancel command.
                 elif c in "DR":
                     if room_vnum(cmd.arg1) == vnum:
-                        cmd.command = Char.of("*")  # Cancel command.
+                        cmd.command = "*"  # Cancel command.
                 elif c not in "GPE*":
                     mudlog(self, LogLevel.BRIEF, AdminLevel.GOD, True,
                            "SYSERR: GenOLC: delete_room: Unknown zone entry found!")  # fmt: skip
@@ -276,8 +275,7 @@ class WorldEdits:
         zrnum = nn(self.zone_holding(raw_or_none(obj.item_number)))
         self.mark_unsaved(zrnum.number, SaveKind.OBJ)
         # This is something you might want to read about in the logs.
-        mud_log("GenOLC: delete_object: Deleting object #{:d} ({}).", raw_or_none(obj.item_number),
-                obj.short_description)  # fmt: skip
+        mud_log(f"GenOLC: delete_object: Deleting object #{raw_or_none(obj.item_number)} ({obj.short_description}).")
 
         # extract_obj() may free more than one, so start again from the top each time.
         while (tmp := next((o for o in self.each_object() if o.item_number == obj.item_number), None)) is not None:
@@ -313,11 +311,11 @@ class WorldEdits:
                     self.mark_unsaved(zone.number, SaveKind.SHP)
 
         # Zone commands that load it are turned into comments.
-        star = Char.of("*")
+        star = "*"
         for zone in self.zones.all():
             changed = False
             cmd_no = 0
-            while (c := chr((cmd := zone.cmd[cmd_no]).command.code)) != "S":
+            while (c := (cmd := zone.cmd[cmd_no]).command) != "S":
                 if c == "P" and (obj_vnum(cmd.arg1) == rnum or obj_vnum(cmd.arg3) == rnum):
                     # the object put, or what it's put in
                     cmd.command = star
@@ -355,7 +353,7 @@ class WorldEdits:
                 if vnum == live_mob.nr:
                     _update_mobile_strings(live_mob, proto)
             self.mark_unsaved(nn(self.zone_holding(vnum.value)).number, SaveKind.MOB)
-            mud_log("GenOLC: add_mobile: Updated existing mobile #{:d}.", vnum)
+            mud_log(f"GenOLC: add_mobile: Updated existing mobile #{vnum}.")
             return vnum
 
         proto = self.mob_prototypes.emplace(vnum)
@@ -363,13 +361,13 @@ class WorldEdits:
         proto.nr = vnum
         proto.number = 0
         proto.func = None
-        mud_log("GenOLC: add_mobile: Added mobile {:d} at index #{:d}.", vnum, vnum)
+        mud_log(f"GenOLC: add_mobile: Added mobile {vnum} at index #{vnum}.")
         self.mark_unsaved(nn(self.zone_holding(vnum.value)).number, SaveKind.MOB)
         return vnum
 
     def delete_mob_prototype(self: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
         if self.mob_proto(asked) is None:
-            mud_log("SYSERR: GenOLC: delete_mobile: Invalid rnum {:d}.", raw_or_none(asked))
+            mud_log(f"SYSERR: GenOLC: delete_mobile: Invalid rnum {raw_or_none(asked)}.")
             return None
         vnum = nn(asked)
         for ch in list(self.each_character()):
@@ -378,12 +376,12 @@ class WorldEdits:
         self.mark_unsaved(nn(self.zone_holding(vnum.value)).number, SaveKind.MOB)
 
         # Update zone table.
-        star = Char.of("*")
+        star = "*"
         for zone in self.zones.all():
             changed = False
             cmd_no = 0
-            while chr((cmd := zone.cmd[cmd_no]).command.code) != "S":
-                if chr(cmd.command.code) == "M" and mob_vnum(cmd.arg1) == vnum:
+            while (cmd := zone.cmd[cmd_no]).command != "S":
+                if cmd.command == "M" and mob_vnum(cmd.arg1) == vnum:
                     cmd.command = star
                     cmd.arg1 = NO_ARG
                     changed = True

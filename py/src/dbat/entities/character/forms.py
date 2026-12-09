@@ -179,7 +179,9 @@ class Forms:
                     "@G$n's@g @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. Suddenly $e sheds the damaged @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn and reveals a stronger version that had been growing underneath!@n",
                     self,
                 )
-                self.send("@D[@RPL@W: @G+{}@D] [@gStamina@W: @G+{}@D] [@wArmor Index@W: @G+{}@D]@n\r\n", add_commas(plgain), add_commas(stamgain), "50k CAP" if self.armor >= 50000 else add_commas(armorgain))  # fmt: skip
+                self.send(
+                    f"@D[@RPL@W: @G+{add_commas(plgain)}@D] [@gStamina@W: @G+{add_commas(stamgain)}@D] [@wArmor Index@W: @G+{'50k CAP' if self.armor >= 50000 else add_commas(armorgain)}@D]@n\r\n"
+                )
             else:
                 self.send(
                     "@gYou are unable to evolve while your evolution level is higher than twice your character level.@n\r\n"

@@ -35,7 +35,8 @@ def isbanned(g: GameWorld, hostname: str) -> Ban:
     return i
 
 
-_BAN_LIST_FORMAT = "{:<40.40}  {:<8.8}  {:<10.10}  {:<16.16}\r\n"
+def _ban_row(site: str, type_: str, date: str, by: str) -> str:
+    return f"{site:<40.40}  {type_:<8.8}  {date:<10.10}  {by:<16.16}\r\n"
 
 
 def do_ban(ch: Character, argument: str) -> None:
@@ -44,13 +45,13 @@ def do_ban(ch: Character, argument: str) -> None:
         if not g.ban_list:
             ch.send("No sites are banned.\r\n")
             return
-        ch.send(_BAN_LIST_FORMAT, "Banned Site Name", "Ban Type", "Banned On", "Banned By")
+        ch.send(_ban_row("Banned Site Name", "Ban Type", "Banned On", "Banned By"))
         dashes = "---------------------------------"
-        ch.send(_BAN_LIST_FORMAT, dashes, dashes, dashes, dashes)
+        ch.send(_ban_row(dashes, dashes, dashes, dashes))
         for node in g.ban_list:
             # quirk: nine characters of the date, as a ten-byte copy of it held
             timestr = asctime_text(node.date)[:9] if node.date else "Unknown"
-            ch.send(_BAN_LIST_FORMAT, node.site, node.type.label, timestr, node.name)
+            ch.send(_ban_row(node.site, node.type.label, timestr, node.name))
         return
 
     flag, rest = take_arg(argument)
@@ -74,8 +75,13 @@ def do_ban(ch: Character, argument: str) -> None:
             ban_node.type = kind
     g.ban_list.insert(0, ban_node)
 
-    mudlog(g, LogLevel.NORMAL, max(AdminLevel.GOD, ch.invis_level), True, "{} has banned {} for {} players.",
-           ch.display_name(), site, ban_node.type.label)  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.NORMAL,
+        max(AdminLevel.GOD, ch.invis_level),
+        True,
+        f"{ch.display_name()} has banned {site} for {ban_node.type.label} players.",
+    )
     ch.send("Site banned.\r\n")
     save_bans(g)
 
@@ -92,8 +98,13 @@ def do_unban(ch: Character, argument: str) -> None:
         return
     g.ban_list.remove(ban_node)
     ch.send("Site unbanned.\r\n")
-    mudlog(g, LogLevel.NORMAL, max(AdminLevel.GOD, ch.invis_level), True, "{} removed the {}-player ban on {}.",
-           ch.display_name(), ban_node.type.label, ban_node.site)  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.NORMAL,
+        max(AdminLevel.GOD, ch.invis_level),
+        True,
+        f"{ch.display_name()} removed the {ban_node.type.label}-player ban on {ban_node.site}.",
+    )
     save_bans(g)
 
 

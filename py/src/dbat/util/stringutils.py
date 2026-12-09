@@ -19,6 +19,7 @@ __all__ = [
     "is_abbrev",
     "is_number",
     "levenshtein_distance",
+    "pad_coloured",
     "parse_int",
     "prune_crlf",
     "search_block",
@@ -57,6 +58,11 @@ def count_color_chars(text: str) -> int:
         num += 1 if code == "@" else 4 if code == "[" else 2
         i += 2
     return num
+
+
+def pad_coloured(text: str, width: int) -> str:
+    """text padded with spaces to take width columns on the screen, its colour codes not counted."""
+    return text.ljust(width + count_color_chars(text))
 
 
 def trim(s: str) -> str:

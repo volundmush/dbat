@@ -65,7 +65,6 @@ from dbat.storage.world import save_objects
 from dbat.structs import ExtraDescription, obj_vnum
 from dbat.systems.feats import find_feat_num
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
@@ -138,9 +137,11 @@ _TEXTS = (
 
 def _show_extra_desc(d: GameSession, desc: ExtraDescription, has_next: bool) -> None:
     clear_screen(d)
-    d.send("Extra desc menu\r\n@g1@n) Keyword: @y{}@n\r\n@g2@n) Description:\r\n@y{}@n\r\n"
-        "@g3@n) Goto next description: {}\r\n@g0@n) Quit\r\nEnter choice : ",
-        desc.keyword or "<NONE>", desc.description or "<NONE>", "Set." if has_next else "Not set.")  # fmt: skip
+    d.send(
+        f"Extra desc menu\r\n@g1@n) Keyword: @y{desc.keyword or '<NONE>'}@n\r\n@g2@n) Description:\r\n"
+        f"@y{desc.description or '<NONE>'}@n\r\n"
+        f"@g3@n) Goto next description: {'Set.' if has_next else 'Not set.'}\r\n@g0@n) Quit\r\nEnter choice : "
+    )
 
 
 _EXTRA_DESCS = ExtraDescStyle(
@@ -182,15 +183,11 @@ def _perm_menu(e: ObjectEditor) -> None:
             continue
         columns += 1
         e.send(
-            str_format(
-                "@g{:>2d}@n) {:<20.20}{}", counter, AffFlag.labels()[counter], "\r\n" if not columns % 3 else ""
-            ),
+            f"@g{counter:>2}@n) {AffFlag.labels()[counter]:<20.20}{'\r\n' if not columns % 3 else ''}",
         )
     e.send(
-        str_format(
-            "\r\nObject permanent flags: @c{}@n\r\nEnter object perm flag (0 to quit) : ",
-            (e.obj.bitvector.label_list() or "None "),
-        ),
+        f"\r\nObject permanent flags: @c{e.obj.bitvector.label_list() or 'None '}@n\r\nEnter object perm flag (0 to "
+        "quit) : ",
     )
 
 
@@ -210,12 +207,7 @@ def _spells_menu(e: ObjectEditor) -> None:
         if is_spell(counter):
             columns += 1
             e.send(
-                str_format(
-                    "@g{:>2d}@n) @y{:<20.20}@n{}",
-                    counter,
-                    label_of(counter),
-                    "\r\n" if not columns % 3 else "",
-                ),
+                f"@g{counter:>2}@n) @y{label_of(counter):<20.20}@n{'\r\n' if not columns % 3 else ''}",
             )
     e.send("\r\n@nEnter spell choice (-1 for none) : ")
 
@@ -229,20 +221,17 @@ def _armor_menu(e: ObjectEditor) -> None:
 def _container_flags_menu(e: ObjectEditor) -> None:
     e.clear_screen()
     flags = e.obj.container_flags().mask_label_list() or "None "
-    e.send("@g1@n) CLOSEABLE\r\n@g2@n) PICKPROOF\r\n@g3@n) CLOSED\r\n@g4@n) LOCKED\r\n"
-           "Container flags: @c{}@n\r\nEnter flag, 0 to quit : ", flags)  # fmt: skip
+    e.send(
+        "@g1@n) CLOSEABLE\r\n@g2@n) PICKPROOF\r\n@g3@n) CLOSED\r\n@g4@n) LOCKED\r\n"
+        f"Container flags: @c{flags}@n\r\nEnter flag, 0 to quit : "
+    )
 
 
 def _liquid_menu(e: ObjectEditor) -> None:
     e.clear_screen()
     for counter in Liquid:
         e.send(
-            str_format(
-                " @g{:>2d}@n) @y{:<20.20}@n{}",
-                counter.id,
-                counter.label,
-                "\r\n" if not (counter.id + 1) % 3 else "",
-            ),
+            f" @g{counter.id:>2}@n) @y{counter.label:<20.20}@n{'\r\n' if not (counter.id + 1) % 3 else ''}",
         )
     e.send("\r\n@nEnter drink type : ")
 
@@ -251,12 +240,7 @@ def _attack_menu(e: ObjectEditor) -> None:
     e.clear_screen()
     for a in AttackType.of_weapons():
         e.send(
-            str_format(
-                "@g{:>2d}@n) {:<20.20} {}",
-                a.number(),
-                a.label,
-                "\r\n" if not (a.number() + 1) % 3 else "",
-            ),
+            f"@g{a.number():>2}@n) {a.label:<20.20} {'\r\n' if not (a.number() + 1) % 3 else ''}",
         )
     e.send("\r\nEnter weapon type : ")
 
@@ -461,14 +445,14 @@ class ObjectEditor(Editor):
         self.script = ScriptList(self, ScriptType.OBJECT)
         self.extras = FlagMenu(
             self, ExtraFlag.labels(), ExtraFlag.count(), 3, gap=" ",
-            footer=lambda: str_format("\r\nObject flags: @c{}@n\r\nEnter object extra flag (0 to quit) : ",
-                                      (self.obj.extra_flags.label_list() or "None ")),
+            footer=lambda: f"\r\nObject flags: @c{self.obj.extra_flags.label_list() or "None "}@n\r\nEnter object "
+            "extra flag (0 to quit) : ",
             toggle=self.toggle_extra, then=self.done, invalid=None, help=ContextHelp.OEDIT_EXTRAS,
         )  # fmt: skip
         self.wear = FlagMenu(
             self, WearFlag.labels(), WearFlag.count(), 3, gap=" ",
-            footer=lambda: str_format("\r\nWear flags: @c{}@n\r\nEnter wear flag, 0 to quit : ",
-                                      (self.obj.wear_flags.label_list() or "None ")),
+            footer=lambda: f"\r\nWear flags: @c{self.obj.wear_flags.label_list() or "None "}@n\r\nEnter wear flag, 0 "
+            "to quit : ",
             toggle=self.toggle_wear, then=self.done, invalid="That's not a valid choice!\r\n",
             help=ContextHelp.OEDIT_WEAR,
         )  # fmt: skip
@@ -508,37 +492,31 @@ class ObjectEditor(Editor):
         obj = self.obj
         self.clear_screen()
         self.send(
-            "-- Item number : [@c{:d}@n]\r\n"
-            "@g1@n) Namelist : @y{}@n\r\n"
-            "@g2@n) S-Desc   : @y{}@n\r\n"
-            "@g3@n) L-Desc   :-\r\n@y{}@n\r\n"
-            "@g4@n) A-Desc   :-\r\n@y{}@n"
-            "@g5@n) Type        : @c{}@n\r\n"
-            "@g6@n) Extra flags : @c{}@n\r\n",
-            self.vnum, obj.name or "undefined", obj.short_description or "undefined", obj.description or "undefined",
-            obj.action_description or "Not Set.\r\n", obj.type_flag.label, (obj.extra_flags.label_list() or "None "),
-        )  # fmt: skip
-        values = " ".join(str_format("{:d}", obj.value[i]) for i in range(NUM_OBJ_VAL_POSITIONS))
+            f"-- Item number : [@c{self.vnum}@n]\r\n"
+            f"@g1@n) Namelist : @y{obj.name or 'undefined'}@n\r\n"
+            f"@g2@n) S-Desc   : @y{obj.short_description or 'undefined'}@n\r\n"
+            f"@g3@n) L-Desc   :-\r\n@y{obj.description or 'undefined'}@n\r\n"
+            f"@g4@n) A-Desc   :-\r\n@y{obj.action_description or 'Not Set.\r\n'}@n"
+            f"@g5@n) Type        : @c{obj.type_flag.label}@n\r\n"
+            f"@g6@n) Extra flags : @c{obj.extra_flags.label_list() or 'None '}@n\r\n"
+        )
+        values = " ".join(f"{obj.value[i]}" for i in range(NUM_OBJ_VAL_POSITIONS))
         self.send(
-            "@g7@n) Wear flags  : @c{}@n\r\n"
-            "@g8@n) Weight      : @c{:<4d}@n, \t@g9@n) Cost        : @c{:<4d}@n\r\n"
-            "@gA@n) Cost/Day    : @c{:<4d}@n, \t@gB@n) Timer       : @c{:<4d}@n\r\n"
-            "@gC@n) Values      : @c{}@n\r\n"
+            f"@g7@n) Wear flags  : @c{obj.wear_flags.label_list() or 'None '}@n\r\n"
+            f"@g8@n) Weight      : @c{obj.weight:<4}@n, \t@g9@n) Cost        : @c{obj.cost:<4}@n\r\n"
+            f"@gA@n) Cost/Day    : @c{obj.cost_per_day:<4}@n, \t@gB@n) Timer       : @c{obj.timer:<4}@n\r\n"
+            f"@gC@n) Values      : @c{values}@n\r\n"
             "@gD@n) Applies menu@n\r\n"
-            "@gE@n) Extra descriptions menu {}\r\n"
-            "@gM@n) Min Level   : @c{:d}@n\r\n"
-            "@gN@n) Material    : @c{}@n\r\n"
-            "@gP@n) Perm Affects: @c{}@n\r\n"
-            "@gS@n) Script      : @c{}@n\r\n"
+            f"@gE@n) Extra descriptions menu {'Set.' if obj.ex_description else 'Not Set.'}\r\n"
+            f"@gM@n) Min Level   : @c{obj.level}@n\r\n"
+            f"@gN@n) Material    : @c{Material.label_of(obj.value[7])}@n\r\n"
+            f"@gP@n) Perm Affects: @c{obj.bitvector.label_list() or 'None '}@n\r\n"
+            f"@gS@n) Script      : @c{'Set.' if self.script.triggers else 'Not Set.'}@n\r\n"
             "@gT@n) Spellbook menu\r\n"
             "@gW@n) Copy object        ,\t@gX@n) Delete object\r\n"
-            "@gY@n) Size        : @c{}@n\r\n"
-            "@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : ",
-            (obj.wear_flags.label_list() or "None "), obj.weight, obj.cost, obj.cost_per_day, obj.timer, values,
-            "Set." if obj.ex_description else "Not Set.",
-            obj.level, Material.label_of(obj.value[7]), (obj.bitvector.label_list() or "None "),
-            "Set." if self.script.triggers else "Not Set.", obj.size.label,
-        )  # fmt: skip
+            f"@gY@n) Size        : @c{obj.size.label}@n\r\n"
+            "@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : "
+        )
         self.ask(self.main_choice, help=ContextHelp.OEDIT_MAIN_MENU)
 
     def main_choice(self, line: str) -> None:
@@ -697,8 +675,13 @@ class ObjectEditor(Editor):
                             continue
                         live.scripts.extract()
                         live.scripts.assign_from_prototype(proto)
-                mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits obj {:d}",
-                       ch.display_name(), self.vnum)  # fmt: skip
+                mudlog(
+                    g,
+                    LogLevel.COMPLETE,
+                    max(AdminLevel.BUILDER, ch.invis_level),
+                    True,
+                    f"OLC: {ch.display_name()} edits obj {self.vnum}",
+                )
                 if g.config_info.operation.auto_save_olc:
                     save_objects(g, g.zone_holding(self.vnum.value))
                     self.send("Object saved to disk.\r\n")
@@ -751,8 +734,13 @@ class ObjectEditor(Editor):
         if proto_vnum is not None:
             live.scripts.assign_from_prototype(nn(g.obj_proto(proto_vnum)))
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
-        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}",
-               ch.display_name(), raw_or_none(live.item_number))  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.COMPLETE,
+            max(AdminLevel.BUILDER, ch.invis_level),
+            True,
+            f"OLC: {ch.display_name()} iedit a unique #{raw_or_none(live.item_number)}",
+        )
         self.log_leave()
         set_flag(ch, PlayerFlag.WRITING, False)
         d.state = ConnectionState.PLAYING
@@ -834,13 +822,13 @@ class ObjectEditor(Editor):
         for counter in range(MAX_OBJ_AFFECT):
             apply = self.obj.affect_at(counter)
             if not apply.modifier:
-                self.send(" @g{:d}@n) None.\r\n", counter + 1)
+                self.send(f" @g{counter + 1}@n) None.\r\n")
                 continue
-            self.send(" @g{:d}@n) {:+d} to @b{}@n", counter + 1, apply.modifier, apply.location.label)
+            self.send(f" @g{counter + 1}@n) {apply.modifier:+} to @b{apply.location.label}@n")
             if apply.location == Apply.FEAT:
-                self.send(" ({})", g.feat_list[apply.specific].name)
+                self.send(f" ({g.feat_list[apply.specific].name})")
             elif apply.location == Apply.SKILL:
-                self.send(" ({})", label_of(apply.specific))
+                self.send(f" ({label_of(apply.specific)})")
             self.send("\r\n")
         self.send("\r\nEnter affection to modify (0 to quit) : ")
         self.ask(self.apply_slot_choice, help=ContextHelp.OEDIT_PROMPT_APPLY)
@@ -888,7 +876,7 @@ class ObjectEditor(Editor):
                 if apply.location == Apply.FEAT
                 else "What skill should be modified : "
             )
-            self.ask(self.apply_spec_answer, str_format("\r\n{}", which))
+            self.ask(self.apply_spec_answer, f"\r\n{which}")
         else:
             self.prompt_apply_menu()
 
@@ -919,9 +907,9 @@ class ObjectEditor(Editor):
             spell = self.obj.spell_at(counter).spellname
             end = "\r\n" if not (counter + 1) % 3 else ""
             if spell != 0 and spell < MAX_SPELLS:
-                self.send(" @g{:>3d}@n) {:<20.20} {}", counter + 1, label_of(spell), end)
+                self.send(f" @g{counter + 1:>3}@n) {label_of(spell):<20.20} {end}")
             else:
-                self.send(" @g{:>3d}@n) None.{}", counter + 1, end)
+                self.send(f" @g{counter + 1:>3}@n) None.{end}")
         self.send("\r\nEnter spell to modify (0 to quit) : ")
         self.ask(self.spellbook_slot_choice)
 
@@ -942,7 +930,7 @@ class ObjectEditor(Editor):
         for counter in range(SKILL_TABLE_SIZE):
             if is_spell(counter):
                 columns += 1
-                self.send("@g{:>3d}@n) @y{:<20.20}@n{}", counter, label_of(counter), "\r\n" if not columns % 3 else "")
+                self.send(f"@g{counter:>3}@n) @y{label_of(counter):<20.20}@n{'\r\n' if not columns % 3 else ''}")
         self.send("@n\r\nEnter spell number (0 is no spell) : ")
         self.ask(self.spellbook_answer)
 
@@ -976,8 +964,14 @@ def start_object_editor(d: GameSession, editor: ObjectEditor, number: int) -> No
         editor.edit_new()
     editor.menu()
     editor.open(ConnectionState.OEDIT)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}",
-           ch.display_name(), nn(editor.zone).number, raw_or_none(ch.olc_zone))  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.BRIEF,
+        AdminLevel.IMMORTAL,
+        True,
+        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
+        f"{raw_or_none(ch.olc_zone)}",
+    )
 
 
 def start_iedit(d: GameSession, k: Object) -> None:

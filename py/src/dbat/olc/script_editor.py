@@ -65,7 +65,7 @@ class ScriptList:
         e.send("     Script Editor\r\n\r\n     Trigger List:\r\n")
         for i, vnum in enumerate(self.triggers, 1):
             proto = nn(g.trigger_prototypes.find(vnum))
-            e.send("     {:>2d}) [@c{:d}@n] @c{}@n", i, vnum, proto.name)
+            e.send(f"     {i:>2}) [@c{vnum}@n] @c{proto.name}@n")
             e.send("   @g** Mis-matched Trigger Type **@n\r\n" if proto.attach_type != self.attach_type else "\r\n")
         if not self.triggers:
             e.send("     <none>\r\n")

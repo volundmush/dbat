@@ -93,8 +93,7 @@ def flush_output(t: GameSession) -> FlushResult:
         return FlushResult.FULL
 
     if t.snoop_by is not None:
-        snooped = "\nvvvvvvvvvvvvv[Snoop]vvvvvvvvvvvvv\n{}\n^^^^^^^^^^^^^[Snoop]^^^^^^^^^^^^^\n"
-        t.snoop_by.send(snooped, t.output.text)
+        t.snoop_by.send(f"\nvvvvvvvvvvvvv[Snoop]vvvvvvvvvvvvv\n{t.output.text}\n^^^^^^^^^^^^^[Snoop]^^^^^^^^^^^^^\n")
     if sent >= len(t.output.text):  # all the output was sent
         t.output.reset(t.world)
         # what's left of the overflow notice or prompt goes first next time (it fits: the prompt is never near the

@@ -9,7 +9,6 @@ from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.ctype import is_digit
-from dbat.util.formatting import str_format
 from dbat.util.stringutils import is_number, parse_int, search_block
 from dbat.vnum import room_vnum
 
@@ -25,22 +24,22 @@ def door(r: AnyRunner, argument: str) -> None:
     field, value = take_arg(value)
     value = skip_spaces(value)
     if not target or not direction or not field:
-        r.log(str_format("{}door called with too few args", r.letter))
+        r.log(f"{r.letter}door called with too few args")
         return
     rm = r.g.find_room(target)
     if rm is None:
-        r.log(str_format("{}door: invalid target", r.letter))
+        r.log(f"{r.letter}door: invalid target")
         return
     dir_ = r.door_direction(direction)
     if dir_ is None:
-        r.log(str_format("{}door: invalid direction", r.letter))
+        r.log(f"{r.letter}door: invalid direction")
         return
     fd = search_block(field, dg_door_fields, False)
     if fd == -1:
         r.log(r.choose("odoor: invalid field", "odoor: invalid field", "wdoor: invalid field"))  # quirk: mdoor's
         return
     if not change_door(rm, dir_, fd, value):
-        r.log(str_format("{}door: invalid door target", r.letter))
+        r.log(f"{r.letter}door: invalid door target")
 
 
 def do_mdoor(ch: Character, argument: str) -> None:

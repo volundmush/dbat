@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 
 from dbat.consts import ZoneFlag
 from dbat.entities.entity import Entity
-from dbat.util.formatting import Char
 from dbat.vnum import zone_vnum
 lazy from dbat.systems.zone_reset import reset_zone
 lazy from dbat.vnum import room_vnum
@@ -19,7 +18,7 @@ __all__ = ["ResetCommand", "Zone"]
 class ResetCommand:
     """dbat/zones.hpp"""
 
-    command: Char = Char(0)
+    command: str = "\0"  # the letter: "M", "O"... (a NUL until set)
     if_flag: bool = False
     arg1: int = 0
     arg2: int = 0
@@ -53,12 +52,12 @@ class Zone(Entity):
     @staticmethod
     def no_commands() -> list[ResetCommand]:
         """A command list with none in it: only the closing 'S'"""
-        return [ResetCommand(command=Char.of("S"))]
+        return [ResetCommand(command="S")]
 
     def command_count(self) -> int:
         """The commands before the closing 'S'."""
         count = 0
-        while chr(self.cmd[count].command.code) != "S":
+        while self.cmd[count].command != "S":
             count += 1
         return count
 
@@ -72,7 +71,7 @@ class Zone(Entity):
         """A new, blank command ('N') put at pos; False if pos is past the end."""
         if pos < 0 or pos > self.command_count():
             return False
-        self.insert_command(ResetCommand(command=Char.of("N")), pos)
+        self.insert_command(ResetCommand(command="N"), pos)
         return True
 
     def delete_command(self, pos: int) -> None:
@@ -84,7 +83,7 @@ class Zone(Entity):
         """Every command acting on room taken out (the editor puts its own in their place)."""
         subcmd = 0
         cmd_room = room_vnum(-2)
-        while (c := chr(self.cmd[subcmd].command.code)) != "S":
+        while (c := self.cmd[subcmd].command) != "S":
             if c in "MOTV":
                 cmd_room = room_vnum(self.cmd[subcmd].arg3)
             elif c in "DR":

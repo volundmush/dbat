@@ -7,7 +7,6 @@ from collections.abc import Callable
 from dbat.consts import AdminLevel
 from dbat.entities import Character
 from dbat.structs import GameWorld
-from dbat.util.formatting import str_format
 lazy from dbat.storage.etc import save_toplist
 
 __all__ = ["topWrite"]
@@ -77,11 +76,9 @@ def topWrite(ch: Character) -> None:
                     location += 1
 
         if progress:
-            g.send_to_all(
-                str_format("@D[@GToplist@W: @C{} @Whas moved up in rank in the {} section.@D]\r\n", name, label)
-            )
+            g.send_to_all(f"@D[@GToplist@W: @C{name} @Whas moved up in rank in the {label} section.@D]\r\n")
         elif placed and location != finish:
-            g.send_to_all(str_format("@D[@GToplist@W: @C{} @Whas placed in the {} section.@D]\r\n", name, label))
+            g.send_to_all(f"@D[@GToplist@W: @C{name} @Whas placed in the {label} section.@D]\r\n")
 
     if write_em:
         save_toplist(g)

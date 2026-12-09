@@ -67,7 +67,6 @@ from dbat.structs import GameWorld, IdList, obj_vnum, room_vnum
 from dbat.systems.class_ import advance_level, level_exp
 from dbat.systems.text_pages import reboot_wizlists
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
@@ -101,13 +100,9 @@ def set_title(ch: Character | None, title: str) -> None:
 def run_autowiz(g: GameWorld) -> None:
     """Rewrites the wizlist and immlist with the autowiz program, if the config says to."""
     if g.config_info.autowiz.use_autowiz:
-        cmd = str_format(
-            "nice ../bin/autowiz {:d} {} {:d} {} {:d} &",
-            g.config_info.autowiz.min_wizlist_lev,
-            WIZLIST_FILE,
-            AdminLevel.IMMORTAL,
-            IMMLIST_FILE,
-            os.getpid(),
+        cmd = (
+            f"nice ../bin/autowiz {g.config_info.autowiz.min_wizlist_lev} {WIZLIST_FILE} {AdminLevel.IMMORTAL} "
+            f"{IMMLIST_FILE} {os.getpid()} &"
         )
         mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, False, "Initiating autowiz.")
         subprocess.run(cmd, shell=True, check=False)  # the C++'s system(): a program of the game's own
@@ -192,7 +187,7 @@ def gain_exp(ch: Character, gain: int) -> None:
             spar = gain
             gain = int(gain + gain * 2.5)
             spar = gain - spar
-            ch.send("@D[@BBooster EXP@W: @G+{}@D]\r\n", add_commas(spar))
+            ch.send(f"@D[@BBooster EXP@W: @G+{add_commas(spar)}@D]\r\n")
         if ch.total_level() < 100:
             if ch.mindlink is not None and gain > 0 and not ch.linker:
                 gain, _ = _mind_read(ch, gain)
@@ -221,14 +216,14 @@ def gain_exp(ch: Character, gain: int) -> None:
             if rand_number(g, 1, 5) >= 2:  # (the C++ told a human the full diff: L10)
                 pl = int(diff * 0.8) if ch.race is Race.HUMAN else diff
                 ch.gain_base_power_level(pl, False)
-                ch.send("@D[@G+@Y{} @RPL@D]@n ", add_commas(pl))
+                ch.send(f"@D[@G+@Y{add_commas(pl)} @RPL@D]@n ")
             if rand_number(g, 1, 5) >= 2:  # (and a halfbreed: L10)
                 sta = int(diff * 0.85) if ch.race is Race.HALFBREED else diff
                 ch.gain_base_stamina(sta, False)
-                ch.send("@D[@G+@Y{} @gSTA@D]@n ", add_commas(sta))
+                ch.send(f"@D[@G+@Y{add_commas(sta)} @gSTA@D]@n ")
             if rand_number(g, 1, 5) >= 2:
                 ch.gain_base_ki(diff, False)
-                ch.send("@D[@G+@Y{} @CKi@D]@n", add_commas(diff))
+                ch.send(f"@D[@G+@Y{add_commas(diff)} @CKi@D]@n")
     elif gain < 0:
         gain = max(-g.config_info.play.max_exp_loss, gain)  # Cap max exp lost per death
         ch.exp = ch.exp + gain
@@ -289,9 +284,7 @@ def gain_level(ch: Character, whichclass: Sensei | None) -> None:
             LogLevel.BRIEF,
             max(AdminLevel.IMMORTAL, ch.invis_level),
             True,
-            "{} advanced level to level {:d}.",
-            ch.display_name(),
-            ch.total_level(),
+            f"{ch.display_name()} advanced level to level {ch.total_level()}.",
         )
         ch.send("You rise a level!\r\n")
         ch.exp = ch.exp - level_exp(ch, ch.total_level())
@@ -323,16 +316,13 @@ def gain_exp_regardless(ch: Character, gain: int) -> None:
                 LogLevel.BRIEF,
                 max(AdminLevel.IMMORTAL, ch.invis_level),
                 True,
-                "{} advanced {:d} level{} to level {:d}.",
-                ch.display_name(),
-                num_levels,
-                "" if num_levels == 1 else "s",
-                ch.total_level(),
+                f"{ch.display_name()} advanced {num_levels} level{'' if num_levels == 1 else 's'} to level "
+                f"{ch.total_level()}.",
             )
             if num_levels == 1:
                 ch.send("You rise a level!\r\n")
             else:
-                ch.send("You rise {:d} levels!\r\n", num_levels)
+                ch.send(f"You rise {num_levels} levels!\r\n")
 
 
 # ---- point_update(): the game hour's regeneration and timers (a third of an hour, in fact) ----
@@ -371,7 +361,7 @@ def _barrier_shed(ch: Character) -> None:
         act("@c$n@c's barrier disappears.@n", ch)
     else:
         act("@cYour barrier loses some energy.@n", ch, to=To.ACTOR)
-        ch.send("@D[@C{}@D]@n\r\n", add_commas(loss))
+        ch.send(f"@D[@C{add_commas(loss)}@D]@n\r\n")
         act("@c$n@c's barrier sends some sparks into the air as it seems to get a bit weaker.@n", ch)
     if recharge > 0 and ch.current_ki() < ch.maximum_ki():
         ch.gain_ki(recharge, True)
@@ -987,7 +977,7 @@ def _check_idling(ch: Character) -> None:
             d.character = None
             ch.desc = None
         rent_out(ch, 0)
-        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "{} force-rented and extracted (idle).", ch.display_name())
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, f"{ch.display_name()} force-rented and extracted (idle).")
         ch.extract()
 
 
@@ -1020,13 +1010,13 @@ def _heal_limb(ch: Character) -> None:
                     recovered = True
                 else:
                     ch.set_limb(i, cond + healrate)
-                    ch.send("Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name, ch.limb(i), "%", "%")
+                    ch.send(f"Your {name} feels a little better @D[@G{ch.limb(i)}{'%'}@D/@g100{'%'}@D]@n.\r\n")
             elif cond + healrate < 100:
                 ch.set_limb(i, cond + healrate)
-                ch.send("Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name, ch.limb(i), "%", "%")
+                ch.send(f"Your {name} feels a little better @D[@G{ch.limb(i)}{'%'}@D/@g100{'%'}@D]@n.\r\n")
             elif cond < 100 and cond + healrate >= 100:
                 ch.set_limb(i, 100)
-                ch.send("Your {} has fully recovered.\r\n", name)
+                ch.send(f"Your {name} has fully recovered.\r\n")
 
         if not has_flag(ch, PlayerFlag.BANDAGED) and recovered and axion_dice(g, -10) > ch.aff_abils.con:
             ch.real_abils.str = ch.real_abils.str - 1
@@ -1414,16 +1404,12 @@ def _glacial_wall(j: Object) -> bool:
         j.weight = int(_melt(j.weight, 0.025))
         g.send_to_room(
             where,
-            str_format(
-                "The glacial wall blocking off the {} direction melts some what.\r\n", Direction.label_of(j.cost)
-            ),
+            f"The glacial wall blocking off the {Direction.label_of(j.cost)} direction melts some what.\r\n",
         )
         return False
     g.send_to_room(
         where,
-        str_format(
-            "The glacial wall blocking off the {} direction melts completely away.\r\n", Direction.label_of(j.cost)
-        ),
+        f"The glacial wall blocking off the {Direction.label_of(j.cost)} direction melts completely away.\r\n",
     )
     j.extract()
     return True
@@ -1441,18 +1427,18 @@ def _ice(j: Object) -> bool:
         melt = int(5 + j.weight * 0.02)
         if _melt(j.weight, 0.02) > 0:
             j.weight = j.weight - melt
-            carrier.send("{} @wmelts a little.\r\n", j.short_description)
+            carrier.send(f"{j.short_description} @wmelts a little.\r\n")
             carrier.carry_weight = carrier.carry_weight - melt
             return False
-        carrier.send("{} @wmelts completely away.\r\n", j.short_description)
+        carrier.send(f"{j.short_description} @wmelts completely away.\r\n")
         j.extract()
         return True
     if j.in_room is not None:
         if _melt(j.weight, 0.02) > 0:
             j.weight = int(_melt(j.weight, 0.02))
-            g.send_to_room(j.in_room, str_format("{} @wmelts a little.\r\n", j.short_description))
+            g.send_to_room(j.in_room, f"{j.short_description} @wmelts a little.\r\n")
             return False
-        g.send_to_room(j.in_room, str_format("{} @wmelts completely away.\r\n", j.short_description))
+        g.send_to_room(j.in_room, f"{j.short_description} @wmelts completely away.\r\n")
         j.extract()
         return True
     return False
@@ -1487,7 +1473,7 @@ def _rent_free_left_lying(j: Object) -> bool:
         and g.now() - j.lload > 240
         and j.lload > 0
     ):
-        mud_log("No rent object ({}) extracted from room ({:d})", j.short_description, raw_or_none(j.in_room))
+        mud_log(f"No rent object ({j.short_description}) extracted from room ({raw_or_none(j.in_room)})")
         j.extract()
         return True
     return False

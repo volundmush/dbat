@@ -46,7 +46,7 @@ class Account:
         if got is None:
             return False
         if not got:
-            mud_log("ERROR: could not load user, {}, from filename, {}.", name, account_path(name) or "")
+            mud_log(f"ERROR: could not load user, {name}, from filename, {account_path(name) or ''}.")
             return False
         return True
 
@@ -113,17 +113,17 @@ def finger_account(ch: Character, name: str) -> None:
         ch.send("That user's account file can't be read.\r\n")
         return
 
-    ch.send("@D[@gUsername   @D: @w{:<30}@D]@n\r\n", a.user)
-    ch.send("@D[@gEmail      @D: @w{:<30}@D]@n\r\n", a.email)
+    ch.send(f"@D[@gUsername   @D: @w{a.user:<30}@D]@n\r\n")
+    ch.send(f"@D[@gEmail      @D: @w{a.email:<30}@D]@n\r\n")
     if ch.admlevel >= AdminLevel.GREATER_GOD:
-        ch.send("@D[@gPass       @D: @w{:<30}@D]@n\r\n", a.password)
+        ch.send(f"@D[@gPass       @D: @w{a.password:<30}@D]@n\r\n")
     elif ch.admlevel >= AdminLevel.IMMORTAL:
-        ch.send("@D[@gPass       @D: @w{:<30}@D]@n\r\n", "??????????")
-    ch.send("@D[@gTotal Slots@D: @w{:<30d}@D]@n\r\n", a.total)
-    ch.send("@D[@gRP Points  @D: @w{:<30d}@D]@n\r\n", a.rpp)
+        ch.send(f"@D[@gPass       @D: @w{'??????????':<30}@D]@n\r\n")
+    ch.send(f"@D[@gTotal Slots@D: @w{a.total:<30}@D]@n\r\n")
+    ch.send(f"@D[@gRP Points  @D: @w{a.rpp:<30}@D]@n\r\n")
     if ch.admlevel >= AdminLevel.IMMORTAL:
         for n in range(1, MAX_ACCOUNT_SLOTS + 1):
-            ch.send("@D[@gCh. Slot {:d} @D: @w{:<30}@D]@n\r\n", n, a.slots[n - 1])
+            ch.send(f"@D[@gCh. Slot {n} @D: @w{a.slots[n - 1]:<30}@D]@n\r\n")
         ch.send("\n")
         if (customs := read_customs(name, True)) is not None:
             nn(nn(ch.desc).character).send(customs)

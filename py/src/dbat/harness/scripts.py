@@ -59,7 +59,6 @@ from dbat.storage.players import save_variables
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.cscan import ascii_flags
-from dbat.util.formatting import str_format
 from dbat.util.rng import circle_srandom
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 
@@ -267,7 +266,7 @@ def _run_queue(g: GameWorld, out: list[str]) -> None:
         g.scheduler.process(g)
         n += 1
     if not g.scheduler.empty():
-        out.append(str_format("(still waiting after {:d} events, {:d} pulses)\n", n, g.pulse - start))
+        out.append(f"(still waiting after {n} events, {g.pulse - start} pulses)\n")
 
 
 # ---- Firing -------------------------------------------------------------------------------------------------------
@@ -324,7 +323,7 @@ def _fire_mob(g: GameWorld, s: stage, type_: int) -> str:
         T.mob_random(mob)
         return "ran"
     if type_ == _bit(MobTrig.COMMAND):
-        return str_format("{:d}", int(T.mob_command(s.actor, cmd, "")))
+        return f"{int(T.mob_command(s.actor, cmd, ''))}"
     if type_ == _bit(MobTrig.SPEECH):
         T.mob_speech(s.actor, text)
         return "ran"
@@ -332,13 +331,13 @@ def _fire_mob(g: GameWorld, s: stage, type_: int) -> str:
         T.mob_act(mob, (words + "\r\n")[: MAX_INPUT_LENGTH + 1], s.actor, s.witness, s.prop, None, "")
         return "ran"
     if type_ == _bit(MobTrig.DEATH):
-        return str_format("{:d}", int(T.mob_death(mob, s.actor)))
+        return f"{int(T.mob_death(mob, s.actor))}"
     if type_ in (_bit(MobTrig.GREET), _bit(MobTrig.GREET_ALL)):
-        return str_format("{:d}", int(T.mob_greet(s.actor, Direction.NORTH)))
+        return f"{int(T.mob_greet(s.actor, Direction.NORTH))}"
     if type_ == _bit(MobTrig.ENTRY):
-        return str_format("{:d}", int(T.mob_entry(mob)))
+        return f"{int(T.mob_entry(mob))}"
     if type_ == _bit(MobTrig.RECEIVE):
-        return str_format("{:d}", int(T.mob_receive(mob, s.actor, s.prop))) if s.prop else "no prop"
+        return f"{int(T.mob_receive(mob, s.actor, s.prop))}" if s.prop else "no prop"
     if type_ == _bit(MobTrig.FIGHT):
         set_fighting(mob, s.actor)
         T.mob_fight(mob)
@@ -361,11 +360,11 @@ def _fire_mob(g: GameWorld, s: stage, type_: int) -> str:
             T.mob_entry_remembered(again)
         return "ran"
     if type_ == _bit(MobTrig.CAST):
-        return str_format("{:d}", int(T.mob_cast(s.actor, mob, CAST_SPELL)))
+        return f"{int(T.mob_cast(s.actor, mob, CAST_SPELL))}"
     if type_ == _bit(MobTrig.LEAVE):
-        return str_format("{:d}", int(T.mob_leave(s.actor, Direction.NORTH)))
+        return f"{int(T.mob_leave(s.actor, Direction.NORTH))}"
     if type_ == _bit(MobTrig.DOOR):
-        return str_format("{:d}", int(T.mob_door(s.actor, 0, Direction.NORTH)))
+        return f"{int(T.mob_door(s.actor, 0, Direction.NORTH))}"
     if type_ == _bit(MobTrig.TIME):
         T.mob_hour(mob)
         return "ran"
@@ -380,30 +379,30 @@ def _fire_obj(g: GameWorld, s: stage, type_: int) -> str:
         T.object_random(obj)
         return "ran"
     if type_ == _bit(ObjTrig.COMMAND):
-        return str_format("{:d}", int(T.object_command(s.actor, cmd, "")))
+        return f"{int(T.object_command(s.actor, cmd, ''))}"
     if type_ == _bit(ObjTrig.TIMER):
         T.object_timer(obj)
         return "ran"
     if type_ == _bit(ObjTrig.GET):
-        return str_format("{:d}", int(T.object_get(obj, s.actor)))
+        return f"{int(T.object_get(obj, s.actor))}"
     if type_ == _bit(ObjTrig.DROP):
-        return str_format("{:d}", int(T.object_drop(obj, s.actor)))
+        return f"{int(T.object_drop(obj, s.actor))}"
     if type_ == _bit(ObjTrig.GIVE):
-        return str_format("{:d}", int(T.object_give(obj, s.actor, s.witness)))
+        return f"{int(T.object_give(obj, s.actor, s.witness))}"
     if type_ == _bit(ObjTrig.WEAR):
-        return str_format("{:d}", int(T.object_wear(obj, s.actor, WearSlot.LIGHT)))
+        return f"{int(T.object_wear(obj, s.actor, WearSlot.LIGHT))}"
     if type_ == _bit(ObjTrig.REMOVE):
-        return str_format("{:d}", int(T.object_remove(obj, s.actor)))
+        return f"{int(T.object_remove(obj, s.actor))}"
     if type_ == _bit(ObjTrig.LOAD):
-        return str_format("{:d}", int(T.object_load(obj)))
+        return f"{int(T.object_load(obj))}"
     if type_ == _bit(ObjTrig.CAST):
-        return str_format("{:d}", int(T.object_cast(s.actor, obj, CAST_SPELL)))
+        return f"{int(T.object_cast(s.actor, obj, CAST_SPELL))}"
     if type_ == _bit(ObjTrig.LEAVE):
-        return str_format("{:d}", int(T.object_leave(g.room(s.room), s.actor, Direction.NORTH)))
+        return f"{int(T.object_leave(g.room(s.room), s.actor, Direction.NORTH))}"
     if type_ == _bit(ObjTrig.CONSUME):
         from dbat.consts import Consume
 
-        return str_format("{:d}", int(T.object_consume(obj, s.actor, Consume.EAT)))
+        return f"{int(T.object_consume(obj, s.actor, Consume.EAT))}"
     if type_ == _bit(ObjTrig.TIME):
         T.object_hour(obj)
         return "ran"
@@ -420,7 +419,7 @@ def _fire_room(g: GameWorld, s: stage, type_: int) -> str:
         T.room_random(room)
         return "ran"
     if type_ == _bit(WldTrig.COMMAND):
-        return str_format("{:d}", int(T.room_command(s.actor, cmd, "")))
+        return f"{int(T.room_command(s.actor, cmd, ''))}"
     if type_ == _bit(WldTrig.SPEECH):
         T.room_speech(s.actor, text)
         return "ran"
@@ -428,15 +427,15 @@ def _fire_room(g: GameWorld, s: stage, type_: int) -> str:
         T.room_reset(room)
         return "ran"
     if type_ == _bit(WldTrig.ENTER):
-        return str_format("{:d}", int(T.room_enter(room, s.actor, Direction.NORTH)))
+        return f"{int(T.room_enter(room, s.actor, Direction.NORTH))}"
     if type_ == _bit(WldTrig.DROP):
-        return str_format("{:d}", int(T.room_drop(s.prop, s.actor))) if s.prop else "no prop"
+        return f"{int(T.room_drop(s.prop, s.actor))}" if s.prop else "no prop"
     if type_ == _bit(WldTrig.CAST):
-        return str_format("{:d}", int(T.room_cast(s.actor, s.witness, None, CAST_SPELL)))
+        return f"{int(T.room_cast(s.actor, s.witness, None, CAST_SPELL))}"
     if type_ == _bit(WldTrig.LEAVE):
-        return str_format("{:d}", int(T.room_leave(room, s.actor, Direction.NORTH)))
+        return f"{int(T.room_leave(room, s.actor, Direction.NORTH))}"
     if type_ == _bit(WldTrig.DOOR):
-        return str_format("{:d}", int(T.room_door(s.actor, 0, Direction.NORTH)))
+        return f"{int(T.room_door(s.actor, 0, Direction.NORTH))}"
     if type_ == _bit(WldTrig.TIME):
         T.room_hour(room)
         return "ran"
@@ -466,8 +465,8 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         assert mob is not None
         char_to_room(mob, s.room)
         s.owner_id = mob.id
-        th.th_type(builder, str_format("detach mob {:d} all", v))
-        attach = str_format("attach mob {:d} {:d}", t.vnum, v)
+        th.th_type(builder, f"detach mob {v} all")
+        attach = f"attach mob {t.vnum} {v}"
     elif t.attach == ScriptType.OBJECT:
         v = _in_zone_or_world(g, t.vnum, _first_obj_from)
         if v == -1:
@@ -476,13 +475,13 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         assert obj is not None
         builder.inventory.add(obj)
         s.owner_id = obj.id
-        th.th_type(builder, str_format("detach obj {:d} all", v))
-        attach = str_format("attach obj {:d} {:d}", t.vnum, v)
+        th.th_type(builder, f"detach obj {v} all")
+        attach = f"attach obj {t.vnum} {v}"
     else:
         th.th_type(builder, "detach room all")
-        attach = str_format("attach room {:d} .", t.vnum)
+        attach = f"attach room {t.vnum} ."
     th.th_type(builder, attach)
-    out.append(str_format("== setup: {}", th.th_output(builder)))
+    out.append(f"== setup: {th.th_output(builder)}")
     th.th_take_output(builder)
     builder.leave()
     char_to_room(builder, away)
@@ -523,10 +522,7 @@ def play(g: GameWorld, t: trigger) -> str:
     circle_srandom(g, 5381 * 33 + t.vnum)
     s = stage(t)
     out.append(
-        str_format(
-            "== trigger {:d}: attach {:d}, types {:d}, narg {:d}, args '{}'\n", t.vnum, t.attach.id, t.types, t.narg,
-            t.arglist,
-        )
+        f"== trigger {t.vnum}: attach {t.attach.id}, types {t.types}, narg {t.narg}, args '{t.arglist}'\n"
     )  # fmt: skip
     if not _set_stage(g, s, out):
         out.append("(no stage for it)\n")
@@ -541,7 +537,7 @@ def play(g: GameWorld, t: trigger) -> str:
         did = fire(g, s, type_)
         if not did:
             continue
-        out.append(str_format("-- fired type bit {:d}: {}\n", bit, did))
+        out.append(f"-- fired type bit {bit}: {did}\n")
         _run_queue(g, out)
     # and as the game's own pulse finds random and time triggers
     if (t.types & _bit(MobTrig.RANDOM)) and _owner_here(g, s):
@@ -558,21 +554,21 @@ def play(g: GameWorld, t: trigger) -> str:
     save_variables(s.actor)
     path = player_path(SCRIPT_VARS_FILE, "Actor")
     if path is not None:
-        out.append(str_format("== Actor's variables:\n{}", th.th_file_text(path)))
-    out.append(str_format("== owner: {}\n", "here" if _owner_here(g, s) else "gone"))
+        out.append(f"== Actor's variables:\n{th.th_file_text(path)}")
+    out.append(f"== owner: {'here' if _owner_here(g, s) else 'gone'}\n")
     line = ""
     room = g.room(s.room)
     assert room is not None
     for id_ in room.people.ids():
         who = g.characters.find(id_)
         if who is not None:
-            line += str_format(" {}", who.display_name())
+            line += f" {who.display_name()}"
     for id_ in room.contents.ids():
         o = g.objects.find(id_)
         if o is not None:
-            line += str_format(" #{:d}", o.item_number.value if o.item_number is not None else -1)
-    out.append(str_format("== stage room {:d}:{}\n", s.room, line))
-    out.append(str_format("== world: {:d} characters, {:d} objects\n", len(g.characters), len(g.objects)))
+            line += f" #{o.item_number.value if o.item_number is not None else -1}"
+    out.append(f"== stage room {s.room}:{line}\n")
+    out.append(f"== world: {len(g.characters)} characters, {len(g.objects)} objects\n")
     th.th_flush_log()
     log = th.th_file_text("test.log")
     out.append("== log:\n")

@@ -61,7 +61,7 @@ def _list_races(ch: Character) -> None:
         if not r.playable or not r.allows_sex(ch.sex):
             continue
         i += 1
-        ch.send("@C{:<15}@D[@R{:d} RPP@D]@n{}", r.name, r.rpp_cost, "\r\n" if not i % 2 else "   ")
+        ch.send(f"@C{r.name:<15}@D[@R{r.rpp_cost} RPP@D]@n{'\r\n' if not i % 2 else '   '}")
 
 
 def _display_races(d: GameSession) -> None:
@@ -79,7 +79,7 @@ def _list_senseis(ch: Character) -> None:
         if not s.pc_ok or not s.available_for(ch.race):
             continue
         i += 1
-        ch.send("@C{}@n{}", s.name, "\r\n" if not i % 2 else "\t")
+        ch.send(f"@C{s.name}@n{'\r\n' if not i % 2 else '\t'}")
 
 
 def _display_classes(d: GameSession) -> None:
@@ -254,21 +254,19 @@ def _display_bonus_menu(ch: Character, negatives: bool) -> None:
         ch.send("\r\n@YBonus Trait SELECTION menu:\r\n@D---------------------------------------\r\n@n")
         for trait, t in _TRAITS.items():
             if not trait.is_negative():
-                ch.send("@C{:<2d}@D)@c {} <@g{}@D>\n", trait.id + 1, t.line, "X" if ch.has_bonus(trait) else " ")
+                ch.send(f"@C{trait.id + 1:<2}@D)@c {t.line} <@g{'X' if ch.has_bonus(trait) else ' '}@D>\n")
         ch.send("\n")
         ch.send("\n@CN@D)@c Show Negatives@n\n")
     else:
         ch.send("@YNegative Trait SELECTION menu:\r\n@D---------------------------------------\r\n@n")
         for trait, t in _TRAITS.items():
             if trait.is_negative():
-                ch.send("@R{:<2d}@D)@r {} <@g{}@D>\n", trait.id - 14, t.line, "X" if ch.has_bonus(trait) else " ")
+                ch.send(f"@R{trait.id - 14:<2}@D)@r {t.line} <@g{'X' if ch.has_bonus(trait) else ' '}@D>\n")
         ch.send("\n@CB@D)@c Show Bonuses@n\n")
     ch.send("@CX@D)@c Exit Traits Section and complete your character@n\n")
     ch.send(
         "@D---------------------------------------\n"
-        "[@WCurrent Points Pool@W: @y{:d}@D] [@WPTS From Neg@W: @y{:d}@D]@w\n",
-        ch.ccpoints,
-        ch.negcount,
+        f"[@WCurrent Points Pool@W: @y{ch.ccpoints}@D] [@WPTS From Neg@W: @y{ch.negcount}@D]@w\n"
     )
 
 
@@ -294,9 +292,9 @@ def _trait_barred(ch: Character, value: BonusTrait, negatives: bool) -> bool:
         if bar.says:
             ch.send(bar.says)
         elif bar.other is not None:
-            ch.send("@R{} and {} are mutually exclusive.\n\n", bar.other.label, value.label)
+            ch.send(f"@R{bar.other.label} and {value.label} are mutually exclusive.\n\n")
         else:
-            ch.send("You can not take {} as an android!@n\r\n", value.label)
+            ch.send(f"You can not take {value.label} as an android!@n\r\n")
         return True
     return False
 
@@ -316,7 +314,7 @@ def _exchange_ccpoints(ch: Character, value: BonusTrait, negatives: bool) -> Non
             ch.negcount = ch.negcount - t.cost
         ch.set_bonus(value, 0)
         _display_bonus_menu(ch, negatives)
-        ch.send("@GYou cancel your selection of {}.\r\n", value.label)
+        ch.send(f"@GYou cancel your selection of {value.label}.\r\n")
         return
 
     if not negatives:
@@ -326,14 +324,14 @@ def _exchange_ccpoints(ch: Character, value: BonusTrait, negatives: bool) -> Non
             return
         if ch.ccpoints + t.cost < 0:
             _display_bonus_menu(ch, negatives)
-            ch.send("@RYou do not have enough points for {}.\r\n", value.label)
+            ch.send(f"@RYou do not have enough points for {value.label}.\r\n")
             return
         if _trait_barred(ch, value, negatives):
             return
         ch.ccpoints = ch.ccpoints + t.cost
         ch.set_bonus(value, 1)
         _display_bonus_menu(ch, negatives)
-        ch.send("@GYou select the bonus {}\r\n", value.label)
+        ch.send(f"@GYou select the bonus {value.label}\r\n")
         return
 
     if not value.is_negative():
@@ -354,7 +352,7 @@ def _exchange_ccpoints(ch: Character, value: BonusTrait, negatives: bool) -> Non
     ch.negcount = ch.negcount + t.cost
     ch.set_bonus(value, 2)
     _display_bonus_menu(ch, negatives)
-    ch.send("@GYou select the negative {}\r\n", value.label)
+    ch.send(f"@GYou select the negative {value.label}\r\n")
 
 
 # ---- Menu helpers ----------------------------------------------------
@@ -433,16 +431,16 @@ def _show_length_menu(d: GameSession) -> None:
         part, shortest = "Forelock", "Tiny"
     else:
         part, shortest = "Antenae", "Tiny"
-    d.send("@Y{} Length SELECTION menu:\r\n", part)
+    d.send(f"@Y{part} Length SELECTION menu:\r\n")
     d.send("@D---------------------------------------@n\r\n")
-    d.send("@B1@W)@C {}  @B2@W)@C Short  @B3@W)@C Medium\r\n", shortest)
+    d.send(f"@B1@W)@C {shortest}  @B2@W)@C Short  @B3@W)@C Medium\r\n")
     d.send("@B4@W)@C Long  @B5@W)@C Really Long@n\r\n")
     d.send("@w\r\nMake a selection:@n\r\n")
 
 
 def _show_color_menu(d: GameSession) -> None:
     """CON_HAIRC: hair colour, or wing colour for female Arlians"""
-    d.send("@Y{} color SELECTION menu:\r\n", "Wing" if nn(d.character).race is Race.ARLIAN else "Hair")
+    d.send(f"@Y{'Wing' if nn(d.character).race is Race.ARLIAN else 'Hair'} color SELECTION menu:\r\n")
     d.send("@D---------------------------------------@n\r\n")
     d.send("@B1@W)@C Black  @B2@W)@C Brown  @B3@W)@C Blonde\r\n")
     d.send("@B4@W)@C Grey   @B5@W)@C Red    @B6@W)@C Orange@n\r\n")
@@ -527,7 +525,7 @@ def _show_size_menu(d: GameSession) -> None:
     d.send("@YWhat Height/Weight Range do you prefer:\r\n")
     d.send("@D---------------------------------------@n\r\n")
     for i, (h0, h1, w0, w1) in enumerate(sizes):
-        d.send("@B{:d}@W)@C {:d}-{:d}cm, {:d}-{:d}kg@n\r\n", i + 1, h0, h1, w0, w1)
+        d.send(f"@B{i + 1}@W)@C {h0}-{h1}cm, {w0}-{w1}kg@n\r\n")
     d.send("\n@WMake a selection:@n ")
 
 
@@ -558,9 +556,8 @@ def _show_alignment_menu(d: GameSession) -> None:
     d.send("@D---------------------------------------@n\r\n")
     alignment = nn(d.character).alignment + _answers_alignment(d)  # the answers aren't applied yet
     d.send(
-        "@cCurrent Alignment@D: {}{}@n\r\n",
-        "@R" if alignment < -50 else ("@C" if alignment > 50 else "@G"),
-        align_name(alignment),
+        "@cCurrent Alignment@D: "
+        f"{'@R' if alignment < -50 else ('@C' if alignment > 50 else '@G')}{align_name(alignment)}@n\r\n"
     )
     d.send("@YThis is the alignment your character has based on your choices.\r\n")
     d.send("Choose to keep this alignment with no penalty, or choose new\r\n")
@@ -624,7 +621,7 @@ def _show_genome_menu(d: GameSession, heading: str) -> None:
 
 def _show_chosen_genomes(d: GameSession) -> None:
     names = [*(genome_name(race) for race in nn(d.character).genomes), "Unselected", "Unselected"]
-    d.send("@D----[@gGenome 1@W: @G{}@D]----[@gGenome 2@W: @G{}@D]----", names[0], names[1])
+    d.send(f"@D----[@gGenome 1@W: @G{names[0]}@D]----[@gGenome 2@W: @G{names[1]}@D]----")
 
 
 def _ask_bonuses(d: GameSession, choose: str) -> None:
@@ -651,15 +648,9 @@ def _show_rolled_stats(d: GameSession) -> None:
     ch = nn(d.character)
     d.send(
         "\r\n"
-        "@rStr@w: [@m{:>2d}@w] @rDex@w: [@m{:>2d}@w]\r\n"
-        "@rCon@w: [@m{:>2d}@w] @rInt@w: [@m{:>2d}@w]\r\n"
-        "@rWis@w: [@m{:>2d}@w] @rCha@w: [@m{:>2d}@w]@n",
-        ch.aff_abils.str,
-        ch.aff_abils.dex,
-        ch.aff_abils.con,
-        ch.aff_abils.intel,
-        ch.aff_abils.wis,
-        ch.aff_abils.cha,
+        f"@rStr@w: [@m{ch.aff_abils.str:>2}@w] @rDex@w: [@m{ch.aff_abils.dex:>2}@w]\r\n"
+        f"@rCon@w: [@m{ch.aff_abils.con:>2}@w] @rInt@w: [@m{ch.aff_abils.intel:>2}@w]\r\n"
+        f"@rWis@w: [@m{ch.aff_abils.wis:>2}@w] @rCha@w: [@m{ch.aff_abils.cha:>2}@w]@n"
     )
 
 
@@ -673,17 +664,14 @@ def _finish_creation(d: GameSession) -> None:
     ch.init_new_player()
     save_player(ch)
     save_index(g)
-    d.send("{}\r\n*** PRESS RETURN: ", g.motd)
+    d.send(f"{g.motd}\r\n*** PRESS RETURN: ")
     d.state = ConnectionState.READ_MOTD
     mudlog(
         g,
         LogLevel.COMPLETE,
         AdminLevel.GOD,
         True,
-        "New player: {} [{} {}]",
-        ch.display_name(),
-        ch.true_race_name(),
-        ch.sensei_name(),
+        f"New player: {ch.display_name()} [{ch.true_race_name()} {ch.sensei_name()}]",
     )
 
 
@@ -717,7 +705,7 @@ def _choose_race(d: GameSession, arg: str, help: bool) -> None:
         show_help(d, chosen_race.name)
         return
     if chosen_race.rpp_cost:
-        d.send("\r\n{:d} RPP will be paid upon your first level up.\r\n", chosen_race.rpp_cost)
+        d.send(f"\r\n{chosen_race.rpp_cost} RPP will be paid upon your first level up.\r\n")
     ch.race = chosen_race
     _next_step(d)
 
@@ -1125,7 +1113,7 @@ def _ask_question(d: GameSession) -> None:
     n = _question_number(d.state)
     q = _QUESTIONS[n]
     if n + 1 > 1:
-        d.send("\r\n@WQuestion (@G{:d}@W out of @g10@W)\r\n", n + 1)
+        d.send(f"\r\n@WQuestion (@G{n + 1}@W out of @g10@W)\r\n")
     if q.gap:
         d.send("\r\n")
     d.send("@YAnswer the following question:\r\n")
@@ -1134,7 +1122,7 @@ def _ask_question(d: GameSession) -> None:
     if q.choices is not None:
         q.choices(d)
     for i, a in enumerate(q.answers):
-        d.send("@B{:d}@W)@C {}@n\r\n", i + 1, a.text)
+        d.send(f"@B{i + 1}@W)@C {a.text}@n\r\n")
     d.send("@w\r\nMake a selection:@n\r\n")
 
 
@@ -1263,7 +1251,7 @@ def _mutant_genome(d: GameSession, arg: str) -> None:
         second = nn(Mutation.by_id(rand_number(g, 1, 8)))
         while not ch.add_mutation(second):
             second = nn(Mutation.by_id(rand_number(g, 1, 8)))
-        d.send("@CRolling second mutation... Your second mutation is @D[@Y{}@D]@n\r\n", second.label)
+        d.send(f"@CRolling second mutation... Your second mutation is @D[@Y{second.label}@D]@n\r\n")
     elif ch.mutations:
         _next_step(d)
     elif not arg:
@@ -1274,7 +1262,7 @@ def _mutant_genome(d: GameSession, arg: str) -> None:
         if choice is None:
             d.send("That is not an acceptable choice!\r\n")
             return
-        d.send("@CYou have chosen the mutation @D[@Y{}@D]@n\r\n", choice.label)
+        d.send(f"@CYou have chosen the mutation @D[@Y{choice.label}@D]@n\r\n")
         ch.add_mutation(choice)
 
 
@@ -1538,14 +1526,8 @@ def _stats_assigned(d: GameSession) -> None:
         LogLevel.COMPLETE,
         AdminLevel.GOD,
         True,
-        "Str: {:>2d} Dex: {:>2d} Con: {:>2d} Int: {:>2d} Wis:  {:>2d} Cha: {:>2d} mod total: {:>2d}",
-        a.str,
-        a.dex,
-        a.con,
-        a.intel,
-        a.wis,
-        a.cha,
-        total,
+        f"Str: {a.str:>2} Dex: {a.dex:>2} Con: {a.con:>2} Int: {a.intel:>2} Wis:  {a.wis:>2} Cha: {a.cha:>2} mod "
+        f"total: {total:>2}",
     )
 
 
@@ -1571,24 +1553,20 @@ class StatPoints(Editor):
         r = ch.real_abils
         ch.send(
             "\r\n@W-<[@y==========@B[ @YCWG @B]@y==========@W]>-\r\n"
-            " <| Total Points Left: @m{:>3d}@W    |>     You should select the letter of the score you\r\n"
+            f" <| Total Points Left: @m{self.points:>3}@W    |>     You should select the letter of the score you\r\n"
             " <|                           |>     wish to adjust.  When prompted, enter the new score,\r\n"
             " <| = Select a stat:          |>     NOT the amount to add.  NOTE: If you quit before you\r\n"
-            " <| @BS@W) @rStrength     : @m{:>3d}@W     |>     assign all the points, you will lose them forever.\r\n"
-            " <| @BD@W) @rDexterity    : @m{:>3d}@W     |>     If your points are at zero, you may still reassign\r\n"
-            " <| @BN@W) @rConstitution : @m{:>3d}@W     |>     points by lowering any statistic, then add those\r\n"
-            " <| @BI@W) @rIntelligence : @m{:>3d}@W     |>     points to the statistic of your choice.\r\n"
-            " <| @BW@W) @rWisdom       : @m{:>3d}@W     |>\r\n"
-            " <| @BC@W) @rCharisma     : @m{:>3d}@W     |>\r\n"
+            f" <| @BS@W) @rStrength     : @m{r.str:>3}@W     |>     assign all the points, you will lose them "
+            "forever.\r\n"
+            f" <| @BD@W) @rDexterity    : @m{r.dex:>3}@W     |>     If your points are at zero, you may still "
+            "reassign\r\n"
+            f" <| @BN@W) @rConstitution : @m{r.con:>3}@W     |>     points by lowering any statistic, then add "
+            "those\r\n"
+            f" <| @BI@W) @rIntelligence : @m{r.intel:>3}@W     |>     points to the statistic of your choice.\r\n"
+            f" <| @BW@W) @rWisdom       : @m{r.wis:>3}@W     |>\r\n"
+            f" <| @BC@W) @rCharisma     : @m{r.cha:>3}@W     |>\r\n"
             " <| @BQ@W) @CQuit@W                   |>\r\n"
-            "-<[@y===========================@W]>-@n\r\n\r\n",
-            self.points,
-            r.str,
-            r.dex,
-            r.con,
-            r.intel,
-            r.wis,
-            r.cha,
+            "-<[@y===========================@W]>-@n\r\n\r\n"
         )
         ch.send("Enter Letter to Change: ")
         self.ask(self.choose)

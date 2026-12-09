@@ -17,7 +17,6 @@ WIDTHS = {"int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint6
 # Where a fixed width is the point: the RNG's algorithm, and the 32-bit words and packed fields of the files
 BIT_LAYOUTS = {
     "util/rng.py",
-    "util/formatting.py",  # an unsigned conversion (%u, %x) of a negative number
     "util/cscan.py",  # ascii_flags(): a flag word
     "entities/object_utils.py",  # a container's flags, a word
     "legacy/object_records.py",  # the wear flags, saved as signed words

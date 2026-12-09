@@ -28,7 +28,6 @@ from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import obj_vnum
@@ -174,8 +173,8 @@ def tire(ch: Character, vict: Character, level: int, damage: int) -> None:
     drain += tier(ch.skill(Skill.CLUB), ((100, 0.1), (50, 0.05))) or 0
     drained = int(damage * drain)
     vict.lose_stamina(drained, 0)
-    ch.send("@D[@YVictim's @GStamina @cLoss@W: @g{}@D]@n\r\n", add_commas(drained))
-    vict.send("@D[@rYour @GStamina @cLoss@W: @g{}@D]@n\r\n", add_commas(drained))
+    ch.send(f"@D[@YVictim's @GStamina @cLoss@W: @g{add_commas(drained)}@D]@n\r\n")
+    vict.send(f"@D[@rYour @GStamina @cLoss@W: @g{add_commas(drained)}@D]@n\r\n")
 
 
 def backstab(ch: Character, vict: Character, level: int, damage: int) -> bool:
@@ -201,9 +200,9 @@ def backstab(ch: Character, vict: Character, level: int, damage: int) -> bool:
 
 
 def _loses(ch: Character, vict: Character, limb: str) -> None:
-    act(str_format("@R$N@r loses $s {}!@n", limb), ch, vict=vict, to=To.ACTOR)
-    act(str_format("@RYOU lose your {}!@n", limb), ch, vict=vict, to=To.VICT)
-    act(str_format("@R$N@r loses $s {}!@n", limb), ch, vict=vict, to=To.NOT_VICT)
+    act(f"@R$N@r loses $s {limb}!@n", ch, vict=vict, to=To.ACTOR)
+    act(f"@RYOU lose your {limb}!@n", ch, vict=vict, to=To.VICT)
+    act(f"@R$N@r loses $s {limb}!@n", ch, vict=vict, to=To.NOT_VICT)
 
 
 # A player's limbs that a slash can take off, left first

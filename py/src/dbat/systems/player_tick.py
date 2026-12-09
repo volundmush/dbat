@@ -44,7 +44,7 @@ def _absorbing_moved_off(ch: Character) -> None:
     """ch stops absorbing someone who's left the room."""
     target = ch.absorbing
     if target is not None and ch.in_room != target.in_room:
-        ch.send("You stop absorbing {}!\r\n", target.display_name())
+        ch.send(f"You stop absorbing {target.display_name()}!\r\n")
         target.absorbby = None
         ch.absorbing = None
 
@@ -78,7 +78,7 @@ def _absorbed_gain(ch: Character, leader: Character, what: str, needs_master: bo
         gain *= 3
     if level > 90:
         gain *= 4
-    ch.send("@gYou gain +@G{:d}@g permanent {}!@n\r\n", gain, what)
+    ch.send(f"@gYou gain +@G{gain}@g permanent {what}!@n\r\n")
     if (
         (not needs_master or ch.master is not None)
         and leader_sensei(ch) is Sensei.ANDSIX
@@ -86,7 +86,7 @@ def _absorbed_gain(ch: Character, leader: Character, what: str, needs_master: bo
     ):
         gbonus = int(gain * 0.15)
         gain += gbonus
-        ch.send("The leader of your group conveys an extra bonus! @D[@G+{}@D]@n \r\n", add_commas(gbonus))
+        ch.send(f"The leader of your group conveys an extra bonus! @D[@G+{add_commas(gbonus)}@D]@n \r\n")
     return gain
 
 
@@ -134,7 +134,7 @@ def _absorb(ch: Character) -> None:
         (ium, "ki", Character.gain_base_ki),
     ):
         if not capped and rand_number(g, 1, 8) >= 6:
-            ch.send("@gYou gain +@G{:d}@g permanent {}. You may need to level.@n\r\n", 1, what)
+            ch.send(f"@gYou gain +@G{1}@g permanent {what}. You may need to level.@n\r\n")
             gain_base(ch, 1, False)
 
 
@@ -217,10 +217,8 @@ def _goop_regenerated(ch: Character) -> None:
             ch.gain_base_stamina(zenkai_st, False)
             ch.send("@D[@YZ@ye@wn@Wk@Ya@yi @YB@yo@wo@Ws@Yt@D] @WYou feel much stronger!\r\n")
             ch.send(
-                "@D[@RPL@Y:@n+{}@D] @D[@CKI@Y:@n+{}@D] @D[@GSTA@Y:@n+{}@D]@n\r\n",
-                add_commas(zenkai_pl),
-                add_commas(zenkai_ki),
-                add_commas(zenkai_st),
+                f"@D[@RPL@Y:@n+{add_commas(zenkai_pl)}@D] @D[@CKI@Y:@n+{add_commas(zenkai_ki)}@D] "
+                f"@D[@GSTA@Y:@n+{add_commas(zenkai_st)}@D]@n\r\n"
             )
         act(
             "@RYou collapse to the ground, body pushed beyond the typical limits of exhaustion. The "
@@ -395,7 +393,7 @@ def _interest(ch: Character) -> None:
         inc = ch.bank_interest()
         ch.lastint = ch.world.LASTINTEREST
         ch.bank_gold = ch.bank_gold + inc
-        ch.send("@cBank Interest@D: @Y{}@n\r\n", add_commas(inc))
+        ch.send(f"@cBank Interest@D: @Y{add_commas(inc)}@n\r\n")
 
 
 def _android_absorbing(ch: Character) -> None:
@@ -413,8 +411,8 @@ def _blocking_elsewhere(ch: Character) -> None:
 
 def _overflow_logged(ch: Character) -> None:
     if ch.overf:
-        text = "OVERFLOW: {} has caused an overflow, check for illegal activity."
-        mudlog(ch.world, LogLevel.NORMAL, AdminLevel.GOD, True, text, ch.display_name())
+        text = f"OVERFLOW: {ch.display_name()} has caused an overflow, check for illegal activity."
+        mudlog(ch.world, LogLevel.NORMAL, AdminLevel.GOD, True, text)
         ch.overf = False
 
 

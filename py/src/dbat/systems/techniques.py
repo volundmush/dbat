@@ -20,7 +20,6 @@ from dbat.entities.room_utils import room_get_geffect, room_sect, room_set_geffe
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import IdList, room_vnum
-from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
 lazy from dbat.combat.balance import knock_down
@@ -53,19 +52,19 @@ def tech_handle_zanzoken(ch: Character, vict: Character, name: str) -> bool:
             has_flag(ch, AffFlag.ZANZOKEN) and ch.speed() + rand_number(g, 1, 5) < vict.speed() + rand_number(g, 1, 5)
         ):
             act(
-                str_format("@C$N@c disappears, avoiding your {} before reappearing!@n", name),
+                f"@C$N@c disappears, avoiding your {name} before reappearing!@n",
                 ch,
                 vict=vict,
                 to=To.ACTOR,
             )
             act(
-                str_format("@cYou disappear, avoiding @C$n's@c {} before reappearing!@n", name),
+                f"@cYou disappear, avoiding @C$n's@c {name} before reappearing!@n",
                 ch,
                 vict=vict,
                 to=To.VICT,
             )
             act(
-                str_format("@C$N@c disappears, avoiding @C$n's@c {} before reappearing!@n", name),
+                f"@C$N@c disappears, avoiding @C$n's@c {name} before reappearing!@n",
                 ch,
                 vict=vict,
                 to=To.NOT_VICT,
@@ -210,9 +209,9 @@ def tech_handle_fireshield(ch: Character, vict: Character, part: str) -> None:
         and ch.race is not Race.DEMON
     ):
         part_name = part or "body"
-        act(str_format("@c$N's@W fireshield burns your {}!@n", part_name), ch, vict=vict, to=To.ACTOR)
-        act(str_format("@C$n's@W {} is burned by your fireshield!@n", part_name), ch, vict=vict, to=To.VICT)
-        act(str_format("@c$n's@W {} is burned by @C$N's@W fireshield!@n", part_name), ch, vict=vict, to=To.NOT_VICT)
+        act(f"@c$N's@W fireshield burns your {part_name}!@n", ch, vict=vict, to=To.ACTOR)
+        act(f"@C$n's@W {part_name} is burned by your fireshield!@n", ch, vict=vict, to=To.VICT)
+        act(f"@c$n's@W {part_name} is burned by @C$N's@W fireshield!@n", ch, vict=vict, to=To.NOT_VICT)
         dmg = int(vict.maximum_ki() * 0.02)
         vict.burns += 1
         Hit(vict, ch, dmg).deal()

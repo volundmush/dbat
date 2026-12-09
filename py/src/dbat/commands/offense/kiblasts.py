@@ -323,7 +323,7 @@ class CmdStarbreaker(KiAttack):
         ch = self.ch
         if level_exp(ch, ch.total_level() + 1) - ch.exp > 0 or ch.total_level() >= 100:
             self.send(
-                "The returning Eldritch energy blesses you with some experience. @D[@G{}@D]@n\r\n",
-                add_commas(self.stolen),
+                "The returning Eldritch energy blesses you with some experience. "
+                f"@D[@G{add_commas(self.stolen)}@D]@n\r\n"
             )
             ch.exp += self.stolen * 2

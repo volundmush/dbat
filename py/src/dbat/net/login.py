@@ -68,7 +68,6 @@ from dbat.systems.races import racial_body_parts
 from dbat.systems.weather import oozaru_revert, oozaru_transform, star_phase, star_phase_for_day
 from dbat.util.args import is_fill_word, is_reserved_word, skip_spaces
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import CAP, add_commas, parse_int, search_replace
@@ -283,9 +282,7 @@ def _pay_login_interest(ch: Character) -> None:
         return
     total = per_day * days
     ch.bank_gold = ch.bank_gold + total
-    ch.send(
-        "Interest happened while you were away, {:d} times.\r\n@cBank Interest@D: @Y{}@n\r\n", days, add_commas(total)
-    )
+    ch.send(f"Interest happened while you were away, {days} times.\r\n@cBank Interest@D: @Y{add_commas(total)}@n\r\n")
 
 
 def _login_notices(d: GameSession, reconnecting: bool) -> None:
@@ -300,9 +297,9 @@ def _login_notices(d: GameSession, reconnecting: bool) -> None:
     board_login_notices(ch)
     if ch.lastpl < g.NEWSUPDATE:
         ch.send(
-            "\r\n@GThe NEWS file has been updated, type 'news {:d}' to see the latest entry or 'news list' to see"
-            " available entries.@n\r\n",
-            g.LASTNEWS,
+            f"\r\n@GThe NEWS file has been updated, type 'news {g.LASTNEWS}' to see the latest entry or 'news list' to "
+            "see"
+            " available entries.@n\r\n"
         )
     _pay_login_interest(ch)
 
@@ -393,9 +390,7 @@ def _reconnected(d: GameSession) -> None:
         LogLevel.NORMAL,
         max(AdminLevel.MORTAL, ch.invis_level),
         True,
-        "{} [{}] has reconnected.",
-        ch.display_name(),
-        d.host,
+        f"{ch.display_name()} [{d.host}] has reconnected.",
     )
     ch.rp = d.account.rpp
     _login_notices(d, True)
@@ -416,8 +411,7 @@ def _usurped(d: GameSession) -> None:
         LogLevel.NORMAL,
         max(AdminLevel.IMMORTAL, ch.invis_level),
         True,
-        "{} has re-logged in ... disconnecting old socket.",
-        ch.display_name(),
+        f"{ch.display_name()} has re-logged in ... disconnecting old socket.",
     )
 
 
@@ -430,9 +424,7 @@ def _unswitched(d: GameSession) -> None:
         LogLevel.NORMAL,
         max(AdminLevel.IMMORTAL, ch.invis_level),
         True,
-        "{} [{}] has reconnected.",
-        ch.display_name(),
-        d.host,
+        f"{ch.display_name()} [{d.host}] has reconnected.",
     )
 
 
@@ -536,8 +528,8 @@ def _new_character_refused(d: GameSession, name: str) -> bool:
         why = "wizlock"
     else:
         return False
-    text = "Request for new char {} denied from [{}] ({})"
-    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, text, CAP(name), d.host, why)
+    text = f"Request for new char {CAP(name)} denied from [{d.host}] ({why})"
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, text)
     d.new_slot = 0
     d.enter(ConnectionState.UMENU)
     return True
@@ -599,34 +591,26 @@ def _log_in_character(d: GameSession) -> None:
     if isbanned(g, d.host) == Ban.SELECT and not has_flag(ch, PlayerFlag.SITEOK):
         d.send("Sorry, this char has not been cleared for login from your site!\r\n")
         mudlog(
-            g,
-            LogLevel.NORMAL,
-            AdminLevel.GOD,
-            True,
-            "Connection attempt for {} denied from {}",
-            ch.display_name(),
-            d.host,
+            g, LogLevel.NORMAL, AdminLevel.GOD, True, f"Connection attempt for {ch.display_name()} denied from {d.host}"
         )
         d.state = ConnectionState.CLOSE
         return
     if ch.total_level() < g.circle_restrict < 101:
-        d.send("The game is temporarily restricted to at least {:d} level.\r\n", g.circle_restrict)
+        d.send(f"The game is temporarily restricted to at least {g.circle_restrict} level.\r\n")
         d.enter(ConnectionState.UMENU)
         mudlog(
             g,
             LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
-            "Request for character load denied for {} [{}] (wizlock)",
-            ch.display_name(),
-            d.host,
+            f"Request for character load denied for {ch.display_name()} [{d.host}] (wizlock)",
         )
         return
     # check and make sure no other copies of this player are logged in
     if _perform_dupe_check(d):
         return
     d.idle_ticks = 0
-    d.send("\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU)
+    d.send(f"\r\n{g.motd}\r\n{g.config_info.operation.MENU}")
     ch.rp = d.account.rpp
     d.state = ConnectionState.MENU
 
@@ -699,7 +683,7 @@ def _account_name(d: GameSession, typed: str) -> None:
         if g.circle_restrict == 101:
             d.send("The mud is locked for mortals at this time.\r\n")
             d.send("Please check: www.advent-truth.com/forum for further details.\r\n")
-            g.send_to_imm(str_format("{} rejected by wizlock", arg))
+            g.send_to_imm(f"{arg} rejected by wizlock")
             d.state = ConnectionState.CLOSE
         else:
             d.account.user = arg
@@ -710,16 +694,16 @@ def _account_name(d: GameSession, typed: str) -> None:
         d.account.load(d.account.user)
         if d.account.level == 0:
             d.send("The mud is locked for mortals at this time.\r\n")
-            g.send_to_imm(str_format("{} rejected by wizlock", d.account.user))
+            g.send_to_imm(f"{d.account.user} rejected by wizlock")
             d.state = ConnectionState.CLOSE
         else:
             d.send("Password: \r\n")
-            g.send_to_imm(str_format("Username, {}, logging in.", arg))
+            g.send_to_imm(f"Username, {arg}, logging in.")
             d.state = ConnectionState.PASSWORD
     else:
         d.account.load(arg)
         d.send("Password: \r\n")
-        g.send_to_imm(str_format("Username, {}, logging in.", arg))
+        g.send_to_imm(f"Username, {arg}, logging in.")
         d.state = ConnectionState.PASSWORD
 
 
@@ -728,10 +712,10 @@ def _confirm_account_name(d: GameSession, arg: str) -> None:
     """Is that the new account's name?"""
     g = d.world
     if arg.lower() == "yes" or arg.lower() == "y":
-        d.send("User Account, {}, created.\r\nEnter Email:\n", d.account.user)
+        d.send(f"User Account, {d.account.user}, created.\r\nEnter Email:\n")
         d.send("Remember your email must be valid and matching the example given.\n")
         d.send("[Example: iovan@@advent-truth.com]\n")
-        g.send_to_imm(str_format("Username, {}, creating.", CAP(d.account.user)))
+        g.send_to_imm(f"Username, {CAP(d.account.user)}, creating.")
         d.state = ConnectionState.GET_EMAIL
     elif arg.lower() == "no" or arg.lower() == "n":
         d.account.user = "Empty"
@@ -742,7 +726,7 @@ def _confirm_account_name(d: GameSession, arg: str) -> None:
 
 
 def _ask_account_name_confirmed(d: GameSession) -> None:
-    d.send("You want your user name to be, {}?\r\n", d.account.user)
+    d.send(f"You want your user name to be, {d.account.user}?\r\n")
     d.send("Yes or no: \n")
 
 
@@ -762,15 +746,16 @@ def _email(d: GameSession, arg: str) -> None:
     elif ".com" not in arg and ".net" not in arg and ".org" not in arg:
         d.send("Improper email format missing '.com' or '.net' or '.org'. Email?\r\n")
     elif not _fits_user_file(arg, MAX_EMAIL_LENGTH):
-        text = "Emails can be at most {:d} characters, with no spaces, and can't start with '*'. Email?\r\n"
-        d.send(text, MAX_EMAIL_LENGTH)
+        d.send(
+            f"Emails can be at most {MAX_EMAIL_LENGTH} characters, with no spaces, and can't start with '*'. Email?\r\n"
+        )
     else:
         d.account.email = search_replace(arg, "@", "<AT>")
         if existing:
             d.account.save()
             d.enter(ConnectionState.UMENU)
         else:
-            d.send("Your email is: {}\n", d.account.email)
+            d.send(f"Your email is: {d.account.email}\n")
             d.send("Password: \r\n")
             d.state = ConnectionState.NEW_PASSWORD
 
@@ -781,13 +766,13 @@ def _new_password(d: GameSession, arg: str) -> None:
     existing = account_exists(d.account.user)
     or_menu = ", or M for menu" if existing else ""
     if not arg:
-        d.send("Password{}?\r\n", or_menu)
+        d.send(f"Password{or_menu}?\r\n")
     elif existing and arg.lower() == "m":
         d.enter(ConnectionState.UMENU)
     elif len(arg) > MAX_PWD_LENGTH:
-        d.send("Password is too long. Password{}?\r\n", or_menu)
+        d.send(f"Password is too long. Password{or_menu}?\r\n")
     elif not _fits_user_file(arg, MAX_PWD_LENGTH):
-        d.send("Passwords can't contain spaces or start with '*'. Password{}?\r\n", or_menu)
+        d.send(f"Passwords can't contain spaces or start with '*'. Password{or_menu}?\r\n")
     else:
         d.send("Your password and user account have been fully saved.\r\n")
         d.account.password = arg
@@ -820,8 +805,8 @@ def _password(d: GameSession, arg: str) -> None:
                 k.send("Your account has been usurped by someone who knows its password!@n\r\n")
         d.enter(ConnectionState.UMENU)
         return
-    g.send_to_imm(str_format("Username, {}, password failure!", CAP(d.account.user)))
-    mud_log("{} BAD PASSWORD from [{}]", CAP(d.account.user), d.host)
+    g.send_to_imm(f"Username, {CAP(d.account.user)}, password failure!")
+    mud_log(f"{CAP(d.account.user)} BAD PASSWORD from [{d.host}]")
     d.bad_passwords += 1
     if d.bad_passwords >= g.config_info.operation.max_bad_pws:
         d.send("Too many wrong passwords. Disconnecting.\r\n")
@@ -830,10 +815,7 @@ def _password(d: GameSession, arg: str) -> None:
             LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
-            "Disconnecting [{}] after {:d} wrong passwords (last tried for {}).",
-            d.host,
-            d.bad_passwords,
-            CAP(d.account.user),
+            f"Disconnecting [{d.host}] after {d.bad_passwords} wrong passwords (last tried for {CAP(d.account.user)}).",
         )
         d.state = ConnectionState.CLOSE
         return
@@ -846,15 +828,15 @@ def show_account_menu(d: GameSession) -> None:
     a = d.account
     d.send("                 @RUser Menu@n\n")
     d.send("@D=============================================@n\r\n")
-    d.send("@D|@gUser Account  @D: @w{:<27}@D|@n\n", a.user)
-    d.send("@D|@gEmail Address @D: @w{:<27}@D|@n\n", a.email)
-    d.send("@D|@gMax Characters@D: @w{:<27d}@D|@n\n", a.total)
-    d.send("@D|@gRP Points     @D: @w{:<27d}@D|@n\n", a.rpp)
+    d.send(f"@D|@gUser Account  @D: @w{a.user:<27}@D|@n\n")
+    d.send(f"@D|@gEmail Address @D: @w{a.email:<27}@D|@n\n")
+    d.send(f"@D|@gMax Characters@D: @w{a.total:<27}@D|@n\n")
+    d.send(f"@D|@gRP Points     @D: @w{a.rpp:<27}@D|@n\n")
     d.send("@D=============================================@n\r\n\r\n")
     d.send("      @D[@y----@YSelect A Character Slot@y----@D]@n\n")
     for n in range(1, MAX_ACCOUNT_SLOTS + 1):
         if n <= 3 or a.total >= n:
-            d.send("                @B(@W{:d}@B) @C{}@n\n", n, a.slots[n - 1])
+            d.send(f"                @B(@W{n}@B) @C{a.slots[n - 1]}@n\n")
     d.send("\n")
     d.send("      @D[@y---- @YSelect Another Option @y----@D]@n\n")
     d.send("                @B(@WB@B) @CBuy New C. Slot @D(@R15 RPP@D)@n\n")
@@ -890,7 +872,7 @@ def _choose_slot(d: GameSession, n: int) -> None:
         return
     if n > 3 and d.account.total < n:
         show_account_menu(d)
-        d.send("You only have {:d} character slots available!\r\n", d.account.total)
+        d.send(f"You only have {d.account.total} character slots available!\r\n")
         return
     name = d.account.slots[n - 1]
     if name.lower() == "empty":
@@ -900,7 +882,7 @@ def _choose_slot(d: GameSession, n: int) -> None:
     elif locked_out(name) and d.account.level <= 0:
         d.send("That character has been locked out for rule violations. Play another character.\n")
     else:
-        d.send("Loading character, {}.\r\n***Press Return***\n", name)
+        d.send(f"Loading character, {name}.\r\n***Press Return***\n")
         d.loading = name
         d.new_slot = 0
         d.state = ConnectionState.GET_NAME
@@ -1006,9 +988,9 @@ def _enter_game(d: GameSession) -> None:
     _login_notices(d, False)
     if ch.race is not Race.ANDROID:
         send_to_sense(0, "You sense someone appear suddenly", ch)
-        blip = str_format(
-            "@D[@GBlip@D]@Y {}\r\n@RSomeone has suddenly entered your scouter detection range!@n.",
-            add_commas(ch.current_power_level()),
+        blip = (
+            f"@D[@GBlip@D]@Y {add_commas(ch.current_power_level())}\r\n@RSomeone has suddenly entered your scouter "
+            "detection range!@n."
         )
         send_to_scouter(blip, ch, 0, 0)
     if load_result == 2:  # rented items lost
@@ -1044,7 +1026,7 @@ def _main_menu(d: GameSession, arg: str) -> None:
         _enter_game(d)
     elif c == "2":
         if ch.description:
-            d.send("Current description:\r\n{}", ch.description)
+            d.send(f"Current description:\r\n{ch.description}")
         d.send("Enter the new text you'd like others to see when they look at you.\r\n")
         send_editor_help(d)
         TextEditor.open(
@@ -1065,7 +1047,7 @@ def _main_menu(d: GameSession, arg: str) -> None:
         )
         d.state = ConnectionState.DELETE_CONFIRM_2
     else:
-        d.send("\r\nThat's not a menu choice!\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU)
+        d.send(f"\r\nThat's not a menu choice!\r\n{g.motd}\r\n{g.config_info.operation.MENU}")
 
 
 @menu(ConnectionState.DELETE_CONFIRM_1)
@@ -1091,7 +1073,7 @@ def _refund_deleted_character(d: GameSession) -> None:
     cheap = ch.is_cheap_race()
     if (level > 40) if cheap else (level > 19 and not ch.is_restricted_race()):
         refund = level // 10 * 2
-        d.send("@D[@g{:d} RPP refunded to your account for your character's levels.@D]@n\r\n", refund)
+        d.send(f"@D[@g{refund} RPP refunded to your account for your character's levels.@D]@n\r\n")
         d.account.rpp += refund
     if cheap and level <= 40:
         d.send("@D[@gSince your race doesn't cost RPP to level before 40 you are refunded 0 RPP.@D]@n\r\n")
@@ -1120,23 +1102,20 @@ def _confirm_character_delete(d: GameSession, arg: str) -> None:
         delete_aliases(ch.display_name())
         delete_saved(ch.display_name())
         delete_backup(ch)
-        d.send("Character '{}' deleted!\r\n", ch.display_name())
+        d.send(f"Character '{ch.display_name()}' deleted!\r\n")
         _refund_deleted_character(d)
         mudlog(
             g,
             LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
-            "User {} has deleted character {} (lev {:d}).",
-            d.account.user,
-            ch.display_name(),
-            ch.total_level(),
+            f"User {d.account.user} has deleted character {ch.display_name()} (lev {ch.total_level()}).",
         )
         d.account.empty_slots_named(ch.display_name())
         d.account.save()
         d.enter(ConnectionState.UMENU)
         return
-    d.send("\r\nCharacter not deleted.\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU)
+    d.send(f"\r\nCharacter not deleted.\r\n{g.motd}\r\n{g.config_info.operation.MENU}")
     d.state = ConnectionState.MENU
 
 
@@ -1190,8 +1169,7 @@ def parse_line(d: GameSession, line: str) -> None:
     if d.state == ConnectionState.CLOSE:
         return
     mud_log(
-        "SYSERR: Nanny: illegal state of con'ness ({:d}) for '{}'; closing connection.",
-        d.state.id,
-        d.character.display_name() if d.character is not None else "<unknown>",
+        f"SYSERR: Nanny: illegal state of con'ness ({d.state.id}) for "
+        f"'{d.character.display_name() if d.character is not None else '<unknown>'}'; closing connection."
     )
     d.state = ConnectionState.DISCONNECT  # Safest to do.

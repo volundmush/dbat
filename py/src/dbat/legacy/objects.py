@@ -64,30 +64,35 @@ __all__ = ["dumps", "loads"]
 def _check_object_level(obj: ObjectTemplate, val: int) -> bool:
     if obj.value[val] >= 0:
         return False
-    mud_log("SYSERR: Object #{:d} ({}) has out of range level #{:d}.", raw_or_none(obj.item_number),
-            obj.short_description, obj.value[val])  # fmt: skip
+    mud_log(
+        f"SYSERR: Object #{raw_or_none(obj.item_number)} ({obj.short_description}) has out of range level "
+        f"#{obj.value[val]}."
+    )
     return True
 
 
 def _check_object(obj: ObjectTemplate) -> None:
     vnum = raw_or_none(obj.item_number)
     if obj.weight < 0:
-        mud_log("SYSERR: Object #{:d} ({}) has negative weight ({:d}).", vnum, obj.short_description, obj.weight)
+        mud_log(f"SYSERR: Object #{vnum} ({obj.short_description}) has negative weight ({obj.weight}).")
     if obj.cost_per_day < 0:
-        mud_log("SYSERR: Object #{:d} ({}) has negative cost/day ({:d}).", vnum, obj.short_description,
-                obj.cost_per_day)  # fmt: skip
+        mud_log(f"SYSERR: Object #{vnum} ({obj.short_description}) has negative cost/day ({obj.cost_per_day}).")
     t = obj.type_flag
     if t in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
         if obj.value[0] > 0 and obj.value[1] > obj.value[0]:
-            mud_log("SYSERR: Object #{:d} ({}) contains ({:d}) more than maximum ({:d}).", vnum,
-                    obj.short_description, obj.value[1], obj.value[0])  # fmt: skip
+            mud_log(
+                f"SYSERR: Object #{vnum} ({obj.short_description}) contains ({obj.value[1]}) more than maximum "
+                f"({obj.value[0]})."
+            )
     elif t in (ItemType.SCROLL, ItemType.SENSU):
         _check_object_level(obj, 0)
     elif t in (ItemType.WAND, ItemType.STAFF):
         _check_object_level(obj, 0)
         if obj.value[2] > obj.value[1]:
-            mud_log("SYSERR: Object #{:d} ({}) has more charges ({:d}) than maximum ({:d}).", vnum,
-                    obj.short_description, obj.value[2], obj.value[1])  # fmt: skip
+            mud_log(
+                f"SYSERR: Object #{vnum} ({obj.short_description}) has more charges ({obj.value[2]}) than maximum "
+                f"({obj.value[1]})."
+            )
 
 
 def _read_after(
@@ -173,8 +178,7 @@ def _read_object(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> None:
                 a = _read_after(reader, vnum, "A", [0, 0, 0], 2, "its location, modifier and specific")
                 apply = member_or(Apply, a[0], Apply.NONE, f"object #{vnum.value:d}")
                 if apply in (Apply.UNUSED3, Apply.UNUSED4):
-                    mud_log("Warning: object #{:d} ({}) uses deprecated saving throw applies", vnum,
-                            obj.short_description)  # fmt: skip
+                    mud_log(f"Warning: object #{vnum} ({obj.short_description}) uses deprecated saving throw applies")
                 obj.set_affect(affects, apply, a[1], affect_checked_specific(apply, a[2]))
                 affects += 1
             case "S":

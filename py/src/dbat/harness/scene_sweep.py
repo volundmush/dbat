@@ -39,7 +39,7 @@ _TALKER = mob_vnum(310)  # critter0, a plain mob
 
 
 def _label(ch: Character, text: str) -> None:
-    ch.send("== {}\r\n", text)
+    ch.send(f"== {text}\r\n")
 
 
 def _mob(g: GameWorld, vnum: mob_vnum = _TALKER) -> Character:
@@ -232,7 +232,7 @@ def show_objects(att: Character) -> None:
     def state(label: str, type_: ItemType | None, put: Callable[[Object], None], base: int = 70) -> None:
         vnum = first_of(type_) if type_ is not None else obj_vnum(base)
         if vnum is None:
-            att.send("== no {} in the world\r\n", type_.label if type_ else base)
+            att.send(f"== no {type_.label if type_ else base} in the world\r\n")
             return
         obj = fresh(vnum)
         put(obj)
@@ -556,9 +556,7 @@ def spell_affects(att: Character) -> None:
             _label(att, f"{spell.name} on {'self' if victim is att else 'the helper'}")
             mag_affects(30, att, victim, spell)
             for af in victim.affected:
-                att.send(
-                    "  {} {} {} {}\r\n", af.type.name if af.type else "none", af.location.name, af.modifier, af.duration
-                )
+                att.send(f"  {af.type.name if af.type else 'none'} {af.location.name} {af.modifier} {af.duration}\r\n")
             while victim.affected:
                 victim.remove_affect(victim.affected[0])
 
@@ -573,7 +571,6 @@ def zone_commands_listed(att: Character) -> None:
     from dbat.commands.wizard.info import _list_zone_commands_room  # pyright: ignore[reportPrivateUsage]
     from dbat.consts import ScriptType
     from dbat.entities.zone import ResetCommand
-    from dbat.util.formatting import Char
 
     zone = g.zone_holding(ARENA)
     assert zone is not None
@@ -582,7 +579,7 @@ def zone_commands_listed(att: Character) -> None:
 
     def c(letter: str, if_flag: bool, a1: int, a2: int = 0, a3: int = 0, a4: int = 0, a5: int = 0, s1: str = "",
           s2: str = "") -> ResetCommand:  # fmt: skip
-        return ResetCommand(Char.of(letter), if_flag, a1, a2, a3, a4, a5, 0, s1, s2)
+        return ResetCommand(letter, if_flag, a1, a2, a3, a4, a5, 0, s1, s2)
 
     old = zone.cmd
     for if_flag in (False, True):

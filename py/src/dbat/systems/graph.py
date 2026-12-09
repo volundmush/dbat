@@ -70,10 +70,7 @@ def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | Non
     skill for PCs. (The rooms it passes through keep their bfs_mark, as the C++'s do.)"""
     if g.room(src) is None or g.room(target) is None:
         mud_log(
-            "SYSERR: Illegal value {:d} or {:d} passed to find_first_step. ({})",
-            raw_or_none(src),
-            raw_or_none(target),
-            "graph.cpp",
+            f"SYSERR: Illegal value {raw_or_none(src)} or {raw_or_none(target)} passed to find_first_step. ({'graph.cpp'})"
         )
         return SearchResult.ERROR
     if src == target:
@@ -189,7 +186,7 @@ def do_sradar(ch: Character, argument: str) -> None:
     elif dir_ is SearchResult.NO_PATH:
         ch.send("@wYou should be in space to use the radar.@n\r\n")
     else:
-        ch.send("@wYour radar detects @C{}@w to the @G{}@n\r\n", planet, dir_.label)
+        ch.send(f"@wYour radar detects @C{planet}@w to the @G{dir_.label}@n\r\n")
     ch.ping = 5
 
 
@@ -200,11 +197,11 @@ def _radar_report(ch: Character, dir_: Direction | SearchResult, fcount: int) ->
     if dir_ is SearchResult.ERROR:
         ch.send("Hmm.. something seems to be wrong.\r\n")
     elif dir_ is SearchResult.ALREADY_THERE:
-        ch.send("@D<@G{:d}@D>@w The radar detects a dragonball right here!\r\n", fcount)
+        ch.send(f"@D<@G{fcount}@D>@w The radar detects a dragonball right here!\r\n")
     elif dir_ is SearchResult.NO_PATH:
-        ch.send("@D<@G{:d}@D>@w The radar detects a faint dragonball signal, but can not direct you further.\r\n", fcount)  # fmt: skip
+        ch.send(f"@D<@G{fcount}@D>@w The radar detects a faint dragonball signal, but can not direct you further.\r\n")
     else:
-        ch.send("@D<@G{:d}@D>@w The radar detects a dragonball {} of here.\r\n", fcount, dir_.label)
+        ch.send(f"@D<@G{fcount}@D>@w The radar detects a dragonball {dir_.label} of here.\r\n")
 
 
 def do_radar(ch: Character, argument: str) -> None:
@@ -438,16 +435,16 @@ def _sense_scan(ch: Character) -> None:
             continue
         if planet_check(ch, other):
             if intro_known(ch, other) == 1:
-                ch.send("@D[@Y{:d}@D] @CYou sense @c{}@C with ", count + 1, ch.introduced_name(other))
+                ch.send(f"@D[@Y{count + 1}@D] @CYou sense @c{ch.introduced_name(other)}@C with ")
             else:
-                ch.send("@D[@Y{:d}@D] @CYou sense ", count + 1)
+                ch.send(f"@D[@Y{count + 1}@D] @CYou sense ")
             # How strong is the one we sense?
             line = _power_line(other.current_power_level(), ch.current_power_level())
             if line is not None:
                 ch.send(_POWER_SCAN[line])
             # What's their alignment?
             ch.send(next((said for above, said in _SCAN_ALIGNMENTS if other.alignment > above), _SCAN_EVIL))
-            ch.send("@wLastly you sense that they are at... @C{}@n\n", other.sense_location())
+            ch.send(f"@wLastly you sense that they are at... @C{other.sense_location()}@n\n")
             count += 1
     if count == 0:
         ch.send("You sense that there is no one important around.@n\n")
@@ -472,7 +469,7 @@ def _sensed_elsewhere(ch: Character, vict: Character, arg: str) -> bool:
         ch.send("@WSense@D: " + elsewhere + "@n\r\n")
         again = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
         if again is not None:
-            ch.send("@WSense@D: @Y{}@n\r\n", again.sense_location())
+            ch.send(f"@WSense@D: @Y{again.sense_location()}@n\r\n")
         return True
     return False
 
@@ -489,7 +486,7 @@ def _sense_unsure(ch: Character) -> None:
         tries -= 1
         if not tries:
             break
-    ch.send("You sense them {} faintly from here, but are unsure....\r\n", dir_.label)
+    ch.send(f"You sense them {dir_.label} faintly from here, but are unsure....\r\n")
     ch.improve_skill(Skill.SENSE, 1)
     ch.improve_skill(Skill.SENSE, 1)
     ch.improve_skill(Skill.SENSE, 1)
@@ -515,13 +512,13 @@ def _sense_way(ch: Character, vict: Character) -> None:
         else:
             ch.send("You can't sense their powerlevel as they are a machine.\r\n")
     elif dir_ is SearchResult.TOO_FAR:
-        ch.send("You are too far to sense {} accurately from here.\r\n", vict.him_her())
+        ch.send(f"You are too far to sense {vict.him_her()} accurately from here.\r\n")
     elif dir_ is SearchResult.NO_PATH:
-        ch.send("You can't sense {} from here.\r\n", vict.him_her())
+        ch.send(f"You can't sense {vict.him_her()} from here.\r\n")
     else:  # Success!
-        ch.send("You sense them {} from here!\r\n", dir_.label)
+        ch.send(f"You sense them {dir_.label} from here!\r\n")
         if ch.skill_base(Skill.SENSE) >= 75:
-            ch.send("@WSense@D: @Y{}@n\r\n", vict.sense_location())
+            ch.send(f"@WSense@D: @Y{vict.sense_location()}@n\r\n")
             ch.wait = PULSE_2SEC
             ch.improve_skill(Skill.SENSE, 1)
             ch.improve_skill(Skill.SENSE, 1)

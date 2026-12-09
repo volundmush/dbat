@@ -62,7 +62,7 @@ def player_file(kind: PlayerFile, name: str, *, quiet: bool = False) -> str | No
     "plrfiles/K-O/kelvarin.plr". None for an empty name, logged unless quiet."""
     if not name:
         if not quiet:
-            mud_log("SYSERR: NULL pointer or empty string passed to get_filename(), {} or {}.", "(nil)", "(nil)")
+            mud_log(f"SYSERR: NULL pointer or empty string passed to get_filename(), {'(nil)'} or {'(nil)'}.")
         return None
     low = lower(name)
     return f"{kind.directory}{_bucket(low[:1])}/{low}.{kind.suffix}"
@@ -90,7 +90,7 @@ def touch(path: str) -> bool:
         with open(path, "ab"):
             pass
     except OSError as e:
-        mud_log("SYSERR: {}: {}", path, e.strerror or str(e))
+        mud_log(f"SYSERR: {path}: {e.strerror or str(e)}")
         return False
     return True
 

@@ -15,7 +15,6 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import To, act
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.stringutils import (
     CAP,
 )
@@ -77,8 +76,7 @@ _AUCTIONEER = (
 
 def _auction_message(i: AuctionState, bid: int, capitalised: bool = False) -> str:
     """The auctioneer's line i, with the bid where it has {:d}, capitalised if asked."""
-    line = _AUCTIONEER[i.id]
-    message = str_format(line, bid) if "{:d}" in line else line
+    message = _AUCTIONEER[i.id].format(bid)
     return CAP(message) if capitalised else message
 
 
@@ -113,7 +111,7 @@ def _auction_return(ch: Character) -> None:
     """The thing on auction, back to ch."""
     g = ch.world
     obj = nn(auction_obj(g))
-    ch.send(CAP(str_format("{} flies out the sky and into your hands.\r\n", obj.short_description)))
+    ch.send(CAP(f"{obj.short_description} flies out the sky and into your hands.\r\n"))
     ch.inventory.add(obj)
 
 
@@ -124,9 +122,7 @@ def start_auction(ch: Character, obj: Object, bid: int) -> None:
     auction_set_seller(g, ch)
     auction_set_buyer(g, None)
     g.curbid = bid
-    nn(auction_seller(g)).send(
-        CAP(str_format("{} magicly flies away from your hands to be auctioned!\r\n", obj.short_description))
-    )
+    nn(auction_seller(g)).send(CAP(f"{obj.short_description} magicly flies away from your hands to be auctioned!\r\n"))
     _auc_send_to_all(g, _auction_message(AuctionState.NULL_STATE, g.curbid), False)
     g.aucstat = AuctionState.OFFERING
 
@@ -136,8 +132,8 @@ def _auction_sold(g: GameWorld) -> None:
 
     _auc_send_to_all(g, _auction_message(AuctionState.SOLD, g.curbid), True)
     buyer.inventory.add(obj)
-    buyer.send(CAP(str_format("{} flies out the sky and into your hands, what a steal!\r\n", obj.short_description)))
-    seller.send("Congrats! You have sold {} for @Y{:d}@W zenni!\r\n", obj.short_description, g.curbid)
+    buyer.send(CAP(f"{obj.short_description} flies out the sky and into your hands, what a steal!\r\n"))
+    seller.send(f"Congrats! You have sold {obj.short_description} for @Y{g.curbid}@W zenni!\r\n")
 
     if seller.gold + g.curbid > seller.maximum_gold():
         # quirk: the buyer is told of the seller's deposit

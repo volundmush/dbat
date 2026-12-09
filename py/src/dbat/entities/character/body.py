@@ -177,8 +177,8 @@ class Body:
         for limb in Limb:
             if announce:
                 if self.limb(limb) <= 0:
-                    self.send("Your {} grows back!\r\n", limb.label)
+                    self.send(f"Your {limb.label} grows back!\r\n")
                 elif self.limb(limb) < 50:
-                    self.send("Your {} is no longer broken!\r\n", limb.label)
+                    self.send(f"Your {limb.label} is no longer broken!\r\n")
             self.set_limb(limb, 100)
         self.gain_tail(announce)

@@ -128,7 +128,7 @@ def _read_extras(in_: LineCursor, temp: Object, file_kind: str, nr: int) -> None
             in_.next()
         elif letter == "A":
             if affects >= MAX_OBJ_AFFECT:
-                mud_log("SYSERR: Too many object affectations in loading {} file", file_kind)
+                mud_log(f"SYSERR: Too many object affectations in loading {file_kind} file")
             in_.next()
             a = scanf(in_.line, "%d %d %d")
             if affects < MAX_OBJ_AFFECT:
@@ -147,8 +147,10 @@ def _read_extras(in_: LineCursor, temp: Object, file_kind: str, nr: int) -> None
             uid = scanf(in_.line, "%lld").get(0, temp.unique_id)
             # -1 is an object not yet given one; no real one is negative.
             if uid < -1:
-                mud_log("SYSERR: Object #{:d} has unique id {:d}, which can't be; giving it a new one.",
-                        raw_or_none(temp.item_number), uid)  # fmt: skip
+                mud_log(
+                    f"SYSERR: Object #{raw_or_none(temp.item_number)} has unique id {uid}, which can't be; giving it a "
+                    "new one."
+                )
                 uid = -1
             temp.unique_id = uid
             in_.next()

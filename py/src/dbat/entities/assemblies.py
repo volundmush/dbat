@@ -16,7 +16,6 @@ import bisect
 from dbat.consts import AssemblyType
 from dbat.entities import Character, Object
 from dbat.structs import Assembly, AssemblyComponent, GameWorld
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none
 
@@ -47,10 +46,10 @@ def assemblyCreate(g: GameWorld, v: obj_vnum, assembled_type: AssemblyType) -> b
 def assemblyAddComponent(g: GameWorld, v: obj_vnum, component: obj_vnum, extract: bool, in_room: bool) -> bool:
     a = g.assembly(v)
     if a is None:
-        mud_log("SYSERR: assemblyAddComponent(): Invalid 'lVnum' #{:d}.", v)
+        mud_log(f"SYSERR: assemblyAddComponent(): Invalid 'lVnum' #{v}.")
         return False
     if g.object_prototypes.find(component) is None:
-        mud_log("SYSERR: assemblyAddComponent(): Invalid 'lComponentVnum' #{:d}.", component)
+        mud_log(f"SYSERR: assemblyAddComponent(): Invalid 'lComponentVnum' #{component}.")
         return False
     a.components.append(AssemblyComponent(bExtract=extract, bInRoom=in_room, lVnum=component))
     return True
@@ -68,7 +67,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
         return False
     assembly = g.assembly(lVnum)
     if assembly is None:
-        mud_log("SYSERR: NULL assemblyCheckComponents(): Invalid 'lVnum' #{:d}.", raw_or_none(lVnum))
+        mud_log(f"SYSERR: NULL assemblyCheckComponents(): Invalid 'lVnum' #{raw_or_none(lVnum)}.")
         return False
     if not assembly.components:
         return False
@@ -111,7 +110,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
 def assemblyGetType(g: GameWorld, lVnum: obj_vnum) -> AssemblyType | None:
     assembly = g.assembly(lVnum)
     if assembly is None:
-        mud_log("SYSERR: assemblyGetType(): Invalid 'lVnum' #{:d}.", raw_or_none(lVnum))
+        mud_log(f"SYSERR: assemblyGetType(): Invalid 'lVnum' #{raw_or_none(lVnum)}.")
         return None
     return assembly.uchAssemblyType
 
@@ -131,34 +130,21 @@ def assemblyListToChar(g: GameWorld, pCharacter: Character | None) -> None:
         proto = g.obj_proto(a.lVnum)
         if proto is None:
             pCharacter.send("[-----] ***RESERVED***\r\n")
-            mud_log("SYSERR: assemblyListToChar(): Invalid vnum #{:d} in assembly table.", raw_or_none(a.lVnum))
+            mud_log(f"SYSERR: assemblyListToChar(): Invalid vnum #{raw_or_none(a.lVnum)} in assembly table.")
             continue
-        pCharacter.send(
-            str_format(
-                "[{:>5d}] {} ({})\r\n",
-                raw_or_none(a.lVnum),
-                proto.short_description,
-                a.uchAssemblyType.label,
-            )
-        )
+        pCharacter.send(f"[{raw_or_none(a.lVnum):>5}] {proto.short_description} ({a.uchAssemblyType.label})\r\n")
         for c in a.components:
             part = g.obj_proto(c.lVnum)
             if part is None:
                 pCharacter.send(" -----: ***RESERVED***\r\n")
                 mud_log(
-                    "SYSERR: assemblyListToChar(): Invalid component vnum #{:d} in assembly for vnum #{:d}.",
-                    raw_or_none(c.lVnum),
-                    raw_or_none(a.lVnum),
+                    f"SYSERR: assemblyListToChar(): Invalid component vnum #{raw_or_none(c.lVnum)} in assembly for "
+                    f"vnum #{raw_or_none(a.lVnum)}."
                 )
             else:
                 pCharacter.send(
-                    str_format(
-                        " {:>5d}: {:<20.20} Extract={:<3.3} InRoom={:<3.3}\r\n",
-                        raw_or_none(c.lVnum),
-                        part.short_description,
-                        "Yes" if c.bExtract else "No",
-                        "Yes" if c.bInRoom else "No",
-                    )
+                    f" {raw_or_none(c.lVnum):>5}: {part.short_description:<20.20} "
+                    f"Extract={'Yes' if c.bExtract else 'No':<3.3} InRoom={'Yes' if c.bInRoom else 'No':<3.3}\r\n"
                 )
 
 
@@ -166,7 +152,7 @@ def assemblyDestroy(g: GameWorld, v: obj_vnum) -> bool:
     """Takes v's assembly out of the table; False, and logged, if it has none."""
     a = g.assembly(v)
     if a is None:
-        mud_log(str_format("SYSERR: assemblyDestroy(): Invalid 'lVnum' #{:d}.", v))
+        mud_log(f"SYSERR: assemblyDestroy(): Invalid 'lVnum' #{v}.")
         return False
     g.assemblies.remove(a)
     return True

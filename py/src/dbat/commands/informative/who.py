@@ -38,7 +38,6 @@ from dbat.systems.search import isname
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.cscan import scan_range
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import asctime_text
 from dbat.vnum import raw_or_none
@@ -127,27 +126,17 @@ def _char_is_spoiled(ch: Character) -> bool:
 
 def _who_line(ch: Character, d: GameSession, tch: Character) -> None:
     line_color = "@w"
-    usr = str_format(
-        "@W(@R{}@W){}",
-        tch.account_name(),
-        "" if has_flag(tch, PlayerFlag.BIOGR) else (" @R*@n" if _char_is_spoiled(tch) else ""),
-    )
+    usr = f"@W(@R{tch.account_name()}@W){'' if has_flag(tch, PlayerFlag.BIOGR) else (' @R*@n' if _char_is_spoiled(tch) else '')}"
     ch.send(
-        "{}               @D<@C{:<12}@D> {}@w{}",
-        line_color,
-        tch.display_name()
-        if ch.admlevel >= AdminLevel.IMMORTAL or tch.admlevel >= AdminLevel.IMMORTAL
-        else tch.account_name(),
-        usr if ch.admlevel >= AdminLevel.IMMORTAL else "",
-        line_color,
+        f"{line_color}               @D<@C{tch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL or tch.admlevel >= AdminLevel.IMMORTAL else tch.account_name():<12}@D> {usr if ch.admlevel >= AdminLevel.IMMORTAL else ''}@w{line_color}"
     )
 
     if tch.admlevel:
-        ch.send(" ({})", tch.admlevel.label)
+        ch.send(f" ({tch.admlevel.label})")
     if d.snooping is not None and d.snooping.character is not ch and ch.admlevel >= AdminLevel.GOD:
-        ch.send(" (Snoop: {})", nn(d.snooping.character).display_name())
+        ch.send(f" (Snoop: {nn(d.snooping.character).display_name()})")
     if tch.invis_level:
-        ch.send(" (i{:d})", tch.invis_level)
+        ch.send(f" (i{tch.invis_level})")
     elif has_flag(tch, AffFlag.INVISIBLE):
         ch.send(" (invis)")
 
@@ -162,11 +151,11 @@ def _who_line(ch: Character, d: GameSession, tch: Character) -> None:
 
     tag = _EDIT_TAGS.get(d.state)
     if tag is not None:
-        ch.send("{}", tag)
+        ch.send(f"{tag}")
     for flag, tag, immortals_see_only in _WHO_FLAGS:
         has = has_flag(tch, flag)
         if has and (not immortals_see_only or ch.admlevel >= AdminLevel.IMMORTAL):
-            ch.send("{}", tag)
+            ch.send(f"{tag}")
     ch.send("@n\r\n")
 
 
@@ -208,7 +197,7 @@ class CmdWho(Command):
         for i, rank in enumerate(_WHO_RANKS):
             if not shown_in[i]:
                 continue
-            ch.send("{}", rank[0])
+            ch.send(f"{rank[0]}")
             for d in g.each_connection():
                 tch = _player_of(d)
                 if tch is None or not _in_rank(tch, rank) or not in_view(tch) or hidden(tch):
@@ -222,18 +211,16 @@ class CmdWho(Command):
         elif num_can_see == 1:
             ch.send("                         One lonely character displayed.\r\n")
         else:
-            ch.send("                           @Y{:d}@w characters displayed.\r\n", num_can_see)
+            ch.send(f"                           @Y{num_can_see}@w characters displayed.\r\n")
             if hide > 0:
-                ch.send(
-                    "                           and @Y{:d}@w character{} hidden.\r\n", hide, "s" if hide > 1 else ""
-                )
+                ch.send(f"                           and @Y{hide}@w character{'s' if hide > 1 else ''} hidden.\r\n")
         if 0 < g.circle_restrict <= 100:
-            ch.send("                      @rThe mud has been wizlocked to lvl {:d}@n\r\n", g.circle_restrict)
+            ch.send(f"                      @rThe mud has been wizlocked to lvl {g.circle_restrict}@n\r\n")
         if g.circle_restrict == 101:
             ch.send("                      @rThe mud has been wizlocked to IMMs only.@n\r\n")
         ch.send("      @r{@b=================================================================@r}@n\r\n")
-        ch.send("           @cHighest Logon Count Ever@D: @Y{:d}@w, on {}\r\n", g.HIGHPCOUNT, tmstr)
-        ch.send("                        @cHighest Logon Count Today@D: @Y{:d}@n\r\n", g.PCOUNT)
+        ch.send(f"           @cHighest Logon Count Ever@D: @Y{g.HIGHPCOUNT}@w, on {tmstr}\r\n")
+        ch.send(f"                        @cHighest Logon Count Today@D: @Y{g.PCOUNT}@n\r\n")
 
 
 _USERS_FORMAT = "format: users [-l minlevel[-maxlevel]] [-n name] [-h host] [-o] [-p]\r\n"
@@ -256,7 +243,7 @@ class CmdUsers(Command):
             arg, rest = take_word(rest)
             rest = skip_spaces(rest)
             if arg[:1] != "-":
-                ch.send("{}", _USERS_FORMAT)
+                ch.send(f"{_USERS_FORMAT}")
                 return
             match arg[1:2]:  # "" for a bare "-"
                 case "o" | "k":
@@ -280,7 +267,7 @@ class CmdUsers(Command):
                     host_search, rest = take_word(rest)
                     rest = skip_spaces(rest)
                 case _:
-                    ch.send("{}", _USERS_FORMAT)
+                    ch.send(f"{_USERS_FORMAT}")
                     return
         ch.send(
             "Num Name                 User-name            State          Idl Login    C\r\n--- -------------------- -------------------- -------------- --- -------- -\r\n"
@@ -314,7 +301,7 @@ class CmdUsers(Command):
             state = "Switched" if d.state == ConnectionState.PLAYING and d.original is not None else d.state.label
             idletime = ""
             if d.character is not None and d.state == ConnectionState.PLAYING and d.character.admlevel <= ch.admlevel:
-                idletime = str_format("{:>3d}", d.character.timer * SECS_PER_MUD_HOUR // SECS_PER_REAL_MIN)
+                idletime = f"{d.character.timer * SECS_PER_MUD_HOUR // SECS_PER_REAL_MIN:>3}"
 
             if d.original is not None and d.original.name:
                 alias = d.original.name
@@ -323,21 +310,19 @@ class CmdUsers(Command):
             else:
                 alias = "UNDEFINED"
             user = d.account.user or "UNKNOWN"
-            line = str_format(
-                "{:>3d} {:<20} {:<20} {:<14} {:<3} {:<8} {:>1} ", d.number, alias, user, state, idletime, timeptr, "N"
-            )
+            line = f"{d.number:>3} {alias:<20} {user:<20} {state:<14} {idletime:<3} {timeptr:<8} {'N':>1} "
             if d.host:
-                line += str_format("\n{:>3d} [{} Site: {}]\r\n", d.number, user, d.host)
+                line += f"\n{d.number:>3} [{user} Site: {d.host}]\r\n"
             else:
-                line += str_format("\n{:>3d} [{} Site: Hostname unknown]\r\n", d.number, user)
+                line += f"\n{d.number:>3} [{user} Site: Hostname unknown]\r\n"
 
             if d.state != ConnectionState.PLAYING:
-                line = str_format("@g{}@n", line)
+                line = f"@g{line}@n"
             if d.state != ConnectionState.PLAYING or ch.can_see(nn(d.character)):
                 ch.send(line)
                 num_can_see += 1
 
-        ch.send("\r\n{:d} visible sockets connected.\r\n", num_can_see)
+        ch.send(f"\r\n{num_can_see} visible sockets connected.\r\n")
 
 
 def _perform_mortal_where(ch: Character, arg: str) -> None:
@@ -352,7 +337,7 @@ def _perform_mortal_where(ch: Character, arg: str) -> None:
                 continue
             if room_get_zone(g, ch.in_room) != room_get_zone(g, i.in_room):
                 continue
-            ch.send("{:<20} - {}\r\n", i.display_name(), room_get_name(g, i.in_room))
+            ch.send(f"{i.display_name():<20} - {room_get_name(g, i.in_room)}\r\n")
         return
 
     # only the first by that name
@@ -371,30 +356,30 @@ def _perform_mortal_where(ch: Character, arg: str) -> None:
     if tch is None:
         ch.send("Nobody around by that name.\r\n")
         return
-    ch.send("{:<25} - {}\r\n", tch.display_name(), room_get_name(g, tch.in_room))
+    ch.send(f"{tch.display_name():<25} - {room_get_name(g, tch.in_room)}\r\n")
 
 
 def _print_object_location(num: int, obj: Object, ch: Character, recur: bool) -> None:
     g = obj.world
     if num > 0:
-        ch.send("O{:>3d}. {:<25} - ", num, obj.short_description)
+        ch.send(f"O{num:>3}. {obj.short_description:<25} - ")
     else:
-        ch.send("{:>33}", " - ")
+        ch.send(f"{' - ':>33}")
 
     if obj.script is not None and obj.proto_script:
-        ch.send("[T{:d}]", obj.proto_script[0])
+        ch.send(f"[T{obj.proto_script[0]}]")
 
     carried_by = obj.carried_by
     worn_by = obj.worn_by
     in_obj = obj.in_obj
     if obj.in_room is not None:
-        ch.send("[{:>5d}] {}\r\n", raw_or_none(obj.in_room), room_get_name(g, obj.in_room))
+        ch.send(f"[{raw_or_none(obj.in_room):>5}] {room_get_name(g, obj.in_room)}\r\n")
     elif carried_by is not None:
-        ch.send("carried by {} in room [{:d}]\r\n", carried_by.name_seen_by(ch), raw_or_none(carried_by.in_room))
+        ch.send(f"carried by {carried_by.name_seen_by(ch)} in room [{raw_or_none(carried_by.in_room)}]\r\n")
     elif worn_by is not None:
-        ch.send("worn by {} in room [{:d}]\r\n", worn_by.name_seen_by(ch), raw_or_none(worn_by.in_room))
+        ch.send(f"worn by {worn_by.name_seen_by(ch)} in room [{raw_or_none(worn_by.in_room)}]\r\n")
     elif in_obj is not None:
-        ch.send("inside {}{}\r\n", in_obj.short_description, ", which is" if recur else " ")
+        ch.send(f"inside {in_obj.short_description}{', which is' if recur else ' '}\r\n")
         if recur:
             _print_object_location(0, in_obj, ch, recur)
     else:
@@ -432,8 +417,7 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
             LogLevel.NORMAL,
             max(AdminLevel.GREATER_GOD, ch.invis_level),
             True,
-            "GODCMD: {} has checked where to check player locations",
-            ch.display_name(),
+            f"GODCMD: {ch.display_name()} has checked where to check player locations",
         )
         ch.send(
             "Players                  Vnum    Planet        Location\r\n-------                 ------   ----------    ----------------\r\n"
@@ -447,19 +431,11 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
             if d.original is not None:
                 body = nn(d.character)
                 ch.send(
-                    "{:<20} - [{:>5d}]   {} (in {})\r\n",
-                    i.display_name(),
-                    raw_or_none(body.in_room),
-                    room_get_name(g, body.in_room),
-                    body.display_name(),
+                    f"{i.display_name():<20} - [{raw_or_none(body.in_room):>5}]   {room_get_name(g, body.in_room)} (in {body.display_name()})\r\n"
                 )
             else:
                 ch.send(
-                    "{:<20} - [{:>5d}]   {:<14} {}\r\n",
-                    i.display_name(),
-                    raw_or_none(i.in_room),
-                    _planet_name(g, i.in_room),
-                    room_get_name(g, i.in_room),
+                    f"{i.display_name():<20} - [{raw_or_none(i.in_room):>5}]   {_planet_name(g, i.in_room):<14} {room_get_name(g, i.in_room)}\r\n"
                 )
         return
 
@@ -468,9 +444,7 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
         LogLevel.NORMAL,
         max(AdminLevel.GREATER_GOD, ch.invis_level),
         True,
-        "GODCMD: {} has checked where for the location of {}",
-        ch.display_name(),
-        arg,
+        f"GODCMD: {ch.display_name()} has checked where for the location of {arg}",
     )
     num = 0
     for tch in g.each_character():
@@ -478,17 +452,13 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
             continue
         num += 1
         ch.send(
-            "M{:>3d}. {:<25} - [{:>5d}] {:<25}",
-            num,
-            tch.display_name(),
-            raw_or_none(tch.in_room),
-            room_get_name(g, tch.in_room),
+            f"M{num:>3}. {tch.display_name():<25} - [{raw_or_none(tch.in_room):>5}] {room_get_name(g, tch.in_room):<25}"
         )
         script = tch.script
         if tch.is_npc() and script is not None:
             first = nn(script.triggers[0] if script.triggers else None)  # (a mob with an empty script: the C++ crashes)
             if len(script.triggers) == 1:
-                ch.send("[T{:>5d}] ", first.vnum())
+                ch.send(f"[T{first.vnum():>5}] ")
             else:
                 ch.send("[TRIGS] ")
         ch.send("\r\n")
@@ -499,7 +469,7 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
     if not num:
         ch.send("Couldn't find any such thing.\r\n")
     else:
-        ch.send("\r\nFound {:d} matches.\r\n", num)
+        ch.send(f"\r\nFound {num} matches.\r\n")
 
 
 class CmdWhere(Command):
@@ -540,11 +510,11 @@ class CmdToplist(Command):
             ch.send("The toplist file does not exist.")
             return
 
-        ch.send("@D-=[@BDBAT Top Lists for @REra@C {:d}@D]=-@n\r\n", CURRENT_ERA)
+        ch.send(f"@D-=[@BDBAT Top Lists for @REra@C {CURRENT_ERA}@D]=-@n\r\n")
         for x in range(len(_TOPLIST_SECTIONS) * 5):
             if x % 5 == 0:
-                ch.send("{}", _TOPLIST_SECTIONS[x // 5])
-            ch.send("    @D|@c{:d}@W: @C{:>13}@D|@n\r\n", x % 5 + 1, titles[x])
+                ch.send(f"{_TOPLIST_SECTIONS[x // 5]}")
+            ch.send(f"    @D|@c{x % 5 + 1}@W: @C{titles[x]:>13}@D|@n\r\n")
 
 
 _IMMLEVELS = (
@@ -577,17 +547,12 @@ class CmdWhois(Command):
             return
         ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
         if victim.admlevel >= AdminLevel.IMMORTAL:
-            ch.send("@cName     @D: @G{}\r\n", victim.display_name())
-            ch.send("@cImm Level@D: @G{}\r\n", _IMMLEVELS[victim.admlevel])
-            ch.send("@cTitle    @D: @G{}\r\n", victim.display_title())
+            ch.send(f"@cName     @D: @G{victim.display_name()}\r\n")
+            ch.send(f"@cImm Level@D: @G{_IMMLEVELS[victim.admlevel]}\r\n")
+            ch.send(f"@cTitle    @D: @G{victim.display_title()}\r\n")
         else:
             ch.send(
-                "@cName  @D: @w{}\r\n@cSensei@D: @w{}\r\n@cRace  @D: @w{}\r\n@cTitle @D: @w{}@n\r\n@cClan  @D: @w{}@n\r\n",
-                victim.display_name(),
-                victim.sensei_name(),
-                victim.true_race_name(),
-                victim.display_title(),
-                "None.",
+                f"@cName  @D: @w{victim.display_name()}\r\n@cSensei@D: @w{victim.sensei_name()}\r\n@cRace  @D: @w{victim.true_race_name()}\r\n@cTitle @D: @w{victim.display_title()}@n\r\n@cClan  @D: @w{'None.'}@n\r\n"
             )
         ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
         victim.free()

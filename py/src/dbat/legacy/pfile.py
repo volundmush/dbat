@@ -174,7 +174,7 @@ def _read_race(r: PfileReader) -> None:
     n = r.as_int()
     race = Race.by_id(n)
     if race is None:
-        mud_log("SYSERR: Invalid race {:d} for player {}", n, r.ch.name)
+        mud_log(f"SYSERR: Invalid race {n} for player {r.ch.name}")
         race = Race.HUMAN
     r.ch.race = race
 
@@ -184,7 +184,7 @@ def _read_mimic(r: PfileReader) -> None:
     n = r.as_int()
     race = Race.by_id(n)
     if race is None:
-        mud_log("SYSERR: Invalid mimicked race {:d} for player {}", n, r.ch.name)
+        mud_log(f"SYSERR: Invalid mimicked race {n} for player {r.ch.name}")
     r.ch.mimic = race
 
 
@@ -200,7 +200,7 @@ def _read_sensei(r: PfileReader) -> None:
     n = r.as_int()
     sensei = Sensei.by_id(n)
     if sensei is None:
-        mud_log("SYSERR: Invalid class {:d} for player {}", n, r.ch.name)
+        mud_log(f"SYSERR: Invalid class {n} for player {r.ch.name}")
         sensei = Sensei.COMMONER
     r.ch.sensei = sensei
 
@@ -260,7 +260,7 @@ def read_skills(r: PfileReader, mods: bool) -> None:
         elif (
             400 <= num < SKILL_TABLE_SIZE
         ):  # (SKILL_FIRST)  # a number a player's skills could hold, but no skill's: dropped
-            mud_log("SYSERR: {} has an unknown skill {:d}, dropped", r.ch.name, num)
+            mud_log(f"SYSERR: {r.ch.name} has an unknown skill {num}, dropped")
         if num == 0:
             break
 
@@ -300,7 +300,7 @@ def read_affects(r: PfileReader) -> None:
             if bit is not None and kind is not None and apply is not None and affect_is_loadable(af):
                 r.ch.add_affect(af)
             else:
-                mud_log("SYSERR: {} has an impossible saved affect: {}", r.ch.display_name(), line)
+                mud_log(f"SYSERR: {r.ch.display_name()} has an impossible saved affect: {line}")
         if num == 0:
             break
 
@@ -888,13 +888,13 @@ def after_load(ch: Character) -> None:
     conditions immortals and androids don't have."""
     g = ch.world
     if not ch.time.created:
-        mud_log("No creation timestamp for user {}, using current time", ch.display_name())
+        mud_log(f"No creation timestamp for user {ch.display_name()}, using current time")
         ch.time.created = g.now()
     if not ch.time.birth:
-        mud_log("No birthday for user {}, using standard starting age determination", ch.display_name())
+        mud_log(f"No birthday for user {ch.display_name()}, using standard starting age determination")
         ch.time.birth = g.now() - birth_age(ch)
     if not ch.time.maxage:
-        mud_log("No max age for user {}, using standard max age determination", ch.display_name())
+        mud_log(f"No max age for user {ch.display_name()}, using standard max age determination")
         ch.time.maxage = ch.time.birth + max_age(ch)
 
     ch.affect_total()

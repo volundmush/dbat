@@ -64,7 +64,6 @@ lazy from dbat.net.transport import Transport
 lazy from dbat.storage.files import append as append_file
 lazy from dbat.storage.paths import file_size
 lazy from dbat.systems.search import isname
-lazy from dbat.util.formatting import str_format
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.rng import rand_number
 lazy from dbat.util.stringutils import CAP, asctime_text, parse_int
@@ -823,7 +822,7 @@ class GameWorld(WorldEdits):
         for a in self.assemblies:
             proto = self.obj_proto(a.lVnum)
             if proto is None:
-                mud_log("SYSERR: assemblyFindAssembly(): Invalid vnum #{:d} in assembly table.", raw_or_none(a.lVnum))
+                mud_log(f"SYSERR: assemblyFindAssembly(): Invalid vnum #{raw_or_none(a.lVnum)} in assembly table.")
             elif isname(pszAssemblyName, proto.name):
                 return a.lVnum
         return None
@@ -894,7 +893,7 @@ class GameWorld(WorldEdits):
         """A new object from the prototype nr, or None (logged) if there's no such prototype."""
         proto = self.obj_proto(nr)
         if proto is None:
-            mud_log("Object (V) {:d} does not exist in database.", nr)
+            mud_log(f"Object (V) {nr} does not exist in database.")
             return None
         return proto.spawn()
 
@@ -902,7 +901,7 @@ class GameWorld(WorldEdits):
         """A new mob from the prototype nr, or None (logged) if there's no such prototype."""
         proto = self.mob_proto(nr)
         if proto is None:
-            mud_log("WARNING: Mobile vnum {:d} does not exist in database.", nr)
+            mud_log(f"WARNING: Mobile vnum {nr} does not exist in database.")
             return None
         return proto.spawn()
 
@@ -921,7 +920,7 @@ class GameWorld(WorldEdits):
         """A pile of so much money, made from nothing (no prototype)."""
 
         if amount <= 0:
-            mud_log("SYSERR: Try to create negative or 0 money. ({:d})", amount)
+            mud_log(f"SYSERR: Try to create negative or 0 money. ({amount})")
             return None
         obj = self.create_object()
         descr = ExtraDescription()
@@ -934,17 +933,17 @@ class GameWorld(WorldEdits):
             descr.description = "It's just one miserable little zenni."
         else:
             obj.short_description = money_desc(amount)
-            obj.description = CAP(str_format("{} is lying here", money_desc(amount)))
+            obj.description = CAP(f"{money_desc(amount)} is lying here")
             if amount < 10:
-                descr.description = str_format("There is {:d} zenni.", amount)
+                descr.description = f"There is {amount} zenni."
             elif amount < 100:
-                descr.description = str_format("There is about {:d} zenni.", 10 * (amount // 10))
+                descr.description = f"There is about {10 * (amount // 10)} zenni."
             elif amount < 1000:
-                descr.description = str_format("It looks to be about {:d} zenni.", 100 * (amount // 100))
+                descr.description = f"It looks to be about {100 * (amount // 100)} zenni."
             elif amount < 100000:
-                descr.description = str_format(
-                    "You guess there is, maybe, {:d} zenni.",
-                    1000 * (amount // 1000 + rand_number(self, 0, amount // 1000)),
+                descr.description = (
+                    "You guess there is, maybe, "
+                    f"{1000 * (amount // 1000 + rand_number(self, 0, amount // 1000))} zenni."
                 )
             else:
                 descr.description = "There are is LOT of zenni."
@@ -980,11 +979,11 @@ class GameWorld(WorldEdits):
                 and PrefFlag.ARENAWATCH in ch.player_specials.pref
                 and arena_watch(ch) == room
             ):
-                d.send("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text)
+                d.send(f"@c-----@CArena@c-----@n\r\n{text}\r\n@c-----@CArena@c-----@n\r\n")
             if ch.listenroom is not None and ch.listenroom.value > 0:
                 roll = rand_number(self, 1, 101)
                 if ch.listenroom == room and ch.skill(Skill.EAVESDROP) > roll:
-                    d.send("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text)
+                    d.send(f"-----Eavesdrop-----\r\n{text}\r\n-----Eavesdrop-----\r\n")
 
     def send_to_all(self, text: str) -> None:
         """text to everyone playing."""
@@ -1060,7 +1059,7 @@ class GameWorld(WorldEdits):
             i.send("@g[ Log: ")
             i.send(text)
             i.send(" ]@n\n")
-        mud_log("{}", text)
+        mud_log(f"{text}")
 
     def log_imm_action(self, text: str) -> None:
         """An immortal's deed, written to the request file (unless it has grown too big)."""
@@ -1071,7 +1070,7 @@ class GameWorld(WorldEdits):
             return
         if size >= self.config_info.operation.max_filesize * 4:
             return
-        if not append_file(REQUEST_FILE, str_format("{:<15.15} :: {}\n", asctime_text(self.now())[4:], text)):
+        if not append_file(REQUEST_FILE, f"{asctime_text(self.now())[4:]:<15.15} :: {text}\n"):
             print("SYSERR: log_imm_action", file=sys.stderr)
 
     def now(self) -> int:

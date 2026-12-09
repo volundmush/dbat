@@ -69,12 +69,12 @@ def _read_entry(lines: _HelpLines, loading: bool) -> _entry | None:
     if len(entry.text) >= _ENTRY_ROOM:
         entry.text = entry.text[: _ENTRY_ROOM - len(_TRUNCATED)] + _TRUNCATED
         if loading:
-            mud_log("SYSERR: Help entry exceeded buffer space: {}", key)
+            mud_log(f"SYSERR: Help entry exceeded buffer space: {key}")
     s = scanf(line[1:], "%d")
     if s.read != 1:
         entry.min_level = 0
         if loading:
-            mud_log("SYSERR: Help entry does not have a min level. {}", entry.key)
+            mud_log(f"SYSERR: Help entry does not have a min level. {entry.key}")
     else:
         entry.min_level = s[0]
     return entry

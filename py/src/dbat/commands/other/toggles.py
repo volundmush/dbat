@@ -48,7 +48,7 @@ class Toggle(Command):
             return
         on = self.flip()
         self.announce()
-        self.ch.send("{}", self.on if on else self.off)
+        self.ch.send(f"{self.on if on else self.off}")
 
 
 class CmdAfk(Toggle):
@@ -117,10 +117,8 @@ class CmdBuildwalk(Toggle):
             LogLevel.COMPLETE,
             ch.total_level(),
             True,
-            "OLC: {} turned buildwalk {}. Allowed zone {:d}",
-            ch.display_name(),
-            "on" if has_flag(ch, PrefFlag.BUILDWALK) else "off",
-            raw_or_none(ch.olc_zone),
+            f"OLC: {ch.display_name()} turned buildwalk {'on' if has_flag(ch, PrefFlag.BUILDWALK) else 'off'}. Allowed "
+            f"zone {raw_or_none(ch.olc_zone)}",
         )
 
 
@@ -389,7 +387,7 @@ class CmdTest(Toggle):
             ch.send("You are not an immortal.\r\n")
             return
         toggle_flag(ch, PrefFlag.TEST)
-        ch.send("Okay. Testing is now: {}\r\n", "On" if has_flag(ch, PrefFlag.TEST) else "Off")
+        ch.send(f"Okay. Testing is now: {'On' if has_flag(ch, PrefFlag.TEST) else 'Off'}\r\n")
         if has_flag(ch, PrefFlag.TEST):
             ch.send("Make sure to remove nohassle as well.\r\n")
 

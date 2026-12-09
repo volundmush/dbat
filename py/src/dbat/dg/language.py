@@ -151,11 +151,13 @@ def _trig_wait_event(g: GameWorld, event_obj: object) -> int:
     trig.wait_event = None
     go = owner.resolve(g)
     if go is None:
-        mud_log("Trigger restarted on unknown entity. Vnum: {:d}", trig.vnum())
-        mud_log("Type: {} trigger", "Mob" if owner.kind == OwnerKind.mob else "Obj" if owner.kind == OwnerKind.obj
-                else "Room")  # fmt: skip
+        mud_log(f"Trigger restarted on unknown entity. Vnum: {trig.vnum()}")
+        mud_log(
+            f"Type: {'Mob' if owner.kind == OwnerKind.mob else 'Obj' if owner.kind == OwnerKind.obj else 'Room'} "
+            "trigger"
+        )
         assert trig.prototype is not None
-        mud_log("attached {:d} places", trig.prototype.number)
+        mud_log(f"attached {trig.prototype.number} places")
         script_log(g, "Trigger restart attempt on unknown entity.")
         return 0
     run(g, go, trig, TRIG_RESTART)
@@ -191,11 +193,10 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int)
     _, cmd = take_word(cmd)  # "wait"
     arg = skip_spaces(cmd)
     if not arg:
-        script_log(g, "Trigger: {}, VNum {:d}. wait w/o an arg: '{}'", trig.name, trig.vnum(), written)
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. wait w/o an arg: '{written}'")
         return False
     if not readable_wait(arg):
-        script_log(g, "Trigger: {}, VNum {:d}. wait without a time it can read: '{}'", trig.name,
-                   trig.vnum(), written)  # fmt: skip
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. wait without a time it can read: '{written}'")
         return False
 
     hour_pulses = SECS_PER_MUD_HOUR * PASSES_PER_SEC
@@ -229,10 +230,10 @@ def _context(sc: ScriptData | None) -> int:
     return sc.context if sc is not None else 0
 
 
-def _log_arg(g: GameWorld, trig: Trigger, what: str, cmd: str) -> None:
+def _log_arg(g: GameWorld, trig: Trigger, what: str) -> None:
     from dbat.dg.diagnostics import script_log
 
-    script_log(g, "Trigger: {}, VNum {:d}. " + what, trig.name, trig.vnum(), cmd)
+    script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. {what}")
 
 
 def _process_set(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
@@ -242,7 +243,7 @@ def _process_set(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str) -
     name, value = take_arg(value)
     value = skip_spaces(value)
     if not name:
-        _log_arg(g, trig, "set w/o an arg: '{}'", cmd)
+        _log_arg(g, trig, f"set w/o an arg: '{cmd}'")
         return
     trig.var_list.set(name, value, _context(sc))
 
@@ -256,7 +257,7 @@ def evaluate_command(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: T
     name, expr = take_arg(expr)
     expr = skip_spaces(expr)
     if not name:
-        _log_arg(g, trig, "eval w/o an arg: '{}'", cmd)
+        _log_arg(g, trig, f"eval w/o an arg: '{cmd}'")
         return
     result = evaluate_text(g, expr, go, sc, trig)
     trig.var_list.set(name, result, _context(sc))
@@ -286,20 +287,19 @@ def _process_attach(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Tr
     trignum_s, id_p = take_arg(id_p)
     id_p = skip_spaces(id_p)
     if not trignum_s:
-        _log_arg(g, trig, "attach w/o an arg: '{}'", cmd)
+        _log_arg(g, trig, f"attach w/o an arg: '{cmd}'")
         return
     target = _find_target(g, go, sc, trig, id_p)
     if target is None:
-        _log_arg(g, trig, "attach invalid id arg: '{}'", cmd)
+        _log_arg(g, trig, f"attach invalid id arg: '{cmd}'")
         return
     # locate and load the trigger specified
     proto = g.trigger_prototypes.find(trig_vnum(parse_int(trignum_s)))
     if proto is None:
-        _log_arg(g, trig, "attach invalid trigger: '{}'", trignum_s)
+        _log_arg(g, trig, f"attach invalid trigger: '{trignum_s}'")
         return
     if isinstance(target, Character) and not target.is_npc():
-        script_log(g, "Trigger: {}, VNum {:d}. attach invalid target: '{}'", trig.name, trig.vnum(),
-                   target.display_name())  # fmt: skip
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. attach invalid target: '{target.display_name()}'")
         return
     target.scripts.attach(proto.spawn())
 
@@ -313,11 +313,11 @@ def _process_detach(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Tr
     trignum_s, id_p = take_arg(id_p)
     id_p = skip_spaces(id_p)
     if not trignum_s:
-        _log_arg(g, trig, "detach w/o an arg: '{}'", cmd)
+        _log_arg(g, trig, f"detach w/o an arg: '{cmd}'")
         return
     target = _find_target(g, go, sc, trig, id_p)
     if target is None:
-        _log_arg(g, trig, "detach invalid id arg: '{}'", cmd)
+        _log_arg(g, trig, f"detach invalid id arg: '{cmd}'")
         return
     scripts = target.scripts
     if target.script is None:
@@ -336,7 +336,6 @@ def _makeuid_var(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigg
     from dbat.dg import uids as F
     from dbat.dg.expressions import evaluate_text
     from dbat.util.args import skip_spaces, take_word
-    from dbat.util.formatting import Char, str_format
     from dbat.util.stringutils import is_abbrev, parse_int
 
     _, cmd = take_word(cmd)  # makeuid
@@ -346,18 +345,18 @@ def _makeuid_var(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigg
     cmd = skip_spaces(cmd)  # what is left, which the messages show
     uid = ""
     if not varname:
-        _log_arg(g, trig, "makeuid w/o an arg: '{}'", cmd)
+        _log_arg(g, trig, f"makeuid w/o an arg: '{cmd}'")
         return
     if not arg:
-        _log_arg(g, trig, "makeuid invalid id arg: '{}'", cmd)
+        _log_arg(g, trig, f"makeuid invalid id arg: '{cmd}'")
         return
     if parse_int(arg) != 0:  # easy, if you pass an id number
         number = evaluate_text(g, arg, go, sc, trig)
         parsed = F.Uid.parse(number, bare=True)
-        uid = str(parsed) if parsed is not None else str_format("{:c}{}", Char(UID_CHAR), number)
+        uid = str(parsed) if parsed is not None else f"{chr(UID_CHAR)}{number}"
     else:  # a lot more work without it
         if not name:
-            _log_arg(g, trig, "makeuid needs name: '{}'", cmd)
+            _log_arg(g, trig, f"makeuid needs name: '{cmd}'")
             return
         if is_abbrev(arg, "mob"):
             c = go.makeuid_character(name)
@@ -372,7 +371,7 @@ def _makeuid_var(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigg
             if r is not None and g.rooms.find(r) is not None:
                 uid = F.room_uid(r)
         else:
-            _log_arg(g, trig, "makeuid syntax error: '{}'", cmd)
+            _log_arg(g, trig, f"makeuid syntax error: '{cmd}'")
             return
     if uid:
         trig.var_list.set(varname, uid, _context(sc))
@@ -386,7 +385,7 @@ def _process_return(g: GameWorld, trig: Trigger, cmd: str) -> int:
     _, rest = take_arg(cmd)  # "return"
     value, _ = take_arg(rest)
     if not value:
-        _log_arg(g, trig, "return w/o an arg: '{}'", cmd)
+        _log_arg(g, trig, f"return w/o an arg: '{cmd}'")
         return 1
     return parse_int(value)
 
@@ -398,7 +397,7 @@ def _process_unset(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str)
     _, var = take_word(cmd)  # "unset"
     var = skip_spaces(var)
     if not var:
-        _log_arg(g, trig, "unset w/o an arg: '{}'", cmd)
+        _log_arg(g, trig, f"unset w/o an arg: '{cmd}'")
         return
     assert sc is not None
     if not sc.global_vars.erase(var):
@@ -413,7 +412,7 @@ def _find_remote_script(g: GameWorld, trig: Trigger, uid: Uid, uid_p: str) -> tu
 
     thing = g.by_uid(uid)
     if thing is None:
-        script_log(g, "Trigger: {}, VNum {:d}. remote: uid '{}' invalid", trig.name, trig.vnum(), uid_p)
+        script_log(g, f"Trigger: {trig.name}, VNum {trig.vnum()}. remote: uid '{uid_p}' invalid")
         return False, None, False
     return True, thing.script, isinstance(thing, Character) and not thing.is_npc()
 
@@ -426,18 +425,18 @@ def _process_remote(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str
     var, rest = take_arg(rest)
     uid_p, rest = take_arg(rest)
     if not var or not uid_p:
-        _log_arg(g, trig, "remote: invalid arguments '{}'", cmd)
+        _log_arg(g, trig, f"remote: invalid arguments '{cmd}'")
         return
     assert sc is not None
     vd = trig.var_list.find(var)  # find the locally owned variable
     if vd is None:
         vd = sc.global_vars.find_in(var, sc.context)
     if vd is None:
-        _log_arg(g, trig, "local var '{}' not found in remote call", var)
+        _log_arg(g, trig, f"local var '{var}' not found in remote call")
         return
     uid = Uid.parse(uid_p, bare=True)  # find the target script from the uid (or %x.id%'s number)
     if uid is None:
-        _log_arg(g, trig, "remote: illegal uid '{}'", uid_p)
+        _log_arg(g, trig, f"remote: illegal uid '{uid_p}'")
         return
     # for all but PC's, context comes from the existing context. for PC's, context is 0 (global)
     context = vd.context
@@ -459,11 +458,11 @@ def _process_rdelete(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: st
     var, rest = take_arg(rest)
     uid_p, rest = take_arg(rest)
     if not var or not uid_p:
-        _log_arg(g, trig, "rdelete: invalid arguments '{}'", cmd)
+        _log_arg(g, trig, f"rdelete: invalid arguments '{cmd}'")
         return
     uid = Uid.parse(uid_p, bare=True)
     if uid is None:
-        _log_arg(g, trig, "rdelete: illegal uid '{}'", uid_p)
+        _log_arg(g, trig, f"rdelete: illegal uid '{uid_p}'")
         return
     found, sc_remote, _ = _find_remote_script(g, trig, uid, uid_p)
     if not found or sc_remote is None:
@@ -482,11 +481,11 @@ def _process_global(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str
     _, var = take_word(cmd)  # "global"
     var = skip_spaces(var)
     if not var:
-        _log_arg(g, trig, "global w/o an arg: '{}'", cmd)
+        _log_arg(g, trig, f"global w/o an arg: '{cmd}'")
         return
     vd = trig.var_list.find(var)
     if vd is None:
-        _log_arg(g, trig, "local var '{}' not found in global call", var)
+        _log_arg(g, trig, f"local var '{var}' not found in global call")
         return
     assert sc is not None
     sc.global_vars.set(vd.name, vd.value, id_)
@@ -501,7 +500,7 @@ def _process_context(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: st
     _, var = take_word(cmd)  # "context"
     var = skip_spaces(var)
     if not var:
-        _log_arg(g, trig, "context w/o an arg: '{}'", cmd)
+        _log_arg(g, trig, f"context w/o an arg: '{cmd}'")
         return
     assert sc is not None
     sc.context = parse_int(var)
@@ -518,7 +517,7 @@ def _extract_value(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str)
     to, cmd = take_word(cmd)
     cmd = skip_spaces(cmd)
     if len(to) > longest_name:
-        script_log(g, "extract: variable name is longer than {:d} characters", longest_name)
+        script_log(g, f"extract: variable name is longer than {longest_name} characters")
         return
     num = parse_int(cmd)
     if num < 1:
@@ -547,10 +546,10 @@ def _dg_letter_value(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: st
     script_log(g, "The use of dg_letter is deprecated")
     script_log(g, "- Use 'set <new variable> %<text/var>.charat(index)%' instead.")
     if num < 1:
-        script_log(g, "Trigger #{:d} : dg_letter number < 1!", trig.vnum())
+        script_log(g, f"Trigger #{trig.vnum()} : dg_letter number < 1!")
         return
     if num > len(text):
-        script_log(g, "Trigger #{:d} : dg_letter number > strlen!", trig.vnum())
+        script_log(g, f"Trigger #{trig.vnum()} : dg_letter number > strlen!")
         return
     assert sc is not None
     trig.var_list.set(varname, text[num - 1], sc.context)
@@ -656,7 +655,7 @@ def _version(c: CommandCall) -> CommandResult:
     from dbat.consts import DG_SCRIPT_VERSION
     from dbat.util.log import mudlog
 
-    mudlog(c.g, LogLevel.NORMAL, AdminLevel.GOD, True, "{}", DG_SCRIPT_VERSION)
+    mudlog(c.g, LogLevel.NORMAL, AdminLevel.GOD, True, f"{DG_SCRIPT_VERSION}")
     return CommandResult.next
 
 

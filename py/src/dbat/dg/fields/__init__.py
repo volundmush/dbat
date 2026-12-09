@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING, Any, overload
 from dbat.consts import ScriptType
 from dbat.entities.field_paths import get_path
 from dbat.util.ctype import lower
-from dbat.util.formatting import str_format
 
 if TYPE_CHECKING:
     from dbat.dg.triggers import Trigger, owner_ptr
@@ -129,7 +128,7 @@ def _text(value: object) -> str:
 
 
 def number(n: int) -> str:
-    return str_format("{:d}", n)
+    return f"{n}"
 
 
 def yes_no(b: bool) -> str:

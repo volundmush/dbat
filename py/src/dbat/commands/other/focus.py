@@ -53,7 +53,7 @@ def _focus_cost(ch: Character) -> int:
 
 def _has_ki_for(ch: Character, cost: int, msg: str) -> bool:
     if ch.current_ki() < cost:
-        ch.send("{}", msg)
+        ch.send(f"{msg}")
         return False
     return True
 
@@ -62,7 +62,7 @@ def _focus_target(ch: Character, name: str, who: str, kill_flag: int) -> Charact
     """Another to focus on, in the room: or no one, having been told why"""
     vict = get_char_vis(ch, SearchTarget(name), FindFlag.CHAR_ROOM)
     if vict is None:
-        ch.send("{}", who)
+        ch.send(f"{who}")
         return None
     if not ch.can_kill(vict, None, kill_flag):  # which turns the user away too
         return None
@@ -119,7 +119,7 @@ class _FocusBuff:
 def _within_limits(ch: Character, target: Character, limits: tuple[_FocusLimit, ...]) -> bool:
     for lim in limits:
         if target.has_bonus(lim.bonus) and lim.stat(target) + lim.rise > 70:
-            ch.send("{}", lim.msg)
+            ch.send(f"{lim.msg}")
             return False
     return True
 
@@ -133,7 +133,7 @@ def _focus_buff_on(ch: Character, name: str, b: _FocusBuff) -> None:
     vict: Character | None = None
     if self:
         if has_flag(ch, b.aff):
-            ch.send("{}", b.self_has)
+            ch.send(f"{b.self_has}")
             return
         if not _within_limits(ch, ch, b.self_limits):
             return
@@ -145,7 +145,7 @@ def _focus_buff_on(ch: Character, name: str, b: _FocusBuff) -> None:
         if vict is None:
             return
         if has_flag(vict, b.aff):
-            ch.send("{}", b.vict_has)
+            ch.send(f"{b.vict_has}")
             return
         if not _within_limits(ch, vict, b.vict_limits) or not _worth_ki(ch, vict):
             return
@@ -228,11 +228,11 @@ def _jinto_enlightens(ch: Character, target: Character, self: bool) -> None:
         gain = int(level_exp(target, target.total_level() + 1) * share)
         target.exp = target.exp + gain
         if self:
-            target.send("@GYou gain @g{}@G experience due to your excellence with this skill.@n\r\n", add_commas(gain))
+            target.send(f"@GYou gain @g{add_commas(gain)}@G experience due to your excellence with this skill.@n\r\n")
         else:
             target.send(
-                "@GYou gain @g{}@G experience due to the level of enlightenment you have received!@n\r\n",
-                add_commas(gain),
+                f"@GYou gain @g{add_commas(gain)}@G experience due to the level of enlightenment you have "
+                "received!@n\r\n"
             )
 
 

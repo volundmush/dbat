@@ -24,7 +24,6 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.match import partial_match
 from dbat.util.rng import dice, rand_number
@@ -182,7 +181,7 @@ def do_start(ch: Character) -> None:
     _start_body(ch)
     _start_skills(ch)
     _start_title_and_gear(ch)
-    g.send_to_imm(str_format("New character created, {}, by user, {}.", ch.display_name(), ch.account_name()))
+    g.send_to_imm(f"New character created, {ch.display_name()}, by user, {ch.account_name()}.")
     advance_level(ch, ch.sensei)
     _start_finish(ch)
     save_player(ch)
@@ -397,7 +396,7 @@ def advance_level(ch: Character, whichclass: Sensei) -> None:
     from dbat.storage.players import save_player
 
     if not g.config_info.advance.allow_multiclass and whichclass != ch.sensei:
-        mud_log("Attempt to gain a second class without multiclass enabled for {}", ch.display_name())
+        mud_log(f"Attempt to gain a second class without multiclass enabled for {ch.display_name()}")
         whichclass = ch.sensei
     ch.sensei_ranks(whichclass)  # (its switch does nothing)
 
@@ -450,12 +449,9 @@ def advance_level(ch: Character, whichclass: Sensei) -> None:
             ch.set_condition(i, -1)
         set_flag(ch, PrefFlag.HOLYLIGHT, True)
 
-    buf = str_format(
-        "@D[@YGain@D: @RPl@D(@G{}@D) @gSt@D(@G{}@D) @CKi@D(@G{}@D) @bPS@D(@G{}@D)]",
-        add_commas(add_hp),
-        add_commas(add_move),
-        add_commas(add_mana),
-        add_commas(add_prac),
+    buf = (
+        f"@D[@YGain@D: @RPl@D(@G{add_commas(add_hp)}@D) @gSt@D(@G{add_commas(add_move)}@D) "
+        f"@CKi@D(@G{add_commas(add_mana)}@D) @bPS@D(@G{add_commas(add_prac)}@D)]"
     )
     _level_rewards(ch, level)
 
@@ -751,7 +747,7 @@ def class_desc_str(ch: Character, howlong: int, wantthe: bool) -> str:
     """ch's classes and ranks: howlong 0 just the main class, 1 abbreviated, 2 in full."""
 
     if ch.is_npc():
-        return str_format("{}{:d}", ch.sensei_abbreviation(), ch.total_level())
+        return f"{ch.sensei_abbreviation()}{ch.total_level()}"
     out = "the " if wantthe else ""
     if howlong:
         buf = buf2 = buf3 = ""
@@ -761,21 +757,13 @@ def class_desc_str(ch: Character, howlong: int, wantthe: bool) -> str:
                 out += "Epic "
         # (the C++ sorts the classes by rank here too, and then doesn't use the order)
         for sen in Sensei.all():
-            out += str_format(
-                "{}{}{}{}{}{:d}",
-                buf,
-                buf2,
-                buf,
-                sen.name if howlong == 2 else sen.short,
-                buf3,
-                ch.sensei_ranks(sen),
-            )
+            out += f"{buf}{buf2}{buf}{sen.name if howlong == 2 else sen.short}{buf3}{ch.sensei_ranks(sen)}"
             buf2 = "/"
             if howlong == 2:
                 buf = " "
         return out
     rank = ch.sensei_ranks(ch.sensei)
-    out += str_format("{}{:d}{}", ch.sensei.lower_name, rank, "" if ch.total_level() == rank else "+")
+    out += f"{ch.sensei.lower_name}{rank}{'' if ch.total_level() == rank else '+'}"
     return out
 
 

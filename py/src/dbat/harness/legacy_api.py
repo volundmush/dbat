@@ -347,11 +347,8 @@ def obj_to_obj(obj: Object | None, obj_to: Object | None) -> None:
     """Puts an object in a container (container.inventory.add())."""
     if obj_to is None:
         mud_log(
-            "SYSERR: NULL object ({}) or same source ({}) and target ({} VNUM: {:d}) obj passed to obj_to_obj.",
-            "obj",
-            "obj",
-            "obj",
-            -1,
+            f"SYSERR: NULL object ({'obj'}) or same source ({'obj'}) and target ({'obj'} VNUM: {-1}) obj passed to "
+            "obj_to_obj."
         )
         return
     obj_to.inventory.add(obj)
@@ -373,7 +370,7 @@ def equip_char(ch: Character, obj: Object, pos: WearSlot) -> None:
 def char_from_room(ch: Character | None) -> None:
     """Moves a character out of their room (ch.leave())."""
     if ch is None:
-        mud_log("SYSERR: NULL character or NOWHERE in {}, char_from_room", "relocate.cpp")
+        mud_log(f"SYSERR: NULL character or NOWHERE in {'relocate.cpp'}, char_from_room")
         return
     ch.leave()
 

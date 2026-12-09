@@ -25,7 +25,6 @@ lazy from dbat.races import Race
 lazy from dbat.senseis import Sensei
 lazy from dbat.skills import Skill
 lazy from dbat.systems.races import race_current_form
-lazy from dbat.util.formatting import str_format
 lazy from dbat.util.rng import rand_number
 lazy from dbat.util.stringutils import add_commas
 
@@ -245,7 +244,7 @@ class Vitals:
     def lose_ki_percent(self: Character, amt: float, floor: int) -> int:
         """ch's ki down by a share (not held to 0 to 1, unlike decCurKI()); a debugging line for one player kept."""
         if self.name.lower() == "wayland":
-            self.send("decCurKIPercent called with: {:f}\r\n", amt)
+            self.send(f"decCurKIPercent called with: {amt:f}\r\n")
         fl = 0.0
         if floor > 0:
             fl = float(floor) / float(self.maximum_ki())
@@ -365,7 +364,7 @@ class Vitals:
         self.kaioken = times
         set_flag(self, PlayerFlag.POWERUP, False)
         if announce:
-            self.send("@rA dark red aura bursts up around your body as you achieve Kaioken x {:d}!@n\r\n", times)
+            self.send(f"@rA dark red aura bursts up around your body as you achieve Kaioken x {times}!@n\r\n")
             act("@rA dark red aura bursts up around @R$n@r as they achieve a level of Kaioken!@n", self)
 
     def remove_kaioken(self: Character, announce: int) -> None:
@@ -422,7 +421,7 @@ class Vitals:
                 perc = int(self.maximum_ki() * 0.01)
                 for times in CHARGE_NEEDED:
                     if ki >= perc * times:
-                        self.send(str_format("You need at least {:d} percent charged.\r\n", times + 1))
+                        self.send(f"You need at least {times + 1} percent charged.\r\n")
                         break
                 else:
                     if ki >= 1:
@@ -438,7 +437,7 @@ class Vitals:
                 elif has_flag(self, PlayerFlag.TRANS4):
                     st = int(st - st * 0.8)
             if self.current_stamina() < st:
-                self.send("You do not have enough stamina.\r\n@C{}@n needed.\r\n", add_commas(st))
+                self.send(f"You do not have enough stamina.\r\n@C{add_commas(st)}@n needed.\r\n")
                 fail = True
         return not fail
 

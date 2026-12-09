@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 from dbat.consts import PAGE_WIDTH, ConnectionState, StringAdd
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.ctype import is_alpha
-from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, count_color_chars, parse_int, take_int
 lazy from dbat.dg.olc import format_script
 lazy from dbat.net.session import GameSession
@@ -293,7 +292,7 @@ def _clear_text(ed: TextEditor, args: str) -> None:
 
 def _format_lines(ed: TextEditor, args: str) -> None:
     if ed.d.state == ConnectionState.TRIGEDIT:  # a script is indented by its blocks instead
-        ed.send(str_format("Script {}formatted.\r\n", "" if format_script(ed) else "not "))
+        ed.send(f"Script {'' if format_script(ed) else 'not '}formatted.\r\n")
         return
     indent = _flagged(args, "i")
     n, low, high = _scan_range(args[1:] if indent else args)
@@ -307,7 +306,7 @@ def _format_lines(ed: TextEditor, args: str) -> None:
     formatted = _format_text(ed.text, indent, ed, ed.limit, max(1, low), high)
     if formatted is not None:
         ed.text = formatted
-        ed.send(str_format("Text formatted with{} indent.\r\n", "" if indent else "out"))
+        ed.send(f"Text formatted with{'' if indent else 'out'} indent.\r\n")
 
 
 _MISSING = ("Invalid format.\r\n", "Target string must be enclosed in single quotes.\r\n", "No replacement string.\r\n",
@@ -330,12 +329,10 @@ def _replace_text(ed: TextEditor, args: str) -> None:
     ed.text, replaced = _replace_str(ed.text, pattern, replacement, all_, ed.limit)
     if replaced > 0:
         ed.send(
-            str_format(
-                "Replaced {:d} occurance{}of '{}' with '{}'.\r\n", replaced, _plural(replaced), pattern, replacement
-            ),
+            f"Replaced {replaced} occurance{_plural(replaced)}of '{pattern}' with '{replacement}'.\r\n",
         )
     elif replaced == 0:
-        ed.send(str_format("String '{}' not found.\r\n", pattern))
+        ed.send(f"String '{pattern}' not found.\r\n")
     else:
         ed.send("ERROR: Replacement string causes buffer overflow, aborted replace.\r\n")
 
@@ -377,7 +374,7 @@ def _delete_lines(ed: TextEditor, args: str) -> None:
     else:
         count -= 1  # the range ran past the last line: delete to the end
         ed.text = text[:start]
-    ed.send(str_format("{:d} line{}deleted.\r\n", count, _plural(count)))
+    ed.send(f"{count} line{_plural(count)}deleted.\r\n")
 
 
 def _list_lines(ed: TextEditor, args: str) -> None:
@@ -392,7 +389,7 @@ def _list_lines(ed: TextEditor, args: str) -> None:
         return
     out = ""
     if high < ALL_LINES or low > 1:
-        out = str_format("Current buffer range [{:d} - {:d}]:\r\n", low, high)
+        out = f"Current buffer range [{low} - {high}]:\r\n"
     end = start
     shown = 0
     i = low
@@ -404,7 +401,7 @@ def _list_lines(ed: TextEditor, args: str) -> None:
             end += 1
     out += text[start:] if end == -1 else text[start:end]
     # This is kind of annoying...but some people like it.
-    out += str_format("\r\n{:d} line{}shown.\r\n", shown, _plural(shown))
+    out += f"\r\n{shown} line{_plural(shown)}shown.\r\n"
     ed.send(out)
 
 
@@ -425,7 +422,7 @@ def _number_lines(ed: TextEditor, args: str) -> None:
         if end == -1:
             out.append(text[at:])  # a last line with no newline is shown without a number
             break
-        out.append(str_format("{:>4d}: ", i))
+        out.append(f"{i:>4}: ")
         i += 1
         out.append(text[at : end + 1])
         at = end + 1

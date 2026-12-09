@@ -120,13 +120,13 @@ def load_player(name: str, ch: Character) -> int:
     try:
         reader = files.open_text(path)
     except LoadError:
-        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: Couldn't open player file {}", path)
+        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: Couldn't open player file {path}")
         return -1
     pfile.reset(ch)
     try:
         pfile.loads(ch, reader)
     except LoadError as e:
-        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: {}", e.text())
+        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: {e.text()}")
         return -1
     pfile.after_load(ch)
     return id_
@@ -233,7 +233,7 @@ def read_aliases(ch: Character) -> None:
         text = files.read(path)
     except OSError:
         if os.path.exists(path):
-            mud_log("SYSERR: Couldn't open alias file '{}' for {}: {}", path, ch.display_name(), why_unreadable(path))
+            mud_log(f"SYSERR: Couldn't open alias file '{path}' for {ch.display_name()}: {why_unreadable(path)}")
         return
     loaded = aliases.loads(text)
     held = ch.aliases()
@@ -259,7 +259,7 @@ def read_variables(ch: Character) -> None:
             raise LoadError("", 0, "")
         reader = files.open_text(path)
     except LoadError:
-        mud_log("{} had no variable file", ch.display_name())
+        mud_log(f"{ch.display_name()} had no variable file")
         return
     for name, value, context in script_vars.loads(reader):
         ch.script.global_vars.set(name, value, context)
@@ -279,7 +279,7 @@ def save_variables(ch: Character) -> None:
             os.remove(path)
         return
     if not files.replace(path, script_vars.dumps(variables), True):
-        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: Could not write player variable file {}.", path)
+        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: Could not write player variable file {path}.")
 
 
 # ---- introductions and sense memory -------------------------------------------------------------------------------
@@ -290,7 +290,7 @@ def create_intros(ch: Character) -> None:
     if path is None:
         return
     if not files.replace(path, intros.NEW_FILE, True):
-        mud_log("ERROR: could not save user, {}, to filename, {}.", ch.display_name(), path)
+        mud_log(f"ERROR: could not save user, {ch.display_name()}, to filename, {path}.")
 
 
 def intro_known(ch: Character, vict: Character | None) -> int:
@@ -323,7 +323,7 @@ def write_intro(ch: Character, vict: Character, name: str) -> None:
     except LoadError:
         return
     if not files.replace(path, intros.dumps(intros.entries(reader), vict.display_name(), name), True):
-        mud_log("ERROR: could not save intro file, {}, to filename, {}.", ch.display_name(), path)
+        mud_log(f"ERROR: could not save intro file, {ch.display_name()}, to filename, {path}.")
 
 
 def introduced_name(ch: Character, vict: Character) -> str | None:
@@ -369,7 +369,7 @@ def create_senses(ch: Character) -> None:
     if path is None:
         return
     if not files.replace(path, "0\n", True):
-        mud_log("ERROR: could not save sense memory of, {}, to filename, {}.", ch.display_name(), path)
+        mud_log(f"ERROR: could not save sense memory of, {ch.display_name()}, to filename, {path}.")
 
 
 def _sense_id(vict: Character) -> int:
@@ -406,7 +406,7 @@ def remember_sensed(ch: Character, vict: Character) -> None:
     except LoadError:
         return
     if not files.replace(path, senses.dumps(senses.remembered(reader), _sense_id(vict)), True):
-        mud_log("ERROR: could not save sense memory file, {}, to filename, {}.", ch.display_name(), path)
+        mud_log(f"ERROR: could not save sense memory file, {ch.display_name()}, to filename, {path}.")
 
 
 # ---- accounts and their customs -----------------------------------------------------------------------------------
@@ -447,7 +447,7 @@ def write_account(name: str, a: Account) -> bool:
     if path is None:
         return False
     if not files.replace(path, accounts.dumps(a), True):
-        mud_log("ERROR: could not save user, {}, to filename, {}.", name, path)
+        mud_log(f"ERROR: could not save user, {name}, to filename, {path}.")
         return False
     return True
 
@@ -529,4 +529,4 @@ def delete_variables(name: str) -> None:
     except FileNotFoundError:
         pass
     except OSError as e:
-        mud_log("SYSERR: deleting variable file {}: {}", path, e.strerror or "")
+        mud_log(f"SYSERR: deleting variable file {path}: {e.strerror or ''}")

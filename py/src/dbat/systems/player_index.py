@@ -50,7 +50,7 @@ def remove_player(g: GameWorld, pfilepos: int) -> None:
         return
     delete_player_files(p.name)
     last = time.asctime(time.localtime(p.last))
-    mud_log("PCLEAN: {} Lev: {:d} Last: {}", p.name, p.level, last)
+    mud_log(f"PCLEAN: {p.name} Lev: {p.level} Last: {last}")
     p.name = ""
     save_index(g)
 
