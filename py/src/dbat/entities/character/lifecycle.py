@@ -3,7 +3,6 @@
 with reportGeneralTypeIssues off here."""
 
 # pyright: reportGeneralTypeIssues=false
-# ruff: noqa: E501 - made from the C++ one for one (as character_utils.py was)
 
 from __future__ import annotations
 
@@ -27,7 +26,6 @@ lazy from dbat.entities.characters import desc_is_playing
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.relocate import obj_to_room
 lazy from dbat.net.messages import To, act
-lazy from dbat.races import Race
 lazy from dbat.skills import Skill
 lazy from dbat.storage.players import save_player
 lazy from dbat.storage.rent import delete_if_crash
@@ -42,6 +40,21 @@ if TYPE_CHECKING:
     pass
 
 __all__ = ["Lifecycle"]
+
+
+# An E mob's abilities, in the order they're rolled: each (low, high, less) is rolled from start + low to
+# finish + high, less the last.
+_STAT_ROLL_ORDER = ("str", "intel", "wis", "dex", "con", "cha")
+_EVEN_STAT_ROLLS = ((0, 0, 0),) * 6
+_BEAST_STAT_ROLLS = ((0, 0, 0), (0, 0, 30), (0, 0, 30), (5, 0, 0), (5, 0, 0), (0, 0, 0))
+_MOB_STAT_ROLLS = {  # by race key
+    "saiyan": ((10, 0, 0), (0, -10, 0), (0, -5, 0), (0, 0, 0), (5, 0, 0), (5, 0, 0)),
+    "konatsu": ((0, -10, 0), (0, 0, 0), (0, 0, 0), (10, 0, 0), (0, 0, 0), (0, 0, 0)),
+    "android": ((0, 0, 0), (0, 0, 0), (0, -10, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)),
+    "majin": ((0, 0, 0), (0, -10, 0), (0, -5, 0), (0, 0, 0), (15, 0, 0), (0, 0, 0)),
+    "truffle": ((0, -10, 0), (15, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)),
+    "icer": ((5, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (10, 0, 0)),
+}
 
 
 class Lifecycle:
@@ -135,8 +148,8 @@ class Lifecycle:
                 CmdReturn.run(self)
             else:
                 # Now we boot anybody trying to log in with the same character, to help guard against duping.
-                # CON_DISCONNECT is used to close a descriptor without extracting the d.character associated with it, for
-                # being link-dead, so we want CON_CLOSE to clean everything up.
+                # CON_DISCONNECT is used to close a descriptor without extracting the d.character associated with it,
+                # for being link-dead, so we want CON_CLOSE to clean everything up.
                 for d in g.each_connection():
                     if d is self.desc:
                         continue
@@ -358,63 +371,9 @@ class Lifecycle:
         def roll(lo: int, hi: int) -> int:
             return rand_number(g, lo, hi)
 
-        # each in the order the C++ rolls them: str, intel, wis, dex, con, cha
-        if not self.is_humanoid():
-            a.str = roll(start, finish)
-            a.intel = roll(start, finish) - 30
-            a.wis = roll(start, finish) - 30
-            a.dex = roll(start + 5, finish)
-            a.con = roll(start + 5, finish)
-            a.cha = roll(start, finish)
-        elif self.race is Race.SAIYAN:
-            a.str = roll(start + 10, finish)
-            a.intel = roll(start, finish - 10)
-            a.wis = roll(start, finish - 5)
-            a.dex = roll(start, finish)
-            a.con = roll(start + 5, finish)
-            a.cha = roll(start + 5, finish)
-        elif self.race is Race.KONATSU:
-            a.str = roll(start, finish - 10)
-            a.intel = roll(start, finish)
-            a.wis = roll(start, finish)
-            a.dex = roll(start + 10, finish)
-            a.con = roll(start, finish)
-            a.cha = roll(start, finish)
-        elif self.race is Race.ANDROID:
-            a.str = roll(start, finish)
-            a.intel = roll(start, finish)
-            a.wis = roll(start, finish - 10)
-            a.dex = roll(start, finish)
-            a.con = roll(start, finish)
-            a.cha = roll(start, finish)
-        elif self.race is Race.MAJIN:
-            a.str = roll(start, finish)
-            a.intel = roll(start, finish - 10)
-            a.wis = roll(start, finish - 5)
-            a.dex = roll(start, finish)
-            a.con = roll(start + 15, finish)
-            a.cha = roll(start, finish)
-        elif self.race is Race.TRUFFLE:
-            a.str = roll(start, finish - 10)
-            a.intel = roll(start + 15, finish)
-            a.wis = roll(start, finish)
-            a.dex = roll(start, finish)
-            a.con = roll(start, finish)
-            a.cha = roll(start, finish)
-        elif self.race is Race.ICER:
-            a.str = roll(start + 5, finish)
-            a.intel = roll(start, finish)
-            a.wis = roll(start, finish)
-            a.dex = roll(start, finish)
-            a.con = roll(start, finish)
-            a.cha = roll(start + 10, finish)
-        else:
-            a.str = roll(start, finish)
-            a.intel = roll(start, finish)
-            a.wis = roll(start, finish)
-            a.dex = roll(start, finish)
-            a.con = roll(start, finish)
-            a.cha = roll(start, finish)
+        rolls = _MOB_STAT_ROLLS.get(self.race.key, _EVEN_STAT_ROLLS) if self.is_humanoid() else _BEAST_STAT_ROLLS
+        for name, (low, high, less) in zip(_STAT_ROLL_ORDER, rolls, strict=True):
+            setattr(a, name, roll(start + low, finish + high) - less)
 
         # held to 100, and one under 5 rerolled from 5 to 8, in this order (dex last)
         for name in ("str", "intel", "wis", "con", "cha", "dex"):

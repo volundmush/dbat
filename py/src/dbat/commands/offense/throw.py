@@ -87,9 +87,13 @@ WEAPONS: Final[dict[AttackType, ActMessages]] = {
 
 # How much a throw wears it, by what it is made of: (low, high)
 WEAR: Final = {
-    Material.STEEL: (5, 30), Material.IRON: (18, 50), Material.MITHRIL: (5, 15), Material.KACHIN: (5, 15),
-    Material.STONE: (20, 50), Material.DIAMOND: (5, 20),
-}  # fmt: skip
+    Material.STEEL: (5, 30),
+    Material.IRON: (18, 50),
+    Material.MITHRIL: (5, 15),
+    Material.KACHIN: (5, 15),
+    Material.STONE: (20, 50),
+    Material.DIAMOND: (5, 20),
+}
 
 LIGHTLY_THROWN: Final = (obj_vnum(5899), obj_vnum(5898))
 
@@ -160,7 +164,8 @@ class CmdThrow(Command):
         if how:
             if how.lower() != "1" and how.lower() != "single":
                 self.send(
-                    "Syntax: throw (obj | character) (target) <-- This will multithrow if able\nSyntax: throw (obj) (target) (1 | single) <-- This will not multi throw)\r\n"  # noqa: E501
+                    "Syntax: throw (obj | character) (target) <-- This will multithrow if able\nSyntax: throw (obj) "
+                    "(target) (1 | single) <-- This will not multi throw)\r\n"
                 )
                 return
             self.multithrow = False

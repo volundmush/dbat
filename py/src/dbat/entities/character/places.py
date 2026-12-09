@@ -3,7 +3,6 @@
 with reportGeneralTypeIssues off here."""
 
 # pyright: reportGeneralTypeIssues=false
-# ruff: noqa: E501 - made from the C++ one for one (as character_utils.py was)
 
 from __future__ import annotations
 
@@ -63,8 +62,11 @@ class Places:
         from dbat.consts import RoomFlag
         from dbat.entities.room_utils import room_sect
 
-        roomflag = (not has_flag(g.room(self.in_room), RoomFlag.INDOORS) and not has_flag(g.room(self.in_room), RoomFlag.UNDERGROUND)
-                    and not has_flag(g.room(self.in_room), RoomFlag.SPACE))  # fmt: skip
+        roomflag = (
+            not has_flag(g.room(self.in_room), RoomFlag.INDOORS)
+            and not has_flag(g.room(self.in_room), RoomFlag.UNDERGROUND)
+            and not has_flag(g.room(self.in_room), RoomFlag.SPACE)
+        )
         sect = room_sect(g, self.in_room)
         return roomflag and sect not in (Sector.INSIDE, Sector.UNDERWATER, Sector.IMPORTANT, Sector.SHOP, Sector.SPACE)
 
@@ -118,8 +120,8 @@ class Places:
         set_flag(self, AffFlag.PARALYZE, False)
 
     def resurrect(self: Character, mode: int) -> None:
-        """A dead player back among the living: mode 1 an immortal's raising, others leave them weakened (0 for 40 hours,
-        2 for 50, any other for 100)."""
+        """A dead player back among the living: mode 1 an immortal's raising, others leave them weakened (0 for 40
+        hours, 2 for 50, any other for 100)."""
         g = self.world
         from dbat.commands.informative.look import look_at_room
         from dbat.entities.relocate import char_to_room
@@ -148,7 +150,9 @@ class Places:
         if self.total_level() > 9:
             losschance = axion_dice(g, 0)
             self.send(
-                "@RThe the strain of this type of revival has caused you to be in a weakened state for a few hours (Game time)! Strength, constitution, wisdom, intelligence, speed, and agility have been reduced by a fifth for the duration.@n\r\n"
+                "@RThe the strain of this type of revival has caused you to be in a weakened state for a few hours "
+                "(Game time)! Strength, constitution, wisdom, intelligence, speed, and agility have been reduced by a "
+                "fifth for the duration.@n\r\n"
             )
             str_ = -1 * (self.real_abils.str // 5)
             intel = -1 * (self.real_abils.intel // 5)
@@ -159,7 +163,7 @@ class Places:
             self.assign_affect(AffFlag.WEAKENED_STATE, Skill.WARP_POOL, dur, str_, con, intel, agl, wis, spd)
             if losschance >= 100:
                 psloss = rand_number(g, 100, 300)
-                self.practice_points = self.practice_points - psloss
+                self.practice_points -= psloss
                 self.send(f"@R...and a loss of @r{psloss}@R PS!@n")
                 if self.practice_points < 0:
                     self.practice_points = 0

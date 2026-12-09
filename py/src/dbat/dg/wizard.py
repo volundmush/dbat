@@ -1,13 +1,10 @@
-"""The script commands for immortals, as libs/dbat/src/dg/dg_wizcmd.cpp: attach and detach. (Their
-imports are made where they run: the loaders import this module.)"""
-
-# ruff: noqa: E501 - made from the C++ one for one
+"""The script commands for immortals, as libs/dbat/src/dg/dg_wizcmd.cpp: attach and detach."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 
-from dbat.consts import UID_CHAR, MobTrig, ObjTrig, ScriptType, WldTrig
+from dbat.consts import UID_CHAR, FindFlag, MobTrig, ObjTrig, ScriptType, WldTrig
 from dbat.dg.scripts import ScriptData
 from dbat.entities import Character, Object, Room
 from dbat.structs import GameWorld
@@ -16,12 +13,20 @@ from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int
 from dbat.vnum import raw_or_none, trig_vnum
+lazy from dbat.commands.wizard.world import find_target_room
 lazy from dbat.dg.interpreter import RunState
 lazy from dbat.dg.program import keyword_name
 lazy from dbat.dg.triggers import Trigger, TriggerPrototype, TriggerTemplate
-lazy from dbat.dg.uids import (
-    Uid,
+lazy from dbat.dg.uids import Uid
+lazy from dbat.systems.search import (
+    SearchTarget,
+    get_char_room_vis,
+    get_char_vis,
+    get_obj_in_equip_vis,
+    get_obj_in_list_vis,
+    get_obj_vis,
 )
+lazy from dbat.util.ctype import is_digit
 
 __all__ = [
     "do_attach",
@@ -37,10 +42,9 @@ __all__ = [
 ]
 
 
-def _attach_new(ch: Character, go: Character | Object | Room, tn: trig_vnum,
-                loc: int) -> Trigger | None:  # fmt: skip
-    """Attaches a new instance of trigger tn to go's script, at place loc as Scripts.attach() takes it; None, having told
-    ch, if there's no such trigger."""
+def _attach_new(ch: Character, go: Character | Object | Room, tn: trig_vnum, loc: int) -> Trigger | None:
+    """Attaches a new instance of trigger tn to go's script, at place loc as Scripts.attach() takes it; None, having
+    told ch, if there's no such trigger."""
     g = ch.world
     proto = g.trigger_prototypes.find(tn)
     if proto is None:
@@ -51,8 +55,7 @@ def _attach_new(ch: Character, go: Character | Object | Room, tn: trig_vnum,
     return trig
 
 
-def _detach_from(ch: Character, go: Character | Object | Room, trigger: str | None,
-                 what: str) -> None:  # fmt: skip
+def _detach_from(ch: Character, go: Character | Object | Room, trigger: str | None, what: str) -> None:
     """Removes the trigger named (as Scripts.detach() takes it), or "all" of them, from go's script, telling ch; what
     is go as "All triggers removed from ..." names it. No trigger named finds none."""
 
@@ -95,14 +98,23 @@ def _room_ids(ch: Character) -> list[int]:
     return room.contents.ids() if room is not None else []
 
 
+def _find_mob(ch: Character, name: str, number: int) -> Character | None:
+    """The mob attach and detach mean: one by name anywhere, else the first in the room with that vnum."""
+    return get_char_vis(ch, SearchTarget(name), FindFlag.CHAR_WORLD) or _first_mob_numbered(ch, number)
+
+
+def _find_obj(ch: Character, name: str, number: int) -> Object | None:
+    """The object attach and detach mean: one by name, else the first with that vnum in the room, then carried."""
+    g = ch.world
+    return (
+        get_obj_vis(ch, SearchTarget(name))
+        or _first_obj_numbered(g, _room_ids(ch), number)
+        or _first_obj_numbered(g, ch.carrying.ids(), number)
+    )
+
+
 def do_attach(ch: Character, argument: str) -> None:
     g = ch.world
-    from dbat.commands.wizard.world import find_target_room
-    from dbat.consts import FindFlag
-    from dbat.systems.search import SearchTarget, get_char_vis, get_obj_vis
-    from dbat.util.args import take_arg
-    from dbat.util.ctype import is_digit
-    from dbat.util.stringutils import is_abbrev, parse_int
 
     arg, rest = take_arg(argument)
     trig_name, rest = take_arg(rest)
@@ -119,12 +131,10 @@ def do_attach(ch: Character, argument: str) -> None:
     here = g.rooms.find(ch.in_room) if ch.in_room is not None else None
 
     if is_abbrev(arg, "mobile") or is_abbrev(arg, "mtr"):
-        victim = get_char_vis(ch, SearchTarget(targ_name), FindFlag.CHAR_WORLD)
-        if victim is None:  # search room for one with this vnum
-            victim = _first_mob_numbered(ch, num_arg)
-            if victim is None:
-                ch.send("That mob does not exist.\r\n")
-                return
+        victim = _find_mob(ch, targ_name, num_arg)
+        if victim is None:
+            ch.send("That mob does not exist.\r\n")
+            return
         if not victim.is_npc():
             ch.send("Players can't have scripts.\r\n")
             return
@@ -137,14 +147,10 @@ def do_attach(ch: Character, argument: str) -> None:
         ch.send(f"Trigger {tn} ({trig.name}) attached to {victim.short_descr} [{raw_or_none(victim.mob_vnum())}].\r\n")
 
     elif is_abbrev(arg, "object") or is_abbrev(arg, "otr"):
-        obj = get_obj_vis(ch, SearchTarget(targ_name))
-        if obj is None:  # search room for one with this vnum
-            obj = _first_obj_numbered(g, _room_ids(ch), num_arg)
-            if obj is None:  # search inventory for one with this vnum
-                obj = _first_obj_numbered(g, ch.carrying.ids(), num_arg)
-                if obj is None:
-                    ch.send("That object does not exist.\r\n")
-                    return
+        obj = _find_obj(ch, targ_name, num_arg)
+        if obj is None:
+            ch.send("That object does not exist.\r\n")
+            return
         if not ch.can_edit_zone(here.zone if here is not None else None):
             ch.send("You can only attach triggers in your own zone\r\n")
             return
@@ -152,7 +158,8 @@ def do_attach(ch: Character, argument: str) -> None:
         if trig is None:
             return
         ch.send(
-            f"Trigger {tn} ({trig.name}) attached to {obj.short_description or obj.name} [{raw_or_none(obj.item_number)}].\r\n"
+            f"Trigger {tn} ({trig.name}) attached to {obj.short_description or obj.name} "
+            f"[{raw_or_none(obj.item_number)}].\r\n"
         )
 
     elif is_abbrev(arg, "room") or is_abbrev(arg, "wtr"):
@@ -181,17 +188,6 @@ def do_attach(ch: Character, argument: str) -> None:
 
 def do_detach(ch: Character, argument: str) -> None:
     g = ch.world
-    from dbat.consts import FindFlag
-    from dbat.systems.search import (
-        SearchTarget,
-        get_char_room_vis,
-        get_char_vis,
-        get_obj_in_equip_vis,
-        get_obj_in_list_vis,
-        get_obj_vis,
-    )
-    from dbat.util.args import take_arg
-    from dbat.util.stringutils import is_abbrev, parse_int
 
     victim: Character | None = None
     obj: Object | None = None
@@ -219,25 +215,19 @@ def do_detach(ch: Character, argument: str) -> None:
         return
 
     if is_abbrev(arg1, "mobile") or arg1.lower() == "mtr":
-        victim = get_char_vis(ch, SearchTarget(arg2), FindFlag.CHAR_WORLD)
-        if victim is None:  # search room for one with this vnum
-            victim = _first_mob_numbered(ch, num_arg)
-            if victim is None:
-                ch.send("No such mobile around.\r\n")
-                return
+        victim = _find_mob(ch, arg2, num_arg)
+        if victim is None:
+            ch.send("No such mobile around.\r\n")
+            return
         if not arg3:
             ch.send("You must specify a trigger to remove.\r\n")
         else:
             trigger = arg3
     elif is_abbrev(arg1, "object") or arg1.lower() == "otr":
-        obj = get_obj_vis(ch, SearchTarget(arg2))
-        if obj is None:  # search room for one with this vnum
-            obj = _first_obj_numbered(g, _room_ids(ch), num_arg)
-            if obj is None:  # search inventory for one with this vnum
-                obj = _first_obj_numbered(g, ch.carrying.ids(), num_arg)
-                if obj is None:  # give up
-                    ch.send("No such object around.\r\n")
-                    return
+        obj = _find_obj(ch, arg2, num_arg)
+        if obj is None:
+            ch.send("No such object around.\r\n")
+            return
         if not arg3:
             ch.send("You must specify a trigger to remove.\r\n")
         else:
@@ -265,14 +255,14 @@ def do_detach(ch: Character, argument: str) -> None:
             ch.send("Players don't have triggers.\r\n")
         elif victim.script is None:
             ch.send("That mob doesn't have any triggers.\r\n")
-        elif not ch.can_edit_zone(g.zone_holding(raw_or_none(victim.mob_vnum()))):
+        elif not ch.can_edit_zone(g.zone_holding(victim.mob_vnum())):
             ch.send("You can only detach triggers in your own zone\r\n")
         else:
             _detach_from(ch, victim, trigger, victim.short_descr)
     elif obj is not None:
         if obj.script is None:
             ch.send("That object doesn't have any triggers.\r\n")
-        elif not ch.can_edit_zone(g.zone_holding(raw_or_none(obj.item_number))):
+        elif not ch.can_edit_zone(g.zone_holding(obj.item_number)):
             ch.send("You can only detach triggers in your own zone\r\n")
         else:
             _detach_from(ch, obj, trigger, obj.short_description or obj.name)
@@ -311,7 +301,8 @@ def _script_stat(ch: Character, sc: ScriptData) -> None:
 
     for t in sc.triggers:
         ch.send(
-            f"\r\n  Trigger: @y{t.name}@n, VNum: [@y{t.vnum():>5}@n], RNum: [{g.trigger_prototypes.place(nn(t.vnum())):>5}]\r\n"
+            f"\r\n  Trigger: @y{t.name}@n, VNum: [@y{t.vnum():>5}@n], RNum: "
+            f"[{g.trigger_prototypes.place(nn(t.vnum())):>5}]\r\n"
         )
         if t.attach_type == ScriptType.OBJECT:
             ch.send("  Trigger Intended Assignment: Objects\r\n")
@@ -327,7 +318,8 @@ def _script_stat(ch: Character, sc: ScriptData) -> None:
             assert isinstance(run, RunState)
             next_line = run.next_line()
             ch.send(
-                f"    Wait: {g.scheduler.time_left(g, t.wait_event)}, Current line: {next_line.text if next_line is not None else 'End of Script'}\r\n"
+                f"    Wait: {g.scheduler.time_left(g, t.wait_event)}, Current line: "
+                f"{next_line.text if next_line is not None else 'End of Script'}\r\n"
             )
             ch.send(f"  Variables: {'None' if t.var_list.empty() else ''}\r\n")
             for tv in t.var_list:
@@ -538,11 +530,15 @@ def do_tcheck(ch: Character, argument: str) -> None:
             continue
         broken += 1
         first = prog.errors[0]
-        out += f"  #{vnum:<6} {proto.name:<30} line {prog.lines[first.line].number}: {first.message}{f' (and {len(prog.errors) - 1} more)' if len(prog.errors) > 1 else ''}\r\n"
+        out += (
+            f"  #{vnum:<6} {proto.name:<30} line {prog.lines[first.line].number}: "
+            f"{first.message}{f' (and {len(prog.errors) - 1} more)' if len(prog.errors) > 1 else ''}\r\n"
+        )
 
     if not broken:
         ch.send("Every trigger compiles.\r\n")
         return
     ch.send(
-        f"{broken} of {g.trigger_prototypes.size()} triggers do not compile, and never run:\r\n{out}Use tcheck <vnum> for all of one's errors.\r\n"
+        f"{broken} of {g.trigger_prototypes.size()} triggers do not compile, and never run:\r\n{out}Use tcheck <vnum> "
+        "for all of one's errors.\r\n"
     )

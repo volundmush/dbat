@@ -3,7 +3,6 @@
 with reportGeneralTypeIssues off here."""
 
 # pyright: reportGeneralTypeIssues=false
-# ruff: noqa: E501 - made from the C++ one for one (as character_utils.py was)
 
 from __future__ import annotations
 
@@ -63,7 +62,8 @@ class Appearance:
         return 0
 
     def _sized(self: Character, v: int, shares: tuple[float, float, float, float]) -> int:
-        """char_get_pc_height() and char_get_pc_weight(): a young player's height or weight, a share of the grown one."""
+        """char_get_pc_height() and char_get_pc_weight(): a young player's height or weight, a share of the grown
+        one."""
         if self.is_npc():
             return v
         years = self.age().year

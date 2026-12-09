@@ -51,11 +51,14 @@ CLONE: Final = mob_vnum(25)
 
 # The shadow dragons, with their dragon balls: (its number, the GameWorld field, the ball's name, the ball's vnum)
 _SHADOW_DRAGONS: Final = (
-    (1, "SHADOW_DRAGON1", "one", obj_vnum(20)), (2, "SHADOW_DRAGON2", "two", obj_vnum(21)),
-    (3, "SHADOW_DRAGON3", "three", obj_vnum(22)), (4, "SHADOW_DRAGON4", "four", obj_vnum(23)),
-    (5, "SHADOW_DRAGON5", "five", obj_vnum(24)), (6, "SHADOW_DRAGON6", "six", obj_vnum(25)),
+    (1, "SHADOW_DRAGON1", "one", obj_vnum(20)),
+    (2, "SHADOW_DRAGON2", "two", obj_vnum(21)),
+    (3, "SHADOW_DRAGON3", "three", obj_vnum(22)),
+    (4, "SHADOW_DRAGON4", "four", obj_vnum(23)),
+    (5, "SHADOW_DRAGON5", "five", obj_vnum(24)),
+    (6, "SHADOW_DRAGON6", "six", obj_vnum(25)),
     (7, "SHADOW_DRAGON7", "seven", obj_vnum(26)),
-)  # fmt: skip
+)
 
 
 class Afterwards(Enum):
@@ -299,7 +302,10 @@ def _player_dies(ch: Character) -> None:
             ch.restore(False)
             ch.teleport_to(ch.sensei.start_room())
             ch.send(
-                "\r\n@RYou should beware, when you reach level 9, you will actually die. So you\r\nshould learn to be more careful. Since when you die past that point and\r\nactually reach the afterlife you need to realise that being revived will\r\nnot be very easy. So treat your character's dying with as much care as\r\npossible.@n\r\n"  # noqa: E501
+                "\r\n@RYou should beware, when you reach level 9, you will actually die. So you\r\nshould learn to be "
+                "more careful. Since when you die past that point and\r\nactually reach the afterlife you need to "
+                "realise that being revived will\r\nnot be very easy. So treat your character's dying with as much "
+                "care as\r\npossible.@n\r\n"
             )
     if (
         afterwards in (Afterwards.AFTERLIFE, Afterwards.NEWBIE)

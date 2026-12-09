@@ -3,7 +3,6 @@
 with reportGeneralTypeIssues off here."""
 
 # pyright: reportGeneralTypeIssues=false
-# ruff: noqa: E501 - made from the C++ one for one (as character_utils.py was)
 
 from __future__ import annotations
 
@@ -83,10 +82,20 @@ class Forms:
     def is_non_powerup_race(self: Character) -> bool:
         return (
             self.race is Race.HUMAN
-            or ((self.race is Race.SAIYAN or self.race is Race.HALFBREED) and not self._is_full_power_super_saiyan() and not has_flag(self, PlayerFlag.LSSJ) and not has_flag(self, PlayerFlag.OOZARU))
-            or self.race is Race.NAMEK or self.race is Race.MUTANT or self.race is Race.ICER or self.race is Race.KAI or self.race is Race.KONATSU
-            or self.race is Race.DEMON or self.race is Race.KANASSAN
-        )  # fmt: skip
+            or (
+                (self.race is Race.SAIYAN or self.race is Race.HALFBREED)
+                and not self._is_full_power_super_saiyan()
+                and not has_flag(self, PlayerFlag.LSSJ)
+                and not has_flag(self, PlayerFlag.OOZARU)
+            )
+            or self.race is Race.NAMEK
+            or self.race is Race.MUTANT
+            or self.race is Race.ICER
+            or self.race is Race.KAI
+            or self.race is Race.KONATSU
+            or self.race is Race.DEMON
+            or self.race is Race.KANASSAN
+        )
 
     def molt_threshold(self: Character) -> int:
         """How many evolution points an arlian's next molt takes."""
@@ -146,9 +155,10 @@ class Forms:
 
         if has_flag(self, AffFlag.SPIRIT):
             self.send(
-                "You are dead and all evolution experience is reduced. Gains are divided by 100 or reduced to a minimum of 1.\r\n"
+                "You are dead and all evolution experience is reduced. Gains are divided by 100 or reduced to a "
+                "minimum of 1.\r\n"
             )
-            moltgain = moltgain // 100  # (after it was added: quirk)
+            moltgain //= 100  # (after it was added: quirk)
 
         if self.moltexp > self.molt_threshold():
             if self.moltlevel <= level * 2 or level >= 100:
@@ -171,20 +181,26 @@ class Forms:
                 if self.armor > 50000:
                     self.armor = 50000
                 act(
-                    "@gYour @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. You quickly shed it and reveal a stronger version that was growing beneath it! At the same time you feel your adrenal sacs to be more efficient@n",
+                    "@gYour @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. You quickly shed it and reveal a "
+                    "stronger version that was growing beneath it! At the same time you feel your adrenal sacs to be "
+                    "more efficient@n",
                     self,
                     to=To.ACTOR,
                 )
                 act(
-                    "@G$n's@g @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. Suddenly $e sheds the damaged @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn and reveals a stronger version that had been growing underneath!@n",
+                    "@G$n's@g @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. Suddenly $e sheds the damaged "
+                    "@De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn and reveals a stronger version that had been growing "
+                    "underneath!@n",
                     self,
                 )
                 self.send(
-                    f"@D[@RPL@W: @G+{add_commas(plgain)}@D] [@gStamina@W: @G+{add_commas(stamgain)}@D] [@wArmor Index@W: @G+{'50k CAP' if self.armor >= 50000 else add_commas(armorgain)}@D]@n\r\n"
+                    f"@D[@RPL@W: @G+{add_commas(plgain)}@D] [@gStamina@W: @G+{add_commas(stamgain)}@D] [@wArmor "
+                    f"Index@W: @G+{'50k CAP' if self.armor >= 50000 else add_commas(armorgain)}@D]@n\r\n"
                 )
             else:
                 self.send(
-                    "@gYou are unable to evolve while your evolution level is higher than twice your character level.@n\r\n"
+                    "@gYou are unable to evolve while your evolution level is higher than twice your character "
+                    "level.@n\r\n"
                 )
 
     def in_ether_stream(self: Character) -> bool:

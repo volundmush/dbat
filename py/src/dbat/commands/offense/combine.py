@@ -179,7 +179,8 @@ class CmdCombine(Command):
             _make(ch, vict, attack)
         else:
             self.send(
-                "You do not have any followers who have readied an attack to combine or they do not have enough ki anymore to combine said attack.\r\n"  # noqa: E501
+                "You do not have any followers who have readied an attack to combine or they do not have enough ki "
+                "anymore to combine said attack.\r\n"
             )
 
 
@@ -236,7 +237,10 @@ def _avoided(ch: Character, vict: Character, speed: int) -> bool:
         told = "@GYou manage to dodge nimbly through the combined attack of your enemies!@n"
         room = "@r$n@G manages to dodge nimbly through the combined attack!@n"
     elif speed < vict.skill(Skill.BLOCK) + ch.aff_abils.str // 10:
-        told = "@GYou manage to effectively block the combined attack of your enemies with the help of your great strength!@n"  # noqa: E501
+        told = (
+            "@GYou manage to effectively block the combined attack of your enemies with the help of your great "
+            "strength!@n"
+        )
         room = "@r$n@G manages to block the combined attack!@n"
     else:
         return False

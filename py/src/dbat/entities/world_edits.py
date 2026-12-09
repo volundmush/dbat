@@ -272,7 +272,7 @@ class WorldEdits:
         if vnum is None or obj is None:
             return None
         rnum = vnum
-        zrnum = nn(self.zone_holding(raw_or_none(obj.item_number)))
+        zrnum = nn(self.zone_holding(obj.item_number))
         self.mark_unsaved(zrnum.number, SaveKind.OBJ)
         # This is something you might want to read about in the logs.
         mud_log(f"GenOLC: delete_object: Deleting object #{raw_or_none(obj.item_number)} ({obj.short_description}).")

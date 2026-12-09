@@ -3,7 +3,6 @@
 with reportGeneralTypeIssues off here."""
 
 # pyright: reportGeneralTypeIssues=false
-# ruff: noqa: SIM102 - made from the C++ one for one (as character_utils.py was)
 
 from __future__ import annotations
 
@@ -104,9 +103,9 @@ class Skills:
             roll += 600
         elif self.skill_base(skill) >= 50:
             roll += 400
-        if skill in (Skill.PARRY, Skill.DODGE, Skill.BARRIER, Skill.BLOCK, Skill.ZANZOKEN, Skill.TOUGH_SKIN):
-            if self.has_bonus(BonusTrait.MASOCHISTIC):
-                return
+        defences = (Skill.PARRY, Skill.DODGE, Skill.BARRIER, Skill.BLOCK, Skill.ZANZOKEN, Skill.TOUGH_SKIN)
+        if skill in defences and self.has_bonus(BonusTrait.MASOCHISTIC):
+            return
         if not self.spar_trains():
             if num == 0:
                 roll -= 400
@@ -160,7 +159,7 @@ class Skills:
                 if self.race is Race.KONATSU and skill == Skill.PARRY:
                     self.set_skill_base(skill, self.skill_base(skill) + 5)
                 if self.total_level() < 100:
-                    self.exp = self.exp + level_exp(self, self.total_level() + 1) // 20
+                    self.exp += level_exp(self, self.total_level() + 1) // 20
                 else:
                     from dbat.systems.local_limits import gain_exp
 

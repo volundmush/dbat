@@ -1,7 +1,5 @@
 """What is seen of a death, by where it is, whether a blow or ki did it, and a roll."""
 
-# ruff: noqa: E501 - the game's messages
-
 from __future__ import annotations
 
 from enum import Enum, auto
@@ -86,9 +84,12 @@ BY_BLOW: Final[dict[Terrain, tuple[ActMessages, ...]]] = {
     ),
     Terrain.WATER: (
         ActMessages(
-            "@R$N@r coughs up blood and dies before falling down to the water. A large splash accompanies $S body hitting the water!@n",
-            "@rYou cough up blood and die before falling down to the water. A large splash accompanies your body hitting the water!@n",
-            "@R$N@r coughs up blood and dies before falling down to the water. A large splash accompanies $S body hitting the water!@n",
+            "@R$N@r coughs up blood and dies before falling down to the water. A large splash accompanies $S body "
+            "hitting the water!@n",
+            "@rYou cough up blood and die before falling down to the water. A large splash accompanies your body "
+            "hitting the water!@n",
+            "@R$N@r coughs up blood and dies before falling down to the water. A large splash accompanies $S body "
+            "hitting the water!@n",
             True,
         ),
         ActMessages(

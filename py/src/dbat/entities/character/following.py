@@ -3,7 +3,6 @@
 with reportGeneralTypeIssues off here."""
 
 # pyright: reportGeneralTypeIssues=false
-# ruff: noqa: E501 - made from the C++ one for one (as character_utils.py was)
 
 from __future__ import annotations
 
@@ -105,7 +104,10 @@ class Following:
             health.append(party_member(member))
 
         if self.follower_ids:
-            heading = f"@D[@BG@D]-------@mF@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D] <@RV@Y{add_commas(self.combatexpertise)}@R>@n\n"
+            heading = (
+                "@D[@BG@D]-------@mF@D------- -------@mF@D------- -------@mF@D------- "
+                f"-------@mF@D-------[@BG@D] <@RV@Y{add_commas(self.combatexpertise)}@R>@n\n"
+            )
             count = 0
             for fol in self.followers:
                 if not has_flag(fol, AffFlag.GROUP):
@@ -136,6 +138,9 @@ class Following:
         result2 = f"@D[@BR@D]@C{' '.join(f'{name:<15}' for name in names)}@D[@BR@D]@n\n"
         result3 = f"@D[@BO@D]{' '.join(f'@RPL@D:{PARTY_PLCOL[c]}{p:>11}@w%' for p, c, _, _ in stats)}@D[@BO@D]@n\n"
         result4 = f"@D[@BU@D]{' '.join(f'@cCharge@D:@B{k:>7}@w%' for _, _, k, _ in stats)}@D[@BU@D]@n\n"
-        result5 = f"@D[@BP@D]{' '.join(f'@gSt@D:{PARTY_EXCOL[st]}{PARTY_EXHAUST[st]:>12}' for _, _, _, st in stats)}@D[@BP@D]@n"
+        result5 = (
+            f"@D[@BP@D]{' '.join(f'@gSt@D:{PARTY_EXCOL[st]}{PARTY_EXHAUST[st]:>12}' for _, _, _, st in stats)}"
+            "@D[@BP@D]@n"
+        )
         self.temp_prompt = f"{heading}{result2}{result3}{result4}{result5}\n"
         return self.temp_prompt

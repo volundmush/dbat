@@ -3,7 +3,6 @@
 with reportGeneralTypeIssues off here."""
 
 # pyright: reportGeneralTypeIssues=false
-# ruff: noqa: E501, SIM102 - made from the C++ one for one (as character_utils.py was)
 
 from __future__ import annotations
 
@@ -113,16 +112,18 @@ class Combat:
         if self.majinize == vict.id:
             self.send("You can not harm your master!\r\n")
             return False
-        if (self.has_bonus(BonusTrait.COWARD)
-                and float(vict.effective_maximum_power_level()) > float(self.effective_maximum_power_level()) + (self.effective_maximum_power_level() * 0.5)
-                and not self.fighting):  # fmt: skip
+        if (
+            self.has_bonus(BonusTrait.COWARD)
+            and float(vict.effective_maximum_power_level())
+            > float(self.effective_maximum_power_level()) + (self.effective_maximum_power_level() * 0.5)
+            and not self.fighting
+        ):
             self.send("You are too cowardly to start anything with someone so much stronger than yourself!\r\n")
             return False
         if vict.majinize == self.id:
             self.send("You can not harm your servant.\r\n")
             return False
-        if ((self.grappling and self.hold is not Hold.GRAB)
-                or (self.grappled and self.hold in (Hold.HOLD, Hold.WRAP))):  # fmt: skip
+        if (self.grappling and self.hold is not Hold.GRAB) or (self.grappled and self.hold in (Hold.HOLD, Hold.WRAP)):
             self.send(f"You are too busy grappling!{" Try 'escape'!" if self.grappled is not None else ''}\r\n")
             return False
         if self.grappling and self.grappling is not vict:
@@ -131,21 +132,35 @@ class Combat:
         if self.grappled and self.grappled is not vict:
             self.send("You can't reach that far in your current position!\r\n")
             return False
-        if (not self.is_npc() and not vict.is_npc() and has_flag(self, AffFlag.SPIRIT)
-                and (not self.is_sparring() or not vict.is_sparring()) and num != 2):  # fmt: skip
+        if (
+            not self.is_npc()
+            and not vict.is_npc()
+            and has_flag(self, AffFlag.SPIRIT)
+            and (not self.is_sparring() or not vict.is_sparring())
+            and num != 2
+        ):
             self.send("You can not fight other players in AL/Hell.\r\n")
             return False
-        if (vict.total_level() <= 8 and not self.is_npc() and not vict.is_npc()
-                and (not self.is_sparring() or not vict.is_sparring())):  # fmt: skip
+        if (
+            vict.total_level() <= 8
+            and not self.is_npc()
+            and not vict.is_npc()
+            and (not self.is_sparring() or not vict.is_sparring())
+        ):
             self.send("Newbie Shield Protects them!\r\n")
             return False
-        if (self.total_level() <= 8 and not self.is_npc() and not vict.is_npc()
-                and (not self.is_sparring() or not vict.is_sparring())):  # fmt: skip
+        if (
+            self.total_level() <= 8
+            and not self.is_npc()
+            and not vict.is_npc()
+            and (not self.is_sparring() or not vict.is_sparring())
+        ):
             self.send("Newbie Shield Protects you until level 8.\r\n")
             return False
         if has_flag(vict, PlayerFlag.SPIRAL) and num != 3:
             self.send(
-                "Due to the nature of their current technique anything less than a Tier 4 or AOE attack will not work on them.\r\n"
+                "Due to the nature of their current technique anything less than a Tier 4 or AOE attack will not work "
+                "on them.\r\n"
             )
             return False
         absorbing = self.absorbing
@@ -290,8 +305,13 @@ class Combat:
 
     def spar_trains(self: Character) -> bool:
         f = self.fighting
-        return (f is not None and not self.is_npc() and has_flag(self, PlayerFlag.SPAR) and not f.is_npc()
-                and has_flag(f, PlayerFlag.SPAR))  # fmt: skip
+        return (
+            f is not None
+            and not self.is_npc()
+            and has_flag(self, PlayerFlag.SPAR)
+            and not f.is_npc()
+            and has_flag(f, PlayerFlag.SPAR)
+        )
 
     def _is_grappling_hold(self: Character) -> bool:
         return self.grappling is not None or self.grappled is not None
@@ -343,11 +363,9 @@ class Combat:
         g = self.world
 
         for obj in g.room_contents(self.in_room):
-            if obj.item_number in (obj_vnum(80), obj_vnum(81)):
-                if obj.target is self or obj.user is self:
-                    act("$p @wloses its target and flies off into the distance.@n", None, obj)
-                    obj.extract()
-                    continue
+            if obj.item_number in (obj_vnum(80), obj_vnum(81)) and (obj.target is self or obj.user is self):
+                act("$p @wloses its target and flies off into the distance.@n", None, obj)
+                obj.extract()
 
     def dispel_ash(self: Character) -> None:
         g = self.world

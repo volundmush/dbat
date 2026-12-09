@@ -2,8 +2,6 @@
 (dbat/entities/character/, PYTHON_PORT.md §8.8): helpers that aren't about one character, and the tables the methods
 use."""
 
-# ruff: noqa: E501, SIM102 - made from the C++ one for one
-
 from __future__ import annotations
 
 import math
@@ -72,8 +70,28 @@ def clampHealth(val: float) -> float:
 
 
 # speednar()'s steps: the share of what ch can carry that they carry, down to the step at or below it
-SPEEDNAR_STEPS = (0.95, 0.90, 0.85, 0.80, 0.75, 0.70, 0.65, 0.60, 0.55, 0.50, 0.45, 0.40, 0.35, 0.30, 0.25, 0.20,
-                   0.15, 0.10, 0.05, 0.01)  # fmt: skip
+SPEEDNAR_STEPS = (
+    0.95,
+    0.90,
+    0.85,
+    0.80,
+    0.75,
+    0.70,
+    0.65,
+    0.60,
+    0.55,
+    0.50,
+    0.45,
+    0.40,
+    0.35,
+    0.30,
+    0.25,
+    0.20,
+    0.15,
+    0.10,
+    0.05,
+    0.01,
+)
 
 
 def room_planet_zenith(g: GameWorld, room: room_vnum | None) -> bool:
@@ -99,15 +117,28 @@ def MOON_TIMECHECK(g: GameWorld) -> bool:
 # The admin flags each level gives on promotion to it, and takes away on demotion from it
 DEFAULT_ADMIN_FLAGS: tuple[tuple[AdminFlag, ...], ...] = (
     (),  # mortal
-    (AdminFlag.SEEINV, AdminFlag.SEESECRET, AdminFlag.FULLWHERE, AdminFlag.NOPOISON, AdminFlag.WALKANYWHERE,
-     AdminFlag.NODAMAGE, AdminFlag.NOSTEAL),  # immortal
+    (
+        AdminFlag.SEEINV,
+        AdminFlag.SEESECRET,
+        AdminFlag.FULLWHERE,
+        AdminFlag.NOPOISON,
+        AdminFlag.WALKANYWHERE,
+        AdminFlag.NODAMAGE,
+        AdminFlag.NOSTEAL,
+    ),  # immortal
     (),  # builder
-    (AdminFlag.ALLSHOPS, AdminFlag.TELLALL, AdminFlag.KNOWWEATHER, AdminFlag.MONEY, AdminFlag.EATANYTHING,
-     AdminFlag.NOKEYS),  # god
+    (
+        AdminFlag.ALLSHOPS,
+        AdminFlag.TELLALL,
+        AdminFlag.KNOWWEATHER,
+        AdminFlag.MONEY,
+        AdminFlag.EATANYTHING,
+        AdminFlag.NOKEYS,
+    ),  # god
     (),  # vice
     (AdminFlag.TRANSALL, AdminFlag.FORCEMASS, AdminFlag.ALLHOUSES),  # greater god
     (AdminFlag.SWITCHMORTAL, AdminFlag.INSTANTKILL, AdminFlag.CEDIT),  # implementor
-)  # fmt: skip
+)
 
 
 def min1(x: float) -> float:
@@ -155,9 +186,24 @@ MAJIN_SKILLS = frozenset(
         Skill.TWOHAND,
     )
 )
-HOSHIJIN_SKILLS = frozenset((Skill.PUNCH, Skill.KICK, Skill.KNEE, Skill.ELBOW, Skill.UPPERCUT, Skill.ROUNDHOUSE,
-                              Skill.SLAM, Skill.HEELDROP, Skill.DAGGER, Skill.SWORD, Skill.CLUB, Skill.GUN, Skill.SPEAR,
-                              Skill.BRAWL))  # fmt: skip
+HOSHIJIN_SKILLS = frozenset(
+    (
+        Skill.PUNCH,
+        Skill.KICK,
+        Skill.KNEE,
+        Skill.ELBOW,
+        Skill.UPPERCUT,
+        Skill.ROUNDHOUSE,
+        Skill.SLAM,
+        Skill.HEELDROP,
+        Skill.DAGGER,
+        Skill.SWORD,
+        Skill.CLUB,
+        Skill.GUN,
+        Skill.SPEAR,
+        Skill.BRAWL,
+    )
+)
 
 
 def align_name(alignment: int) -> str:
@@ -211,9 +257,22 @@ def planet_check(ch: Character | None, vict: Character | None) -> bool:
 
 
 # A sensei's room, by class
-SENSEI_ROOMS: dict[Sensei, int] = {Sensei.ROSHI: 1131, Sensei.KABITO: 12098, Sensei.NAIL: 11683, Sensei.BARDOCK: 2267, Sensei.KRANE: 13012,
-                 Sensei.TAPION: 8233, Sensei.PICCOLO: 1662, Sensei.ANDSIX: 1714, Sensei.DABURA: 6487, Sensei.FRIEZA: 4283,
-                 Sensei.GINYU: 4290, Sensei.JINTO: 3499, Sensei.KURZAK: 16100, Sensei.TSUNA: 15009}  # fmt: skip
+SENSEI_ROOMS: dict[Sensei, int] = {
+    Sensei.ROSHI: 1131,
+    Sensei.KABITO: 12098,
+    Sensei.NAIL: 11683,
+    Sensei.BARDOCK: 2267,
+    Sensei.KRANE: 13012,
+    Sensei.TAPION: 8233,
+    Sensei.PICCOLO: 1662,
+    Sensei.ANDSIX: 1714,
+    Sensei.DABURA: 6487,
+    Sensei.FRIEZA: 4283,
+    Sensei.GINYU: 4290,
+    Sensei.JINTO: 3499,
+    Sensei.KURZAK: 16100,
+    Sensei.TSUNA: 15009,
+}
 
 
 def inc_share(current: float, amt: int, limit_max: bool, most: int) -> float:
@@ -225,15 +284,36 @@ def inc_share(current: float, amt: int, limit_max: bool, most: int) -> float:
 
 
 # An NPC's skill at anything, by the first level bound it's within
-NPC_SKILLS = ((10, 30, 50), (20, 45, 65), (30, 55, 70), (50, 65, 80), (70, 75, 90), (80, 85, 100), (90, 90, 100),
-               (100, 95, 100), (110, 95, 105))  # fmt: skip
+NPC_SKILLS = (
+    (10, 30, 50),
+    (20, 45, 65),
+    (30, 55, 70),
+    (50, 65, 80),
+    (70, 75, 90),
+    (80, 85, 100),
+    (90, 90, 100),
+    (100, 95, 100),
+    (110, 95, 105),
+)
 
 
 # Where a sensei's students start, by class
-SENSEI_START_ROOMS: dict[Sensei, int] = {Sensei.ROSHI: 1130, Sensei.KABITO: 12098, Sensei.NAIL: 11683, Sensei.BARDOCK: 2268, Sensei.KRANE: 13009,
-                       Sensei.TAPION: 8231, Sensei.PICCOLO: 1659, Sensei.ANDSIX: 1713, Sensei.DABURA: 6486,
-                       Sensei.FRIEZA: 4282, Sensei.GINYU: 4289, Sensei.JINTO: 3499, Sensei.KURZAK: 16100,
-                       Sensei.TSUNA: 15009}  # fmt: skip
+SENSEI_START_ROOMS: dict[Sensei, int] = {
+    Sensei.ROSHI: 1130,
+    Sensei.KABITO: 12098,
+    Sensei.NAIL: 11683,
+    Sensei.BARDOCK: 2268,
+    Sensei.KRANE: 13009,
+    Sensei.TAPION: 8231,
+    Sensei.PICCOLO: 1659,
+    Sensei.ANDSIX: 1713,
+    Sensei.DABURA: 6486,
+    Sensei.FRIEZA: 4282,
+    Sensei.GINYU: 4289,
+    Sensei.JINTO: 3499,
+    Sensei.KURZAK: 16100,
+    Sensei.TSUNA: 15009,
+}
 
 
 def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> bool:
@@ -254,9 +334,8 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
     else:
         skill = -1
 
-    if not vict.is_npc():
-        if ch.is_npc() and vict.desc is None:
-            skill = -1
+    if not vict.is_npc() and ch.is_npc() and vict.desc is None:
+        skill = -1
 
     if skill > perc:
         inroom = ch.in_room
@@ -270,9 +349,13 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
         if ch.follower_ids:
             for fol in ch.followers:
                 if (
-                    fol.in_room == inroom and fol.position >= Position.STANDING
-                    and (not has_flag(ch, AffFlag.ZANZOKEN) or (has_flag(ch, AffFlag.GROUP) and has_flag(fol, AffFlag.GROUP)))
-                ):  # fmt: skip
+                    fol.in_room == inroom
+                    and fol.position >= Position.STANDING
+                    and (
+                        not has_flag(ch, AffFlag.ZANZOKEN)
+                        or (has_flag(ch, AffFlag.GROUP) and has_flag(fol, AffFlag.GROUP))
+                    )
+                ):
                     act("You follow $N.", fol, vict=ch, to=To.ACTOR)
                     act("$n follows after $N.", fol, vict=ch, to=To.NOT_VICT)
                     act("$n follows after you.", fol, vict=ch, to=To.VICT)
@@ -291,9 +374,20 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
 # The PL a player needs to bear each gravity, as uint16_t (quirk: the C++ truncates the table's thresholds to 16 bits;
 # a gravity not in the table needs 0)
 GRAV_THRESHOLDS = {
-    10: 5000, 20: 20000, 30: 50000, 40: 100000, 50: 200000, 100: 400000, 200: 1000000, 300: 5000000, 400: 8000000,
-    500: 15000000, 1000: 25000000, 5000: 100000000, 10000: 200000000,
-}  # fmt: skip
+    10: 5000,
+    20: 20000,
+    30: 50000,
+    40: 100000,
+    50: 200000,
+    100: 400000,
+    200: 1000000,
+    300: 5000000,
+    400: 8000000,
+    500: 15000000,
+    1000: 25000000,
+    5000: 100000000,
+    10000: 200000000,
+}
 
 
 CHARGE_NEEDED = (49, 44, 39, 34, 29, 24, 19, 14, 9, 4)
@@ -301,21 +395,47 @@ CHARGE_NEEDED = (49, 44, 39, 34, 29, 24, 19, 14, 9, 4)
 
 # What each strike costs in stamina, as a 1/this share of the max PL
 PHYSICAL_COSTS = {
-    Skill.PUNCH: 500, Skill.KICK: 350, Skill.ELBOW: 400, Skill.KNEE: 300, Skill.UPPERCUT: 200, Skill.ROUNDHOUSE: 150,
-    Skill.HEELDROP: 80, Skill.SLAM: 90,
-}  # fmt: skip
+    Skill.PUNCH: 500,
+    Skill.KICK: 350,
+    Skill.ELBOW: 400,
+    Skill.KNEE: 300,
+    Skill.UPPERCUT: 200,
+    Skill.ROUNDHOUSE: 150,
+    Skill.HEELDROP: 80,
+    Skill.SLAM: 90,
+}
 
 
 # The PL a fighter needs to move in each gravity (a bardock or an npc in 10 needs none)
 GRAV_NEEDS = {
-    10: 5000, 20: 20000, 30: 50000, 40: 100000, 50: 200000, 100: 400000, 200: 1000000, 300: 5000000, 400: 8000000,
-    500: 15000000, 1000: 25000000, 5000: 100000000, 10000: 200000000,
-}  # fmt: skip
+    10: 5000,
+    20: 20000,
+    30: 50000,
+    40: 100000,
+    50: 200000,
+    100: 400000,
+    200: 1000000,
+    300: 5000000,
+    400: 8000000,
+    500: 15000000,
+    1000: 25000000,
+    5000: 100000000,
+    10000: 200000000,
+}
 
 
 PARTY_PLCOL = ("@r", "@y", "@Y", "@G", "")
-PARTY_EXHAUST = ("Exhausted", "Strained", "Very Tired", "Tired", "Kinda Tired", "Very Winded", "Winded", "Energetic",
-                  "?????????")  # fmt: skip
+PARTY_EXHAUST = (
+    "Exhausted",
+    "Strained",
+    "Very Tired",
+    "Tired",
+    "Kinda Tired",
+    "Very Winded",
+    "Winded",
+    "Energetic",
+    "?????????",
+)
 PARTY_EXCOL = ("@r", "@R", "@R", "@M", "@M", "@M", "@G", "@g", "@w")
 
 

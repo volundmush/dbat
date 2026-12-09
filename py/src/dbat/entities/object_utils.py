@@ -1,26 +1,41 @@
 """What is left of libs/dbat/src/entities/object_utils.cpp once an object's own logic became its methods (Object,
 PYTHON_PORT.md §8.8): money, and the broken-object update."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.consts import (
     VAL_ALL_HEALTH,
     WearFlag,
 )
-from dbat.structs import GameWorld, obj_vnum
+from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
+from dbat.vnum import obj_vnum
 lazy from dbat.entities.relocate import obj_to_room
 lazy from dbat.entities.room_utils import room_set_gravity
 
 __all__ = ["WEARABLE", "broken_update", "money_desc"]
 
-WEARABLE = (WearFlag.FINGER, WearFlag.NECK, WearFlag.BODY, WearFlag.HEAD, WearFlag.LEGS, WearFlag.FEET,
-             WearFlag.HANDS, WearFlag.ARMS, WearFlag.SHIELD, WearFlag.ABOUT, WearFlag.WAIST, WearFlag.WRIST,
-             WearFlag.WIELD, WearFlag.EYE, WearFlag.PACK, WearFlag.SH, WearFlag.EAR)  # fmt: skip
+WEARABLE = (
+    WearFlag.FINGER,
+    WearFlag.NECK,
+    WearFlag.BODY,
+    WearFlag.HEAD,
+    WearFlag.LEGS,
+    WearFlag.FEET,
+    WearFlag.HANDS,
+    WearFlag.ARMS,
+    WearFlag.SHIELD,
+    WearFlag.ABOUT,
+    WearFlag.WAIST,
+    WearFlag.WRIST,
+    WearFlag.WIELD,
+    WearFlag.EYE,
+    WearFlag.PACK,
+    WearFlag.SH,
+    WearFlag.EAR,
+)
 
 
 # The words for a pile of money, by how much it is at most
@@ -81,7 +96,8 @@ def broken_update(g: GameWorld) -> None:
             if health <= 10:
                 g.send_to_room(
                     here,
-                    "@RThe ATM machine shoots smoking bills from its money slot. The bills burn up as they float through the air!@n\r\n",
+                    "@RThe ATM machine shoots smoking bills from its money slot. The bills burn up as they float "
+                    "through the air!@n\r\n",
                 )
             elif health <= 40 and dice <= 8:
                 g.send_to_room(here, "@RGibberish flashes across the cracked ATM info screen.@n\r\n")
