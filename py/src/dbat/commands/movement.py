@@ -169,7 +169,7 @@ def _put_down(carrier: Character) -> None:
 
 
 def _feels_moved(body: Character) -> bool:
-    """Whether a body dragged or carried along feels it; quirk: the roll can't fail, but it's made."""
+    """Whether a body dragged or carried along feels it. The roll can't fail, but it's made (unseen)."""
     g = body.world
     return not has_flag(body, AffFlag.KNOCKED) and not has_flag(body, AffFlag.SLEEP) and bool(rand_number(g, 1, 3))
 
@@ -341,7 +341,6 @@ class _Orbit:
     above: room_vnum
     places: tuple[tuple[str, int], ...]
     otherwise: room_vnum
-    unknown: str  # quirk: some say "You", others "you"
     shown: str
 
 
@@ -423,14 +422,12 @@ _KANASSA = (("Aquis City", 14904), ("Yunkai Pirate Base", 15655))
 _ARLIA = (("Janacre", 16009), ("Arlian Wasteland", 16544), ("Arlia Mine", 16600))
 
 _YOU_GUESS = "You don't know where that made up place is, but decided to land anyway."
-_you_guess = "you don't know where that made up place is, but decided to land anyway."
 
 _ORBITS = (
     _Orbit(
         room_vnum(50),
         _EARTH,
         room_vnum(300),
-        _YOU_GUESS,
         "@D------------------[ @GEarth@D ]------------------@c\n"
         "Nexus City, South Ocean, Nexus field, Cherry Blossom Mountain,\n"
         "Sandy Desert, Northern Plains, Korin's Tower, Kami's Lookout,\n"
@@ -441,7 +438,6 @@ _ORBITS = (
         room_vnum(51),
         _FRIGID,
         room_vnum(4264),
-        _YOU_GUESS,
         "@D------------------[ @CFrigid@D ]------------------@c\n"
         "Ice Crown City, Ice Highway, Topica Snowfield, Glug's Volcano,\n"
         "Platonic Sea, Slave City, Acturian Woods, Desolate Demesne,\n"
@@ -452,7 +448,6 @@ _ORBITS = (
         room_vnum(52),
         _KONACK,
         room_vnum(8006),
-        _you_guess,
         "@D------------------[ @MKonack@D ]------------------@c\n"
         "Great Oroist Temple, Elzthuan Forest, Mazori Farm, Dres,\n"
         "Colvian Farm, St Alucia, Meridius Memorial, Desert of Illusion,\n"
@@ -464,7 +459,6 @@ _ORBITS = (
         room_vnum(53),
         _VEGETA,
         room_vnum(2226),
-        _you_guess,
         "@D------------------[ @YVegeta@D ]------------------@c\n"
         "Vegetos City, Blood Dunes, Ancestral Mountains, Destopa Swamp,\n"
         "Pride Forest, Pride tower, Ruby Cave.\n"
@@ -474,7 +468,6 @@ _ORBITS = (
         room_vnum(54),
         _NAMEK,
         room_vnum(11600),
-        _you_guess,
         "@D------------------[ @gNamek@D ]------------------@c\n"
         "Senzu Village, Guru's House, Crystalline Cave, Elder Village,\n"
         "Frieza's Ship, Kakureta Village.\n"
@@ -484,7 +477,6 @@ _ORBITS = (
         room_vnum(55),
         _AETHER,
         room_vnum(12010),
-        _you_guess,
         "@D------------------[ @BAether@D ]-----------------@c\n"
         "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n"
         "Silent Glade.\n"
@@ -494,7 +486,6 @@ _ORBITS = (
         room_vnum(56),
         _YARDRAT,
         room_vnum(14008),
-        _you_guess,
         "@D-----------------[ @mYardrat@D ]-----------------@c\n"
         "Yardra City, Jade Forest, Jade Cliffs, Mount Valaria.\n"
         "@D-------------------------------------------@n\n",
@@ -503,7 +494,6 @@ _ORBITS = (
         room_vnum(198),
         _CERRIA,
         room_vnum(17531),
-        _you_guess,
         "@D------------------[ @MCerria@D ]------------------@c\n"
         "Cerria Colony, Fistarl Volcano, Crystalline Forest.\n"
         "@D---------------------------------------------@n\n",
@@ -512,7 +502,6 @@ _ORBITS = (
         room_vnum(57),
         _ZENNITH,
         room_vnum(3412),
-        _you_guess,
         "@D-----------------[ @CZennith@D ]-----------------@c\n"
         "Utatlan City, Zenith Jungle, Ancient Castle.\n"
         "@D-------------------------------------------@n\n",
@@ -521,7 +510,6 @@ _ORBITS = (
         room_vnum(58),
         _KANASSA,
         room_vnum(14904),
-        _you_guess,
         "@D-----------------[ @CKanassa@D ]-----------------@c\n"
         "Aquis City, Yunkai Pirate Base.\n"
         "@D-------------------------------------------@n\n",
@@ -530,7 +518,6 @@ _ORBITS = (
         room_vnum(59),
         _ARLIA,
         room_vnum(16009),
-        _you_guess,
         "@D------------------[ @MArlia@D ]------------------@c\n"
         "Janacre, Arlian Wasteland, Arlia Mine.\n"
         "@D---------------------------------------------@n\n",
@@ -547,7 +534,7 @@ def _land_location(ch: Character, o: _Orbit, arg: str) -> room_vnum:
     place = next((room for name, room in o.places if arg.lower() == name.lower()), None)
     if place is not None:
         return room_vnum(place)
-    ch.send(o.unknown)
+    ch.send(_YOU_GUESS)
     return o.otherwise
 
 
@@ -631,11 +618,6 @@ def has_o2(ch: Character) -> bool:
     return ch.race is Race.KANASSAN or ch.race is Race.ANDROID or ch.race is Race.ICER or ch.race is Race.MAJIN
 
 
-# The names the specials are told a move was made by. quirk: they were told the old table's row dir + 1, and the rows
-# past the seventh were others (nw, northeast, ne, ...), so a move northeast reached them as "nw".
-_MOVED_AS = ("north", "east", "south", "west", "up", "down", "northwest", "nw", "northeast", "ne", "southeast", "se")
-
-
 def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) -> bool:
     """ch moved one room that way, if every check allows. Assumes that there is no master and no followers, and that
     the direction exists."""
@@ -643,7 +625,7 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
     was_in = ch.in_room
 
     # Check for special routines. Note -- only check if following; this avoids 'double spec-proc' bug
-    if need_specials_check and special(ch, g.commands.match(_MOVED_AS[dir_.id]), ""):
+    if need_specials_check and special(ch, g.commands.match(dir_.label), ""):
         return False
 
     # blocked by a leave trigger ? (and prevent teleport crashes)
@@ -1126,14 +1108,14 @@ def _slowed_by_gravity(ch: Character) -> None:
     ch.wait = heavy[2]
 
 
-def _strain(ch: Character, limb: Limb, falls: Limb, name: str) -> None:
-    """A limb worn by being used for walking, and maybe falling apart, as `falls` says."""
+def _strain(ch: Character, limb: Limb, name: str) -> None:
+    """A limb worn by being used for walking, and maybe falling apart."""
     g = ch.world
     if ch.limb(limb) >= 50:
         return
     ch.send(f"@RYour {name} is damaged by the forced use!@n\r\n")
     ch.set_limb(limb, ch.limb(limb) - rand_number(g, 1, 5))
-    if ch.limb(falls) <= 0:
+    if ch.limb(limb) <= 0:
         _tell_both(ch, f"@RYour {name} falls apart!@n", f"@r$n's@R {name} falls apart!@n")
 
 
@@ -1219,7 +1201,7 @@ def _set_gait(ch: Character) -> bool:
             "@wYou slowly pull yourself along with your arm...@n",
             "@C$n@w slowly pulls $mself along with one arm...@n",
         )
-        _strain(ch, Limb.LEFT_ARM, Limb.RIGHT_ARM, "left arm")  # quirk: whether it falls apart is the right arm's state
+        _strain(ch, Limb.LEFT_ARM, "left arm")
         ch.wait = PULSE_5SEC
     elif ch.limb(Limb.RIGHT_LEG) <= 0 and ch.limb(Limb.LEFT_LEG) <= 0 and ch.limb(Limb.LEFT_ARM) <= 0 and not flying:
         _tell_both(
@@ -1227,7 +1209,7 @@ def _set_gait(ch: Character) -> bool:
             "@wYou slowly pull yourself along with your arm...@n",
             "@C$n@w slowly pulls $mself along with one arm...@n",
         )
-        _strain(ch, Limb.RIGHT_ARM, Limb.RIGHT_ARM, "right arm")
+        _strain(ch, Limb.RIGHT_ARM, "right arm")
         ch.wait = PULSE_5SEC
     elif ch.limb(Limb.RIGHT_LEG) <= 0 and ch.limb(Limb.LEFT_LEG) <= 0 and not flying:
         _tell_both(
@@ -1235,16 +1217,16 @@ def _set_gait(ch: Character) -> bool:
             "@wYou slowly pull yourself along with your arms...@n",
             "@C$n@w slowly pulls $mself along with one arms...@n",
         )
-        _strain(ch, Limb.LEFT_ARM, Limb.LEFT_ARM, "left arm")
-        _strain(ch, Limb.RIGHT_ARM, Limb.RIGHT_ARM, "right arm")
+        _strain(ch, Limb.LEFT_ARM, "left arm")
+        _strain(ch, Limb.RIGHT_ARM, "right arm")
         ch.wait = PULSE_3SEC
     elif ch.limb(Limb.RIGHT_LEG) <= 0 and not flying:
         _tell_both(ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
-        _strain(ch, Limb.LEFT_LEG, Limb.LEFT_LEG, "left leg")
+        _strain(ch, Limb.LEFT_LEG, "left leg")
         ch.wait = PULSE_2SEC
     elif ch.limb(Limb.LEFT_LEG) <= 0 and not flying:
         _tell_both(ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
-        _strain(ch, Limb.RIGHT_LEG, Limb.RIGHT_LEG, "right leg")
+        _strain(ch, Limb.RIGHT_LEG, "right leg")
         ch.wait = PULSE_2SEC
     elif ch.position == Position.RESTING:
         _tell_both(ch, "@wYou crawl on your hands and knees.@n", "@C$n@w crawls on $s hands and knees.@n")
@@ -1792,8 +1774,6 @@ class DoorCommand(Command):
             dclock = obj.value[VAL_DOOR_DCLOCK] if obj is not None else _door_exit(ch, door).dclock
             if _ok_pick(ch, keynum, pickproof, dclock, self.act, obj):
                 _do_doorcmd(ch, obj, door, self.act)
-            elif obj is None:  # quirk: a door that fails to be picked is tried again, to no end
-                _ok_pick(ch, keynum, pickproof, dclock, self.act, None)
 
 
 class CmdOpen(DoorCommand):
@@ -2340,21 +2320,22 @@ class CmdFly(Command):
                 return
             _take_off(ch, 1, "@WYou slowly take off into the sky.@n", "@W$n slowly takes off into the sky.@n")
             return
-        # quirk: any other word does nothing
         if arg.lower() == "high":
             _take_off(ch, 2, "@WYou rocket high into the sky.@n", "@W$n rockets high into the sky.@n")
         elif arg.lower() == "space":
             _fly_space(ch)
+        else:
+            ch.send("Syntax: fly [high | space]\r\n")
 
 
-def _leave_seat(ch: Character, but_chairs: bool) -> None:
-    """ch getting up, taking along what they sat on if it can be carried (and isn't a chair, if `but_chairs`)."""
+def _leave_seat(ch: Character) -> None:
+    """ch getting up, taking along what they sat on if it can be carried and isn't a chair."""
     seat = ch.sits
     if seat is None:
         return
     if (
         has_flag(seat, WearFlag.TAKE)
-        and not (but_chairs and seat.type_flag == ItemType.CHAIR)
+        and seat.type_flag != ItemType.CHAIR
         and ch.carry_weight + seat.weight <= ch.maximum_carry_weight()
     ):
         seat.leave()
@@ -2437,13 +2418,13 @@ class CmdStand(Command):
                 ch.reveal_hiding(0)
                 ch.send("You stand up.\r\n")
                 act("$n clambers to $s feet.", ch)
-                _leave_seat(ch, True)
+                _leave_seat(ch)
                 # May be sitting for some reason and may still be fighting.
                 ch.position = Position.FIGHTING if ch.fighting is not None else Position.STANDING
             case Position.RESTING:
                 ch.send("You stop resting, and stand up.\r\n")
                 act("$n stops resting, and clambers to $s feet.", ch)
-                _leave_seat(ch, False)  # quirk: a chair rested on is picked up, one sat on isn't
+                _leave_seat(ch)
                 ch.position = Position.STANDING
             case Position.SLEEPING:
                 ch.send("You have to wake up first!\r\n")
@@ -2681,7 +2662,7 @@ def _wake_someone(ch: Character, vict: Character) -> None:
         act("$E's in pretty bad shape!", ch, vict=vict, to=To.ACTOR)
     elif has_flag(vict, AffFlag.KNOCKED):
         ch.send("They are knocked out cold for right now!\r\n")
-    elif ch.has_bonus(BonusTrait.LATE):  # quirk: it's the waker's lateness, not theirs
+    elif vict.has_bonus(BonusTrait.LATE):
         ch.send("They say 'Yeah yeah...' and then roll back over.\r\n")
     else:
         act("You wake $M up.", ch, vict=vict, to=To.ACTOR)
