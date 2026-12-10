@@ -228,14 +228,13 @@ class CmdReward(Command):
                 g.send_to_imm(
                     f"ROLEPLAY: User {arg} has been awarded {amt} RP points by {ch.display_name()}.",
                 )
+                g.log_imm_action(f"ROLEPLAY: {arg} has been awarded {amt} RP points by {ch.display_name()}.")
             else:
                 ch.send(f"@WYou deduct @D(@G{amt}@D)@W RP points from user @C{arg}@W.@n\r\n")
                 g.send_to_imm(
                     f"ROLEPLAY: User {arg} has had {amt} RP points deducted by {ch.display_name()}.",
                 )
-            g.log_imm_action(
-                f"ROLEPLAY: {arg} has been awarded {amt} RP points by {ch.display_name()}."
-            )  # quirk: says awarded for a deduction too
+                g.log_imm_action(f"ROLEPLAY: {arg} has had {amt} RP points deducted by {ch.display_name()}.")
             reward_offline_user(g, arg, amt)
             return
 
@@ -275,7 +274,8 @@ class CmdPermission(Command):
         if arg.lower() == "restrict":
             ch.send("You have restricted character creation to standard race slection.\r\n")
             g.send_to_imm(f"PERMISSION: {ch.display_name()} restricted races again.")
-            g.MAJIN_ALLOWED = False  # quirk: saiyans stay allowed
+            g.MAJIN_ALLOWED = False
+            g.SAIYAN_ALLOWED = False
             return
         if arg.lower() != "unrestrict":
             ch.send("You want to @Grestrict@n or @Gunrestrict@n?\r\n")
@@ -645,7 +645,9 @@ class CmdUnaffect(WizUtil):
 
     def change(self, vict: Character) -> bool:
         ch = self.ch
-        # quirk: the C++ tested the affects array's address, never null, so never says the victim has none
+        if not vict.affected:
+            ch.send("Your victim does not have any affections!\r\n")
+            return False
         while vict.affected:
             vict.remove_affect(vict.affected[0])
         vict.affected_by = AffFlag(0)
@@ -896,8 +898,7 @@ def _set_olc(s: _Setting) -> bool:
 
 
 def _set_race(s: _Setting) -> bool:
-    # quirk: by the setter's sex, not the victim's
-    race = race_find(s.val, s.ch.sex, not s.vict.is_npc())
+    race = race_find(s.val, s.vict.sex, not s.vict.is_npc())
     if race is None:
         return s.says("That is not a valid race for them.\r\n", False)
     s.vict.race = race
@@ -1248,20 +1249,17 @@ class CmdChown(Command):
             return
 
         # What they wear by that name comes off first
-        taken_off = False
         for i in WearSlot:
             worn = victim.equipment[i]
             if worn is not None and ch.can_see_object(worn) and isname(buf2, worn.name):
                 victim.inventory.add(victim.equipment.unequip(i))
-                taken_off = True
         # then it's looked for, as the victim sees, among what they carry
         t = SearchTarget(buf2)
         obj = get_obj_in_list_vis(victim, t, victim.carrying)
         buf2 = t.name  # the finder took off any "2."
-        if obj is None and not taken_off:
+        if obj is None:
             ch.send(f"{victim.display_name()} does not appear to have the {buf2}.\r\n")
             return
-        # quirk: if something came off but can't be found, the gestures are made with nothing
 
         act(
             "@n$n makes a magical gesture and $p@n flies from $N to $m.",
@@ -1273,10 +1271,7 @@ class CmdChown(Command):
         )
         act("@n$n makes a magical gesture and $p@n flies away from you to $m.", ch, obj, victim, to=To.VICT)
         act("@nYou make a magical gesture and $p@n flies away from $N to you.", ch, obj, victim, to=To.ACTOR)
-        if obj is None:  # (the quirk above) the C++'s move of nothing, logged
-            mud_log("SYSERR: NULL object passed to obj_from_char.")
-        else:
-            obj.leave()
+        obj.leave()
         ch.inventory.add(obj)
         save_player(ch)
         save_player(victim)

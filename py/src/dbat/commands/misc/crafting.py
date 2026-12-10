@@ -263,29 +263,24 @@ _GEBO = _RuneEffect("Gebo", 0, AffFlag.DONTUSE, None, "")
 class _Rune:
     word: str
     ink: int
-    ink_checked: bool  # quirk: Kenaz is written without checking the ink
-    on_self: _RuneEffect
-    on_other: _RuneEffect | None  # quirk: Laguz writes Oagaz on others; None: Oagaz does nothing to others
-    practised: bool  # quirk: Oagaz neither improves the skill nor takes time
-    room_name: str  # quirk: what the room sees written on someone else, if not the name
-    shows_unclamped: bool  # quirk: Purisaz on others shows the duration before it's raised to 1
+    effect: _RuneEffect
+    on_others: bool  # False: written on someone else, it does nothing (Oagaz)
 
 
 _RUNES = (
-    _Rune("kenaz", 1, False, _KENAZ, _KENAZ, True, "", False),
-    _Rune("algiz", 2, True, _ALGIZ, _ALGIZ, True, "", False),
-    _Rune("oagaz", 3, True, _OAGAZ, None, False, "", False),
-    _Rune("laguz", 4, True, _LAGUZ, _OAGAZ, True, "", False),
-    _Rune("wunjo", 4, True, _WUNJO, _WUNJO, True, "", False),
-    _Rune("purisaz", 4, True, _PURISAZ, _PURISAZ, True, "PUrisaz", True),
-    _Rune("gebo", 10, True, _GEBO, _GEBO, True, "", False),
+    _Rune("kenaz", 1, _KENAZ, True),
+    _Rune("algiz", 2, _ALGIZ, True),
+    _Rune("oagaz", 3, _OAGAZ, False),
+    _Rune("laguz", 4, _LAGUZ, True),
+    _Rune("wunjo", 4, _WUNJO, True),
+    _Rune("purisaz", 4, _PURISAZ, True),
+    _Rune("gebo", 10, _GEBO, True),
 )
 
 
 def _write_rune(
     ch: Character,
     vict: Character,
-    r: _Rune,
     effect: _RuneEffect,
     bottle: Object,
     inkcost: int,
@@ -318,7 +313,7 @@ def _write_rune(
         )
         to_room = (
             "@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully "
-            f"$e then writes the @D'@C{r.room_name or effect.name}@D'@B rune on @b$N's@B skin.{flash}@n"
+            f"$e then writes the @D'@C{effect.name}@D'@B rune on @b$N's@B skin.{flash}@n"
         )
         act_triple(ActMessages(to_char, to_vict, to_room, True), ch, None, vict)
     ch.send(f"@D[@B{inkcost}@b ink used.@D]@n\r\n")
@@ -330,12 +325,8 @@ def _write_rune(
             "PS@D]@n\r\n"
         )
     else:
-        duration = int(skill * effect.per_skill)
-        if vict is not ch and r.shows_unclamped:
-            vict.send(f"{effect.gained} @D(@WLasts@D: @w{duration}@D)@n\r\n")
-        duration = max(duration, 1)
-        if vict is ch or not r.shows_unclamped:
-            vict.send(f"{effect.gained} @D(@WLasts@D: @w{duration}@D)@n\r\n")
+        duration = max(int(skill * effect.per_skill), 1)
+        vict.send(f"{effect.gained} @D(@WLasts@D: @w{duration}@D)@n\r\n")
         vict.assign_affect(effect.affect, effect.spell, duration, 0, 0, 0, 0, 0, 0)
 
     bottle.value[6] -= inkcost
@@ -709,7 +700,7 @@ class CmdRunic(Command):
             ch.send("You are too busy fighting to write runes!\r\n")
             return
         if not arg or not arg2:
-            _runic_syntax(ch, skill, True)
+            _runic_syntax(ch, skill)
             return
 
         bottle, amount = _fullest_ink(ch)
@@ -739,29 +730,27 @@ class CmdRunic(Command):
 
         r = next((r for r in _RUNES if arg2.lower() == r.word.lower()), None)
         if r is None:
-            _runic_syntax(ch, skill, False)  # quirk: this list leaves out Laguz
+            _runic_syntax(ch, skill)
             return
         inkcost += r.ink
-        if r.ink_checked and amount < inkcost:
+        if amount < inkcost:
             ch.send(f"You do not have a bottle with enough ink. @D[@bInkcost@D: @R{inkcost}@D]@n\r\n")
             return
-        effect = r.on_self if vict is ch else r.on_other
-        if effect is not None:
-            _write_rune(ch, vict, r, effect, bottle, inkcost, skill, cost)
-        if not r.practised:
+        if vict is not ch and not r.on_others:
             return
+        _write_rune(ch, vict, r.effect, bottle, inkcost, skill, cost)
         ch.improve_skill(Skill.RUNIC, 1)
         ch.wait = PULSE_3SEC
 
 
-def _runic_syntax(ch: Character, skill: int, laguz: bool) -> None:
-    """How to write runes, and those ch's skill allows (Laguz only if laguz)."""
+def _runic_syntax(ch: Character, skill: int) -> None:
+    """How to write runes, and those ch's skill allows."""
     ch.send("Syntax: runic (target) (skill)\r\n")
     ch.send("@D----@GRunic Skills@D----@n\r\n")
     runes = [
         "@Galgiz" if skill >= 40 else "",
         "@moagaz" if skill >= 40 else "",
-        *(["@CLaguz" if skill >= 50 else ""] if laguz else []),
+        "@CLaguz" if skill >= 50 else "",
         "@Ywunjo" if skill >= 60 else "",
         "@rpurisaz" if skill >= 80 else "",
         "@mgebo" if skill >= 100 else "",

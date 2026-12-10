@@ -171,7 +171,10 @@ class CmdTranso(Command):
             return
 
         # Everyone gets a copy, made from its prototype
-        num = obj.item_number or obj_vnum(-1)  # quirk: for something with none, everyone is told of it but gets nothing
+        num = obj.item_number
+        if num is None:
+            ch.send("That has no prototype to copy for everyone.\r\n")
+            return
         act("You send $p to everyone in the game.", ch, obj, to=To.ACTOR)
         for d in g.each_connection():
             who = d.character

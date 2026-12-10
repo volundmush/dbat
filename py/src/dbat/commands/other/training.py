@@ -282,7 +282,7 @@ class CmdTrain(Command):
         # Figure up the weight bonus
         gravity = room_get_gravity(g, ch.in_room)
         total = weight * (gravity + 1)
-        total += (gravity + 1) ^ 2  # quirk: ^ is exclusive or, not a power
+        total += (gravity + 1) ^ 2  # exclusive or with 2, not a square: kept (squaring would make it far dearer)
         if _in_rooms(ch, 6100, 6135):
             total = int(total + total * 0.15)
 
@@ -439,7 +439,7 @@ class CmdPotential(Command):
             None,
             vict,
         )
-        for _ in range(4):  # quirk: four times over
+        for _ in range(4):  # four times over: kept, it's how fast the skill is learned
             ch.improve_skill(Skill.POTENTIAL_RELEASE, 0)
         ch.boosts -= 1
 
@@ -558,20 +558,19 @@ _CHALLENGES = (
 
 def _challenge(ch: Character, bonus: int, cost: int, most: int, what: str, ellipsis: str) -> int:
     """bonus, as the challenge makes it. what is "This gravity is" or the like; ellipsis ends the easy ones and the
-    just right"""
+    just right."""
     row = next((r for r in _CHALLENGES if (cost >= most // r[0] if r[1] else cost < most // r[0])), None)
     if row is None:
-        ch.send(f"This gravity is just perfect for you{ellipsis}\r\n")  # quirk: meditating, too
+        ch.send(f"{what} just perfect for you{ellipsis}\r\n")
         return bonus * 4
     _, _, mult, how, has_ellipsis = row
     ch.send(f"{what} {how}{ellipsis if has_ellipsis else ''}\r\n")
     return bonus * mult if mult > 0 else bonus // -mult
 
 
-def _place_bonus(ch: Character, bonus: int, workout_least: int) -> int:
+def _place_bonus(ch: Character, bonus: int) -> int:
     """What the place adds: the time chamber, a workout room (better at 19100 to 19199) or 19800 to 19899's magic.
-    The least one gains is 1, 15 in the time chamber, and in a workout room 12 or 6 when the bonus is no more than
-    workout_least."""
+    The least one gains is 1, 15 in the time chamber, and 12 or 6 in a workout room."""
     g = ch.world
     room = ch.in_room
     if has_flag(g.room(room), RoomFlag.HBTC):
@@ -584,7 +583,7 @@ def _place_bonus(ch: Character, bonus: int, workout_least: int) -> int:
         bonus *= 20
     if bonus <= 0:
         bonus = 15 if has_flag(g.room(room), RoomFlag.HBTC) else 1
-    if bonus <= workout_least and has_flag(g.room(room), RoomFlag.WORKOUT):
+    if bonus <= 1 and has_flag(g.room(room), RoomFlag.WORKOUT):
         bonus = 12 if _in_rooms(ch, 19100, 19199) else 6
     return bonus
 
@@ -664,7 +663,7 @@ class CmdSitup(Command):
         bonus = _challenge(ch, bonus, cost, ch.maximum_stamina(), "This gravity is", "...")
         if ch.at_soft_cap(2, 1.0):
             bonus = 0
-        bonus = _place_bonus(ch, bonus, 0)  # quirk: 0, so a workout room never lifts the least
+        bonus = _place_bonus(ch, bonus)
         bonus += ch.total_level() // 20
         if ch.race is Race.NAMEK:
             bonus -= bonus // 4
@@ -706,7 +705,7 @@ class CmdPushup(Command):
         bonus = _challenge(ch, bonus, cost, ch.maximum_power_level_in_form(), "This gravity is", "....")
         if ch.at_soft_cap(0, 1.0):
             bonus = 0
-        bonus = _place_bonus(ch, bonus, 1)
+        bonus = _place_bonus(ch, bonus)
         bonus += ch.total_level() // 20
         if ch.race is Race.NAMEK:
             bonus -= bonus // 4
@@ -714,9 +713,9 @@ class CmdPushup(Command):
             bonus = int(bonus + bonus * 0.5)
         if ch.has_bonus(BonusTrait.LONER):
             bonus = int(bonus + bonus * 0.1)
-        ch.send(f"You feel slightly stronger @D[@G+{add_commas(bonus)}@D]@n.\r\n")
         if ch.race is Race.HUMAN:
-            bonus = int(bonus * 0.8)  # quirk: after they're told
+            bonus = int(bonus * 0.8)
+        ch.send(f"You feel slightly stronger @D[@G+{add_commas(bonus)}@D]@n.\r\n")
         ch.gain_base_power_level(bonus, True)
         _exercise_wait(ch, gravity)
         ch.lose_stamina(cost, 0)
@@ -762,7 +761,7 @@ def _break_mind_link(ch: Character) -> None:
         linked.send("@rYour mind linked target manages to push you out!@n\r\n")
         if linked.aff_abils.intel < axion_dice(g, -10) and not has_flag(linked, AffFlag.SHOCKED):
             linked.send("Your mind is shocked by the flood of mental energy that pushed it out!@n\r\n")
-            set_flag(linked, AffFlag.SHOCKED, False)  # quirk: they aren't, though
+            set_flag(linked, AffFlag.SHOCKED, False)  # (they aren't, so nothing changes: kept, unseen)
         linked.linker = False
         linked.mindlink = None
         ch.mindlink = None
@@ -854,7 +853,7 @@ class CmdMeditate(Command):
         bonus = _challenge(ch, bonus, cost, ch.maximum_ki(), "The object weight and gravity are", "....")
         if ch.at_soft_cap(1, 1.0):
             bonus = 0
-        bonus = _place_bonus(ch, bonus, 1)
+        bonus = _place_bonus(ch, bonus)
         if bonus != 1 and ch.race is Race.DEMON and rand_number(g, 1, 100) >= 80:
             ch.send(f"Your spirit magnifies the strength of your body! @D[@G+{add_commas(bonus // 2)}@D]@n\r\n")
             ch.gain_base_power_level(bonus // 2, False)

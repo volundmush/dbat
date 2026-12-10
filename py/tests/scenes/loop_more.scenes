@@ -81,3 +81,5 @@ scene "a multiform clone of someone hurt and transformed" "loopscene" seeds=1
     multiform_clone(att)
 scene "adrenaline with base stamina and powerlevel far apart" "loopscene" seeds=1
     adrenaline_short(att)
+scene "with a listener in brief mode" "gemote waves" seeds=1
+    char_prf_set(victim, pref_flag::brief, true)

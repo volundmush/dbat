@@ -260,9 +260,8 @@ class CmdSay(Command):
             said = f"@WYou {verb}, '@C{text[0]}@W'@n\r\n"
             ch.send(said)
             add_history(ch, said, History.SAY)
-            # quirk: with norepeat on, Shenron doesn't hear wishes
-            if not shenron_hears(ch, text[0]):
-                return
+        if not shenron_hears(ch, text[0]):
+            return
 
         # trigger check
         events.speech(ch, text[0])
@@ -278,13 +277,12 @@ def _tell_group_member(ch: Character, who: Character, said: list[str], as_act: s
     if not g.config_info.play.enable_languages:
         act(as_act, ch, vict=who, to=To.VICT, even_asleep=garbled)
         return
-    # quirk: the garbling of what's said piles up, from each follower to the next
+    heard = [said[0]]
     if garbled and not ch.is_npc() and not who.is_npc():
-        _garble_text(g, said, who.language(ch.speaking()), ch.speaking())
-    # quirk: the leader hears it in green, the followers in white
+        _garble_text(g, heard, who.language(ch.speaking()), ch.speaking())
     who.send(
         f"{ch.display_name() if who.can_see(ch) else 'Someone'}@W tells the group{_tongue(who, ch)} "
-        f"@W'{'' if garbled else '@G'}{said[0]}@W'@n\r\n"
+        f"@W'@G{heard[0]}@W'@n\r\n"
     )
 
 
@@ -472,26 +470,26 @@ _MUFFLED = (
 )
 
 
-def _overhear(g: GameWorld, buf: list[str], level: int) -> str:
-    """What's overheard, to this level of 0 to 3; quirk: the whisper itself loses the letters, one listener after
-    another."""
+def _overhear(g: GameWorld, whispered: str, level: int) -> str:
+    """What's overheard of what was whispered, to this level of 0 to 3."""
     from dbat.util.ctype import to_upper
 
     if level == 3:
-        return buf[0]
+        return whispered
     ways = _MUFFLED[level]
     lost = ways[0] if rand_number(g, 1, 10) >= 5 else ways[1] if rand_number(g, 1, 10) >= 5 else ways[2]
+    heard = whispered
     for c in lost:
-        buf[0] = search_replace(buf[0], c, "..")
-        buf[0] = search_replace(buf[0], to_upper(c), "..")
-    return buf[0]
+        heard = search_replace(heard, c, "..")
+        heard = search_replace(heard, to_upper(c), "..")
+    return heard
 
 
 # By how far a listener's skill falls short of the roll, how much they hear
 _HEARINGS = ((0, "everything"), (10, "a lot of"), (20, "some of"), (30, "little of"))
 
 
-def _handle_whisper(buf: list[str], ch: Character, vict: Character) -> None:
+def _handle_whisper(whispered: str, ch: Character, vict: Character) -> None:
     g = ch.world
     for tch in g.room_people(ch.in_room):
         if tch.is_npc() or tch is ch or tch is vict or not tch.skill(Skill.LISTEN):
@@ -504,11 +502,10 @@ def _handle_whisper(buf: list[str], ch: Character, vict: Character) -> None:
             tch.send("@WYou were unable to overhear anything that was whispered.@n\r\n")
             continue
         if heard == 0:
-            tch.send(f"@WYou overhear everything whispered, @W'@m{_overhear(g, buf, 3)}@W'@n\r\n")
+            tch.send(f"@WYou overhear everything whispered, @W'@m{_overhear(g, whispered, 3)}@W'@n\r\n")
         else:
-            tch.send(
-                f"@WYou overhear {_HEARINGS[heard][1]} what is whispered, @W'@m{_overhear(g, buf, 3 - heard)}@W'@n\r\n"
-            )
+            overheard = _overhear(g, whispered, 3 - heard)
+            tch.send(f"@WYou overhear {_HEARINGS[heard][1]} what is whispered, @W'@m{overheard}@W'@n\r\n")
 
 
 class PrivateSay(Command):
@@ -562,7 +559,7 @@ class CmdWhisper(PrivateSay):
     others = "$n whispers something to $N."
 
     def overheard(self, what: list[str], vict: Character) -> None:
-        _handle_whisper(what, self.ch, vict)
+        _handle_whisper(what[0], self.ch, vict)
 
 
 class CmdAsk(PrivateSay):
@@ -693,7 +690,7 @@ class _Channel:
     """A channel: the preference that keeps it from being heard, its history, the messages for
     one who can't use it, its name and for one not on it, and its colour."""
 
-    off_flag: PrefFlag
+    off_flag: PrefFlag | None  # None for gemote, which can't be turned off
     history: History | None  # None for gemote, which keeps none
     cant: str
     name: str
@@ -736,10 +733,7 @@ _GRATS = _Channel(
     "You aren't even on the channel!\r\n",
     "@[12]",
 )
-# quirk: reads pref_flag::brief (0), meant as no flag
-_GEMOTE = _Channel(
-    PrefFlag.BRIEF, None, "You cannot gemote!!\r\n", "gemote", "You aren't even on the channel!\r\n", "@[10]"
-)
+_GEMOTE = _Channel(None, None, "You cannot gemote!!\r\n", "gemote", "You aren't even on the channel!\r\n", "@[10]")
 
 
 def _hears(ch: Character, i: GameSession, c: _Channel) -> bool:
@@ -748,7 +742,9 @@ def _hears(ch: Character, i: GameSession, c: _Channel) -> bool:
     who = i.character
     if i.state != ConnectionState.PLAYING or i is ch.desc or who is None:
         return False
-    if not who.is_npc() and (has_flag(who, c.off_flag) or has_flag(who, PlayerFlag.WRITING)):
+    if not who.is_npc() and (
+        (c.off_flag is not None and has_flag(who, c.off_flag)) or has_flag(who, PlayerFlag.WRITING)
+    ):
         return False
     if has_flag(g.room(who.in_room), RoomFlag.SOUNDPROOF):
         return False
@@ -760,9 +756,9 @@ def _heard_as(ch: Character, who: Character, c: _Channel, text: list[str]) -> st
     """What `who` hears of ch on the channel, as act() takes it."""
     g = ch.world
     if g.config_info.play.enable_languages:
-        # quirk: the garbling of what's said piles up, from each listener to the next
-        _garble_text(g, text, who.language(ch.speaking()), ch.speaking())
-        return f"{c.colour}{_public_name(ch)} {c.name}s{_tongue(who, ch)} '{text[0]}@n'{c.colour}"
+        heard = [text[0]]
+        _garble_text(g, heard, who.language(ch.speaking()), ch.speaking())
+        return f"{c.colour}{_public_name(ch)} {c.name}s{_tongue(who, ch)} '{heard[0]}@n'{c.colour}"
     t = text[0]
     if c is _SHOUT and who.in_room != ch.in_room:
         return f"{c.colour}@WSomeone nearby {c.name}s@W, '@w{t}@W'@n{c.colour}"
@@ -830,7 +826,7 @@ class Channel(Command):
         if ch.total_level() < g.config_info.play.level_can_shout:
             ch.send(f"You must be at least level {g.config_info.play.level_can_shout} before you can {c.name}.\r\n")
             return
-        if not ch.is_npc() and has_flag(ch, c.off_flag):
+        if not ch.is_npc() and c.off_flag is not None and has_flag(ch, c.off_flag):
             ch.send(f"{c.not_on}")
             return
         if not text:

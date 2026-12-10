@@ -389,7 +389,7 @@ class Combat:
 
         cost = 0
         if not self._can_tolerate_gravity(room_get_gravity(g, self.in_room)):
-            cost = room_get_gravity(g, self.in_room) ^ 2  # (quirk: a bitwise xor, meant a square)
+            cost = room_get_gravity(g, self.in_room) ^ 2  # (exclusive or with 2, not a square: kept)
 
         if not num:
             if cost:

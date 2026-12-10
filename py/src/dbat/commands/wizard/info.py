@@ -1522,9 +1522,9 @@ class CmdZcheck(Command):
             return
         ch.send(f"Checking zone {zone.number.value}!\r\n")
         ch.send("Checking Mobs for limits...\r\n")
-        last_mob = _zcheck_mobs(ch, zone)
+        strongest = _zcheck_mobs(ch, zone)
         ch.send("\r\nChecking Objects for limits...\r\n")
-        _zcheck_objects(ch, zone, last_mob)
+        _zcheck_objects(ch, zone, strongest)
         ch.send("\r\nChecking Rooms for limits...\r\n")
         _zcheck_rooms(ch, zone)
         rooms = [i for i in g.rooms.vnums() if room_get_zone(g, i) is zone]
@@ -1534,20 +1534,22 @@ class CmdZcheck(Command):
 
 
 def _zcheck_mobs(ch: Character, zone: Zone) -> MobPrototype | None:
-    """Each of zone's mobs that breaks a limit, with how; the last mob checked."""
+    """Each of zone's mobs that breaks a limit, with how; the strongest of them (the first of the highest level)."""
     g = ch.world
-    mob: MobPrototype | None = None
+    strongest: MobPrototype | None = None
     for mvnum in g.mob_prototypes.vnums():
         if g.zone_holding(nn(g.mob_proto(mvnum)).vnum) is not zone:
             continue
         mob = nn(g.mob_proto(mvnum))
+        if strongest is None or mob.total_level() > strongest.total_level():
+            strongest = mob
         problems = _mob_problems(ch, mob)
         if problems:
             ch.send(
                 f"{CCCYN(ch, C_NRM)}[{raw_or_none(mob.mob_vnum()):>5}]{CCYEL(ch, C_NRM)} {mob.display_name():<30}: "
                 f"{CCNRM(ch, C_NRM)}\r\n{''.join(problems)}"
             )
-    return mob
+    return strongest
 
 
 def _mob_problems(ch: Character, mob: MobPrototype) -> list[str]:
@@ -1571,16 +1573,15 @@ def _mob_problems(ch: Character, mob: MobPrototype) -> list[str]:
         problems.append(f"- average damage of {avg_dam:>4.1f} is too high (limit: {_MAX_MOB_DAM_ALLOWED})\r\n")
     if mob.mob_specials.damsizedice == 1 and mob.mob_specials.damnodice == 1 and mob.total_level() == 0:
         problems.append(f"- Needs to be fixed - {CCYEL(ch, C_NRM)}Autogenerate!{CCNRM(ch, C_NRM)}\r\n")
-    # quirk: reads MEMORY (AGGR_GOOD | AGGR_EVIL | AGGR_NEUTRAL, 9 | 8 | 10), meant any of them
-    if has_flag(mob, MobFlag.AGGRESSIVE) and has_flag(mob, MobFlag.MEMORY):
+    if has_flag(mob, MobFlag.AGGRESSIVE) and any(
+        has_flag(mob, f) for f in (MobFlag.AGGR_GOOD, MobFlag.AGGR_EVIL, MobFlag.AGGR_NEUTRAL)
+    ):
         problems.append("- Both aggresive and agressive to align.\r\n")
     if mob.gold > _max_gold_allowed(mob):
         problems.append(f"- Set to {mob.gold} Gold (limit : {_max_gold_allowed(mob)}).\r\n")
     if mob.exp > _max_exp_allowed(mob):
         problems.append(f"- Has {mob.exp} experience (limit: {_max_exp_allowed(mob)})\r\n")
-    # quirk: reads aff_flag::tamed alone, meant aff_flag::group, aff_flag::charm or aff_flag::poison: their numbers
-    # or-ed as bits, 9 | 22 | 12 is 31
-    if has_flag(mob, AffFlag.TAMED):
+    if any(has_flag(mob, f) for f in (AffFlag.GROUP, AffFlag.CHARM, AffFlag.POISON)):
         problems.append(
             f"- Has illegal affection bits set ({'GROUP' if has_flag(mob, AffFlag.GROUP) else ''} "
             f"{'CHARM' if has_flag(mob, AffFlag.CHARM) else ''} "
@@ -1591,27 +1592,27 @@ def _mob_problems(ch: Character, mob: MobPrototype) -> list[str]:
     return problems
 
 
-def _zcheck_objects(ch: Character, zone: Zone, last_mob: MobPrototype | None) -> None:
+def _zcheck_objects(ch: Character, zone: Zone, strongest: MobPrototype | None) -> None:
     """Each of zone's objects that breaks a limit, with how."""
     g = ch.world
     for ovnum in g.object_prototypes.vnums():
         if g.zone_holding(nn(g.obj_proto(ovnum)).vnum) is not zone:
             continue
         obj = nn(g.obj_proto(ovnum))
-        problems = _obj_kind_problems(obj, last_mob) + _obj_problems(obj)
+        problems = _obj_kind_problems(obj, strongest) + _obj_problems(obj)
         if problems:
             ch.send(f"[{raw_or_none(obj.item_number):>5}] {obj.short_description:<30}: \r\n{''.join(problems)}")
 
 
-def _obj_kind_problems(obj: ObjectPrototype, last_mob: MobPrototype | None) -> list[str]:
-    """What breaks the limits of obj's kind: money's worth, a weapon's attack and damage, armor's AC."""
+def _obj_kind_problems(obj: ObjectPrototype, strongest: MobPrototype | None) -> list[str]:
+    """What breaks the limits of obj's kind: money's worth (what the zone's strongest mob may carry, if it has any),
+    a weapon's attack and damage, armor's AC."""
     problems: list[str] = []
     match obj.type_flag:
         case ItemType.MONEY:
             value = obj.value[1]
-            # quirk: the last mob checked's limit (none crashes the C++)
-            if value > _max_gold_allowed(nn(last_mob)):
-                problems.append(f"- Is worth {value} (money limit {_max_gold_allowed(nn(last_mob))} coins).\r\n")
+            if strongest is not None and value > _max_gold_allowed(strongest):
+                problems.append(f"- Is worth {value} (money limit {_max_gold_allowed(strongest)} coins).\r\n")
         case ItemType.WEAPON:
             if obj.value[3] >= len(AttackType.of_weapons()):
                 problems.append(f"- has out of range attack type {obj.value[3]}.\r\n")
@@ -1672,24 +1673,19 @@ def _obj_problems(obj: ObjectPrototype) -> list[str]:
 
 
 def _zcheck_rooms(ch: Character, zone: Zone) -> None:
-    """Each of zone's rooms that breaks a limit, with how (quirk: a room with only illegal flags shows them with the
-    next room that has a problem)."""
+    """Each of zone's rooms that breaks a limit, with how."""
     g = ch.world
-    pending: list[str] = []
     for i in g.rooms.vnums():
         if room_get_zone(g, i) is not zone:
             continue
-        problems, found = _room_problems(g, i, zone)
-        pending += problems
-        if found:
-            ch.send(f"[{i.value:>5}] {nn(g.room(i)).name or 'An unnamed room':<30}: \r\n{''.join(pending)}")
-            pending = []
+        problems = _room_problems(g, i, zone)
+        if problems:
+            ch.send(f"[{i.value:>5}] {nn(g.room(i)).name or 'An unnamed room':<30}: \r\n{''.join(problems)}")
 
 
-def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> tuple[list[str], bool]:
-    """What's wrong with room i, and whether any of it counts as a problem (its illegal flags don't)."""
+def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> list[str]:
+    """What's wrong with room i."""
     problems: list[str] = []
-    found = False
     for j in Direction:
         ex = room_get_dir_option(g, i, j)
         if ex is None or ex.to_room is None:
@@ -1699,12 +1695,12 @@ def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> tuple[list[str], b
             continue
         for off_limits in _OFFLIMIT_ZONES:
             if room_get_zone(g, ex.to_room) is g.zone(zone_vnum(off_limits)):
-                found = True
                 problems.append(f"- Exit {j.label} cannot connect to {ex.to_room} (zone off limits).\r\n")
     rm = nn(g.room(i))
-    # quirk: reads room_flag::bfs_mark alone, meant any of the five: the flags' numbers were or-ed as if they were
-    # bits, and 11 | 12 | 13 | 14 | 15 is 15
-    if has_flag(rm, RoomFlag.BFS_MARK):
+    if any(
+        has_flag(rm, f)
+        for f in (RoomFlag.ATRIUM, RoomFlag.HOUSE, RoomFlag.HOUSE_CRASH, RoomFlag.OLC, RoomFlag.BFS_MARK)
+    ):
         problems.append(
             f"- Has illegal affection bits set ({'ATRIUM' if has_flag(rm, RoomFlag.ATRIUM) else ''} "
             f"{'HOUSE' if has_flag(rm, RoomFlag.HOUSE) else ''} "
@@ -1713,22 +1709,18 @@ def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> tuple[list[str], b
         )
     description = rm.description
     if len(description) < _MIN_ROOM_DESC_LENGTH:
-        found = True
         problems.append(
             f"- Room description is too short. ({printf_digits(len(description), 4):>4} of min. "
             f"{_MIN_ROOM_DESC_LENGTH} characters).\r\n"
         )
     if not description.startswith("   "):
-        found = True
         problems.append("- Room description not formatted with indent (/fi in the editor).\r\n")
     first_end = min((p for p in (description.find("\r"), description.find("\n")) if p != -1), default=len(description))
     if first_end > _MAX_COLOUMN_WIDTH:
-        found = True
         problems.append(f"- Room description not wrapped at {_MAX_COLOUMN_WIDTH} chars (/fi in the editor).\r\n")
     if _unformatted(rm.ex_description):
-        found = True
         problems.append("- has unformatted extra description\r\n")
-    return problems, found
+    return problems
 
 
 def _mob_checkload(ch: Character, mvnum: mob_vnum) -> None:

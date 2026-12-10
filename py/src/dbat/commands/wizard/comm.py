@@ -428,9 +428,8 @@ class CmdWiznet(Command):
                 or who is None
                 or who.admlevel < level
                 or has_flag(who, PrefFlag.NOWIZ)
-                or has_flag(
-                    who, PlayerFlag.MAILING
-                )  # quirk: reads MAILING (WRITING | MAILING, 4 | 5), meant WRITING or MAILING
+                or has_flag(who, PlayerFlag.WRITING)
+                or has_flag(who, PlayerFlag.MAILING)
                 or (d is ch.desc and has_flag(who, PrefFlag.NOREPEAT))
             ):
                 continue
