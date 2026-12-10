@@ -635,6 +635,44 @@ def weather_plants(att: Character) -> None:
     kit.room_set_flag(g, ARENA, RoomFlag.GARDEN1, False)
 
 
+def soil_growth(att: Character) -> None:
+    """Seedlings planted (garden ... plant) in soil of quality 0, 1 and 7, watered as they need it, grown to maturity:
+    the goal each stage and how many garden checks it takes."""
+    g = att.world
+    from dbat.commands.interpreter import command_interpreter
+    from dbat.consts import VAL_MATGOAL, VAL_MATURITY, VAL_MAXMATURE, VAL_WATERLEVEL
+    from dbat.entities.relocate import char_to_room
+    from dbat.systems.weather import _grow_plants  # pyright: ignore[reportPrivateUsage]
+
+    for quality in (0, 1, 7):
+        kit.clear_arena(g, att, None)
+        plant = kit.gardening(att, 100)
+        assert plant is not None
+        plant.leave()
+        att.inventory.add(plant)  # (planted from the inventory)
+        if att.in_room != ARENA:
+            att.leave()
+            char_to_room(att, ARENA)
+        kit.carries_as(att, obj_vnum(254), "item70 shovel")
+        kit.carries_as(att, obj_vnum(255), "item70 soil").value[0] = quality
+        for _ in range(10):  # (until it's in the ground: a clumsy dig fails)
+            att.wait = 0
+            att.restore_stamina(False)  # (each dig tires: rested before the next)
+            command_interpreter(att, "garden seedling plant")
+            if plant.in_room == ARENA:
+                break
+        checks = 0
+        while plant.value[VAL_MATURITY] < plant.value[VAL_MAXMATURE] and checks < 5000:
+            plant.value[VAL_WATERLEVEL] = max(plant.value[VAL_WATERLEVEL], 100)
+            _grow_plants(g)
+            checks += 1
+        att.send(
+            f"soil {quality}: goal {plant.value[VAL_MATGOAL]}, maturity {plant.value[VAL_MATURITY]} of "
+            f"{plant.value[VAL_MAXMATURE]} after {checks} checks\r\n"
+        )
+    kit.room_set_flag(g, ARENA, RoomFlag.GARDEN1, False)
+
+
 def zone_resets(att: Character) -> None:
     """Zone.reset() over a table of every command: mobs and objects loaded to their limits and their rooms' limits,
     given, worn and put inside others, removed, doors set, triggers and variables attached, the if-flag chains, and
@@ -978,6 +1016,7 @@ PARTS: dict[str, Callable[..., object]] = {
     "upkeep_positions": upkeep_positions,
     "upkeep_races": upkeep_races,
     "weather_days": weather_days,
+    "soil_growth": soil_growth,
     "weather_plants": weather_plants,
     "weather_skies": weather_skies,
     "wishes": wishes,

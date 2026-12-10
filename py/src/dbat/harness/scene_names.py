@@ -393,6 +393,7 @@ PARTS: dict[str, tuple[str, ...]] = {
         "upkeep_races",
         "weather_days",
         "weather_plants",
+        "soil_growth",
         "weather_skies",
         "zone_resets",
         "zone_updates",

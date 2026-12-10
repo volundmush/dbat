@@ -88,7 +88,7 @@ from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
 from dbat.storage.etc import save_auction
 from dbat.structs import ExtraDescription, GameWorld, IdList
-from dbat.systems.auction import auc_stat, auction_obj, auction_seller, start_auction, stop_auction
+from dbat.systems.auction import auc_stat, auction_buyer, auction_obj, auction_seller, start_auction, stop_auction
 from dbat.systems.boards import board_vnum_of, remove_board_msg
 from dbat.systems.class_ import invalid_class, level_exp
 from dbat.systems.feats import is_proficient_with_armor, is_proficient_with_weapon
@@ -148,8 +148,7 @@ def name_from_drinkcon(obj: Object | None) -> None:
     if not isname(liquid, obj.name):
         return
 
-    # The name without its words that start with the liquid's name (quirk: a longer word such as "waterskin" goes
-    # too), a space between those kept; a space at the very start is passed over
+    # The name without the liquid's word, a space between those kept; a space at the very start is passed over
     name = obj.name
     kept = ""
     at = 0
@@ -158,7 +157,7 @@ def name_from_drinkcon(obj: Object | None) -> None:
         at += len(word) + 1
         if here == 0 and name.startswith(" "):
             continue
-        if name[here : here + len(liquid)].lower() == liquid.lower():
+        if word.lower() == liquid.lower():
             continue
         if kept:
             kept += " "
@@ -514,10 +513,9 @@ class _Tending:
         _tell_both(self.ch, self.plant, to_char, to_room)
 
 
-def _add_water(t: _Tending, amount: int, full_at: int) -> None:
-    """quirk: a careless watering only says the plant is full above 500, a careful one at 500 too"""
+def _add_water(t: _Tending, amount: int) -> None:
     t.plant.value[VAL_WATERLEVEL] += amount
-    if t.plant.value[VAL_WATERLEVEL] >= full_at:
+    if t.plant.value[VAL_WATERLEVEL] >= 500:
         t.plant.value[VAL_WATERLEVEL] = 500
         t.ch.send("@YThe plant is now at full water level.@n\r\n")
 
@@ -539,14 +537,14 @@ def _water(t: _Tending) -> None:
             "@g$n@G takes a bottle of grow water and sloshes some of it on @g$p@G.@n",
         )
         t.tire()
-        _add_water(t, 40, 501)
+        _add_water(t, 40)
     else:
         t.tell(
             "@GYou calmly and expertly pour the grow water on @g$p@G.@n",
             "@g$n@G calmly and expertly pours some grow water on @g$p@G.@n",
         )
         t.tire()
-        _add_water(t, 225, 500)
+        _add_water(t, 225)
     water.extract()
     _worked(t.ch)
 
@@ -576,12 +574,10 @@ def _harvest_it(t: _Tending) -> None:
         return
     t.tell("@GYou calmly and expertly harvest @g$p@G.@n", "@g$n@G calmly and expertly harvests @g$p@G.@n")
     t.tire()
+    _harvest_plant(t.ch, t.plant)
     clippers.value[VAL_ALL_HEALTH] -= 1
     if clippers.value[VAL_ALL_HEALTH] <= 0:
-        # quirk: the clippers dull before the harvest, which is lost
         t.ch.send("The clippers are now too dull to use.\r\n")
-        return
-    _harvest_plant(t.ch, t.plant)
     _worked(t.ch)
 
 
@@ -642,8 +638,8 @@ def _plant(t: _Tending) -> None:
     t.plant.value[VAL_MAXMATURE] = 6
     t.plant.value[VAL_SOILQ] = soil.value[0]
     quality = t.plant.value[VAL_SOILQ]
-    # quirk: soil of quality 0 does as well as the best
-    t.plant.value[VAL_MATGOAL] = 200 - (_SOIL_HASTE[quality - 1] if 1 <= quality <= 7 else 80)
+    haste = 0 if quality < 1 else _SOIL_HASTE[quality - 1] if quality <= 7 else 80  # (no soil to speak of: none)
+    t.plant.value[VAL_MATGOAL] = 200 - haste
     soil.extract()
     _worked(t.ch)
 
@@ -656,11 +652,13 @@ def _pick(t: _Tending) -> None:
         t.ch.send("That plant is not mature enough yet.\r\n")
         return
     if t.skill < axion_dice(t.g, -5):
-        # quirk: shredding it costs nothing, and leaves it be
         t.tell(
             "@GYou end up shredding @g$p@G with your clumsy unskilled hands.@n",
             "@g$n@G grabs a hold of @g$p@G and shreds it in an attempt to pick it.@n",
         )
+        t.tire()
+        t.plant.extract()
+        _worked(t.ch)
         return
     t.tell(
         "@GYou grab a hold of @g$p@G and carefully pick it out of the soil.@n",
@@ -1033,10 +1031,10 @@ def do_auction(ch: Character, argument: str) -> None:
         ch.send("Come on? One zenni at least?\r\n")
         return
     if g.aucstat != AuctionState.NULL_STATE:
-        # quirk: tells of the bid asked for, not the one standing
+        standing = "with no bids yet at" if auction_buyer(g) is None else "bid up to"
         ch.send(
             f"Sorry, but {nn(auction_seller(g)).display_name()} is already auctioning "
-            f"{nn(auction_obj(g)).short_description} at @Y{bid}@W zenni!\r\n"
+            f"{nn(auction_obj(g)).short_description}, {standing} @Y{g.curbid}@W zenni!\r\n"
         )
         return
     if has_flag(obj, ExtraFlag.NOSELL) or obj.value[VAL_CONTAINER_CORPSE] == 1:
@@ -1139,10 +1137,9 @@ def _appraisal(ch: Character, lot: Object) -> None:
     bits = search_replace((lot.wear_flags.label_list() or "None "), "TAKE", "")
     ch.send(f"@GWear Loc.   @W:@w{bits}\n")
     if lot.type_flag == ItemType.WEAPON:
-        bonus = next((b for flag, b in _WEAPON_GRADES if has_flag(lot, flag)), None)
-        # quirk: every grade shows as level 1
-        if bonus is not None:
-            ch.send(f"@GWeapon Level@W: @D[@C1@D]\n@GDamage Bonus@W: @D[@w{bonus}%@D]@n\r\n")
+        grade = next(((n, b) for n, (flag, b) in enumerate(_WEAPON_GRADES, 1) if has_flag(lot, flag)), None)
+        if grade is not None:
+            ch.send(f"@GWeapon Level@W: @D[@C{grade[0]}@D]\n@GDamage Bonus@W: @D[@w{grade[1]}%@D]@n\r\n")
     ch.send(f"@GItem Size   @W:@w {lot.size.label}@n\r\n")
     ch.send("@GItem Bonuses@W:@w")
     found_bonus = 0
@@ -1198,8 +1195,7 @@ def _place_bid(ch: Character, lot: Object, amount: int) -> None:
     lot.bid = amount
     lot.curBidder = ch.id
     save_auction(g)
-    # quirk: the log has the thing and the amount the wrong way round
-    mud_log(f"AUCTION: {ch.display_name()} has bid {lot.short_description} on {add_commas(amount)}")
+    mud_log(f"AUCTION: {ch.display_name()} has bid {add_commas(amount)} on {lot.short_description}")
     for d in g.each_connection():
         tch = d.character
         if d.state != ConnectionState.PLAYING or tch is None or tch.is_npc() or tch.equipment[WearSlot.EYE] is None:
@@ -1333,7 +1329,7 @@ def _quality(ch: Character, made: Object) -> None:
     elif ch.race is Race.TRUFFLE and axion_dice(g, 18) > ch.skill(Skill.BUILD):
         ch.send("@yYou've made an inferior product. Its value will be somewhat less.@n\r\n")
         made.cost = int(made.cost - (made.cost * 0.12))
-    elif int(ch.race is Race.TRUFFLE) < ch.skill(Skill.BUILD):  # quirk: whether a truffle, against the skill
+    elif ch.race is Race.TRUFFLE:  # (only truffles, the great builders, make excellent things)
         ch.send("@YYou've made an excellent product. Its value will be somewhat more.@n\r\n")
         made.cost = int(made.cost + (made.cost * 0.12))
 
@@ -1397,15 +1393,14 @@ class CmdBuild(Command):
         if tool is None:
             ch.send("You wish you had tools, but make the best out of what you do have anyway...\r\n")
             roll = 20
+        if campfire and (
+            has_flag(g.room(ch.in_room), RoomFlag.SPACE)
+            or room_sect(g, ch.in_room) == Sector.WATER
+            or room_sunken(g, ch.in_room)
+        ):
+            ch.send("This area will not allow a fire to burn properly.\r\n")
+            return
         if not campfire:
-            # quirk: everything but a campfire needs a place a fire could burn
-            if (
-                has_flag(g.room(ch.in_room), RoomFlag.SPACE)
-                or room_sect(g, ch.in_room) == Sector.WATER
-                or room_sunken(g, ch.in_room)
-            ):
-                ch.send("This area will not allow a fire to burn properly.\r\n")
-                return
             roll += axion_dice(g, 0)
             ch.improve_skill(Skill.BUILD, 1)
             if ch.skill(Skill.BUILD) <= roll:
@@ -1703,13 +1698,14 @@ def _get_check_money(ch: Character, obj: Object) -> None:
         CmdSplit.run(ch, f"{value}")
 
 
-def _scorch(holder: Character, hurt: Character, obj: Object, floor: int) -> None:
-    """A hot thing burns the one who takes it up, unless they're fireproof or a demon; `hurt` is who it hurts."""
+def _scorch(holder: Character, obj: Object) -> None:
+    """A hot thing burns the one who takes it up, or is given it, unless they're fireproof or a demon: it can burn away
+    the last of their health."""
     if not has_flag(obj, ExtraFlag.HOT) or holder.has_bonus(BonusTrait.FIREPROOF) or holder.race is Race.DEMON:
         return
-    hurt.lose_health_percent(0.25, floor)
+    holder.lose_health_percent(0.25, 0)
     if holder.has_bonus(BonusTrait.FIRE_PRONE):
-        hurt.lose_health_percent(1, 1)
+        holder.lose_health_percent(1, 1)
     set_flag(holder, AffFlag.BURNED, True)
     _tell_both(holder, None, "@RYou are burned by it!@n", "@R$n@R is burned by it!@n")
 
@@ -1745,8 +1741,7 @@ def _perform_get_from_container(ch: Character, obj: Object, cont: Object, mode: 
     drawn = has_flag(cont, ExtraFlag.SHEATH)
     act("You draw $p from $P." if drawn else "You get $p from $P.", ch, obj, cont, to=To.ACTOR)
     act("$n draws $p from $P." if drawn else "$n gets $p from $P.", ch, obj, cont)
-    # quirk: a hot thing taken from a container may burn the last of one's health, as taking it up doesn't
-    _scorch(ch, ch, obj, 0)
+    _scorch(ch, obj)
     _taken(ch, obj)
 
 
@@ -1900,7 +1895,7 @@ def perform_get_from_room(ch: Character, obj: Object) -> bool:
     obj.leave()
     ch.inventory.add(obj)
     _tell_both(ch, obj, "You get $p.", "$n gets $p.")
-    _scorch(ch, ch, obj, 1)
+    _scorch(ch, obj)
     _taken(ch, obj)
     return False
 
@@ -2063,34 +2058,17 @@ def _perform_drop(ch: Character, obj: Object, mode: DropMode, sname: str, rdr: r
     _log_imm_drop(ch, obj)
 
 
-def _donating(ch: Character, mode: DropMode, rdr: room_vnum | None) -> tuple[bool, DropMode, room_vnum | None]:
-    """Where donations go: a donation room, or the junk, by a roll; False if there's nowhere. (And the mode and room,
-    as the C++ changes them.)"""
+def _donating(ch: Character, mode: DropMode, rdr: room_vnum | None) -> tuple[DropMode, room_vnum | None]:
+    """Where donations go: the junk, or a donation room that exists (room 1 twice as likely), by a roll. (And the mode
+    and room, as the C++ changes them.)"""
     g = ch.world
     rooms = g.config_info.room_nums
-    # fail + double chance for room 1
-    num_don_rooms = (
-        (rooms.donation_room_1 is not None) * 2
-        + (rooms.donation_room_2 is not None)
-        + (rooms.donation_room_3 is not None)
-        + 1
-    )
-    # quirk: the roll is of more rooms than there may be, and past them it leaves room 0
-    match rand_number(g, 0, num_don_rooms):
-        case 0:
-            mode = DropMode.JUNK
-        case 1 | 2:
-            rdr = rooms.donation_room_1
-        case 3:
-            rdr = rooms.donation_room_2
-        case 4:
-            rdr = rooms.donation_room_3
-        case _:
-            pass
-    if g.room(rdr) is not None:
-        return True, mode, rdr
-    ch.send("Sorry, you can't donate anything right now.\r\n")
-    return False, mode, rdr
+    choices: list[room_vnum | None] = [None]
+    for room, weight in ((rooms.donation_room_1, 2), (rooms.donation_room_2, 1), (rooms.donation_room_3, 1)):
+        if g.room(room) is not None:
+            choices += [room] * weight
+    choice = choices[rand_number(g, 0, len(choices) - 1)]
+    return (DropMode.JUNK, rdr) if choice is None else (mode, choice)
 
 
 _SAVE_ROOM_FULL = (
@@ -2119,9 +2097,7 @@ class DropBase(Command):
         mode = self.mode
         sname = self.sname
         if mode is DropMode.DONATE:
-            ok, mode, rdr = _donating(ch, mode, rdr)
-            if not ok:
-                return
+            mode, rdr = _donating(ch, mode, rdr)
 
         arg, rest = take_arg(argument)
 
@@ -2307,8 +2283,7 @@ def _perform_give(ch: Character, vict: Character, obj: Object) -> None:
     obj.leave()
     vict.inventory.add(obj)
     act_triple(ActMessages("You give $p to $N.", "$n gives you $p.", "$n gives $p to $N.", True), ch, obj, vict)
-    # quirk: the one burned isn't the one hurt, who is the giver
-    _scorch(vict, ch, obj, 1)
+    _scorch(vict, obj)
 
 
 def _give_and_log(ch: Character, vict: Character, obj: Object) -> None:
@@ -2460,13 +2435,13 @@ def _poison(ch: Character, duration: int) -> None:
     ch.join_affect(af, False, False, False, False)
 
 
-def _wellspring(ch: Character, always_full: bool) -> None:
-    """A wellspring's drink restores ki; quirk: the water around always says it's full."""
+def _wellspring(ch: Character) -> None:
+    """A wellspring's drink restores ki."""
     g = ch.world
     amount = int(
         ((ch.maximum_ki() * 0.005) + (ch.aff_abils.wis * rand_number(g, 80, 100))) * ch.skill(Skill.WELLSPRING)
     )
-    if ch.gain_ki(amount, True) == ch.maximum_ki() or always_full:
+    if ch.gain_ki(amount, True) == ch.maximum_ki():
         ch.send("You feel your ki return to full strength.\r\n")
     else:
         ch.send("You feel your ki has rejuvenated.\r\n")
@@ -2493,7 +2468,7 @@ def _drink_around(ch: Character, wasthirsty: int, sipping: bool) -> None:
         and wasthirsty <= 30
         and not sipping
     ):
-        _wellspring(ch, water)
+        _wellspring(ch)
     _quenched(ch)
 
 
@@ -2621,7 +2596,7 @@ class DrinkBase(Command):
             and not self.sipping
             and liquid in (Liquid.WATER, Liquid.SALT_WATER, Liquid.CLEAR_WATER)
         ):
-            _wellspring(ch, False)
+            _wellspring(ch)
 
         if ch.condition(Condition.DRUNK) > 10:
             ch.send("You feel drunk.\r\n")
@@ -2676,10 +2651,7 @@ def _majin_gain(ch: Character, c: _Candy) -> None:
         return
 
     def gain(base: int) -> int:
-        # quirk: MIN() is a macro, so the roll is made twice: once to compare, and again for the gain
-        if c.most < base // c.share + rand_number(g, ch.total_level(), ch.total_level() * 2):
-            return c.most
-        return base // c.share + rand_number(g, ch.total_level(), ch.total_level() * 2)
+        return min(c.most, base // c.share + rand_number(g, ch.total_level(), ch.total_level() * 2))
 
     st = gain(ch.basest)
     pl = gain(ch.basepl)
@@ -2710,7 +2682,7 @@ def _nourished(ch: Character, food: Object, percent_eaten: float) -> None:
     if food.value[VAL_FOOD_POISON] or ch.current_power_level() >= ch.effective_maximum_power_level():
         return
     ch.gain_health_percent(0.05 if food.weight < 6 else 0.1, True)
-    if has_flag(food, ExtraFlag.ONLY_WIZARD):  # quirk: reads extra flag ONLY_WIZARD (33), meant item type YUM (33)
+    if food.type_flag == ItemType.YUM:
         ch.gain_health_percent(0.2, True)
     ch.send("@MYou feel some of your strength return!@n\r\n")
 
@@ -2793,9 +2765,7 @@ class EatBase(Command):
         if ch.foodr == 0 and not self.tasting:
             ch.gain_stamina_percent(0.01 * float(amount), True)
             ch.foodr = 2
-            if has_flag(
-                food, ExtraFlag.ONLY_WIZARD
-            ):  # quirk: reads extra flag ONLY_WIZARD (33), meant item type YUM (33)
+            if food.type_flag == ItemType.YUM:
                 ch.gain_stamina_percent(0.25, True)
             ch.send("You feel rejuvinated by it.\r\n")
         if not self.tasting:
@@ -2878,8 +2848,7 @@ def _fill_from(ch: Character, arg1: str, arg2: str) -> tuple[Object, Object] | N
     if from_obj is None:
         ch.send(f"There doesn't seem to be {AN(arg2)} {arg2} here.\r\n")
         return None
-    # quirk: a broken thing that isn't a fountain can be filled from
-    if from_obj.type_flag != ItemType.FOUNTAIN and not has_flag(from_obj, ExtraFlag.BROKEN):
+    if from_obj.type_flag != ItemType.FOUNTAIN:
         act("You can't fill something from $p.", ch, from_obj, to=To.ACTOR)
         return None
     if from_obj.type_flag == ItemType.FOUNTAIN and has_flag(from_obj, ExtraFlag.BROKEN):
@@ -2944,8 +2913,8 @@ class PourBase(Command):
         ):
             ch.send("There is no room for more.\r\n")
             return
-        if not self.filling:  # quirk: with no newline
-            ch.send(f"You pour the {Liquid.label_of(from_obj.value[VAL_DRINKCON_LIQUID])} into the {arg2}.")
+        if not self.filling:
+            ch.send(f"You pour the {Liquid.label_of(from_obj.value[VAL_DRINKCON_LIQUID])} into the {arg2}.\r\n")
         else:
             act("You gently fill $p from $P.", ch, to_obj, from_obj, to=To.ACTOR)
             act("$n gently fills $p from $P.", ch, to_obj, from_obj)
@@ -3257,11 +3226,10 @@ class CmdWield(Command):
         if has_flag(ch, PlayerFlag.THANDW):
             ch.send("You are holding a weapon with two hands right now!\r\n")
             return
-        # quirk: warns of an unfamiliar weapon only when it's armor
         if (
             not ch.is_npc()
+            and obj.type_flag == ItemType.WEAPON
             and not is_proficient_with_weapon(ch, obj.value[VAL_WEAPON_SKILL])
-            and obj.type_flag == ItemType.ARMOR
         ):
             ch.send(
                 "You have no proficiency with this type of weapon.\r\nYour attack accuracy will be greatly reduced.\r\n"
@@ -3295,7 +3263,8 @@ class CmdGrab(Command):
             return
         if obj.type_flag == ItemType.LIGHT:
             perform_wear(ch, obj, WearSlot.OFFHAND)
-            # quirk: lit, or not, though it couldn't be held
+            if obj.worn_by is not ch:  # (it couldn't be held)
+                return
             if obj.value[VAL_LIGHT_HOURS] != 0:
                 _tell_both(ch, obj, "@wYou light $p@w.", "@C$n@w lights $p@w.")
             else:

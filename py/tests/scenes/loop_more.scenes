@@ -32,6 +32,8 @@ scene "the sky from every sky and pressure" "loopscene" seeds=1
     weather_skies(att)
 scene "plants in a garden" "loopscene" seeds=1
     weather_plants(att)
+scene "seedlings in poor and rich soil grown to maturity" "loopscene" seeds=1
+    soil_growth(att)
 
 # ---- zone_update() and Zone.reset() (systems/zone_reset.py, entities/zone.py) ----
 

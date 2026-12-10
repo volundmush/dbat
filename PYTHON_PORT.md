@@ -4536,6 +4536,14 @@ Traps met while porting the commands (P5):
 | Android absorbing (L13, L17) | A switched-into android's absorb was capped by what the victim had but took none of it; stopping looked the absorber up as itself, so no fight began. | The victim loses what is drained; the two fight. |
 | Arlian regeneration (L14) | An Arlian's own rates were written over by everyone else's (regeneration rooms; health elsewhere). | Its own, as help ARLIANS says. |
 | Mind break (L15) | Its loss of wits was 1 in 2 or 1 in 20 for those without telepathy, both. | 1 in 2, or 1 in 20 for a telepath. |
+| Emptying a container (W1) | Took every word of its name that started with the liquid's ("waterskin" for water). | Only the liquid's own word. |
+| Gardening (W2–W5) | A careless watering said "full" only above 500; dulled clippers lost the harvest; soil of quality 0 hastened a plant as the best; a clumsy pick shredded nothing. | Full at 500 either way; harvest, then dull; quality 0 no haste (the soil-growth loop scene shows it still matures); a shred destroys and tires. |
+| Auctions (W9–W11) | "Already auctioning" quoted the asker's own price; every weapon grade showed level 1; the auction house's bid log had the lot and the amount swapped. | The live bid, and whether anyone has bid; the grade; the amount, then the lot. |
+| Building (W12, W13) | "Excellent" whenever `is_truffle < skill`: anyone who avoided "inferior"; everything but a campfire needed a place a fire could burn. | Only truffles make excellent things; only a campfire needs the place. |
+| Hot things (W14, W16) | Taken from a container could burn the last health, from the floor couldn't; given, it burned the receiver's text and the giver's health. | Either way can burn the last of it; the receiver is burned and hurt. |
+| Donating (W15) | Rolled among more rooms than were configured, failing past them or on one missing from the world. | Rolls between the junk and the donation rooms that exist, so never fails. |
+| Food and drink (W17–W21) | The water around always told a wellspring user their ki was full; majin candy rolled twice (`MIN`); YUM food's bonus went to ONLY_WIZARD food (both 33); a broken non-fountain could be filled from; a pour's line had no ending. | Full only when it is; one roll; item type YUM; fountains only; `\r\n`. |
+| Wielding and grabbing (W22, W23) | The unfamiliar-weapon warning tested for armour; a light that couldn't be held was lit anyway. | Tests for a weapon (no output change: `is_proficient_with_weapon` is always True); not lit. |
 
 ## Decision log
 
