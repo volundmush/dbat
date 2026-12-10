@@ -98,11 +98,11 @@ class CmdSummon(Command):
         if zone is not None:
             g.DRAGONZ = zone.number
 
-        # the first of each ball carried is used up; quirk: a fake can be used up in place of the real one
+        # the first real one of each ball carried is used up
         used = [False] * 7
         for obj in ch.inventory:
             ball = _dragon_ball_index(obj)
-            if ball is None or used[ball]:
+            if ball is None or used[ball] or has_flag(obj, ExtraFlag.FORGED):
                 continue
             used[ball] = True
             obj.leave()
@@ -130,9 +130,6 @@ class _Wisher:
     g: GameWorld
     ch: Character
     named: list[Character | None] = field(default_factory=lambda: [None, None, None])
-
-    def count(self) -> int:
-        return sum(1 for c in self.named if c is not None)
 
     def first(self) -> Character:
         return nn(self.named[0])
@@ -236,15 +233,15 @@ def _not_dead(wch: Character) -> None:
     )
 
 
-def _return_to_life(wch: Character, zero_is_300: bool) -> None:
-    """quirk: reviving one sends a death room of 0 to room 300, reviving more sends them to room 0"""
+def _return_to_life(wch: Character) -> None:
+    """Back where wch died; a death room of 0 or none is room 300."""
     g = wch.world
     if g.room(wch.droom) is None:
         wch.droom = room_vnum(300)
     if g.room(wch.droom) is None:
         return
     wch.leave()
-    char_to_room(wch, room_vnum(300) if zero_is_300 and (wch.droom is None or wch.droom <= room_vnum(0)) else wch.droom)
+    char_to_room(wch, room_vnum(300) if (wch.droom is None or wch.droom <= room_vnum(0)) else wch.droom)
     look_at_room(wch.in_room, wch, 0)
     wch.send(
         "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last "
@@ -271,7 +268,7 @@ def _revive(w: _Wisher) -> bool:
             f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()} has returned to "
             f"life!{_second_wish(g)}@w'@n\r\n",
         )
-        _return_to_life(named[0], True)
+        _return_to_life(named[0])
         g.SELFISHMETER -= 2
         mudlog(
             g,
@@ -280,7 +277,8 @@ def _revive(w: _Wisher) -> bool:
             True,
             f"Shenron: {w.ch.display_name()} has made a revive wish on {named[0].display_name()}.",
         )
-        return True  # quirk: no wait for this one
+        w.ch.wait = PULSE_4SEC
+        return True
 
     # The first ones are told of each, the last only if it is the one alive.
     for c in named[:-1]:
@@ -305,26 +303,16 @@ def _revive(w: _Wisher) -> bool:
             f"{named[2].display_name()} have returned to life!!{_second_wish(g)}@w'@n\r\n",
         )
     for c in named:
-        _return_to_life(c, False)
+        _return_to_life(c)
     g.SELFISHMETER -= 3
-    # quirk: the log leaves out the first one revived
-    if count == 2:
-        mudlog(
-            g,
-            LogLevel.NORMAL,
-            AdminLevel.GOD,
-            True,
-            f"Shenron: {w.ch.display_name()} has made a revive wish on {named[1].display_name()}.",
-        )
-    else:
-        mudlog(
-            g,
-            LogLevel.NORMAL,
-            AdminLevel.GOD,
-            True,
-            f"Shenron: {w.ch.display_name()} has made a revive wish on {named[1].display_name()} and "
-            f"{named[2].display_name()}.",
-        )
+    names = [c.display_name() for c in named]
+    mudlog(
+        g,
+        LogLevel.NORMAL,
+        AdminLevel.GOD,
+        True,
+        f"Shenron: {w.ch.display_name()} has made a revive wish on {', '.join(names[:-1])} and {names[-1]}.",
+    )
     w.ch.wait = PULSE_4SEC
     return True
 
@@ -347,7 +335,7 @@ def _immortality(w: _Wisher) -> bool:
         LogLevel.NORMAL,
         AdminLevel.GOD,
         True,
-        f"Shenron: {w.ch.display_name()} has made a immortal wish on {w.first().display_name()}.",
+        f"Shenron: {w.ch.display_name()} has made an immortal wish on {w.first().display_name()}.",
     )
     w.ch.wait = PULSE_4SEC
     return True
@@ -384,10 +372,10 @@ def _mortality(w: _Wisher) -> bool:
 
 
 def _senzus(w: _Wisher) -> bool:
-    """quirk: the one wishing gets the senzus, and has no wait"""
+    """The one named gets them."""
     g = w.g
     for _ in range(10):
-        w.ch.inventory.add(g.read_object(obj_vnum(1)))
+        w.first().inventory.add(g.read_object(obj_vnum(1)))
     g.send_to_room(
         g.DRAGONR,
         f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} now possesses 10 "
@@ -395,6 +383,7 @@ def _senzus(w: _Wisher) -> bool:
     )
     g.SELFISHMETER += 1
     mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"Shenron: {w.ch.display_name()} has made a senzu wish.")
+    w.ch.wait = PULSE_4SEC
     return True
 
 
@@ -437,7 +426,7 @@ _WISHES: tuple[tuple[str, Callable[[_Wisher], bool]], ...] = (
         _grant_boon(
             _Boon(
                 "is now smarter",
-                "a intelligence wish",
+                "an intelligence wish",
                 _raise_by_10(getter("real_abils.intel"), setter("real_abils.intel")),
                 True,
             )
@@ -447,16 +436,16 @@ _WISHES: tuple[tuple[str, Callable[[_Wisher], bool]], ...] = (
         "wisdom",
         _grant_boon(
             _Boon(
-                "is now wiser", "a wisdom wish", _raise_by_10(getter("real_abils.wis"), setter("real_abils.wis")), False
+                "is now wiser", "a wisdom wish", _raise_by_10(getter("real_abils.wis"), setter("real_abils.wis")), True
             )
         ),
-    ),  # quirk
+    ),
     (
         "agility",
         _grant_boon(
             _Boon(
                 "is now more agile",
-                "a agility wish",
+                "an agility wish",
                 _raise_by_10(getter("real_abils.dex"), setter("real_abils.dex")),
                 True,
             )
@@ -467,12 +456,12 @@ _WISHES: tuple[tuple[str, Callable[[_Wisher], bool]], ...] = (
         _grant_boon(
             _Boon(
                 "has more guts",
-                "a constitutionwish",
+                "a constitution wish",
                 _raise_by_10(getter("real_abils.con"), setter("real_abils.con")),
                 True,
             )
         ),
-    ),  # quirk
+    ),
     ("skill", _grant_boon(_Boon("has more skill", "a skill wish", _more_skill_slots, True))),
     ("power", _refuse),
     ("money", _grant_boon(_Boon("now has become richer", "a money wish", _more_money, False))),
@@ -481,7 +470,7 @@ _WISHES: tuple[tuple[str, Callable[[_Wisher], bool]], ...] = (
         _grant_boon(
             _Boon(
                 "now has immunity to Burn, Freezing, Mind Break, Poison, Blindness, Yoikominminken, and Paralysis",
-                "a immunity wish",
+                "an immunity wish",
                 _immunity,
                 False,
             )
@@ -499,7 +488,7 @@ _WISHES: tuple[tuple[str, Callable[[_Wisher], bool]], ...] = (
 
 def shenron_hears(ch: Character, text: str) -> bool:
     """Whether what ch said goes on to be heard as speech: Shenron, summoned where ch is, takes a wish naming someone
-    (quirk: then nothing else hears it, not even the speech triggers)."""
+    (then nothing else hears it, not even the speech triggers: it is said to Shenron alone)."""
     g = ch.world
     if not g.SHENRON or ch.in_room != g.DRAGONR:
         return True
@@ -516,7 +505,7 @@ def shenron_hears(ch: Character, text: str) -> bool:
     if w.named[0] is None and "myself" in text:
         w.named[0] = ch
     if w.named[0] is None:
-        return False  # quirk: nothing else hears it, not even the speech triggers
+        return False  # (Shenron's audience: nothing else hears it)
 
     granted = any(word in text and grant(w) for word, grant in _WISHES)
     if not granted:
@@ -526,8 +515,8 @@ def shenron_hears(ch: Character, text: str) -> bool:
         g.WISH[1] = 1
     else:
         g.WISH[0] = 1
-    # quirk: saves the first one named once for each one named
-    for _ in range(w.count()):
-        save_player(w.first())
+    for named in w.named:
+        if named is not None:
+            save_player(named)
     save_time(g, g.time_info)
     return True

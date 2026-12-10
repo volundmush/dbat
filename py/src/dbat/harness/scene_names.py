@@ -383,6 +383,7 @@ PARTS: dict[str, tuple[str, ...]] = {
         "player_ticks",
         "uid_stats",
         "wishes",
+        "forged_summons",
         "upkeep_characters",
         "upkeep_effects",
         "upkeep_hazards",

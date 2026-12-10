@@ -4544,6 +4544,9 @@ Traps met while porting the commands (P5):
 | Donating (W15) | Rolled among more rooms than were configured, failing past them or on one missing from the world. | Rolls between the junk and the donation rooms that exist, so never fails. |
 | Food and drink (W17–W21) | The water around always told a wellspring user their ki was full; majin candy rolled twice (`MIN`); YUM food's bonus went to ONLY_WIZARD food (both 33); a broken non-fountain could be filled from; a pour's line had no ending. | Full only when it is; one roll; item type YUM; fountains only; `\r\n`. |
 | Wielding and grabbing (W22, W23) | The unfamiliar-weapon warning tested for armour; a light that couldn't be held was lit anyway. | Tests for a weapon (no output change: `is_proficient_with_weapon` is always True); not lit. |
+| Summoning Shenron (W24) | The first of each ball carried was used up, so a forged one carried before the real one went in its place. | Only real balls are used up. |
+| Reviving (W25–W27) | One revived with a death room of 0 went to room 300, several to room 0; a single revive had no wait; the log of several left out the first. | Room 300 for all; the wish's wait; every name logged. |
+| Wishes (W28–W30, W32) | The wisher got the senzus, with no wait; wisdom didn't save; "a constitutionwish", "a intelligence wish" and the like in the log; the first one named was saved once for each one named. | The one named gets them, with the wait; saved; "a constitution wish", "an intelligence wish"; each one named saved once. |
 
 ## Decision log
 

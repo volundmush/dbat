@@ -851,6 +851,31 @@ def wishes(att: Character) -> None:
     att.send(f"scattered: {', '.join(str(getattr(g, f'SHADOW_DRAGON{n}')) for n in range(1, 8))}\r\n")
 
 
+def forged_summons(att: Character) -> None:
+    """Shenron summoned with all seven real dragon balls and a forged one star, carried before and then after the
+    real one star: which balls are used up."""
+    g = att.world
+    from dbat.commands.interpreter import command_interpreter
+    from dbat.consts import ExtraFlag
+    from dbat.entities.room_utils import room_set_sector_type
+
+    kit.room_set_flag(g, ARENA, RoomFlag.EARTH, True)
+    room_set_sector_type(g, ARENA, Sector.FIELD)
+    for forged_first in (True, False):
+        for obj in list(att.inventory):
+            obj.leave()
+            obj.extract()
+        if forged_first:
+            kit.dragon_balls(att, [1], 1)
+        kit.dragon_balls(att, [1, 2, 3, 4, 5, 6, 7])
+        if not forged_first:
+            kit.dragon_balls(att, [1], 1)
+        att.wait = 0
+        command_interpreter(att, "summon")
+        left = [f"{obj.item_number}{' forged' if has_flag(obj, ExtraFlag.FORGED) else ''}" for obj in att.inventory]
+        att.send(f"forged {'first' if forged_first else 'last'}: left {', '.join(left) or 'nothing'}\r\n")
+
+
 def broken_machines(att: Character) -> None:
     """broken_update(): gravity generators and ATMs on the ground at every state of disrepair, over many passes."""
     g = att.world
@@ -1020,6 +1045,7 @@ PARTS: dict[str, Callable[..., object]] = {
     "weather_plants": weather_plants,
     "weather_skies": weather_skies,
     "wishes": wishes,
+    "forged_summons": forged_summons,
     "zone_resets": zone_resets,
     "zone_updates": zone_updates,
 }

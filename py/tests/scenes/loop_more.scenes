@@ -66,3 +66,10 @@ scene "the DG id statistics" "loopscene" seeds=1
 
 scene "every beat at once, autosave too" "loopscene" seeds=1
     heartbeat_all(att)
+
+# ---- the quirks plan's own (appended, so no case before moves) ----
+
+scene "a forged dragon ball carried with the real ones" "loopscene" seeds=1
+    forged_summons(att)
+scene "to Shenron, naming Sayla" "say I wish Sayla had senzu" seeds=1
+    before_shenron(att, victim)
