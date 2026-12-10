@@ -73,3 +73,11 @@ scene "a forged dragon ball carried with the real ones" "loopscene" seeds=1
     forged_summons(att)
 scene "to Shenron, naming Sayla" "say I wish Sayla had senzu" seeds=1
     before_shenron(att, victim)
+scene "flex on someone clumsy, near the limit" "loopscene" seeds=1
+    flex_the_clumsy(att, victim)
+scene "a healer healing themselves, burned, then suppressed" "loopscene" seeds=1
+    heal_oneself(att)
+scene "a multiform clone of someone hurt and transformed" "loopscene" seeds=1
+    multiform_clone(att)
+scene "adrenaline with base stamina and powerlevel far apart" "loopscene" seeds=1
+    adrenaline_short(att)

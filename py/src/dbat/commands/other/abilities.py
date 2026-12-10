@@ -139,7 +139,6 @@ class CmdWill(Command):
                 ch,
             )
             return
-        pay()  # quirk: success costs it all again
         ch.reveal_hiding(0)
         act(
             "@WYou focus all your knowledge and will on breaking free. Dark purple energy swirls around your body and "
@@ -845,7 +844,7 @@ class CmdSpit(Command):
             act("$N has already been turned to stone.", ch, vict=vict, to=To.ACTOR)
             return
         if vict.fighting:
-            vict.send("You can't manage to spit on them, they are moving around too much!\r\n")  # quirk: told to vict
+            ch.send("You can't manage to spit on them, they are moving around too much!\r\n")
             return
         cost = ch.maximum_ki() // max(ch.skill(Skill.STONE_SPIT) // 4, 1) + ch.maximum_ki() // 100
         if ch.current_ki() < cost:
@@ -1179,7 +1178,7 @@ _REGENERATIONS = (
     ),
 )
 
-# The limbs regeneration regrows or mends, in its order; quirk: some are set before they're told of, some after
+# The limbs regeneration regrows or mends, in its order; some are set before they're told of, some after (unseen)
 # (limb, name, whether a regrown one is set before the messages, whether a mended one is)
 _REGROWN = (
     (Limb.RIGHT_ARM, "right arm", False, False),
@@ -1285,7 +1284,6 @@ class CmdRegenerate(Command):
             set_flag(ch, PlayerFlag.TAIL, True)
             act("You regrow your tail!", ch, to=To.ACTOR)
             act("$n regrows $s tail!", ch)
-        ch.improve_skill(Skill.REGENERATE, 0)  # quirk: a second time, for players
 
 
 # The health each level of kaioken needs
@@ -1320,7 +1318,6 @@ class CmdKaioken(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        axion_dice(g, 0)  # quirk: rolled before anything, and unused
         arg, _ = take_arg(argument)
 
         if not ch.check_skill(Skill.KAIOKEN):
@@ -1512,15 +1509,14 @@ def _mend(ch: Character, vict: Character, heal: int) -> None:
             vict.send("@GYou feel some of your stamina return as well!@n\r\n")
     vict.remove_empty_affects_setting(AffFlag.POISON)
     vict.remove_empty_affects_setting(AffFlag.BLIND)
-    if not on_self:  # quirk: healing yourself leaves these
-        if has_flag(vict, AffFlag.BURNED):
-            vict.send("Your burns are healed now.\r\n")
-            act("$n@w's burns are now healed.@n", vict)
-            set_flag(vict, AffFlag.BURNED, False)
-        if vict.has_affect_setting(AffFlag.HYDROZAP):
-            vict.send("You no longer feel a great thirst.\r\n")
-            act("$n@w no longer looks as if they could drink an ocean.@n", vict)
-            vict.remove_affects_setting(AffFlag.HYDROZAP)
+    if has_flag(vict, AffFlag.BURNED):
+        vict.send("Your burns are healed now.\r\n")
+        act("$n@w's burns are now healed.@n", vict)
+        set_flag(vict, AffFlag.BURNED, False)
+    if vict.has_affect_setting(AffFlag.HYDROZAP):
+        vict.send("You no longer feel a great thirst.\r\n")
+        act("$n@w no longer looks as if they could drink an ocean.@n", vict)
+        vict.remove_affects_setting(AffFlag.HYDROZAP)
     for limb in Limb:
         vict.set_limb(limb, 100)
     if not has_flag(vict, PlayerFlag.TAIL) and (vict.race is Race.BIO or vict.race is Race.ICER) and not vict.is_npc():
@@ -1572,7 +1568,7 @@ class CmdHeal(Command):
             vict.suppression > 0
             and vict.current_power_level() >= vict.effective_maximum_power_level() // 100 * vict.suppression
         ):
-            ch.send("They are already at full health.\r\n")  # quirk: even of yourself
+            ch.send("You are already at full health.\r\n" if on_self else "They are already at full health.\r\n")
             return
         prob += ch.aff_abils.intel // 2 + ch.aff_abils.wis // 3
         if prob < perc:
@@ -1812,18 +1808,9 @@ class CmdInstant(Command):
             ch.send(syntax)
             return
         skill = ch.skill(Skill.INSTANT_TRANSMISSION)
-        # quirk: at exactly 25 it costs nothing
         max_ki = ch.maximum_ki()
         cost = (
-            max_ki // 40
-            if skill > 75
-            else max_ki // 20
-            if skill > 50
-            else max_ki // 15
-            if skill > 25
-            else max_ki // 10
-            if skill < 25
-            else 0
+            max_ki // 40 if skill > 75 else max_ki // 20 if skill > 50 else max_ki // 15 if skill > 25 else max_ki // 10
         )
         if ch.current_ki() - cost < 0:
             ch.send("You do not have enough ki to instantaneously move.\r\n")
@@ -1938,9 +1925,7 @@ class CmdTransform(Command):
             ch.send("You don't have that form.\r\n")
             return
         to_tier = race_flag_to_tier(trans.flag)
-        # quirk: reads player_flag.killer (flag 0), meant the form's flag, for a form without one
-        trans_flag = trans.flag if trans.flag is not None else PlayerFlag.KILLER
-        if has_flag(ch, trans_flag):
+        if trans.flag is not None and has_flag(ch, trans.flag):
             ch.send("You are already in that form! Try 'revert'.\r\n")
             return
         if not npc and ch.basepl < ch.transformation_requirement(to_tier):
@@ -1956,7 +1941,8 @@ class CmdTransform(Command):
         if cur_form.flag is not None:
             set_flag(ch, cur_form.flag, False)
         # The stats are applied automatically just by having the flag.
-        set_flag(ch, trans_flag, True)
+        if trans.flag is not None:
+            set_flag(ch, trans.flag, True)
         race_echo_transform(ch, to_tier)
         ch.reveal_hiding(0)  # No way is this a stealthy process...
         if ch.race.noisy_transformations:

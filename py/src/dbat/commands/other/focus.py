@@ -104,11 +104,9 @@ class _FocusBuff:
     vict_no_ki: str
     self_fail: ActMessages  # to_char and to_room
     vict_fail: ActMessages
-    vict_fail_unnamed: bool = False  # quirk: the user's message of a failure on another is act()ed without them
     duration_add: int = 2  # roll_aff_duration(intelligence, this)
-    self_flat_duration: bool = False  # quirk: on themselves, it lasts intelligence / 20, unrolled
     pays_first: bool = False  # the ki is spent before the duration is rolled, not after the affect
-    self_sets_flag: bool = False  # quirk: on themselves, the flag is set before the affect is
+    self_sets_flag: bool = False  # on themselves, the flag is set before the affect is (unseen)
     mods: tuple[int, int, int, int, int, int] = (0, 0, 0, 0, 0, 0)  # str, con, int, agl, wis, spd
     self_done: ActMessages  # to_char and to_room
     vict_done: ActMessages
@@ -160,9 +158,6 @@ def _focus_buff_on(ch: Character, name: str, b: _FocusBuff) -> None:
         ch.reveal_hiding(0)
         if on_self:
             _act_self(b.self_fail, ch)
-        elif b.vict_fail_unnamed:
-            act(b.vict_fail.to_char, ch, to=To.ACTOR)
-            act_triple(ActMessages("", b.vict_fail.to_vict, b.vict_fail.to_room, True), ch, None, vict)
         else:
             act_triple(b.vict_fail, ch, None, vict)
         return
@@ -176,11 +171,7 @@ def _focus_buff_on(ch: Character, name: str, b: _FocusBuff) -> None:
         duration = roll_aff_duration(g, ch.aff_abils.intel, b.duration_add)
         target.assign_affect(b.aff, b.skill, duration, str_, con, intel, agl, wis, spd)
     else:
-        duration = (
-            ch.aff_abils.intel // 20
-            if on_self and b.self_flat_duration
-            else roll_aff_duration(g, ch.aff_abils.intel, b.duration_add)
-        )
+        duration = roll_aff_duration(g, ch.aff_abils.intel, b.duration_add)
         target.assign_affect(b.aff, b.skill, duration, str_, con, intel, agl, wis, spd)
         ch.lose_ki(_focus_cost(ch), 0)
     ch.reveal_hiding(0)
@@ -237,8 +228,8 @@ def _jinto_enlightens(ch: Character, target: Character, self: bool) -> None:
 
 
 def _bless_level(ch: Character, target: Character, self: bool) -> None:
-    """How well the blessed heal: as well as a kabito blesses themselves, or a kai another (quirk)"""
-    if ch.sensei is Sensei.KABITO if self else ch.race is Race.KAI:
+    """How well the blessed heal: as well as a kabito blesses them, themselves or another"""
+    if ch.sensei is Sensei.KABITO:
         target.blesslvl = ch.skill(Skill.BLESS)
     else:
         target.blesslvl = 0
@@ -277,7 +268,6 @@ _TOUGH = _FocusBuff(
         "$n focuses ki into $N's skin, but fails in making it tough!",
         True,
     ),
-    self_flat_duration=True,
     self_done=ActMessages(
         "You focus ki into your skin, making it tough!", "", "$n focuses ki into $s skin, making it tough!", True
     ),
@@ -304,10 +294,10 @@ _MIGHT = _FocusBuff(
         ),
         _FocusLimit(
             BonusTrait.FRAIL,
-            getter("aff_abils.str"),
+            getter("aff_abils.con"),
             2,
-            "Your body is not able to withstand increasing its strength beyond 70.\r\n",
-        ),  # quirk: strength, not constitution
+            "Your body is not able to withstand increasing its constitution beyond 70.\r\n",
+        ),
     ),
     vict_limits=(
         _FocusLimit(
@@ -476,10 +466,10 @@ _FLEX = _FocusBuff(
         _FocusLimit(
             BonusTrait.CLUMSY,
             getter("aff_abils.dex"),
-            3,
+            10,
             "They're not able to withstand increasing their agility beyond 70.\r\n",
         ),
-    ),  # quirk: 3, not 10
+    ),
     self_no_ki="You do not have enough ki to infuse into your limbs.\r\n",
     vict_no_ki="You do not have enough ki to infuse into their limbs.\r\n",
     self_fail=ActMessages(
@@ -526,12 +516,11 @@ _BLESS = _FocusBuff(
         True,
     ),
     vict_fail=ActMessages(
-        "You focus ki while chanting spiritual words. Your blessing fails!",
+        "You focus ki while chanting spiritual words. Your blessing on $N fails!",
         "$n focuses ki while chanting spiritual words. $n places a hand on your head, but nothing happens!",
         "$n focuses ki while chanting spiritual words. $n places a hand on $N's head, but nothing happens!",
         True,
     ),
-    vict_fail_unnamed=True,
     duration_add=3,
     self_done=ActMessages(
         "You focus ki while chanting spiritual words. You feel your body recovering at above normal speed!",
@@ -566,12 +555,11 @@ _CURSE = _FocusBuff(
         True,
     ),
     vict_fail=ActMessages(
-        "You focus ki while chanting demonic words. Your cursing fails!",
+        "You focus ki while chanting demonic words. Your cursing of $N fails!",
         "$n focuses ki while chanting demonic words. $n places a hand on your head, but nothing happens!",
         "$n focuses ki while chanting demonic words. $n places a hand on $N's head, but nothing happens!",
         True,
     ),
-    vict_fail_unnamed=True,
     duration_add=3,
     self_done=ActMessages(
         "You focus ki while chanting demonic words. You feel your body recovering at below normal speed!",
@@ -606,7 +594,7 @@ def _wither(ch: Character, name: str) -> None:
         return
     if not ch.can_kill(vict, None, 2):
         return
-    if vict.has_affect_setting(AffFlag.WITHER):  # quirk: never so of a wither, whose affects are on strength and speed
+    if has_flag(vict, AffFlag.WITHER):
         ch.send("They already have been withered!\r\n")
         return
     if not _has_ki_for(ch, _focus_cost(ch), "You do not have enough ki to wither them.\r\n"):
@@ -727,9 +715,12 @@ def _vigor(ch: Character, name: str) -> None:
             return
     if not _has_ki_for(ch, ch.maximum_ki() // 10, "You do not have enough ki to use vigor.\r\n"):
         return
-    # on another, whether they need it is asked before the roll; on themselves, after it (quirk)
+    # whether they need it is asked before the roll
     if vict is not None and vict.current_stamina() >= vict.maximum_stamina():
         ch.send("They already have full stamina.\r\n")
+        return
+    if on_self and ch.current_stamina() >= ch.maximum_stamina():
+        ch.send("You already have full stamina.\r\n")
         return
     if ch.skill(Skill.VIGOR) < axion_dice(g, 0):
         ch.lose_ki(ch.maximum_ki() // 10, 0)
@@ -757,15 +748,12 @@ def _vigor(ch: Character, name: str) -> None:
             )
         ch.wait = PULSE_2SEC
         return
-    if on_self and ch.current_stamina() >= ch.maximum_stamina():
-        ch.send("You already have full stamina.\r\n")
-        return
     target = ch if on_self else nn(vict)
     if ch.has_bonus(BonusTrait.HEALER):
-        target.gain_stamina(target.maximum_ki() // 8, True)  # quirk: the target's max ki, not the user's
+        target.gain_stamina(ch.maximum_ki() // 8, True)
         ch.lose_ki(ch.maximum_ki() // 8, 0)
     else:
-        target.gain_stamina(target.maximum_ki() // 10, True)
+        target.gain_stamina(ch.maximum_ki() // 10, True)
         ch.lose_ki(ch.maximum_ki() // 10, 0)
     ch.reveal_hiding(0)
     if on_self:

@@ -17,7 +17,7 @@ from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.systems.local_limits import gain_condition, gain_exp, gain_exp_regardless, gain_level, point_update
-from dbat.vnum import obj_vnum, room_vnum
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 
 __all__ = ["PARTS"]
 
@@ -876,6 +876,79 @@ def forged_summons(att: Character) -> None:
         att.send(f"forged {'first' if forged_first else 'last'}: left {', '.join(left) or 'nothing'}\r\n")
 
 
+def flex_the_clumsy(att: Character, victim: Character) -> None:
+    """Flex on a clumsy victim whose agility (affected) is 60 to 69: refused once it would pass 70."""
+    from dbat.commands.interpreter import command_interpreter
+    from dbat.entities.relocate import char_to_room
+
+    kit.focuses(att, 100)
+    if victim.in_room != att.in_room:
+        victim.leave()
+        char_to_room(victim, att.in_room)
+    victim.set_bonus(BonusTrait.CLUMSY, 1)
+    for dex in (60, 63, 65, 69):
+        victim.remove_affects_setting(AffFlag.FLEX)
+        set_flag(victim, AffFlag.FLEX, False)
+        victim.real_abils.dex = dex
+        victim.affect_total()
+        att.restore_vitals(False)
+        att.wait = 0
+        command_interpreter(att, "focus flex namek")  # (the victim, by their race: unintroduced)
+        att.send(f"agility {dex}: flexed {'true' if has_flag(victim, AffFlag.FLEX) else 'false'}\r\n")
+
+
+def heal_oneself(att: Character) -> None:
+    """A healer healing themselves: burned and thirsting, then suppressed to 30% with health at half."""
+    from dbat.commands.interpreter import command_interpreter
+
+    att.set_skill_base(Skill.HEAL, 100)
+    att.lose_health(att.current_power_level() // 2, 0)
+    set_flag(att, AffFlag.BURNED, True)
+    att.assign_affect(AffFlag.HYDROZAP, None, 3, 0, 0, 0, 0, 0, 0)
+    for _ in range(5):  # (until it takes)
+        att.wait = 0
+        command_interpreter(att, "heal self")
+        if not has_flag(att, AffFlag.BURNED):
+            break
+    att.send(f"burned {'true' if has_flag(att, AffFlag.BURNED) else 'false'}\r\n")
+    att.restore_vitals(False)
+    att.suppression = 30
+    att.lose_health(att.effective_maximum_power_level() // 2, 0)
+    att.wait = 0
+    command_interpreter(att, "heal self")
+
+
+def multiform_clone(att: Character) -> None:
+    """A multiform clone of someone with a hurt left leg and a transformation class: what it takes of them."""
+    from dbat.commands.interpreter import command_interpreter
+    from dbat.consts import Limb
+
+    att.set_skill_base(Skill.MULTIFORM, 100)
+    kit.mob_stock(att.world, mob_vnum(25))
+    att.set_limb(Limb.LEFT_LEG, 40)
+    att.set_limb(Limb.RIGHT_ARM, 70)
+    att.transclass = 2
+    att.wait = 0
+    command_interpreter(att, "multiform split")
+    for clone in att.world.room_people(att.in_room):
+        if clone.original is att:
+            limbs = " ".join(str(clone.limb(limb)) for limb in Limb)
+            att.send(f"clone: limbs {limbs}, transclass {clone.transclass}; original's {att.transclass}\r\n")
+
+
+def adrenaline_short(att: Character) -> None:
+    """An arlian trading half their stamina's worth, with base stamina and base powerlevel far apart."""
+    from dbat.commands.interpreter import command_interpreter
+
+    att.race = Race.ARLIAN
+    for basepl, basest in ((att.basest * 4, att.basest), (att.basest // 4, att.basest)):
+        att.restore_vitals(False)
+        att.basepl = basepl
+        att.wait = 0
+        command_interpreter(att, "adrenaline ki 50")
+        att.send(f"base pl {basepl}, base st {basest}: stamina {att.current_stamina()}\r\n")
+
+
 def broken_machines(att: Character) -> None:
     """broken_update(): gravity generators and ATMs on the ground at every state of disrepair, over many passes."""
     g = att.world
@@ -1046,6 +1119,10 @@ PARTS: dict[str, Callable[..., object]] = {
     "weather_skies": weather_skies,
     "wishes": wishes,
     "forged_summons": forged_summons,
+    "flex_the_clumsy": flex_the_clumsy,
+    "heal_oneself": heal_oneself,
+    "multiform_clone": multiform_clone,
+    "adrenaline_short": adrenaline_short,
     "zone_resets": zone_resets,
     "zone_updates": zone_updates,
 }

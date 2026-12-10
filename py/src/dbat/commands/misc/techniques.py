@@ -140,7 +140,7 @@ def _generate_multiform(ch: Character) -> None:
     clone.time = dataclasses.replace(ch.time)  # char_copy_time()
 
     clone.tail_growth = ch.tail_growth
-    ch.transclass = ch.transclass  # quirk: sets ch's own, not the clone's
+    clone.transclass = ch.transclass
 
     # Copying these values, but it shouldn't matter because clones no longer work this way.
     clone.basepl = ch.basepl
@@ -151,7 +151,7 @@ def _generate_multiform(ch: Character) -> None:
     clone.genomes = list(ch.genomes)
     clone.mutations = list(ch.mutations)
 
-    for limb in (Limb.RIGHT_ARM, Limb.LEFT_ARM, Limb.RIGHT_LEG):  # quirk: the left leg isn't copied
+    for limb in (Limb.RIGHT_ARM, Limb.LEFT_ARM, Limb.RIGHT_LEG, Limb.LEFT_LEG):
         clone.set_limb(limb, ch.limb(limb))
 
     ch.clones += 1
@@ -352,13 +352,11 @@ def _hydromancy_spike(ch: Character, skill: int, chance: int) -> None:
         obj,
         to=To.ACTOR,
     )
-    # quirk: To.VICT with no victim, so the room never sees it
     act(
         "@c$n@C presses $s palms together in front of $s body and water begins to flow up $s body and pools between $s "
         "palms. Slowly pulling them apart reveals a @c$p@C as it forms between them!@n",
         ch,
         obj,
-        to=To.VICT,
     )
     if obj.weight + ch.carried_weight() <= ch.maximum_carry_weight():
         ch.inventory.add(obj)
@@ -374,8 +372,7 @@ def _flood_over(ch: Character, vict: Character, dir_: Direction, cost: int) -> N
     """What the flood does to someone else in the room"""
     g = ch.world
     if not ch.can_kill(vict, None, 1):
-        # quirk: To.VICT with no victim, so vict isn't told
-        act("@CYou are protected from the water!@n", vict, to=To.VICT)
+        act("@CYou are protected from the water!@n", vict, to=To.ACTOR)
         act("@C$n@C is protected from the water!@n", vict)
     elif vict.race is Race.KANASSAN:
         act("@CYou effortlessly swim against the current.@n", vict, to=To.ACTOR)
@@ -383,7 +380,7 @@ def _flood_over(ch: Character, vict: Character, dir_: Direction, cost: int) -> N
     elif vict.skill_base(Skill.BALANCE) >= axion_dice(g, -10):
         act("@CYou manage to keep your balance and are not swept away!@n", vict, to=To.ACTOR)
         act("@C$n@C manages to keep $s balance and is not swept away!@n", vict)
-    elif has_flag(ch, AffFlag.FLYING):  # quirk: whether ch flies, not vict
+    elif has_flag(vict, AffFlag.FLYING):
         act("@CYou fly above the rushing waters and are untouched.@n", vict, to=To.ACTOR)
         act("@C$n@C flies above the rushing waters and is untouched.@n", vict)
     else:
@@ -409,8 +406,9 @@ def _hydromancy_flood(ch: Character, where: str, skill: int, chance: int, cost: 
         act("@BUsing your ki you attempt to create a rush of water! @RYou fail!@n", ch, to=To.ACTOR)
         act("@b$n@B seems to attempt to create water with $s ki! @RHowever, $e fails!@n", ch)
         ch.lose_ki(cost, 0)
+        ch.lastattack, ch.burns = last, burns
         ch.wait = PULSE_2SEC
-        return  # quirk: lastattack stays the flood
+        return
     ch.lose_ki(cost, 0)
     act(
         f"@BUsing your ki you create a rush of water flooding away toward the @C{dir_.label}@B!@n",
@@ -1773,13 +1771,11 @@ class CmdAdrenaline(Command):
             return
 
         percent = parse_int(arg2) * 0.01
-        if (
-            ch.current_stamina() - (ch.basepl * percent) < 0
-        ):  # quirk: measured against base PL, though stamina is traded
+        trade = int(ch.basest * percent)
+        if ch.current_stamina() - trade < 0:
             ch.send("You do not have enough stamina to trade for adrenaline!\r\n")
             return
 
-        trade = int(ch.basest * percent)
         if arg.lower() == "pl":
             act(
                 "@GYou focus your mind and begin to overwork your powerful adrenal glands and your wounds begin to "
@@ -1804,8 +1800,8 @@ class CmdAdrenaline(Command):
                 ch.send("Some of your stamina was wasted because your ki maxed out.\r\n")
             ch.gain_ki(trade, True)
             ch.lose_stamina(trade, 0)
-
-    # quirk: anything else says nothing
+        else:
+            ch.send("Syntax: adrenaline (pl or ki) (percent)\r\nExample: adrenaline pl 10\r\n")
 
 
 class CmdFireshield(Command):
