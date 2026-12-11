@@ -92,7 +92,7 @@ __all__ = [
 
 
 def set_title(ch: Character | None, title: str) -> None:
-    """quirk: titles are disabled, and setting one only says so."""
+    """Titles are disabled, on purpose, and setting one only says so."""
     if ch is not None:
         ch.send("Title is disabled for the time being while Iovan works on a brand new and fancier title system.\r\n")
 

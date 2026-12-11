@@ -189,8 +189,8 @@ class Skills:
         return False
 
     def language(self: Character, language: int) -> int:
-        """How well ch knows a language: never at all (quirk: the languages' numbers, SKILL_LANG_COMMON's 141 and the
-        rest, are below the skills', so a character's skills never held one, and the C++'s lookup gave 0)."""
+        """How well ch knows a language: never at all, kept as languages are off (the languages' numbers,
+        SKILL_LANG_COMMON's 141 and the rest, are below the skills', so a character's skills never held one)."""
         return 0
 
     def speaking(self: Character) -> int:

@@ -308,17 +308,16 @@ def _sense_power(ch: Character, vict: Character) -> None:
 
 
 def _sense_alignment(ch: Character, vict: Character) -> None:
-    """quirk: an alignment of exactly 200, -200, 50 or -50 says nothing"""
     a = vict.alignment
-    if 50 < a < 200:
+    if 50 <= a < 200:
         ch.send("You sense slightly pure and good ki from them.\r\n")
-    elif 200 < a < 500:
+    elif 200 <= a < 500:
         ch.send("You sense a pure and good ki from them.\r\n")
     elif a >= 500:
         ch.send("You sense an extremely pure and good ki from them.\r\n")
-    elif -200 < a < -50:
+    elif -200 < a <= -50:
         ch.send("You sense slightly sour and evil ki from them.\r\n")
-    elif -500 < a < -200:
+    elif -500 < a <= -200:
         ch.send("You sense a sour and evil ki from them.\r\n")
     elif a <= -500:
         ch.send("You sense an extremely evil ki from them.\r\n")

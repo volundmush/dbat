@@ -371,8 +371,7 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
     return False
 
 
-# The PL a player needs to bear each gravity, as uint16_t (quirk: the C++ truncates the table's thresholds to 16 bits;
-# a gravity not in the table needs 0)
+# The PL a player needs to bear each gravity, in full (the C++ cut them to 16 bits); a gravity not in the table needs 0
 GRAV_THRESHOLDS = {
     10: 5000,
     20: 20000,

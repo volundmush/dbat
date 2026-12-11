@@ -166,10 +166,6 @@ _SHIP_LOCATIONS = {
         "@D---------------------------------------------@n\n",
     ),
     55: (
-        "@D------------------[ @BAether@D ]-----------------@c\n",  # quirk: shown twice
-        "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n",
-        "Silent Glade.\n",
-        "@D--------------------------------------------@n\n",
         "@D------------------[ @BAether@D ]-----------------@c\n",
         "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n",
         "Silent Glade.\n",
@@ -578,8 +574,7 @@ def do_warp(ch: Character, argument: str) -> None:
     if not any(arg.lower() == p.lower() for p in places):
         ch.send(_WARP_SYNTAX)
         return
-    # quirk: asks of room 1 or room 0, the negation of where the ship is
-    if has_flag(g.room(room_vnum(1 if vehicle.in_room == room_vnum(0) else 0)), RoomFlag.SPACE):
+    if not has_flag(g.room(vehicle.in_room), RoomFlag.SPACE):
         ch.send("Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n")
         return
     if vehicle.item_number != obj_vnum(18400):

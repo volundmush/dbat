@@ -91,7 +91,7 @@ def roll_skill(ch: Character, snum: Skill) -> int:
         numb = 0
         for top, lo, hi in ((10, 15, 30), (20, 20, 40), (30, 40, 60), (60, 60, 80), (80, 70, 90), (90, 80, 95),
                             (100, 90, 100)):  # fmt: skip
-            if ch.total_level() <= top:  # each that applies rolls again (quirk: so the last such roll counts)
+            if ch.total_level() <= top:  # each that applies rolls again, so the last such roll counts: kept
                 numb = rand_number(g, lo, hi)
         skval = numb
     if snum == Skill.SPOT and ch.skill(Skill.LISTEN):
@@ -168,9 +168,8 @@ def spell_teleport(level: int, ch: Character, victim: Character | None, obj: Obj
         return
     while True:
         to_room = g.rooms.nth(rand_number(g, 0, len(g.rooms) - 1))
-        # quirk: reads room_flag.house alone, meant room_flag.private_, room_flag.death or room_flag.godroom: their
-        # numbers or-ed as bits, 9 | 1 | 10 is 11, so teleport may land in a death trap
-        if not has_flag(g.room(to_room), RoomFlag.HOUSE):
+        rm = g.room(to_room)
+        if not any(has_flag(rm, f) for f in (RoomFlag.PRIVATE, RoomFlag.DEATH, RoomFlag.GODROOM)):
             break
     act("$n slowly fades out of existence and is gone.", victim, hide_invisible=False)
     victim.leave()
@@ -328,9 +327,8 @@ def spell_identify(level: int, ch: Character, victim: Character | None, obj: Obj
     bitbuf = kind.label
     ch.send(f"You feel informed:\r\nObject '{obj.short_description}', Item type: {bitbuf}\r\n")
 
-    # quirk: tested the affects array's address, which is never null, so this always shows
-    bitbuf = obj.bitvector.label_list() or "None "
-    ch.send(f"Item will give you following abilities:  {bitbuf}\r\n")
+    if obj.bitvector:
+        ch.send(f"Item will give you following abilities:  {obj.bitvector.label_list()}\r\n")
 
     bitbuf = obj.extra_flags.label_list() or "None "
     ch.send(f"Item is: {bitbuf}\r\n")
@@ -454,7 +452,7 @@ def spell_portal(level: int, ch: Character, victim: Character | None, obj: Objec
     tportal.value[VAL_PORTAL_HEALTH] = 100
     tportal.value[VAL_PORTAL_MAXHEALTH] = 100
     tportal.timer = level // 10
-    portal.add_unique_id()  # quirk: the first portal again, so the second has no unique id
+    tportal.add_unique_id()
     obj_to_room(tportal, victim.in_room)
     act("A shimmering portal appears out of thin air.", victim)
     act("A shimmering portal opens here for you.", victim, to=To.ACTOR)

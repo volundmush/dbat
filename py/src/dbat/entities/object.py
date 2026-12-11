@@ -211,7 +211,7 @@ class Object(ObjectTemplate):
     room_loaded: room_vnum | None = room_vnum(0)
     carried_by: Character | None = None
     worn_by: Character | None = None
-    worn_on: WearSlot | None = WearSlot.LIGHT  # (until it's first worn or cleared; quirk)
+    worn_on: WearSlot | None = None
     in_obj: Object | None = None
     contains: IdList = field(default_factory=lambda: IdList())
     id: int = 0
@@ -346,8 +346,9 @@ class Object(ObjectTemplate):
                     self.set_affect(0, stat, 1)
                     break
         if slot2 == 0 and roll >= 10:
-            for stat in _STATS:  # quirk: what it adds here isn't counted as had
+            for stat in _STATS:
                 if stat not in has and rand_number(g, 1, 6) == 1:
+                    has.add(stat)
                     self.set_affect(1, stat, 1)
                     break
         dice = rand_number(g, 2, 12)
@@ -357,7 +358,7 @@ class Object(ObjectTemplate):
             set_flag(self, ExtraFlag.SLOT1, True)
 
     def article(self) -> str:
-        """The article for obj's name: "an" before a vowel (quirk: and for no name, where strchr() found its '\\0')."""
+        """The article for obj's name: "an" before a vowel, and for no name (kept: it can't be seen)."""
         first = self.name[0] if self.name else "\0"
         return "an" if first == "\0" or first in "aeiouAEIOU" else "a"
 

@@ -1,8 +1,7 @@
 """A table of names read by number, as libs/dbat/include/dbat/NameTable.hpp.
 
 The C++ tables were arrays of C strings ended by a "\\n", and the game indexes them with numbers it doesn't always
-check: one at the end read the "\\n", one past it whatever memory followed. So a name past the end is "\\n" (quirk),
-and so is one at a negative number (which the C++ makes a huge size_t).
+check. A name past the end, or at a negative number, is "UNDEFINED".
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ class NameTable(Sequence[str]):
         self._names = tuple(names)
 
     def __getitem__(self, i: int) -> str:  # type: ignore[override] - no slices: the C++ has none
-        return self._names[i] if 0 <= i < len(self._names) else "\n"
+        return self._names[i] if 0 <= i < len(self._names) else "UNDEFINED"
 
     def __len__(self) -> int:
         return len(self._names)
@@ -37,9 +36,7 @@ class NameTable(Sequence[str]):
 
 
 def type_name(names: Sequence[str], type_: int) -> str:
-    """names[type_] as a description shows a type (a sector, an item type, an apply): UNDEFINED past the end, and for
-    a negative type the first name (quirk)."""
-    nr = 0 if type_ < 0 else type_
+    """names[type_] as a description shows a type (a sector, an item type, an apply): UNDEFINED past either end."""
     if isinstance(names, NameTable):
         names = names.names
-    return names[nr] if nr < len(names) else "UNDEFINED"
+    return names[type_] if 0 <= type_ < len(names) else "UNDEFINED"

@@ -8,8 +8,7 @@ __all__ = ["ConnectionState"]
 
 
 class ConnectionState(GameEnum):
-    """What a connection is doing, which says what a line typed is for. A member is `NAME = id, label`. (quirk: the
-    labels of a hair style and color are each other's.)"""
+    """What a connection is doing, which says what a line typed is for. A member is `NAME = id, label`."""
 
     PLAYING = 0, "Playing"
     CLOSE = 1, "Disconnecting"
@@ -49,8 +48,8 @@ class ConnectionState(GameEnum):
     LEVELUP = 35, "Level Up"
     QSTATS = 36, "Qstats"
     HAIR_LENGTH = 37, "Hair Length"
-    HAIR_STYLE = 38, "Hair Color"
-    HAIR_COLOR = 39, "Hair Style"
+    HAIR_STYLE = 38, "Hair Style"
+    HAIR_COLOR = 39, "Hair Color"
     SKIN = 40, "Skin Color"
     EYE = 41, "Eye Color"
     Q1 = 42, "Start Q1"

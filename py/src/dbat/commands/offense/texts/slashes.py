@@ -594,7 +594,6 @@ TWIN_SLASH_ARMS = SeverText(
         "@R$N's right arm is severed in the attack!@n",
         True,
     ),
-    True,
 )
 
 TWIN_SLASH_LEGS = SeverText(
@@ -610,7 +609,6 @@ TWIN_SLASH_LEGS = SeverText(
         "@R$N's right leg is severed in the attack!@n",
         True,
     ),
-    True,
 )
 
 KIENZAN_BODY = CutText(
@@ -660,7 +658,6 @@ KIENZAN_ARMS = SeverText(
         "@R$N's right arm is severed in the attack!@n",
         True,
     ),
-    False,
 )
 
 KIENZAN_LEGS = SeverText(
@@ -676,5 +673,4 @@ KIENZAN_LEGS = SeverText(
         "@R$N's right leg is severed in the attack!@n",
         True,
     ),
-    False,
 )

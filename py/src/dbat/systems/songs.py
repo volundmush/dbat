@@ -97,16 +97,12 @@ def _out_of_ki(ch: Character) -> bool:
     return True
 
 
-# The Song of Safety mends each limb a little: (the limb whose condition decides whether... this one mends, what's said)
+# The Song of Safety mends each hurt limb a little: (the limb, what's said when it's whole again)
 _LIMBS = (
-    (Limb.RIGHT_ARM, Limb.RIGHT_ARM, "Your right arm is no longer broken!@n\r\n"),
-    (Limb.LEFT_ARM, Limb.LEFT_ARM, "Your left arm is no longer broken!@n\r\n"),
-    (Limb.RIGHT_LEG, Limb.RIGHT_LEG, "Your right leg is no longer broken!@n\r\n"),
-    (
-        Limb.RIGHT_ARM,
-        Limb.LEFT_LEG,
-        "Your left leg is no longer broken!@n\r\n",
-    ),  # quirk: the left leg mends while the right arm is hurt
+    (Limb.RIGHT_ARM, "Your right arm is no longer broken!@n\r\n"),
+    (Limb.LEFT_ARM, "Your left arm is no longer broken!@n\r\n"),
+    (Limb.RIGHT_LEG, "Your right leg is no longer broken!@n\r\n"),
+    (Limb.LEFT_LEG, "Your left leg is no longer broken!@n\r\n"),
 )
 
 
@@ -123,8 +119,8 @@ def _play_safety(ch: Character, vict: Character, skill: int) -> None:
     restore = int((10 * skill) + ((ch.maximum_ki() * 0.0004) * skill))
     vict.gain_health(restore, True)
     vict.gain_stamina(int(restore * 0.5), True)
-    for checked, mended, healed in _LIMBS:
-        if vict.limb(checked) >= 100:
+    for mended, healed in _LIMBS:
+        if vict.limb(mended) >= 100:
             continue
         vict.set_limb(mended, int(vict.limb(mended) + (1 + (skill * 0.1))))
         if vict.limb(mended) > 100:
@@ -222,8 +218,7 @@ def _resolve_song(ch: Character) -> None:
             if _out_of_ki(ch):
                 return
         elif song == Song.SHADOW_STITCH:
-            # quirk: only allies who have leaders are spared, so a leader's own music stitches them
-            if ch.master and vict.master and grouped_with(ch, vict):
+            if vict is ch or grouped_with(ch, vict):  # the player and their group are spared
                 continue
             if skill > diceroll + 10:
                 _play_shadow_stitch(ch, vict, skill)

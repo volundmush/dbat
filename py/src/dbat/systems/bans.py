@@ -36,7 +36,7 @@ def isbanned(g: GameWorld, hostname: str) -> Ban:
 
 
 def _ban_row(site: str, type_: str, date: str, by: str) -> str:
-    return f"{site:<40.40}  {type_:<8.8}  {date:<10.10}  {by:<16.16}\r\n"
+    return f"{site:<40.40}  {type_:<8.8}  {date:<24.24}  {by:<16.16}\r\n"
 
 
 def do_ban(ch: Character, argument: str) -> None:
@@ -49,8 +49,7 @@ def do_ban(ch: Character, argument: str) -> None:
         dashes = "---------------------------------"
         ch.send(_ban_row(dashes, dashes, dashes, dashes))
         for node in g.ban_list:
-            # quirk: nine characters of the date, as a ten-byte copy of it held
-            timestr = asctime_text(node.date)[:9] if node.date else "Unknown"
+            timestr = asctime_text(node.date) if node.date else "Unknown"
             ch.send(_ban_row(node.site, node.type.label, timestr, node.name))
         return
 

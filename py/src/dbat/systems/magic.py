@@ -358,7 +358,6 @@ def mag_areas(level: int, ch: Character | None, spellnum: Spell) -> None:
 
 
 def mag_points(level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
-    """quirk: the healing is worked out and never given."""
     healing = 0
     if victim is None:
         return
@@ -380,7 +379,8 @@ def mag_points(level: int, ch: Character | None, victim: Character | None, spell
             victim.set_condition(Condition.HUNGER, 48)
         victim.restore(True)
     # (the C++'s ART_WHOLENESS_OF_BODY branch: 1001, past the table, never reached)
-    del healing
+    if healing:
+        victim.gain_health(healing, True)
     update_position(victim)
 
 
@@ -430,9 +430,7 @@ def mag_alter_objs(level: int, ch: Character | None, obj: Object | None, spellnu
             set_flag(obj, ExtraFlag.BLESS, True)
             to_char = "$p glows briefly."
     elif spellnum == Spell.INVISIBILITY:
-        # quirk: reads extra_flag.invisible alone, meant extra_flag.noinvis or extra_flag.invisible: their numbers
-        # or-ed as bits, 4 | 5 is 5, so an item that can't be made invisible still can
-        if not has_flag(obj, ExtraFlag.INVISIBLE):
+        if not has_flag(obj, ExtraFlag.NOINVIS) and not has_flag(obj, ExtraFlag.INVISIBLE):
             set_flag(obj, ExtraFlag.INVISIBLE, True)
             to_char = "$p vanishes."
     elif spellnum == Spell.POISON:
@@ -487,7 +485,6 @@ def mag_creations(level: int, ch: Character | None, spellnum: Spell) -> None:
 
 
 def mag_affectsv(level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
-    """quirk: works the affects out and never gives them, only the messages."""
     accum_affect = False
     accum_duration = False
     to_vict = ""
@@ -554,6 +551,10 @@ def mag_affectsv(level: int, ch: Character | None, victim: Character | None, spe
 
     if _refused(ch, victim, spellnum, af, accum_duration or accum_affect):
         return
+
+    for a in af:
+        if a.bitvector != AffFlag.DONTUSE or a.location != Apply.NONE:
+            victim.join_affect(a, accum_duration, False, accum_affect, False)
 
     if to_vict:
         act(to_vict, victim, vict=ch, to=To.ACTOR)

@@ -151,14 +151,14 @@ class Forms:
         elif level >= 10:
             moltgain += level * 50
 
-        self.moltexp += moltgain
-
         if has_flag(self, AffFlag.SPIRIT):
             self.send(
                 "You are dead and all evolution experience is reduced. Gains are divided by 100 or reduced to a "
                 "minimum of 1.\r\n"
             )
-            moltgain //= 100  # (after it was added: quirk)
+            moltgain = max(moltgain // 100, 1)
+
+        self.moltexp += moltgain
 
         if self.moltexp > self.molt_threshold():
             if self.moltlevel <= level * 2 or level >= 100:

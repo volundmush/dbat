@@ -147,7 +147,7 @@ def printmap(rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum |
     def has(door: Direction) -> bool:
         return room_get_dir_option(g, rnum, door) is not None
 
-    lasty = -1
+    edge_shown = False  # the row's '?' for the map's side
     count = 0
     start = rnum
     cx, cy = _findcoord(g, rnum)
@@ -191,16 +191,16 @@ def printmap(rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum |
             if x == cx and y == cy:
                 buf += _getmapchar(g.mapnums[y][x], ch, start, vnum)
             elif x > MAP_COLS or x < 0:
-                if lasty != 1 and -1 < y < 200:  # quirk: lasty, an int, against true
+                if not edge_shown and -1 < y < 200:
                     buf += "@D?"
-                    lasty = 1
+                    edge_shown = True
             elif y > MAP_ROWS or y < 0:
                 if y in (-1, 200):
                     buf += "@D??"
             else:
                 buf += _getmapchar(g.mapnums[y][x], ch, start, vnum)
         buf += "\n"
-        lasty = 0
+        edge_shown = False
     ch.send(buf)
     if type_ == 0:
         ch.send("\n@b______________________________________________________________________@n")

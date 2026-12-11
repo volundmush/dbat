@@ -56,9 +56,9 @@ class GameEnum(Enum):
 
     @classmethod
     def label_of(cls, n: int) -> str:
-        """The label of a number from a file or a menu; "\\n" for one without a member, as the C++'s tables had it."""
+        """The label of a number from a file or a menu; "UNDEFINED" for one without a member."""
         m = cls.by_id(n)
-        return m.label if m is not None else "\n"
+        return m.label if m is not None else "UNDEFINED"
 
     @classmethod
     def find(cls, word: str) -> Self | None:

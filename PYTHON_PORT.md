@@ -4430,6 +4430,7 @@ live `data/` was never touched.
   has to decide what the port does here, since a hang can't usefully be
   copied. Suggestion: replace left to right without rescanning the
   replacement, which gives identical results for every input that terminates.
+  **Fixed** (W161, quirks stage 7): `str.replace`, as suggested.
 
 Traps met while porting the commands (P5):
 
@@ -4563,6 +4564,11 @@ Traps met while porting the commands (P5):
 | Grapple and steal (W112–W116) | A sleeping tail pull cost by max ki; `rand_number(1, 3)` as a truth, so always felt; the protected ranges only for worn things; a carried NOSTEAL key wasn't called a key; stealing a worn thing wasn't logged. | Max stamina; `== 3`; carried too (`worn` gone); keys first; `_theft_logged`. |
 | Scouter, RPP store, songs (W117–W120) | A band echo was capitalised only if someone heard it (`said()` capitalised in place); the scan's way was sent at once, not put in `pathway`; the receipt spoke of the bank, and carrying too much sent it; an unknown song said nothing. | `said()` pure, always capitalised; into `pathway`; one receipt, the refusal; says so with the syntax. |
 | Look, map, who, tailwhip (W121–W127) | Room flags looked into another room showed this room's sector and triggers; worn things didn't say their weight; lava inside was drawn as plain lava and, to the west, to the south; NE and SE exits were never shut; the action editor showed "(S Edit)"; a dodged tailwhip kept the combo. W127 kept (order only). | That room's; always; its own glyph (`9`, `@4@YI`); CLOSED for all; "(A Edit)"; the base `vanished`. |
+| Magic and spells (W128–W134) | `mag_points` worked the healing out and dropped it; invisibility read INVISIBLE alone for NOINVIS or INVISIBLE; `mag_affectsv` gave only the messages; teleport read HOUSE alone for PRIVATE, DEATH or GODROOM; identify's abilities line tested an address, so always showed; the second portal's unique id went to the first. W131 kept (each roll again). | `gain_health`; both; `join_affect` as `mag_affects`; the three; only with a bitvector; `tportal`. |
+| Vehicles and songs (W135–W138) | Aether listed twice; the warp asked of room 1 or 0; the Song of Safety's left leg went by the right arm; shadow stitch spared only allies with leaders (and stitched the player). | Once; the ship's room; its own limb, table of (limb, text); `vict is ch or grouped_with`. |
+| Systems (W139–W147) | "buy 5 3" sliced the line by the number's length; `lasty` an int against true (unseen; a bool now); alignments of exactly ±50/±200 said nothing; ban dates cut to nine; the buyer told of the seller's deposit; text pages' docstring still described the old fgets reading (fixed by L-stages). W145–W147 kept. | `skip_spaces(rest)`; `edge_shown`; `<=` bounds; the whole date, 24 wide; the seller; docstring. |
+| Entities (W148–W162) | `worn_on` LIGHT until worn; slot 2's stat not added to `has` (unseen: nothing after reads it); `set_current_stamina_percent` set nothing; the demon refill went to ch; `_cure_poison` spoke unpoisoned; the gravity table's 16-bit cut (already gone since I1, comment only); the molt gain divided after it was added; `is_weighted` always false; the intro reader (already fixed, docstring only); hair style/colour labels swapped; "\n" past a name table's end (also `GameEnum.label_of`, and `type_name`'s negative type gave the first name); `search_replace` rescanned and could loop for ever. W155, W157, W158, W162 kept. | None; added; sets it; the demon; only if poisoned; full numbers; first, least 1; deleted; —; swapped back; "UNDEFINED"; `str.replace`. |
+| Combat engine (W163–W167) | The fireproof line was kept from the victim for an off hand; `_MOB_OFF_HAND` never used; `SeverText.told_to_vict` sent twin slash's room line to the victim. W166, W167 kept. | Told; deleted; the field gone. |
 
 ## Decision log
 

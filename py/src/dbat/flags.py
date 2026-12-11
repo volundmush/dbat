@@ -43,7 +43,7 @@ def flag_letters(word: int) -> str:
 
 class GameFlag(Flag, boundary=KEEP):
     """The base of the flag families. A member is `NAME = bit, label, description`; a label of None is a flag the
-    family's table never named (its label reads as "\\n", past the table's end, as a C name table's did)."""
+    family's table never named (its label reads as "UNDEFINED", past the table's end)."""
 
     label: str | None
     doc: str

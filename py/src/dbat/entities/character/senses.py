@@ -92,8 +92,8 @@ class Senses:
         return next(name for below, name in ranges if below is None or room.value < below)
 
     def introduced_name(self: Character, vict: Character | None) -> str:
-        """What ch knows vict as, by their introductions file: the last line naming vict (quirk: a line short of a word
-        keeps the last line's, as sscanf() left them), or vict's apparent race."""
+        """What ch knows vict as, by their introductions file: the last whole line naming vict, or vict's apparent
+        race."""
         from dbat.storage.players import introduced_name
 
         if vict is None or vict is self:

@@ -8,7 +8,8 @@ lines,
   <its type: simple, or complex with ";" and $ arguments>
 
 read as fscanf("%d\\n") and fgets() read them: a length passes over all the whitespace after it, the next line's
-leading spaces too (quirk), and the text is that many characters, or up to and including a line end before them.
+leading spaces too (kept: the file format), and the text is that many characters, or up to and including a line end
+before them.
 """
 
 from __future__ import annotations

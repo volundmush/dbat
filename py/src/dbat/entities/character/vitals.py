@@ -126,8 +126,8 @@ class Vitals:
         return c_ratio(self.current_stamina(), self.maximum_stamina())
 
     def set_current_stamina_percent(self: Character, amt: float) -> int:
-        """the legacy move field this stored into no longer exists (quirk: it sets nothing)"""
-        return max(0, int(self.maximum_stamina() * abs(amt)))
+        self.stamina = clampHealth(amt)
+        return self.current_stamina()
 
     def maximum_health(self: Character) -> int:
         return self.maximum_power_level()
@@ -382,7 +382,7 @@ class Vitals:
             act("$n loses focus and $s kaioken aura disappears.", self)
 
     def demon_refill_life_force(self: Character, num: int) -> None:
-        """Each demon in ch's room short of life force feeds ch some (quirk: ch is refilled, the demon told it drew)."""
+        """Each demon in ch's room short of life force draws some from ch's cursed body."""
         g = self.world
         from dbat.net.messages import To, act
 
@@ -391,7 +391,7 @@ class Vitals:
                 continue
             if tch.current_life_force() >= tch.maximum_life_force():
                 continue
-            self.gain_life_force(num, True)
+            tch.gain_life_force(num, True)
             act(
                 "@CYou feel the life energy from @c$N@C's cursed body flow out and you draw it into yourself!@n",
                 tch,

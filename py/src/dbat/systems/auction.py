@@ -136,8 +136,7 @@ def _auction_sold(g: GameWorld) -> None:
     seller.send(f"Congrats! You have sold {obj.short_description} for @Y{g.curbid}@W zenni!\r\n")
 
     if seller.gold + g.curbid > seller.maximum_gold():
-        # quirk: the buyer is told of the seller's deposit
-        buyer.send("You couldn't hold all the zenni, so some of it was deposited for you.\r\n")
+        seller.send("You couldn't hold all the zenni, so some of it was deposited for you.\r\n")
         diff = (seller.gold + g.curbid) - seller.maximum_gold()
         seller.gold = seller.maximum_gold()
         seller.bank_gold = seller.bank_gold + diff

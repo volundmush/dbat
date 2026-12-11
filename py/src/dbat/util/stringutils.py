@@ -101,15 +101,11 @@ def fname(namelist: str) -> str:
 
 
 def search_replace(s: str, find: str, replace: str) -> str:
-    """Replaces the first find in s, then searches again from the start, until none is left (an empty find changes
-    nothing). Quirk (PYTHON_PORT.md §10): a replacement that contains find loops for ever, as the C++ does."""
+    """Every find in s replaced, left to right, without searching the replacements again (an empty find changes
+    nothing)."""
     if not find:
         return s
-    pos = 0
-    while (pos := s.find(find, pos)) != -1:
-        s = s[:pos] + replace + s[pos + len(find) :]
-        pos = pos - (len(find) - 1) if pos >= len(find) - 1 else 0
-    return s
+    return s.replace(find, replace)
 
 
 def upper_first(s: str) -> str:
@@ -178,5 +174,5 @@ def asctime_text(when: int) -> str:
 
 
 def AN(s: str) -> str:
-    """The article for s: "an" before a vowel (and for nothing, quirk), else "a"."""
+    """The article for s: "an" before a vowel, and for nothing (kept: it can't be seen), else "a"."""
     return "an" if not s or s[0] == "\0" or s[0] in "aeiouAEIOU" else "a"

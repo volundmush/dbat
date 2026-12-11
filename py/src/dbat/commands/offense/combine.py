@@ -232,7 +232,7 @@ def _make(ch: Character, vict: Character, attack: GroupAttack) -> None:
 
 
 def _avoided(ch: Character, vict: Character, speed: int) -> bool:
-    """Whether vict dodges or blocks it. (quirk: by the leader's speed and strength)"""
+    """Whether vict dodges or blocks it, by the leader's speed and strength (kept: the combine's design)."""
     if speed < vict.skill(Skill.DODGE) + ch.aff_abils.cha // 10:
         told = "@GYou manage to dodge nimbly through the combined attack of your enemies!@n"
         room = "@r$n@G manages to dodge nimbly through the combined attack!@n"

@@ -1,9 +1,8 @@
 """The pages the game reads whole, as libs/dbat/src/db/text/textfiles.cpp: the motd, the news, the greetings and the
 rest, each held as a string on GameWorld (and read again by "reload", which comes with the commands, P5).
 
-A page is read as fgets() into a READ_SIZE buffer read it: each line, in pieces if it is longer, loses its last
-character, as though it were the line end, and gets "\\r\\n" (quirk: a line in pieces loses one in each piece). A page
-longer than MAX_STRING_LENGTH isn't read.
+A page is read by `dbat.legacy.text_pages.loads`: each line whole, with "\\r\\n" after it. A page longer than
+MAX_STRING_LENGTH isn't read.
 """
 
 from __future__ import annotations

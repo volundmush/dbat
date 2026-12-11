@@ -48,10 +48,6 @@ class Carrying:
     def is_weighted_power_level(self: Character) -> bool:
         return self.maximum_power_level() > self.effective_maximum_power_level()
 
-    def is_weighted(self: Character) -> bool:
-        """Always false (quirk): it compares the effective max PL with itself."""
-        return self.effective_maximum_power_level() < self.effective_maximum_power_level()
-
     def gear_experience(self: Character, exp: int) -> int:
         if self.is_npc():
             return 0

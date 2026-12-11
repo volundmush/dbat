@@ -1174,7 +1174,7 @@ def vitals_percent(ch: Character, which: str, percent: int) -> None:
     elif which == "ki":
         ch.set_current_ki_percent(f)
     elif which == "stamina":
-        ch.stamina = f  # (set_current_stamina_percent() sets nothing)
+        ch.stamina = f  # the share itself, unclamped, as the scenes were written when the setter did nothing
     elif which == "health":
         ch.set_current_health_percent(f)
     else:

@@ -98,13 +98,20 @@ def bit(f: GameFlag | None) -> int | None:
     return None if f is None else f.bit
 
 
+def expected_at(case: Case, names: NameTable, i: int) -> object:
+    """What the C++ gave, but "UNDEFINED" past either end of the table (W160, the quirks plan): the C++ read its "\\n"
+    end marker, or memory past it, and type_name() a negative type as the first name."""
+    return case.r if 0 <= i < len(names) else fixture("UNDEFINED")
+
+
 @pytest.mark.parametrize("case", list(cases("flags")), ids=lambda c: c.where)
 def test_flags(case: Case) -> None:
     match case.f:
         case "flag_count":
             assert family(case.a[0]).count() == case.r
         case "flag_name":
-            assert fixture(family(case.a[0]).labels()[case.a[1]]) == case.r
+            names = family(case.a[0]).labels()
+            assert fixture(names[case.a[1]]) == expected_at(case, names, case.a[1])
         case "flag_names":
             assert fixture(family(case.a[0]).from_words(case.a[1]).label_list() or "None ") == case.r
         case "flag_mask_names":
@@ -119,9 +126,11 @@ def test_flags(case: Case) -> None:
         case "flag_from_index":
             assert bit(family(case.a[0]).from_bit(case.a[1])) == case.r
         case "name_table":
-            assert fixture(table(case.a[0])[case.a[1]]) == case.r
+            names = table(case.a[0])
+            assert fixture(names[case.a[1]]) == expected_at(case, names, case.a[1])
         case "type_name":
-            assert fixture(type_name(table(case.a[0]), case.a[1])) == case.r
+            names = table(case.a[0])
+            assert fixture(type_name(names, case.a[1])) == expected_at(case, names, case.a[1])
         case _:
             pytest.fail(f"no test for {case.f}")
 

@@ -478,7 +478,7 @@ class Cutter(KiAttack):
             return
         act(msgs.to_char, self.ch, vict=vict, to=To.ACTOR)
         act(msgs.to_vict, self.ch, vict=vict, to=To.VICT)
-        act(msgs.to_room, self.ch, vict=vict, to=To.VICT if text.told_to_vict else To.NOT_VICT)
+        act(msgs.to_room, self.ch, vict=vict, to=To.NOT_VICT)
         vict.set_limb(limb, 0)
         leave_part(vict, Severed.of(limb))
 

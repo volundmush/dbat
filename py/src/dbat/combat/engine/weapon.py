@@ -298,7 +298,7 @@ class WeaponBlow(Attack):
     def followed_up(self) -> None:
         raise NotImplementedError
 
-    def fireshield_burns(self, weapon: Object | None, *, tells: bool = True) -> None:
+    def fireshield_burns(self, weapon: Object | None) -> None:
         """A fire shield burns the weapon that hit it, unless its wielder is fireproof (when the victim hears so)."""
         ch, vict = self.ch, self.vict
         if vict.current_power_level() <= 0 or has_flag(vict, AffFlag.SPIRIT) or not has_flag(vict, AffFlag.FIRESHIELD):
@@ -306,7 +306,7 @@ class WeaponBlow(Attack):
         if not ch.has_bonus(BonusTrait.FIREPROOF) and ch.race is not Race.DEMON:
             self.tell(texts.FIRESHIELD_BURNS)
             Hit(vict, weapon, vict.skill(Skill.FIRESHIELD) // 2).deal()
-        elif tells:
+        else:
             vict.send("@RThey appear to be fireproof!@n\r\n")
 
     def off_hand_follows(self) -> None:
@@ -408,10 +408,7 @@ class MainBlow(WeaponBlow):
         ch = self.ch
         if not self.style.gun:
             in_main = ch.equipment[WearSlot.WIELD]
-            if in_main is not None:
-                self.fireshield_burns(in_main)
-            else:  # quirk: the victim isn't told when an off hand alone is fireproof
-                self.fireshield_burns(ch.equipment[WearSlot.OFFHAND], tells=False)
+            self.fireshield_burns(in_main if in_main is not None else ch.equipment[WearSlot.OFFHAND])
             self.pay(self.stcost)
             wear_out(ch, self.weapon, self.vict)
         if not ch.is_npc() and has_flag(ch, PlayerFlag.THANDW):
@@ -435,14 +432,6 @@ def _learn_or_practise(ch: Character, skill: Skill, may: bool, learnt: str) -> N
         ch.send(f"{learnt}")
     else:
         ch.improve_skill(skill, 0)
-
-
-# A mob's skill with its off hand, by its level: (most, low, high) (quirk: never used, as mobs keep no dual wield skill
-# to follow up with)
-_MOB_OFF_HAND: Final = (
-    (10, 30, 50), (20, 30, 60), (30, 30, 70), (50, 40, 80), (70, 50, 90), (80, 60, 100), (90, 70, 100), (100, 80, 100),
-    (2147483647, 95, 100),
-)  # fmt: skip
 
 
 class OffHandBlow(WeaponBlow):
@@ -481,9 +470,6 @@ class OffHandBlow(WeaponBlow):
             less = tier(skill, ((100, 0.30), (50, 0.25)))
             if less is not None:
                 self.stcost = add_share(self.stcost, -less)
-        if ch.is_npc():
-            _, low, high = next(b for b in _MOB_OFF_HAND if ch.total_level() <= b[0])
-            self.roll = rand_number(self.g, low, high)
         foe = ch.fighting
         here = foe is not None and foe.in_room == ch.in_room  # pyright: ignore[reportUnnecessaryComparison]
         if self.gun:

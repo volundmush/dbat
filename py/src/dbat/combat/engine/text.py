@@ -51,4 +51,3 @@ class SeverText:
 
     left: ActMessages
     right: ActMessages
-    told_to_vict: bool = False  # quirk: the third message goes to the victim again rather than to the room

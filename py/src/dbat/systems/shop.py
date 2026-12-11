@@ -46,7 +46,7 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill, label_of
 from dbat.structs import GameWorld, IdList, room_vnum
 from dbat.systems.search import SearchTarget, get_number, get_obj_in_list_num, get_obj_in_list_vis, isname
-from dbat.util.args import take_arg
+from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
@@ -421,9 +421,7 @@ def _transaction_amt(arg: str) -> tuple[int, str]:
     """How many are asked for ("buy 5 3" is 5 of #3; "buy 5" is #5), and the line left."""
     amount, rest = take_arg(arg)
     if rest and amount and is_number(amount):
-        return parse_int(amount), arg[
-            len(amount) + 1 :
-        ]  # quirk: that many from the start of the line, whatever came before the number
+        return parse_int(amount), skip_spaces(rest)
     return 1, arg
 
 

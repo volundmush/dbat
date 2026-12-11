@@ -578,7 +578,7 @@ _GUARDED: Final = ((0.4, 0.04), (0.3, 0.08), (0.2, 0.12), (0.1, 0.16))
 def guarded(hit: Hit) -> None:
     damage, guard = hit.damage, hit.guard
     if hit.attacker.is_npc():
-        if hit.attacker.total_level() <= 10:  # quirk: no guard counts
+        if hit.attacker.total_level() <= 10:  # no guard counts (kept)
             damage = int(damage * 0.8)
         elif damage - guard > 0:
             damage -= guard

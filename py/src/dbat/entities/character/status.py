@@ -66,7 +66,7 @@ class Status:
         return 0
 
     def sensei_ranks(self: Character, whichclass: Sensei | int) -> int:
-        """quirk: every class's ranks are the character's level."""
+        """Every class's ranks are the character's level: kept, as prestige classes are off."""
         return self.total_level()
 
     def is_dead(self: Character) -> bool:

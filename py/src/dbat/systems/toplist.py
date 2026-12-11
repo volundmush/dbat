@@ -42,7 +42,7 @@ def topWrite(ch: Character) -> None:
         return
 
     # The places as they are right now, and an empty one past the end: someone listed twice in the last section can
-    # read one place past it as they move up (quirk), which was memory past the list's end
+    # read one place past it as they move up, which was memory past the list's end (kept: it can't be seen)
     positions = [*g.topname[:_PLACES], ""]
     points = [*g.toppoint[:_PLACES], 0]
 

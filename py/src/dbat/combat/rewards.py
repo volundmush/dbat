@@ -112,13 +112,7 @@ def _group_gain(ch: Character, victim: Character) -> None:
         levels = leader.total_level()
         members = 1
     for fol in leader.followers:
-        if (
-            has_flag(fol, AffFlag.GROUP)
-            and fol.in_room == ch.in_room
-            and (
-                not fol.is_weighted() or fol.effective_maximum_power_level() >= ch.effective_maximum_power_level() * 0.5
-            )
-        ):
+        if has_flag(fol, AffFlag.GROUP) and fol.in_room == ch.in_room:
             levels += fol.total_level()
             members += 1
     if members == 1 or ch.in_arena():

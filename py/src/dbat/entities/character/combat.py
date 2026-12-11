@@ -456,9 +456,10 @@ class Combat:
             set_flag(self, AffFlag.BURNED, False)
 
     def _cure_poison(self: Character, announce: bool) -> None:
-        """(quirk: said whether or not ch was poisoned)"""
         from dbat.net.messages import To, act
 
+        if not self.is_affected_by(Spell.POISON):
+            return
         act("@C$n@W suddenly looks a lot better!@b", self, to=To.NOT_VICT, hide_invisible=False)
         self.remove_affects_of(Spell.POISON)
 

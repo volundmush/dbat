@@ -118,6 +118,11 @@ FAMILIES: list[type[GameEnum]] = [
     ScriptType,
 ]
 _OLD_LABEL: dict[str, str] = {"WearSlot": "shown"}  # what the C++'s table was, where it isn't the label
+# Labels fixed on purpose since (the quirks plan): family, member, its old label
+_FIXED_LABELS: dict[tuple[str, str], str] = {
+    ("ConnectionState", "HAIR_STYLE"): "Hair Color",  # W159
+    ("ConnectionState", "HAIR_COLOR"): "Hair Style",
+}
 
 
 class _Rank(OrderedEnum):
@@ -132,11 +137,15 @@ def test_each_member_has_its_old_number_and_label(family: type[GameEnum]) -> Non
     assert {m.name: m.id for m in family} == was["members"] | new
     if was["labels"] is not None:
         none = ["\n"] if family is Song else []  # its table had one of these at each end
-        assert none + [getattr(m, _OLD_LABEL.get(family.__name__, "label")) for m in family] + none == was["labels"]
+        labels = [
+            _FIXED_LABELS.get((family.__name__, m.name), getattr(m, _OLD_LABEL.get(family.__name__, "label")))
+            for m in family
+        ]
+        assert none + labels + none == was["labels"]
     for m in family:
         assert family.by_id(m.id) is m
     assert family.by_id(99999) is None
-    assert family.label_of(99999) == "\n"
+    assert family.label_of(99999) == "UNDEFINED"
 
 
 def test_a_member_is_not_a_number_or_a_truth() -> None:
