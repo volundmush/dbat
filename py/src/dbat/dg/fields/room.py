@@ -35,7 +35,13 @@ def _exit_field(dir_: Direction) -> Callable[[FieldQuery, Room], str]:
             return _number(raw_or_none(ex.key))
         if q.subfield.lower() == "room":
             return room_uid(ex.to_room) if ex.to_room is not None else ""
-        return ""  # quirk: any other argument gives nothing, and no warning
+        assert q.trig is not None
+        script_log(
+            q.g,
+            f"Trigger: {q.trig.name}, VNum {q.trig.vnum()}, type: {q.type.id}. unknown exit field: "
+            f"'{q.field}({q.subfield})'",
+        )
+        return ""
 
     return get
 
@@ -45,17 +51,16 @@ def _contents_room(q: FieldQuery, r: Room) -> str:
         return object_uid(r.contents.newest()) if r.contents else ""
     for id_ in r.contents.ids():
         obj = q.g.objects.find(id_)
-        if obj is not None and raw_or_none(obj.item_number) == parse_int(q.subfield):  # quirk: -1 matches unique ones
+        if obj is not None and obj.item_number is not None and obj.item_number.value == parse_int(q.subfield):
             return uid_text(obj)
     return ""
 
 
 def _roomflag(q: FieldQuery, r: Room) -> str:
-    """quirk: the first flag (DARK) never counts as set, as check_flags_by_name_ar gave its index."""
     if not q.has_arg():
         return "0"
     flag = RoomFlag.by_label(q.subfield)
-    return "1" if flag is not None and flag != RoomFlag.DARK and flag in r.room_flags else "0"
+    return "1" if flag is not None and flag in r.room_flags else "0"
 
 
 def _vnum_room(q: FieldQuery, r: Room) -> str:

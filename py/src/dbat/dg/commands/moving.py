@@ -47,8 +47,7 @@ def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:
         rm = r.room()
         if target == rm:
             r.log(r.choose("", "oteleport target is itself", "wteleport all target is itself"))
-            if isinstance(r, RoomRunner):  # quirk: an object teleports them all the same
-                return
+            return
         for tch in g.room_people(rm):
             if is_valid_target(tch, Gods.allow):
                 _move(tch, target)
@@ -130,11 +129,7 @@ def do_mteleport(ch: Character, argument: str) -> None:
             return
         for tch in g.room_people(ch.in_room):
             if is_valid_target(tch, Gods.allow):
-                tch.leave()
-                char_to_room(tch, target)
-                to = g.room(ch.in_room)  # quirk: the mob's room, and the mob, not the one teleported
-                assert to is not None
-                events.enter(to, ch, None)
+                _move(tch, target)
     else:
         t = SearchTarget(arg1)
         vict = r.victim(t, FindFlag.CHAR_WORLD)

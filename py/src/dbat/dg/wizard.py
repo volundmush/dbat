@@ -72,22 +72,22 @@ def _detach_from(ch: Character, go: Character | Object | Room, trigger: str | No
 
 
 def _first_mob_numbered(ch: Character, num: int) -> Character | None:
-    """The first in ch's room whose mob vnum is num (quirk: -1 finds anyone not a mob)."""
+    """The first in ch's room whose mob vnum is num."""
     g = ch.world
 
     room = g.rooms.find(ch.in_room) if ch.in_room is not None else None
     for id_ in room.people.ids() if room is not None else []:
         v = g.characters.find(id_)
-        if v is not None and raw_or_none(v.mob_vnum()) == num:
+        if v is not None and (vn := v.mob_vnum()) is not None and vn.value == num:
             return v
     return None
 
 
 def _first_obj_numbered(g: GameWorld, ids: list[int], num: int) -> Object | None:
-    """The first of the objects whose vnum is num (quirk: -1 finds an object with no prototype)."""
+    """The first of the objects whose vnum is num."""
     for id_ in ids:
         o = g.objects.find(id_)
-        if o is not None and raw_or_none(o.item_number) == num:
+        if o is not None and o.item_number is not None and o.item_number.value == num:
             return o
     return None
 

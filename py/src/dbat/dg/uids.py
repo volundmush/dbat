@@ -30,7 +30,7 @@ from dbat.structs import GameWorld
 from dbat.systems.search import SearchTarget, get_number, isname
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_number, parse_int
-from dbat.vnum import obj_vnum, raw_or_none, room_vnum
+from dbat.vnum import obj_vnum, room_vnum
 
 __all__ = [
     "OwnerKind",
@@ -214,8 +214,8 @@ def count_items(g: GameWorld, item: str, list_: IdList) -> int:
         if (uid := Uid.parse(item)) is not None:
             if _is_object(uid, i):
                 count += 1
-        elif is_number(item):  # by vnum (quirk: -1 matches an object with no prototype)
-            if raw_or_none(i.item_number) == parse_int(item):
+        elif is_number(item):  # by vnum
+            if i.item_number is not None and i.item_number.value == parse_int(item):
                 count += 1
         elif isname(item, i.name):
             count += 1

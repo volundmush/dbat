@@ -233,7 +233,7 @@ class _Runner:
             if self._test(n.condition):
                 self._enter(BlockRole.loop, n.body, 0, n)
             else:
-                self.passes = 0  # quirk: only here, and not when a loop ends at its done
+                self.passes = 0  # only here, and not when a loop ends at its done (kept)
             return None
         assert isinstance(n, SwitchNode)
         self._at(n.line)

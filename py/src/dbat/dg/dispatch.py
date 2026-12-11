@@ -33,7 +33,7 @@ from dbat.entities.flags import has_flag
 from dbat.registry import IdList
 from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
-from dbat.util.ctype import is_punct, is_space, to_lower
+from dbat.util.ctype import is_punct, is_space, lower
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
 lazy from dbat.dg.uids import uid_text
@@ -236,22 +236,10 @@ def _set_command_vars(t: Trigger, actor: Character, cmd: str, argument: str) -> 
 
 
 def find_nocase(text: str, sub: str) -> int:
-    """Where sub is first found in text, ignoring case, or -1. quirk: after a partial match it carries on from where
-    that failed, not from the next character, as str_str() always has, so "aaab" isn't found in "aaaab"."""
+    """Where sub is first found in text, ignoring case, or -1 (and -1 for an empty sub)."""
     if not sub:
         return -1
-    at = 0
-    while at < len(text):
-        t = 0
-        while at < len(text) and to_lower(text[at]) != to_lower(sub[t]):
-            at += 1
-        start = at
-        while t < len(sub) and at < len(text) and to_lower(text[at]) == to_lower(sub[t]):
-            t += 1
-            at += 1
-        if t == len(sub):
-            return start
-    return -1
+    return lower(text).find(lower(sub))
 
 
 def is_substring(sub: str, text: str) -> bool:
@@ -276,9 +264,10 @@ def _take_phrase(text: str) -> tuple[str, str]:
     if not text:
         return "", text
     if text[0] == '"':
-        close = matching_quote(text, 0)  # quirk: with no closing quote, the last character is left off
-        phrase = text[1:close] if close else ""
-        return phrase, text[close + 1 :]
+        close = matching_quote(text, 0)
+        if close > 0 and text[close] == '"':
+            return text[1:close], text[close + 1 :]
+        return text[1:], ""  # with no closing quote, the rest
     end = 0
     while end < len(text) and not is_space(text[end]) and text[end] != '"':
         end += 1
@@ -289,7 +278,7 @@ def word_matches(text: str, wordlist: str) -> bool:
     """Whether text has one of the words or "phrases" in wordlist, or wordlist is "*"."""
     if wordlist.startswith("*"):
         return True
-    # quirk: an empty "" ends the list
+    # an empty "" ends the list (kept)
     phrase, wordlist = _take_phrase(wordlist)
     while phrase:
         if is_substring(phrase, text):
@@ -526,12 +515,8 @@ def mob_act(
         if target is not None:
             add_obj_uid_var(t, "target", target, 0)
         # %arg% is the line without its leading spaces, up to the "\r\n"
-        cut = str_.find("\r")
         a = skip_spaces(str_)
-        start = len(str_) - len(a)
-        if cut != -1 and cut >= start:  # quirk: a line starting "\r\n" keeps all the rest
-            a = a[: cut - start]
-        t.var_list.set("arg", a, 0)
+        t.var_list.set("arg", a.split("\r", 1)[0], 0)
 
     _fire(
         g,

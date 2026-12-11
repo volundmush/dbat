@@ -66,15 +66,12 @@ class TriggerPrototype(TriggerTemplate):
 
     vnum: trig_vnum = trig_vnum(0)
     number: int = 0  # how many of its instances are in the game
-    # quirk: once trigedit saves this trigger from a copy of trigger Y (its "copy" menu item), its new instances count
-    # as Y's and report Y's vnum, as the C++'s copied index made them; None for itself
-    instances_of: TriggerPrototype | None = None
 
     def counted_as(self) -> TriggerPrototype | None:
-        return self.instances_of if self.instances_of is not None else self
+        return self
 
     def _count_as(self, proto: TriggerPrototype | None) -> None:
-        self.instances_of = proto if proto is not self else None
+        pass  # a prototype counts as itself, whatever it is copied from
 
     def spawn(self) -> Trigger:
         """A new instance, not yet attached to anything."""
@@ -92,7 +89,7 @@ class Trigger(TriggerTemplate):
     run: object | None = None  # dg::run_state
     wait_event: Event | None = None
     var_list: Variables = field(default_factory=lambda: Variables())
-    # what followed it when it left its script: a walk of the triggers in progress goes on from there (quirk: as
+    # what followed it when it left its script: a walk of the triggers in progress goes on from there (kept: as
     # the C++'s linked list did, where a removed trigger kept its next pointer, into triggers removed with it)
     removed_next: Trigger | None = None
     id: int = 0

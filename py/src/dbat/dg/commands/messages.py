@@ -51,7 +51,7 @@ def asound(r: ObjectRunner | RoomRunner, argument: str) -> None:
         return
     room = r.room()
     if room is None:
-        r.log("oecho called by object in NOWHERE")  # quirk: an object's oasound logs as oecho
+        r.log("oasound called by object in NOWHERE")
         return
     here = r.g.room(room)
     for door in Direction:

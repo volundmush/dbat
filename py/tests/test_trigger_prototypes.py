@@ -52,18 +52,14 @@ def test_unnamed() -> None:
     assert "Trigger with no name! (300)" in log.getvalue()
 
 
-def test_trigedit_copy_quirk() -> None:
-    # trigedit: trigger 301 edited from a copy of 300, then saved, spawns instances counted as 300's
+def test_trigedit_copy_counts_as_itself() -> None:
+    # trigger 301 saved from a copy of 300 (trigedit's copy item) still spawns its own instances (W191)
     mine, other = _proto(301, "mine"), _proto(300, "other")
     draft = Trigger()
     draft.copy_from(other)
     assert draft.prototype is other
     mine.copy_from(draft)
-    assert mine.instances_of is other and mine.counted_as() is other
+    assert mine.counted_as() is mine and mine.name == "other"
     trig = mine.spawn()
-    assert trig.prototype is other and trig.vnum() == trig_vnum(300)
-    assert mine.number == 1 and other.number == 0  # counted up on the prototype spawned from (as the C++)
-    # saved again from its own copy, it is itself once more
-    draft2 = Trigger(prototype=mine, name="mine")
-    mine.copy_from(draft2)
-    assert mine.instances_of is None and mine.spawn().prototype is mine
+    assert trig.prototype is mine and trig.vnum() == trig_vnum(301)
+    assert mine.number == 1 and other.number == 0

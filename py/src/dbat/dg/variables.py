@@ -139,10 +139,9 @@ def _mudcommand(text: str, arg: str) -> str:
     """The command the text is the start of."""
     from dbat.commands.table import commands_table
 
-    start = text  # as strncmp() read it
-    if "RESERVED".startswith(start):  # quirk: the old table's first row, which wasn't a command
-        return "RESERVED"
-    return next((e.name for e in commands_table().entries if e.name.startswith(start)), "")
+    if not text:
+        return ""
+    return next((e.name for e in commands_table().entries if e.name.startswith(text)), "")
 
 
 def _contains(text: str, arg: str) -> str:
@@ -240,7 +239,7 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
     from dbat.dg.uids import count_items, players_in_room
     from dbat.util.rng import rand_number
     from dbat.util.stringutils import parse_int
-    from dbat.vnum import raw_or_none, room_vnum
+    from dbat.vnum import room_vnum
 
     if name.lower() == "global":
         void = g.rooms.find(room_vnum(0))
@@ -275,7 +274,7 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
         count = 0
         for id_ in room.people.ids():
             vict = g.characters.find(id_)
-            if vict is not None and raw_or_none(vict.mob_vnum()) == mvnum:  # quirk: -1 counts players
+            if vict is not None and (v := vict.mob_vnum()) is not None and v.value == mvnum:
                 count += 1
         return str(count)
     if name.lower() == "random":
@@ -304,6 +303,9 @@ def replacement(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigge
     vd = _find_variable(sc, trig, var)
     what: Character | Object | Room | None = None
     if vd is not None:
+        for name, get in _TEXT_FIELDS:  # the text's own fields, as strlen, whatever it names
+            if field.lower() == name.lower():
+                return get(vd.value, subfield)
         what = _find_by_name(g, go, vd.value)
     elif var.lower() == "self":
         what = go
@@ -316,13 +318,7 @@ def replacement(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigge
             return value
 
     if what is None:
-        return ""  # quirk: even the fields of the text, as strlen, need the text to name something
-
-    if vd is not None:
-        for name, get in _TEXT_FIELDS:
-            if field.lower() == name.lower():
-                return get(vd.value, subfield)
-
+        return ""
     return what.script_field(field, subfield, FieldReader(go, trig, type_))
 
 
@@ -358,7 +354,7 @@ def _look_up(g: GameWorld, r: VariableRef, go: owner_ptr, sc: ScriptData | None,
         if not value:
             continue
         assert trig is not None
-        evaluate_command(g, go, sc, trig, "eval tmpvr " + value)  # quirk: the value is worked out as an expression
+        evaluate_command(g, go, sc, trig, "eval tmpvr " + value)  # the value is worked out as an expression (kept)
         var = "tmpvr"
         field = link.next_field
     # Now also lets subfields have variables parsed inside of them, so that %actor.gold(%actor.gold%)% will double

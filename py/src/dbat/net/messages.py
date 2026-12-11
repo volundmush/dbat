@@ -184,7 +184,7 @@ def _perform_act(text: str, ch: Character | None, obj: Object | str | None, vict
         out.append(piece)
     message = "".join(out)[:_ROOM] + "\r\n"
 
-    # capitalised only if it goes to a connection, though the trigger and act()'s caller see it too (quirk)
+    # capitalised only if it goes to a connection, though the trigger and act()'s caller see it too (kept)
     if to.desc is not None:
         to.desc.send(CAP(message))
     if to.is_npc() and to is not ch:

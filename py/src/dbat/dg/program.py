@@ -139,7 +139,7 @@ class WhileNode:
 class Label:
     line: int = 0
     is_default: bool = False
-    value: str = ""  # a case's, as written: it is never substituted (quirk)
+    value: str = ""  # a case's, as written: it is never substituted (kept)
     at: int = 0  # the body's node after the label
 
 
@@ -256,7 +256,7 @@ def readable_wait(arg: str) -> bool:
     if not arg:
         return False
     if arg.lower().startswith("until "):
-        return arg.startswith("until") and _starts_with_number(arg[5:])  # quirk: "until" only in lower case
+        return _starts_with_number(arg[5:])
     return _starts_with_number(arg)
 
 
@@ -324,7 +324,7 @@ class _Parser:
             match kw:
                 case Keyword.comment:
                     self.at += 1
-                case Keyword.blank | Keyword.command:  # quirk: a blank one runs as an empty command
+                case Keyword.blank | Keyword.command:  # a blank one runs as an empty command (kept)
                     self.check_wait(ln)
                     body.append(CommandNode(self.at, compile_template(ln.body())))
                     self.at += 1

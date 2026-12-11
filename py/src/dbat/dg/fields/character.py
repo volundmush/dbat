@@ -117,7 +117,7 @@ def _inventory(q: FieldQuery, c: Character) -> str:
         return object_uid(c.carrying.newest()) if c.carrying else ""
     for id_ in c.carrying.ids():
         obj = q.g.objects.find(id_)
-        if obj is not None and raw_or_none(obj.item_number) == parse_int(q.subfield):  # quirk: -1 matches unique ones
+        if obj is not None and obj.item_number is not None and obj.item_number.value == parse_int(q.subfield):
             return uid_text(obj)
     return ""
 
@@ -135,10 +135,7 @@ def _prac(q: FieldQuery, c: Character) -> str:
     if c.is_npc() and c.in_room is not None:
         q.g.send_to_room(c.in_room, "Error!: Report this trigger error to the coding authorities!\r\n")
     if q.has_arg():
-        points = c.practice_points + parse_int(q.subfield)
-        if points >= 0:  # quirk: read again, as the MAX macro did, which an NPC logs a second time
-            points = c.practice_points + parse_int(q.subfield)
-        c.practice_points = max(0, points)
+        c.practice_points = max(0, c.practice_points + parse_int(q.subfield))
     return _number(c.practice_points)
 
 
@@ -178,8 +175,8 @@ def _vnum_char(q: FieldQuery, c: Character) -> str:
 
 
 def _global_char(q: FieldQuery, c: Character) -> str:
-    """A global variable of a mob, by name. quirk: the owner's command names, as %send%, are a mob's whatever the
-    owner is."""
+    """A global variable of a mob, by name. The owner's command names, as %send%, are a mob's whatever the owner is
+    (kept)."""
     from dbat.dg.variables import plain_value
 
     if not c.is_npc() or c.script is None:
@@ -214,7 +211,7 @@ def _zenni(q: FieldQuery, c: Character) -> str:
 
 def _bank(q: FieldQuery, c: Character) -> str:
     _plus(q, lambda: c.bank_gold, lambda v: setattr(c, "bank_gold", v))
-    return _number(c.gold)  # quirk: what's on hand, not in the bank
+    return _number(c.gold)  # what's on hand, not in the bank (kept)
 
 
 def _align(q: FieldQuery, c: Character) -> str:

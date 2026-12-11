@@ -24,7 +24,7 @@
 {"f":"lex","a":["iffy 1","* Empty script"],"r":[{"n":"cmd","l":0,"t":["iffy 1"]}],"lines":[[1,"iffy 1",0,0,6,"","command"]],"errors":[],"script":"iffy 1\u000d\u000a"}
 {"f":"lex","a":["wait 5 s","* Empty script"],"r":[{"n":"cmd","l":0,"t":["wait 5 s"]}],"lines":[[1,"wait 5 s",0,0,8,"","command"]],"errors":[],"script":"wait 5 s\u000d\u000a"}
 {"f":"lex","a":["wait until 14:30","* Empty script"],"r":[{"n":"cmd","l":0,"t":["wait until 14:30"]}],"lines":[[1,"wait until 14:30",0,0,16,"","command"]],"errors":[],"script":"wait until 14:30\u000d\u000a"}
-{"f":"lex","a":["wait UNTIL 14:30","* Empty script"],"r":[],"lines":[[1,"wait UNTIL 14:30",0,0,16,"","command"]],"errors":[[0,"'wait' needs a time it can read, such as 'wait 5 s' or 'wait until 14:30'"]],"script":"wait UNTIL 14:30\u000d\u000a"}
+{"f":"lex","a":["wait UNTIL 14:30","* Empty script"],"r":[{"n":"cmd","l":0,"t":["wait UNTIL 14:30"]}],"lines":[[1,"wait UNTIL 14:30",0,0,16,"","command"]],"errors":[],"script":"wait UNTIL 14:30\u000d\u000a"}
 {"f":"lex","a":["wait -5","* Empty script"],"r":[{"n":"cmd","l":0,"t":["wait -5"]}],"lines":[[1,"wait -5",0,0,7,"","command"]],"errors":[],"script":"wait -5\u000d\u000a"}
 {"f":"lex","a":["wait +5 s","* Empty script"],"r":[{"n":"cmd","l":0,"t":["wait +5 s"]}],"lines":[[1,"wait +5 s",0,0,9,"","command"]],"errors":[],"script":"wait +5 s\u000d\u000a"}
 {"f":"lex","a":["wait until -3","* Empty script"],"r":[{"n":"cmd","l":0,"t":["wait until -3"]}],"lines":[[1,"wait until -3",0,0,13,"","command"]],"errors":[],"script":"wait until -3\u000d\u000a"}

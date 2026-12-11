@@ -2,7 +2,7 @@
 
 The C++ finders take the name and the count ("2.sword" is the second sword) by reference, and change them: the count
 goes down as matches are passed, get_number() takes the "2." off the name, and get_char_room_vis() capitalises it as
-its scan reaches that comparison (quirk), which the caller then sees too. A SearchTarget holds both, so the Python
+its scan reaches that comparison (kept), which the caller then sees too. A SearchTarget holds both, so the Python
 finders change it the same way."""
 
 from __future__ import annotations
@@ -200,7 +200,7 @@ def get_char_room_vis(ch: Character, t: SearchTarget) -> Character | None:
             continue
         both_pcs = not i.is_npc() and not ch.is_npc()
         if both_pcs:
-            t.name = CAP(t.name)  # quirk: the caller's name, capitalised as the scan reaches here
+            t.name = CAP(t.name)  # the caller's name, capitalised as the scan reaches here (kept)
             if ch.introduced_name(i).lower() == t.name.lower() and i is not ch:
                 if found(i):
                     return i

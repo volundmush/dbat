@@ -62,7 +62,6 @@ ON_PURPOSE = {
     'util/rng.py': ({'C integer'}, "the C++'s random numbers, wraparound and all: the same seed gives the same game"),
     'util/cint.py': ({'C integer', 'C division'}, 'C integer arithmetic itself, for the files and the RNG'),
     'util/cscan.py': ({'index while loop', 'C integer', 'c_atol()'}, "the legacy readers' scanf"),
-    'dg/effects.py': ({'C integer'}, "an exit's flags were 16 bits wide in the C++ (a quirk the scripts may count on)"),
     'dg/expressions.py': _SCANNER,
     'dg/dispatch.py': _SCANNER,
     'dg/messages.py': _SCANNER,

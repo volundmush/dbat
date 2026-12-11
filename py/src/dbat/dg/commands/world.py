@@ -36,7 +36,7 @@ def door(r: AnyRunner, argument: str) -> None:
         return
     fd = search_block(field, dg_door_fields, False)
     if fd == -1:
-        r.log(r.choose("odoor: invalid field", "odoor: invalid field", "wdoor: invalid field"))  # quirk: mdoor's
+        r.log(f"{r.letter}door: invalid field")
         return
     if not change_door(rm, dir_, fd, value):
         r.log(f"{r.letter}door: invalid door target")

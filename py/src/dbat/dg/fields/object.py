@@ -25,12 +25,11 @@ __all__ = ["fields"]
 
 
 def _has_flag[E: GameFlag](q: FieldQuery, family: type[E], flags: E) -> str:
-    """Whether the flag the argument names is set; "0" without an argument. quirk: the first flag never counts as
-    set, as check_flags_by_name_ar gave its index."""
+    """Whether the flag the argument names is set; "0" without an argument."""
     if not q.has_arg():
         return "0"
     flag = family.by_label(q.subfield)
-    return "1" if flag is not None and flag.bit > 0 and flag in flags else "0"
+    return "1" if flag is not None and flag in flags else "0"
 
 
 def _toggle_flag[E: GameFlag](q: FieldQuery, family: type[E], o: Object, field: str) -> str | None:
@@ -40,7 +39,7 @@ def _toggle_flag[E: GameFlag](q: FieldQuery, family: type[E], o: Object, field: 
         return None
     flag = family.by_label(q.subfield)
     flags: E = getattr(o, field)
-    if flag is None or flag.bit == 0 or flag not in flags:
+    if flag is None or flag not in flags:
         return None
     setattr(o, field, flags ^ flag)
     return "1"
@@ -74,14 +73,14 @@ def _name_obj(q: FieldQuery, o: Object) -> str | None:
     if not q.has_arg():
         return o.name
     o.name = f"{o.name} {q.subfield}"
-    return None  # quirk: renaming gives the value of a global called "name", or logs
+    return o.name
 
 
 def _shortdesc(q: FieldQuery, o: Object) -> str | None:
     if not q.has_arg():
         return o.short_description
     o.short_description = f"{o.short_description} @wnicknamed @D(@C{q.subfield}@D)@n"
-    return None  # quirk: as for name
+    return o.short_description
 
 
 def _next_in_list(q: FieldQuery, o: Object) -> str:
@@ -108,8 +107,8 @@ def _size_obj(q: FieldQuery, o: Object) -> str:
 
 
 def _vnum_obj(q: FieldQuery, o: Object) -> str:
-    if q.has_arg():  # quirk: -1 matches an object with no prototype
-        return _number(int(raw_or_none(o.item_number) == parse_int(q.subfield)))
+    if q.has_arg():  # (one with no prototype matches nothing)
+        return _number(int(o.item_number is not None and o.item_number.value == parse_int(q.subfield)))
     return _number(raw_or_none(o.item_number))
 
 
@@ -134,22 +133,16 @@ def _value(n: int) -> Callable[[FieldQuery, Object], str]:
     return lambda q, o: _number(o.value[n])
 
 
-_RENAME_TRIGGER = "Rename Object"  # a trigger by this name renames objects with name(...), and isn't logged for it
-
-
 def _unknown(q: FieldQuery, o: Object, in_table: bool) -> str:
     """Not a field: one of o's global variables, or logged."""
-    if not in_table and q.field[:1].lower() == "e":  # quirk: any other field starting with e gives the extra flags
-        return o.extra_flags.label_list() or "None "
     if o.script is not None:
         vd = o.script.global_vars.find(q.field)
         if vd is not None:
             return vd.value
     assert q.trig is not None
-    if q.trig.name.lower() != _RENAME_TRIGGER.lower():
-        script_log(
-            q.g, f"Trigger: {q.trig.name}, VNum {q.trig.vnum()}, type: {q.type.id}. unknown object field: '{q.field}'"
-        )
+    script_log(
+        q.g, f"Trigger: {q.trig.name}, VNum {q.trig.vnum()}, type: {q.type.id}. unknown object field: '{q.field}'"
+    )
     return ""
 
 

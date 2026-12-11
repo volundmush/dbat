@@ -291,7 +291,7 @@ class RoomRunner(Runner["Room"]):
         act(text, r.occupants.first(), to=To.ACTOR)
 
     def echo_around(self, msg: str, ch: Character) -> None:
-        """quirk: a room's echoaround is write_with_names(), so the name isn't made $n"""
+        """A room's echoaround is write_with_names(), so the name isn't made $n: a room has no name (kept)."""
         from dbat.dg.messages import write_with_names
 
         write_with_names(msg, ch, To.ROOM)

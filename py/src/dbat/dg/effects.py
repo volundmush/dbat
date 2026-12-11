@@ -244,7 +244,6 @@ def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
     "purge" removes the exit. False if field is "room" and value is not a room vnum, so the caller can log it."""
     g = rm.world
     from dbat.entities.room import Exit
-    from dbat.util.cint import int16, uint32
     from dbat.util.cscan import ascii_flags
     from dbat.util.stringutils import parse_int
     from dbat.vnum import obj_vnum, room_vnum, vnum_or_none
@@ -262,9 +261,7 @@ def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
     if field == 1:  # description
         newexit.general_description = value + "\r\n"
     elif field == 2:  # flags
-        # quirk: the field was 16 bits, so a letter past p is dropped and p (bit 15) reads as every bit from 15 up
-        word = int16(ascii_flags(value, 0, "asciiflag_conv"))
-        newexit.exit_info = newexit.exit_info.with_word(0, uint32(word))
+        newexit.exit_info = newexit.exit_info.with_word(0, ascii_flags(value, 0, "asciiflag_conv"))
     elif field == 3:  # key
         newexit.key = vnum_or_none(obj_vnum, parse_int(value))
     elif field == 4:  # name

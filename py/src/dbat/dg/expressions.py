@@ -46,14 +46,14 @@ class VariableRef:
     """A %variable%, with its field and the field's (subfield) if there are any: %name.field(subfield)%.
 
     A chain, %name.a.b.c%, is looked up a link at a time: name.a, and if that gives something, the result is worked
-    out as an expression into the local variable tmpvr (quirk), and the next link looks at tmpvr.b, and so on. A
-    link that gives nothing leaves the variable and the field as they were (quirk). Each link also passes the
-    subfield text read so far, unsubstituted (quirk)."""
+    out as an expression into the local variable tmpvr, and the next link looks at tmpvr.b, and so on. A link that
+    gives nothing leaves the variable and the field as they were. Each link also passes the subfield text read so
+    far, unsubstituted. (All kept: the world's scripts are written against them.)"""
 
     name: str = ""
     field: str = ""  # "" for a plain %name%
     chain: list[Link] = dc_field(default_factory=list[Link])
-    subfield: Template = dc_field(default_factory=lambda: Template())  # every subfield, run together (quirk)
+    subfield: Template = dc_field(default_factory=lambda: Template())  # every subfield, run together (kept)
 
 
 @dataclass(slots=True)
@@ -88,7 +88,7 @@ class _TemplateReader:
         self.s = text
         self.cut = [False] * (len(text) + 1)
         self.pending: list[tuple[int, int, int | None]] = []  # (start, which variable, a link's next field or None)
-        self.paren_count = 0  # quirk: not reset between variables, so an unclosed "(" carries into the next
+        self.paren_count = 0  # not reset between variables, so an unclosed "(" carries into the next (kept)
         self.refs = 0
 
     def read(self) -> Template:
@@ -150,7 +150,7 @@ class _TemplateReader:
             dots = 0
             field_at = p
             while p < len(s) and (s[p] != "%" or self.paren_count > 0 or dots):
-                if dots > 0:  # the character after a "." starts the next link, and is not looked at (quirk)
+                if dots > 0:  # the character after a "." starts the next link, and is not looked at (kept)
                     self.pending.append((p, ref, len(r.chain)))
                     r.chain.append(Link("".join(subfield), ""))
                     dots = 0
@@ -241,10 +241,10 @@ def _compile(text: str, depth_left: int) -> Expression:
                 return e
             p = _next_token(text, p)
 
-    if text.startswith("("):  # anything after the closing bracket is ignored (quirk)
+    if text.startswith("("):  # anything after the closing bracket is ignored (kept)
         close = _matching_paren(text, 0)
         e.what = ExpressionKind.group
-        # quirk: without a ")" the last character is dropped as though it were one
+        # without a ")" the last character is dropped as though it were one (kept)
         e.operands.append(_compile(text[1:close] if close else "", depth_left - 1))
         return e
 
@@ -324,7 +324,7 @@ def apply_operator(op: str, lhs_text: str, rhs_text: str) -> str:
     if op == "==":
         return _bool(parse_int(lhs) == parse_int(rhs)) if nums else _bool(not _compare_texts(lhs, rhs))
     if op == "!=":
-        # quirk: two texts give the comparison itself, so -1 when lhs sorts first
+        # two texts give the comparison itself, so -1 when lhs sorts first (kept: scripts test it)
         return _bool(parse_int(lhs) != parse_int(rhs)) if nums else f"{_compare_texts(lhs, rhs)}"
     if op == "<=":
         return _bool(parse_int(lhs) <= parse_int(rhs)) if nums else _bool(_compare_texts(lhs, rhs) <= 0)
@@ -385,5 +385,5 @@ def is_true(value: str) -> bool:
 
 
 def case_matches(subject: str, value: str) -> bool:
-    """quirk: the value is compared as written, without substituting its variables."""
+    """The value is compared as written, without substituting its variables (kept)."""
     return is_true(apply_operator("==", subject, value))

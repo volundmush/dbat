@@ -46,7 +46,7 @@ def load(r: AnyRunner, argument: str) -> None:
                 return
         loaded = g.read_mobile(mob_vnum(number))
         if loaded is None:
-            r.log(r.choose("mload: bad mob vnum", "oload: bad mob vnum", "mload: bad mob vnum"))  # quirk: wload's
+            r.log(f"{r.letter}load: bad mob vnum")
             return
         char_to_room(loaded, rnum)
         r.set_lastloaded(loaded)
@@ -60,7 +60,7 @@ def load(r: AnyRunner, argument: str) -> None:
     if object_ is None:
         r.log(f"{r.letter}load: bad object vnum")
         return
-    if not room_runs:  # quirk: a room's lastloaded is only what it loads to itself, below
+    if not room_runs:  # a room's lastloaded is only what it loads to itself, below (kept)
         r.set_lastloaded(object_)
     if isinstance(r, MobRunner):
         object_.randomize()
