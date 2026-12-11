@@ -1576,7 +1576,7 @@ def _mob_problems(ch: Character, mob: MobPrototype) -> list[str]:
     if has_flag(mob, MobFlag.AGGRESSIVE) and any(
         has_flag(mob, f) for f in (MobFlag.AGGR_GOOD, MobFlag.AGGR_EVIL, MobFlag.AGGR_NEUTRAL)
     ):
-        problems.append("- Both aggresive and agressive to align.\r\n")
+        problems.append("- Both aggressive and aggressive to align.\r\n")
     if mob.gold > _max_gold_allowed(mob):
         problems.append(f"- Set to {mob.gold} Gold (limit : {_max_gold_allowed(mob)}).\r\n")
     if mob.exp > _max_exp_allowed(mob):

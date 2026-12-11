@@ -244,7 +244,7 @@ def load_mail(g: GameWorld) -> bool:
     try:
         reader = files.open_text(MAIL_FILE)
     except LoadError:
-        mud_log("   Mail file non-existant... creating new file.")
+        mud_log("   Mail file non-existent... creating new file.")
         save_mail(g)
         return True
 

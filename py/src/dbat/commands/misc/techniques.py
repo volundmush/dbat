@@ -789,7 +789,7 @@ class CmdMoondust(Command):
         act(
             "@GYou spread your wings and begin to concentrate. Your wings begin to glow a soft sea green color. As "
             "your wings grow brighter you focus your charged bio energy in a shockwave the unleashes a cloud of "
-            "glowing green dust. You breath in the dust and feel it rejuvinate your body's cells!@n",
+            "glowing green dust. You breathe in the dust and feel it rejuvenate your body's cells!@n",
             ch,
             to=To.ACTOR,
         )

@@ -2588,7 +2588,7 @@ class DrinkBase(Command):
         if ch.foodr == 0 and not self.sipping:
             ch.gain_stamina(ch.maximum_stamina() // 100 * amount, True)
             ch.foodr = 2
-            ch.send("You feel rejuvinated by it.\r\n")
+            ch.send("You feel rejuvenated by it.\r\n")
         if (
             ch.skill(Skill.WELLSPRING)
             and ch.current_ki() < ch.maximum_ki()
@@ -2767,7 +2767,7 @@ class EatBase(Command):
             ch.foodr = 2
             if food.type_flag == ItemType.YUM:
                 ch.gain_stamina_percent(0.25, True)
-            ch.send("You feel rejuvinated by it.\r\n")
+            ch.send("You feel rejuvenated by it.\r\n")
         if not self.tasting:
             _nourished(ch, food, percent_eaten)
         if ch.condition(Condition.HUNGER) >= 48:

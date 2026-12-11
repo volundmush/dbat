@@ -263,7 +263,7 @@ def list_rent(ch: Character, name: str) -> None:
                 buf += f"[{nr:>5}] ({obj.cost_per_day:>5}au) {obj.short_description:<20}\r\n"
                 obj.extract()
             else:
-                buf += f"[-----] NONEXISTANT OBJECT #{nr}\r\n"
+                buf += f"[-----] NONEXISTENT OBJECT #{nr}\r\n"
             continue
         # a unique item: past its values and XAP lines, its name, its short description kept, its long and action
         # descriptions, then the line whose last number is its cost per day

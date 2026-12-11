@@ -374,7 +374,7 @@ CEDIT_OPTIONS: tuple[ConfigOption, ...] = (
         menu="G",
         choice="T",
         label="Experience multiplier       ",
-        prompt="Enter the multiplier a player will recieve to experience gained : ",
+        prompt="Enter the multiplier a player will receive to experience gained : ",
     ),
     ConfigOption(
         key="ok",

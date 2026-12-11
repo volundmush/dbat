@@ -154,7 +154,7 @@ class CharacterOwner(_HasScripts):
         index = g.mob_prototypes.find(self.nr) if self.nr is not None else None
         assert index is not None
         mudlog(
-            g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: trigger #{vnum} non-existant, for mob #{index.vnum}"
+            g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: trigger #{vnum} non-existent, for mob #{index.vnum}"
         )
 
     def log_missing_prototype_trigger(self: Character, vnum: trig_vnum) -> None:
@@ -164,7 +164,7 @@ class CharacterOwner(_HasScripts):
             LogLevel.BRIEF,
             AdminLevel.BUILDER,
             True,
-            f"SYSERR: dg_read_trigger: Trigger vnum #{vnum} asked for but non-existant! (mob: {self.name} - "
+            f"SYSERR: dg_read_trigger: Trigger vnum #{vnum} asked for but non-existent! (mob: {self.name} - "
             f"{raw_or_none(self.nr)})",
         )
 
@@ -238,7 +238,7 @@ class ObjectOwner(_HasScripts):
         g = self.world
         oindex = g.object_prototypes.find(self.item_number) if self.item_number is not None else None
         assert oindex is not None
-        mud_log(f"SYSERR: trigger #{vnum} non-existant, for obj #{oindex.vnum}")
+        mud_log(f"SYSERR: trigger #{vnum} non-existent, for obj #{oindex.vnum}")
 
     def log_missing_prototype_trigger(self: ObjectTemplate, vnum: trig_vnum) -> None:
         mudlog(
@@ -246,7 +246,7 @@ class ObjectOwner(_HasScripts):
             LogLevel.BRIEF,
             AdminLevel.BUILDER,
             True,
-            f"SYSERR: Trigger vnum #{vnum} asked for but non-existant! (Object: {self.short_description} - "
+            f"SYSERR: Trigger vnum #{vnum} asked for but non-existent! (Object: {self.short_description} - "
             f"{raw_or_none(self.item_number)})",
         )
 
@@ -322,7 +322,7 @@ class RoomOwner(_HasScripts):
             LogLevel.BRIEF,
             AdminLevel.BUILDER,
             True,
-            f"SYSERR: trigger #{vnum} non-existant, for room #{self.number}",
+            f"SYSERR: trigger #{vnum} non-existent, for room #{self.number}",
         )
 
     def log_missing_prototype_trigger(self: Room, vnum: trig_vnum) -> None:
@@ -331,7 +331,7 @@ class RoomOwner(_HasScripts):
             LogLevel.BRIEF,
             AdminLevel.BUILDER,
             True,
-            f"SYSERR: dg_read_trigger: Trigger vnum #{vnum} asked for but non-existant! (room:{self.number})",
+            f"SYSERR: dg_read_trigger: Trigger vnum #{vnum} asked for but non-existent! (room:{self.number})",
         )
 
     def cast_origin(self: Room) -> tuple[Character | None, Room | None]:

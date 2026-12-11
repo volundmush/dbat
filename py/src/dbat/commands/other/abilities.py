@@ -144,7 +144,7 @@ class CmdWill(Command):
             "@WYou focus all your knowledge and will on breaking free. Dark purple energy swirls around your body and "
             "the M on your forehead burns brightly. After a few moments the ground splits beneath you and while "
             "letting out a piercing scream the M disappears from your forehead! You are free while still keeping the "
-            "boost you had recieved from the majinization!@n",
+            "boost you had received from the majinization!@n",
             ch,
             to=To.ACTOR,
         )
@@ -666,10 +666,10 @@ class CmdImplant(Command):
         if vict is not ch:
             act_triple(
                 ActMessages(
-                    "@WYou place the $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new "
+                    "@WYou place the $p@W up to @c$N@W's body. It automatically adjusts itself, becoming a new "
                     f"{name}!@n",
-                    f"@C$n@W places a $p@W up to your body. It automaticly adjusts itself, becoming a new {name}!@n",
-                    "@C$n@W places a $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new "
+                    f"@C$n@W places a $p@W up to your body. It automatically adjusts itself, becoming a new {name}!@n",
+                    "@C$n@W places a $p@W up to @c$N@W's body. It automatically adjusts itself, becoming a new "
                     f"{name}!@n",
                     True,
                 ),
@@ -679,13 +679,13 @@ class CmdImplant(Command):
             )
         else:
             act(
-                f"@WYou place the $p@W up to your body. It automaticly adjusts itself, becoming a new {name}!@n",
+                f"@WYou place the $p@W up to your body. It automatically adjusts itself, becoming a new {name}!@n",
                 ch,
                 limb,
                 to=To.ACTOR,
             )
             act(
-                f"@C$n@W places the $p@W up to $s body. It automaticly adjusts itself, becoming a new {name}!@n",
+                f"@C$n@W places the $p@W up to $s body. It automatically adjusts itself, becoming a new {name}!@n",
                 ch,
                 limb,
             )

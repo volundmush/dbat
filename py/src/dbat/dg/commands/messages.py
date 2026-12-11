@@ -90,7 +90,7 @@ def zoneecho(r: AnyRunner, argument: str) -> None:
         return
     zone = r.g.zone_holding(parse_int(room_number))
     if zone is None:
-        r.log(f"{r.letter}zoneecho called for nonexistant zone")
+        r.log(f"{r.letter}zoneecho called for nonexistent zone")
     else:
         send_to_zone(msg + "\r\n", zone)
 

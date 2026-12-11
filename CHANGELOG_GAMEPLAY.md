@@ -115,6 +115,7 @@
 - Scripts: an exit's flags set by a script keep every flag, not only the first sixteen. [Volund]
 - Scripts: an object's "teleport all" to its own room does nothing, as a room's does; a mob's "mteleport all" greets each one teleported in the new room. [Volund]
 - Scripts: an exit field with an argument it doesn't know is logged. [Volund]
+- Spelling: "rejuvenated", "receive(d)", "possess", "automatically", "preferred", "breathe in" and "aggressive" in the game's messages. [Volund]
 - Sensing or scanning someone names their place by their zone's number, rather than by where the zone falls among all the zones, so adding or removing a zone no longer renames every place after it. Every place keeps its name in the game's own world. [Volund]
 - Looking at an icer in their third form shows their height, rather than crashing the game. [Volund]
 - A food's condition ("Half Eaten.", "Partially Eaten.", "Whole.", "Almost gone.", "Insignificant.") ends its line, rather than running into what follows. [Volund]

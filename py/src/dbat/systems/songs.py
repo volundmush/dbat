@@ -40,7 +40,7 @@ _STOPS = "@c$n@C stops playing $s song.@n"
 NO_KI = "@wYou do not have enough ki to power the instrument for that song!@n\r\n"
 
 
-UNSKILLED = "You do not posess the skill to play such a song!\r\n"
+UNSKILLED = "You do not possess the skill to play such a song!\r\n"
 
 
 @dataclass(frozen=True, slots=True)

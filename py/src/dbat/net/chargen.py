@@ -1057,7 +1057,7 @@ _QUESTIONS = (
         _Answer("I will at least try it, for a little while.", pl=_add(-25, 60)),
         _Answer("No way is superior to eating spinach everyday...", pl=_add(0, 50)))),
     _Question(ConnectionState.Q6, True,
-              "@wYou have an enemy before you, what is your prefered method to attack him?@n\r\n", (
+              "@wYou have an enemy before you, what is your preferred method to attack him?@n\r\n", (
         _Answer("I prefer to defend rather than attack.", pl=_add(0, 15), st=_add(0, 15), choice=1),
         _Answer("I prefer to throw a strong punch at the enemy's throat.", pl=_add(0, 30), choice=2),
         _Answer("I prefer to send a devestating kick at the enemy's neck.", pl=_add(0, 30), choice=3),

@@ -21,7 +21,7 @@ MSG_TRAINER_NO_SEE_CH: Final = "I don't train someone I can't see!"
 MSG_TRAINER_DISLIKE_ALIGN: Final = "Get out of here before I get angry, you are not aligned with me!"
 MSG_TRAINER_DISLIKE_CLASS: Final = "I won't train those of your discipline!"
 MSG_TRAINER_DISLIKE_RACE: Final = "Get out of here, I don't help your kind!"
-MSG_TRAINER_MINLVL: Final = "You are not of a skilled enough level to recieve my training."
+MSG_TRAINER_MINLVL: Final = "You are not of a skilled enough level to receive my training."
 
 
 guild_default_no_skill: Final = "%s Sorry, but I don't know that one."

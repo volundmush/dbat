@@ -256,7 +256,7 @@ def execute_copyover(g: GameWorld) -> None:
     platform.stop_deadlock_timer()
     # exec - the sockets are inherited
     platform.replace_process(exe, args, [listener, *kept])
-    # Failed - sucessful exec will not return
+    # Failed - successful exec will not return
     print("do_copyover: execv: failed", file=sys.stderr)
     mud_log("SYSERR: Copyover failed after saving everyone. Rebooting.")
     sys.exit(52)  # everything is saved, but objects have left the game: what autorun takes to mean reboot

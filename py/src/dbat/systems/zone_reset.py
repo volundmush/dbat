@@ -345,7 +345,7 @@ def _give_obj(run: _ResetRun, cmd: ResetCommand) -> None:
     """'G': an object to the last mob read, after a mob was loaded (randomized, unless the mob keeps a shop)."""
     g, mob = run.g, run.mob
     if mob is None:
-        run.disable(cmd, "attempt to give obj to non-existant mob, command disabled")
+        run.disable(cmd, "attempt to give obj to non-existent mob, command disabled")
         return
     oindex = g.obj_proto(obj_vnum(cmd.arg1))
     assert oindex is not None
@@ -368,7 +368,7 @@ def _equip_obj(run: _ResetRun, cmd: ResetCommand) -> None:
     """'E': an object worn by the last mob read (in its hands, if its wear trigger says no), after a mob was loaded."""
     g, mob = run.g, run.mob
     if mob is None:
-        run.disable(cmd, "trying to equip non-existant mob, command disabled")
+        run.disable(cmd, "trying to equip non-existent mob, command disabled")
         return
     oindex = g.obj_proto(obj_vnum(cmd.arg1))
     assert oindex is not None
