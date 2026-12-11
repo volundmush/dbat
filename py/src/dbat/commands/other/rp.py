@@ -71,8 +71,6 @@ def log_custom(d: GameSession, obj: Object) -> None:
 
 
 _SHORT_OF_RPP = "You do not have enough RPP for that selection.\r\n"
-# quirk: the stat and aura choices say this too
-_NOT_ACCEPTABLE = "That is not an acceptable option for changing alignment.\r\n"
 
 
 def _short_of(ch: Character, pay: int, why: str = _SHORT_OF_RPP) -> bool:
@@ -102,7 +100,7 @@ def _experience_price(ch: Character) -> int:
 def _show_rewards(ch: Character) -> None:
     ch.send("@C                             Rewards Menu\n")
     ch.send("@b  ------------------------------------------------------------------\n")
-    ch.send("  @C1@D)@R Disabled            @D[@G -- RPP @D]  @C2@D)@R Disabled              @D[@G -- RPP @D]@n\n")
+    ch.send("  @C1@D)@c House Capsule       @D[@G6500 RPP @D]  @C2@D)@R Disabled              @D[@G -- RPP @D]@n\n")
     ch.send("  @C3@D)@c Custom Equipment    @D[@G 20 RPP @D]  @C4@D)@c Alignment Change      @D[@G 20 RPP @D]\n")
     ch.send("  @C5@D)@c 7,500 zenni         @D[@G  1 RPP @D]  @C6@D)@c +2 To A Stat          @D[@G  2 RPP @D]\n")
     ch.send("  @C7@D)@c +750 PS             @D[@G  4 RPP @D]  @C8@D)@R Disabled               @D[@G -- RPP @D]\n")
@@ -127,7 +125,6 @@ def _disabled(ch: Character, arg: str) -> int:
 
 
 def _house_capsule(ch: Character, arg: str) -> int:
-    """quirk: the menu calls this one disabled"""
     g = ch.world
     if _short_of(ch, 6500, "Nice try but you don't have enough RPP for that.\r\n"):
         return 0
@@ -167,7 +164,7 @@ def _alignment(ch: Character, arg: str) -> int:
         return 0
     it = next((a for a in _ALIGNMENTS if arg.lower() == a.word.lower()), None)
     if it is None:
-        ch.send(f"{_NOT_ACCEPTABLE}")
+        ch.send("That is not an acceptable option for changing alignment.\r\n")
         return 0
     ch.send(f"You change your alignment to {it.says}.\r\n")
     ch.alignment = it.value
@@ -196,7 +193,7 @@ _RAISED_STATS = (
     _RaisedStat("int", "intelligence", BonusTrait.DULL, Stat.INTELLIGENCE),
     _RaisedStat("wis", "wisdom", BonusTrait.FOOLISH, Stat.WISDOM),
     _RaisedStat("spd", "speed", BonusTrait.SLOW, Stat.SPEED),
-    _RaisedStat("agl", "speed", BonusTrait.CLUMSY, Stat.AGILITY),  # quirk: speed
+    _RaisedStat("agl", "agility", BonusTrait.CLUMSY, Stat.AGILITY),
 )
 
 
@@ -208,7 +205,7 @@ def _raise_stat(ch: Character, arg: str) -> int:
         return 0
     it = next((s for s in _RAISED_STATS if arg.lower() == s.word.lower()), None)
     if it is None:
-        ch.send(f"{_NOT_ACCEPTABLE}")
+        ch.send("That is not an acceptable option for raising a stat.\r\n")
         return 0
     if ch.has_bonus(it.negative) and it.stat.of(ch.real_abils) >= 70:
         ch.send("You can't because that stat maxes at 70 due to a trait negative.\r\n")
@@ -255,7 +252,7 @@ def _aura(ch: Character, arg: str) -> int:
         return 0
     it = next((a for a in AuraColor if arg.lower() == a.label.lower()), None)
     if it is None:
-        ch.send(f"{_NOT_ACCEPTABLE}")
+        ch.send("That is not an acceptable option for changing aura.\r\n")
         return 0
     ch.aura = it
     ch.send(f"You change your aura to {it.label}.\r\n")
@@ -395,7 +392,7 @@ class CmdCommune(Command):
             )
             act("@W$n closes $s eyes for a moment. Then $e reopens them and frowns.@n", ch)
         else:
-            ch.lose_stamina(cost, 0)  # quirk: it takes stamina, while saying it replenishes it
+            ch.gain_stamina(cost, True)
             ch.reveal_hiding(0)
             act(
                 "@cYou close your eyes and commune with the Eldritch Star spiritually. You feel your stamina replenish "
@@ -469,12 +466,10 @@ class CmdPose(Command):
             act(to_char, ch, to=To.ACTOR)
             act(to_room, ch)
             ch.send("@WYou feel your confidence increase! @G+8 Str @Wand@G +8 Agl!@n\r\n")
+            before = ch.maximum_life_force()
             ch.assign_affect(AffFlag.SPECIAL_POSE, Skill.SPECIAL_POSE, -1, 8, 0, 0, 8, 0, 0)
             save_player(ch)
-            before = ch.maximum_life_force()
-            ch.gain_life_force(
-                ch.maximum_life_force() - before, True
-            )  # quirk: always nothing, measured after as well as before
+            ch.gain_life_force(ch.maximum_life_force() - before, True)  # what the pose adds to it
         ch.lose_stamina(ch.maximum_stamina() // 40, 0)
         ch.improve_skill(Skill.SPECIAL_POSE, 0)
 

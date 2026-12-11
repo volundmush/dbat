@@ -81,28 +81,19 @@ class _RppItem:
     last: int
     doubled: int | None  # ...two of each from this one on, if any
     heavy: int  # the item's weight set to this; 0: as it is
-    bank_wording: bool  # quirk: the receipt says the RPP came from the Bank
-    crowded_receipt: bool  # quirk: carrying too many items sends the receipt instead
 
 
 _RPP_STORE = (
-    _RppItem(20, 26, 13, 50, 1110, 1119, 1117, 0, False, False),  # Stardust Equipment Set
-    _RppItem(5, 2, 1, 40, 1120, 1120, None, 0, True, False),  # Platinum Masamune
-    _RppItem(5, 2, 1, 40, 1121, 1121, None, 0, False, False),  # Obsidian Dirk
-    _RppItem(5, 2, 1, 40, 1122, 1122, None, 0, False, False),  # Emerald Javelin
-    _RppItem(5, 2, 1, 40, 1123, 1123, None, 0, False, True),  # Ivory Cane
-    _RppItem(5, 2, 1, 40, 1124, 1124, None, 0, False, False),  # Hyper X65 Cannon
-    _RppItem(5, 2, 1, 40, 1125, 1125, None, 0, False, False),  # Jagged Rock
-    _RppItem(8, 10000000, 1, 0, 1126, 1126, None, 10000000, False, False),  # Kachin Mountain
-    _RppItem(15, 2, 1, 0, 1127, 1127, None, 0, False, False),  # Spar Booster
+    _RppItem(20, 26, 13, 50, 1110, 1119, 1117, 0),  # Stardust Equipment Set
+    _RppItem(5, 2, 1, 40, 1120, 1120, None, 0),  # Platinum Masamune
+    _RppItem(5, 2, 1, 40, 1121, 1121, None, 0),  # Obsidian Dirk
+    _RppItem(5, 2, 1, 40, 1122, 1122, None, 0),  # Emerald Javelin
+    _RppItem(5, 2, 1, 40, 1123, 1123, None, 0),  # Ivory Cane
+    _RppItem(5, 2, 1, 40, 1124, 1124, None, 0),  # Hyper X65 Cannon
+    _RppItem(5, 2, 1, 40, 1125, 1125, None, 0),  # Jagged Rock
+    _RppItem(8, 10000000, 1, 0, 1126, 1126, None, 10000000),  # Kachin Mountain
+    _RppItem(15, 2, 1, 0, 1127, 1127, None, 0),  # Spar Booster
 )
-
-
-def _receipt(ch: Character, item: _RppItem) -> None:
-    if item.bank_wording:
-        ch.send(f"@R{item.cost}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n")
-    else:
-        ch.send(f"@R{item.cost}@W RPP paid for your selection. Enjoy!@n\r\n")
 
 
 def _hand_over(ch: Character, vnum: obj_vnum, heavy: int) -> None:
@@ -359,10 +350,7 @@ def handle_rpp_store(ch: Character, choice: int) -> None:
         ch.send("You can not carry that much weight at this moment.\r\n")
         return
     if ch.carry_items + item.count > ch.maximum_carried_items():
-        if item.crowded_receipt:
-            ch.send(f"@R{item.cost}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n")
-        else:
-            ch.send("You have too many items on you to carry anymore at this moment.\r\n")
+        ch.send("You have too many items on you to carry anymore at this moment.\r\n")
         return
     if ch.total_level() < item.min_level:
         ch.send("You are below the minimum level to equip it.\r\n")
@@ -378,5 +366,5 @@ def handle_rpp_store(ch: Character, choice: int) -> None:
     d.account.rpp = ch.rp
     d.account.save()
     save_player(ch)
-    _receipt(ch, item)
+    ch.send(f"@R{item.cost}@W RPP paid for your selection. Enjoy!@n\r\n")
     g.send_to_imm(f"RPP Purchase: {ch.display_name()} {item.cost}")

@@ -264,17 +264,16 @@ class _Rune:
     word: str
     ink: int
     effect: _RuneEffect
-    on_others: bool  # False: written on someone else, it does nothing (Oagaz)
 
 
 _RUNES = (
-    _Rune("kenaz", 1, _KENAZ, True),
-    _Rune("algiz", 2, _ALGIZ, True),
-    _Rune("oagaz", 3, _OAGAZ, False),
-    _Rune("laguz", 4, _LAGUZ, True),
-    _Rune("wunjo", 4, _WUNJO, True),
-    _Rune("purisaz", 4, _PURISAZ, True),
-    _Rune("gebo", 10, _GEBO, True),
+    _Rune("kenaz", 1, _KENAZ),
+    _Rune("algiz", 2, _ALGIZ),
+    _Rune("oagaz", 3, _OAGAZ),
+    _Rune("laguz", 4, _LAGUZ),
+    _Rune("wunjo", 4, _WUNJO),
+    _Rune("purisaz", 4, _PURISAZ),
+    _Rune("gebo", 10, _GEBO),
 )
 
 
@@ -735,8 +734,6 @@ class CmdRunic(Command):
         inkcost += r.ink
         if amount < inkcost:
             ch.send(f"You do not have a bottle with enough ink. @D[@bInkcost@D: @R{inkcost}@D]@n\r\n")
-            return
-        if vict is not ch and not r.on_others:
             return
         _write_rune(ch, vict, r.effect, bottle, inkcost, skill, cost)
         ch.improve_skill(Skill.RUNIC, 1)

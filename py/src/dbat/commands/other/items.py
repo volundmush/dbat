@@ -678,8 +678,7 @@ class CmdIngest(Command):
             set_flag(vict, AffFlag.ZANZOKEN, False)
             ch.wait = PULSE_3SEC
             return
-        # quirk: ch's speed is matched against ch's own
-        if ch.speed() + rand_number(g, 1, 5) < ch.speed() + rand_number(g, 1, 5):
+        if ch.speed() + rand_number(g, 1, 5) < vict.speed() + rand_number(g, 1, 5):
             act_triple(
                 ActMessages(
                     "@WYou fling a piece of goo at @c$N@W, and try to ingest $M! $E manages to avoid your blob of goo "
@@ -911,11 +910,13 @@ _WEAPON_LEVELS = (
 
 
 def _token_slots(obj: Object) -> str:
-    """How full obj's token slots are, if it has any; quirk: two filled slots show nothing"""
+    """How full obj's token slots are, if it has any"""
     filled = has_flag(obj, ExtraFlag.SLOTS_FILLED)
     if has_flag(obj, ExtraFlag.SLOT1):
         return "Token Slots  : @m1/1@n\n" if filled else "Token Slots  : @m0/1@n\n"
-    if has_flag(obj, ExtraFlag.SLOT2) and not filled:
+    if has_flag(obj, ExtraFlag.SLOT2):
+        if filled:
+            return "Token Slots  : @m2/2@n\n"
         return "Token Slots  : @m1/2@n\n" if has_flag(obj, ExtraFlag.SLOT_ONE) else "Token Slots  : @m0/2@n\n"
     return ""
 
@@ -1012,7 +1013,7 @@ class CmdDisguise(Command):
         if ch.equipment[WearSlot.HEAD] is None:
             ch.send("You can't disguise your identity without anything on your head.\r\n")
             return
-        if ch.current_stamina() < ch.current_stamina() // 50:  # quirk: never so, as it's measured against itself
+        if ch.current_stamina() < ch.maximum_stamina() // 50:
             ch.send("You are too tired to try that right now.\r\n")
             return
         if ch.skill(Skill.DISGUISE) > axion_dice(g, -10):
@@ -1089,9 +1090,7 @@ def _use_supply(ch: Character, item: Object) -> None:
                     ),
                     True,
                 )
-            elif (
-                float(ch.current_ki()) <= ch.effective_maximum_power_level() * 0.99
-            ):  # quirk: ki measured against powerlevel
+            elif float(ch.current_ki()) <= ch.maximum_ki() * 0.99:
                 ch.gain_ki(large_rand(g, int(ch.maximum_ki() * 0.08), int(ch.maximum_ki() * 0.16)), True)
             elif float(ch.current_stamina()) <= ch.maximum_stamina() * 0.99:
                 ch.gain_stamina(large_rand(g, int(ch.maximum_stamina() * 0.08), int(ch.maximum_stamina() * 0.16)), True)

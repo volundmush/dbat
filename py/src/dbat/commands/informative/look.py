@@ -564,10 +564,9 @@ def _room_header(ch: Character, target_room: room_vnum | None) -> None:
 
     decorated = not ch.is_npc() and not has_flag(ch, PrefFlag.NODEC)
     if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
-        rm = g.room(ch.in_room)  # quirk: the sector and triggers are those of the room ch is in
-        target = g.room(target_room)
-        assert rm is not None and target is not None
-        flags = target.room_flags.label_list() or "None "
+        rm = g.room(target_room)
+        assert rm is not None
+        flags = rm.room_flags.label_list() or "None "
         sector = rm.sector_type.label
         if decorated:
             ch.send("\r\n@wO----------------------------------------------------------------------O@n\r\n")
@@ -841,7 +840,7 @@ def find_exdesc(word: str, list_: list[ExtraDescription]) -> str | None:
     return None
 
 
-def _tell_of_item(ch: Character, obj: Object, with_weight: bool) -> None:
+def _tell_of_item(ch: Character, obj: Object) -> None:
     """What's told of a thing carried or worn, looked at by name: its sort, condition and make."""
     from dbat.commands.informative.show import diag_obj_to_char, display_scroll, display_spells
     from dbat.consts import VAL_WEAPON_SKILL
@@ -856,10 +855,7 @@ def _tell_of_item(ch: Character, obj: Object, with_weight: bool) -> None:
     if obj.type_flag == ItemType.SCROLL:
         display_scroll(ch, obj)
     diag_obj_to_char(obj, ch)
-    if with_weight:
-        ch.send(f"It appears to be made of {Material.label_of(obj.value[7])}, and weights {add_commas(obj.weight)}")
-    else:  # quirk: worn things don't say what they weigh
-        ch.send(f"It appears to be made of {Material.label_of(obj.value[7])}")
+    ch.send(f"It appears to be made of {Material.label_of(obj.value[7])}, and weights {add_commas(obj.weight)}")
 
 
 def _hatch_syntax(ch: Character, last: str) -> None:
@@ -985,7 +981,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
             if place == "room":
                 _tell_of_thing(ch, thing)
             elif isname(arg, thing.name):
-                _tell_of_item(ch, thing, place == "carried")
+                _tell_of_item(ch, thing)
 
     # If an object was found back in generic_find
     if bits is not None:

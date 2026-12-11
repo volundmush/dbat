@@ -423,8 +423,8 @@ class CmdRip(Command):
         if ch.current_stamina() < ch.maximum_stamina() // 20:
             ch.send("You are too tired to manage to grab their tail!\r\n")
             return
-        if ch.position <= Position.SLEEPING:  # reaching over in their sleep; quirk: costs stamina by their max ki
-            ch.lose_stamina(ch.maximum_ki() // 20, 0)
+        if ch.position <= Position.SLEEPING:  # reaching over in their sleep
+            ch.lose_stamina(ch.maximum_stamina() // 20, 0)
             ch.reveal_hiding(0)
             act_triple(
                 ActMessages(
@@ -553,8 +553,7 @@ class CmdDrag(Command):
         )
         ch.drag = vict
         vict.dragged = ch
-        # quirk: the roll is never 0, so whoever isn't knocked out or magically asleep always feels it
-        if not has_flag(vict, AffFlag.KNOCKED) and not has_flag(vict, AffFlag.SLEEP) and rand_number(g, 1, 3):
+        if not has_flag(vict, AffFlag.KNOCKED) and not has_flag(vict, AffFlag.SLEEP) and rand_number(g, 1, 3) == 3:
             vict.send("You feel your sleeping body being moved.\r\n")
             if vict.is_npc() and not vict.fighting:
                 set_fighting(vict, ch)
@@ -754,30 +753,28 @@ class CmdBlock(Command):
         )
 
 
-def _unstealable(obj: Object, worn: bool) -> str:
-    """Why obj can't be stolen, if it can't; worn things are checked a little differently"""
-    cant, keys = "You can't steal that!\r\n", "No stealing keys!\r\n"
+def _unstealable(obj: Object) -> str:
+    """Why obj can't be stolen, if it can't"""
+    cant = "You can't steal that!\r\n"
     vnum = obj.item_number
-    # quirk: only worn things are kept safe by these two ranges
-    if (vnum is not None and vnum >= obj_vnum(20000)) or (
-        worn and (vnum in vnum_range(18800, 18999) or vnum in vnum_range(19100, 19199))
+    if (
+        (vnum is not None and vnum >= obj_vnum(20000))
+        or vnum in vnum_range(18800, 18999)
+        or vnum in vnum_range(19100, 19199)
     ):
         return cant
-    # quirk: a worn key is called a key, a carried one that can't be stolen isn't
-    if worn and obj.type_flag == ItemType.KEY:
-        return keys
+    if obj.type_flag == ItemType.KEY:
+        return "No stealing keys!\r\n"
     if has_flag(obj, ExtraFlag.NOSTEAL):
         return cant
-    if obj.type_flag == ItemType.KEY:
-        return keys
     return ""
 
 
-def _cannot_take(ch: Character, vict: Character, obj: Object, worn: bool) -> str:
+def _cannot_take(ch: Character, vict: Character, obj: Object) -> str:
     """Why ch can't take obj from vict, if they can't"""
     if not events.give(obj, vict, ch):
         return "Impossible!\r\n"
-    why = _unstealable(obj, worn)
+    why = _unstealable(obj)
     if why:
         return why
     if obj.weight + ch.carried_weight() > ch.maximum_carry_weight():
@@ -864,7 +861,7 @@ def _steal_worn(ch: Character, vict: Character, arg: str, prob: int, perc: int) 
     if vict.position > Position.SLEEPING:
         ch.send("Steal worn equipment from them while they are awake? That's a stupid idea...\r\n")
         return
-    why = _cannot_take(ch, vict, obj, True)
+    why = _cannot_take(ch, vict, obj)
     if why:
         ch.send(why)
         return
@@ -892,14 +889,14 @@ def _steal_worn(ch: Character, vict: Character, arg: str, prob: int, perc: int) 
         act("@R$n@r just stole $p@r from @R$N@r!@n", ch, obj, vict)
         vict.send("You feel your body being disturbed.\r\n")
         vict.improve_skill(Skill.SPOT, 1)
-    # quirk: unlike anything else stolen, this isn't logged and doesn't mark the victim
     ch.inventory.add(vict.equipment.unequip(nn(obj.worn_on)))
+    _theft_logged(ch, vict, obj.short_description)
     ch.improve_skill(Skill.SLEIGHT_OF_HAND, 1)
 
 
 def _steal_carried(ch: Character, vict: Character, obj: Object, prob: int, perc: int) -> None:
     g = ch.world
-    why = _cannot_take(ch, vict, obj, False)
+    why = _cannot_take(ch, vict, obj)
     if why:
         ch.send(why)
         return

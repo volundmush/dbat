@@ -127,7 +127,7 @@ _MAP_STEPS: tuple[tuple[int, int] | None, ...] = (
 
 # A room's glyph by its sector; lava (any ground effect) marks some as their lava glyph. Failing all, '-'.
 _SECTOR_GLYPHS = (
-    (Sector.INSIDE, "i", "2"),  # quirk: lava inside is drawn as lava on a plain
+    (Sector.INSIDE, "i", "9"),
     (Sector.FIELD, "p", "2"),
     (Sector.DESERT, "!", "7"),
     (Sector.CITY, "(", "1"),
@@ -165,10 +165,7 @@ def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: ro
             if ExitFlag.SECRET not in exit_.exit_info:
                 area[row][column] = "8"
             continue
-        glyph = _room_glyph(g, exit_.to_room)
-        if door == Direction.WEST and glyph == "2" and room_sect(g, exit_.to_room) == Sector.INSIDE:
-            row, column = y + 1, x  # quirk: lava inside, to the west, is drawn to the south
-        area[row][column] = glyph
+        area[row][column] = _room_glyph(g, exit_.to_room)
 
 
 class CmdMap(Command):
@@ -204,6 +201,7 @@ _GLYPH_COLOURS = (
     ("7", "@4@YD@n"),
     ("5", "@4@YM@n"),
     ("6", "@4@YF@n"),
+    ("9", "@4@YI@n"),
     # closed doors
     ("8", "@1 @n"),
 )
@@ -223,24 +221,24 @@ def _exit_visible(ch: Character, dir_: Direction) -> bool:
     return exit_ is not None and ExitFlag.SECRET not in exit_.exit_info
 
 
-def _exit_mark(ch: Character, dir_: Direction, shut: str, open_: str, shut_flag: ExitFlag = ExitFlag.CLOSED) -> str:
+def _exit_mark(ch: Character, dir_: Direction, shut: str, open_: str) -> str:
     """An exit's mark beside the small map: shut, open, or blank where there's none to see."""
     if not _exit_visible(ch, dir_):
         return "   "
     exit_ = ch.exit(dir_)
     assert exit_ is not None
-    return shut if shut_flag in exit_.exit_info else open_
+    return shut if ExitFlag.CLOSED in exit_.exit_info else open_
 
 
 def _exits_beside(ch: Character, i: int, line: str) -> str:
     """The exits beside line i of the small map."""
     if i == 2:
         return f"@w       @w|{_exit_mark(ch, Direction.NORTH, ' @rN ', ' @CN ')}@w|           {line}"
-    if i == 3:  # quirk: northeast is never shown shut
+    if i == 3:
         return (
             f"@w @w|{_exit_mark(ch, Direction.NORTHWEST, ' @rNW', ' @CNW')}@w| "
             f"|{_exit_mark(ch, Direction.UP, ' @yU ', ' @YU ')}@w| "
-            f"|{_exit_mark(ch, Direction.NORTHEAST, '@rNE ', '@CNE ', ExitFlag.SECRET)}@w|     {line}"
+            f"|{_exit_mark(ch, Direction.NORTHEAST, '@rNE ', '@CNE ')}@w|     {line}"
         )
     if i == 4:
         if _exit_visible(ch, Direction.INSIDE):
@@ -253,11 +251,11 @@ def _exits_beside(ch: Character, i: int, line: str) -> str:
             f"@w @w|{_exit_mark(ch, Direction.WEST, '  @rW', '  @CW')}@w| |{inside}@w| "
             f"|{_exit_mark(ch, Direction.EAST, '@rE  ', '@CE  ')}@w|     {line}"
         )
-    if i == 5:  # quirk: southeast is never shown shut
+    if i == 5:
         return (
             f"@w @w|{_exit_mark(ch, Direction.SOUTHWEST, ' @rSW', ' @CSW')}@w| "
             f"|{_exit_mark(ch, Direction.DOWN, ' @yD ', ' @YD ')}@w| "
-            f"|{_exit_mark(ch, Direction.SOUTHEAST, '@rSE ', '@CSE ', ExitFlag.SECRET)}@w|     {line}"
+            f"|{_exit_mark(ch, Direction.SOUTHEAST, '@rSE ', '@CSE ')}@w|     {line}"
         )
     return f"@w       @w|{_exit_mark(ch, Direction.SOUTH, ' @rS ', ' @CS ')}@w|           {line}"
 

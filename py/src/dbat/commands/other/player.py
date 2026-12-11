@@ -323,21 +323,18 @@ def _print_group(ch: Character) -> None:
         return
     ch.send("Your group consists of:\r\n")
     k = ch.master or ch
-    # quirk: the leader is measured two ways, so between them gets no line, and when both hold, the red one
-    buf = ""
+
+    def low(c: Character) -> bool:
+        return c.current_power_level() <= (c.effective_maximum_power_level() - c.carried_weight()) // 10
+
     if has_flag(k, AffFlag.GROUP):
         ch.send("@D----------------@n\r\n")
-        if k.current_power_level() > k.effective_maximum_power_level() // 10:
-            buf = _group_line(k, "L", False)
-        if k.current_power_level() <= (k.effective_maximum_power_level() - k.carried_weight()) // 10:
-            buf = _group_line(k, "L", True)
-        act(buf, ch, vict=k, to=To.ACTOR)
+        act(_group_line(k, "L", low(k)), ch, vict=k, to=To.ACTOR)
     for fol in k.followers:
         if not has_flag(fol, AffFlag.GROUP):
             continue
         ch.send("@D----------------@n\r\n")
-        low = fol.current_power_level() <= (fol.effective_maximum_power_level() - fol.carried_weight()) // 10
-        act(_group_line(fol, "F", low), ch, vict=fol, to=To.ACTOR)
+        act(_group_line(fol, "F", low(fol)), ch, vict=fol, to=To.ACTOR)
     ch.send("@D----------------@n\r\n")
 
 
@@ -443,8 +440,6 @@ class CmdSplit(Command):
         if amount > ch.gold:
             ch.send("You don't seem to have that much gold to split.\r\n")
             return
-        ch.gold -= amount  # quirk: before knowing there's anyone to share it with, so it's lost if not
-
         # Everyone in the group here shares: the leader, and the players following them (but ch, counted with the
         # leader)
         k = ch.master or ch
@@ -458,6 +453,7 @@ class CmdSplit(Command):
         if num <= 0 or not has_flag(ch, AffFlag.GROUP):
             ch.send("With whom do you wish to share your gold?\r\n")
             return
+        ch.gold -= amount
         share, rest = amount // num, amount % num
         ch.gold += share
 
@@ -607,8 +603,8 @@ class CmdFile(Command):
         argument = skip_spaces(argument)
         if not argument:
             buf = "USAGE: file <option> <num lines>\r\n\r\nFile options:\r\n"
-            for name, level, path in _FILES[1:]:  # quirk: listed by level, not admin level
-                if level <= ch.total_level():
+            for name, level, path in _FILES[1:]:
+                if level <= ch.admlevel:
                     buf += f"{name:<15}{path}\r\n"
             ch.send(buf)
             return

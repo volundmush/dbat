@@ -66,7 +66,7 @@ class CmdHeeldrop(Strike):
     )  # fmt: skip
 
     def able(self) -> bool:
-        """quirk: the skill is checked before gravity"""
+        """The skill is checked (and improved) before gravity: kept, it's only the order"""
         return not self.ch.is_playing_song() and self.ch.check_skill(self.skill) and self.ch.can_bear_gravity()
 
     def cooldown_time(self) -> int:
@@ -199,11 +199,6 @@ class CmdTailwhip(Strike):
             self.send("You have no tail!\r\n")
             return False
         return True
-
-    def vanished(self) -> None:
-        """quirk: their combo doesn't end"""
-        self.pay(self.stcost // 2)
-        self.tire_victim(200)
 
     def on_landing(self) -> None:
         if (

@@ -99,7 +99,7 @@ _EDIT_TAGS: dict[ConnectionState, str] = {
     ConnectionState.REDIT: " (R Edit)",
     ConnectionState.TEDIT: " (T Edit)",
     ConnectionState.TRIGEDIT: " (T Edit)",
-    ConnectionState.AEDIT: " (S Edit)",  # quirk: as shop editing
+    ConnectionState.AEDIT: " (A Edit)",
     ConnectionState.CEDIT: " (C Edit)",
     ConnectionState.HEDIT: " (H Edit)",
 }

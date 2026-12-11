@@ -98,7 +98,7 @@ class CmdMimic(Command):
             )
             act("@M$n@m concentrates for a moment and SUDDENLY $s appearance changes some what!@n", ch)
             ch.mimic = None
-            # quirk: goes on, to be told that "stop" is no race
+            return
 
         race = partial_match(arg, [r for r in Race.all() if can_mimic(r)])
         if race is None:
@@ -107,7 +107,7 @@ class CmdMimic(Command):
 
         prob = ch.skill(Skill.MIMIC)
         perc = axion_dice(g, 0)
-        mult = float(1 // prob)  # quirk: whole numbers, so it's free unless the skill is 1
+        mult = 1 / prob
         cost = int(ch.maximum_ki() * mult)
 
         if race is ch.mimic:
@@ -252,8 +252,7 @@ class CmdShuffle(Command):
             ch.send("You don't have any cards in the case!\r\n")
             return
         total = count
-        # quirk: everything in the case goes to room 48, but only the cards come back
-        for obj in box.inventory:
+        for obj in [o for o in box.inventory if _is_card(o)]:  # out of the case: whatever else it holds stays put
             obj.leave()
             obj_to_room(obj, room_vnum(48))
         # Back in the case: each card a quarter of the time, round and round, until only one is left, which goes last.
@@ -414,7 +413,7 @@ def _nickname_ship(ch: Character, nick: str) -> None:
         return
     ship.action_description = CAP(nick)
     # its interior, 1000 vnums on: gone, and the ship put back to show its new name
-    interior = obj_vnum(raw_or_none(ship.item_number) + 1000)  # quirk: 999 for a ship with no prototype
+    interior = obj_vnum(nn(ship.item_number).value + 1000)  # it was found by its prototype's vnum
     for k in g.each_object():
         if k.item_number != interior:
             continue

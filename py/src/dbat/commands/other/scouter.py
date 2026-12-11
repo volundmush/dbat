@@ -404,12 +404,10 @@ class _Transmission:
     voice: str
 
     def said(self) -> str:
-        """quirk: CAP() capitalises arg itself, so on a band ch's own echo is capitalised only if someone heard it"""
+        """What was said, capitalised"""
         if self.kind == _BAND:
-            self.arg = CAP(self.arg)
-            return f"{self.arg} {self.arg2}"
-        self.arg2 = CAP(self.arg2)
-        return self.arg2
+            return f"{CAP(self.arg)} {self.arg2}"
+        return CAP(self.arg2)
 
     def band(self) -> str:
         return f"@D[@WSNET FREQ@D: @Y{self.freq}@D]"
@@ -521,13 +519,11 @@ def _snet_echo(ch: Character, t: _Transmission, reached: bool) -> None:
     g = ch.world
     ch.reveal_hiding(3)
     if t.kind == _BAND:
-        hist = f"@CYou {t.band()} @G{t.arg} {t.arg2}@n\r\n"
+        hist = f"@CYou {t.band()} @G{t.said()}@n\r\n"
     elif t.kind == _BROADCAST:
-        t.arg2 = CAP(t.arg2)
-        hist = f"@CYou {t.broadcast()} @G{t.arg2}@n\r\n"
+        hist = f"@CYou {t.broadcast()} @G{t.said()}@n\r\n"
     else:
-        t.arg2 = CAP(t.arg2)
-        hist = f"@CYou call @D[@R#@W{t.call}@D] @G{t.arg2}@n\r\n"
+        hist = f"@CYou call @D[@R#@W{t.call}@D] @G{t.said()}@n\r\n"
     ch.send(f"{hist}")
     add_history(ch, hist, History.SNET)
     act(f"@C$n@W says into $s scouter, '@G@G{t.said()}@W'@n\r\n", ch)
@@ -609,12 +605,10 @@ def _scouter_scan(ch: Character, obj: Object) -> None:
             pathway = "@rERROR"
         elif dir_ is SearchResult.ALREADY_THERE:
             pathway = "@RHERE"
-        elif (
-            dir_ is SearchResult.NO_PATH
-        ):  # quirk: these two are sent at once, and the reading after gets no way at all
-            ch.send("@MUNKNOWN")
+        elif dir_ is SearchResult.NO_PATH:
+            pathway = "@MUNKNOWN"
         else:
-            ch.send(f"@G{dir_.label}\r\n")
+            pathway = f"@G{dir_.label}"
         same_zone = ch.zone_number() == who.zone_number()
         where = who.sense_location()
         if _beyond_scouter(obj, who):

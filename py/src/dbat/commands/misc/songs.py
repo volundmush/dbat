@@ -53,7 +53,9 @@ class CmdSong(Command):
 
         t = next((t for t in TUNES if arg.lower() == t.name.lower()), None)
         if t is None:
-            return  # quirk: an unknown song says nothing
+            ch.send("You know of no such song.\r\n")
+            ch.send("@wSyntax: song (shielding | safety | teleport | shadow )\r\n")
+            return
 
         cost = int(ch.maximum_ki() * 0.01)
         cost *= t.cost

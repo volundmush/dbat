@@ -571,13 +571,12 @@ def diag_char_to_char(i: Character, ch: Character) -> None:
     ch.send(f"{diagnosis}\r\n")
 
 
-# A player's limbs as they're looked at: (limb, its label, the flag that keeps it from looking whole (quirk: the
-# right leg's is the left arm's cybernetic flag), its cybernetic flag, its "Missing." line's padding)
+# A player's limbs as they're looked at: (limb, its label, its cybernetic flag, its "Missing." line's padding)
 _LIMB_LINES = (
-    (Limb.RIGHT_ARM, "Right Arm   ", PlayerFlag.CRARM, PlayerFlag.CRARM, "            "),
-    (Limb.LEFT_ARM, "Left Arm    ", PlayerFlag.CLARM, PlayerFlag.CLARM, "            "),
-    (Limb.RIGHT_LEG, "Right Leg   ", PlayerFlag.CLARM, PlayerFlag.CRLEG, "            "),
-    (Limb.LEFT_LEG, "Left Leg    ", PlayerFlag.CLLEG, PlayerFlag.CLLEG, "             "),
+    (Limb.RIGHT_ARM, "Right Arm   ", PlayerFlag.CRARM, "            "),
+    (Limb.LEFT_ARM, "Left Arm    ", PlayerFlag.CLARM, "            "),
+    (Limb.RIGHT_LEG, "Right Leg   ", PlayerFlag.CRLEG, "            "),
+    (Limb.LEFT_LEG, "Left Leg    ", PlayerFlag.CLLEG, "             "),
 )
 _BODY_HAS = "@GHas.                 "
 _BODY_MISSING = "@rMissing.             "
@@ -638,10 +637,10 @@ def look_at_char(i: Character, ch: Character) -> None:
 
 def _look_body(i: Character, ch: Character) -> None:
     """A player's limbs, head and tail."""
-    for limb, label, whole_unless, cybernetic, padding in _LIMB_LINES:
+    for limb, label, cybernetic, padding in _LIMB_LINES:
         line = "            @D[@c" + label + "@D: "
         health = i.limb(limb)
-        if health >= 50 and not has_flag(i, whole_unless):
+        if health >= 50 and not has_flag(i, cybernetic):
             ch.send(f"{line}@G{health:>2}%@D/@g100%        @D]@n\r\n")
         elif health > 0 and not has_flag(i, cybernetic):
             ch.send(f"{line}@rBroken @y{health:>2}%@D/@g100% @D]@n\r\n")
