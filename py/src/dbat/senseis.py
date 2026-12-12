@@ -30,7 +30,7 @@ class Sensei:
     pc_name: ClassVar[str]  # the old pc_class_types
     lower_name: ClassVar[str]  # the old class_names
     abbrev: ClassVar[str]  # the old class_abbrevs: "An"
-    style: ClassVar[str] = "\n"  # its martial art ("\n", past the old table's end, for Commoner: a quirk kept)
+    style: ClassVar[str]  # its martial art
     short: ClassVar[str] = "??"  # who's two letters: "16"
     pc_ok: ClassVar[bool] = True  # may a player choose it
     only_race: ClassVar[str | None] = None  # the one race it teaches, by key; None for every race but androids
@@ -217,6 +217,7 @@ class Kurzak(Sensei):
 class Commoner(Sensei):
     id, key, name = 28, "commoner", "Commoner"
     pc_name, lower_name, abbrev = "Commoner", "normal", "Co"
+    style = "Like a Bum"
     short = "--"
     pc_ok = False
 

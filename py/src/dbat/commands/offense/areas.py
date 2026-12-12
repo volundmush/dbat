@@ -78,10 +78,8 @@ class CmdKakusanha(AreaAttack):
     share = 0.3
     least = 0.10
     cooldown = 5
-    cooldown_early = True
     cooldown_last = 5
     dodge_low = -10
-    dodge_improves_first = True
     vanish_hurts = True
     most = 5
 

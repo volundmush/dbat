@@ -56,7 +56,6 @@ class CmdHeeldrop(Strike):
     not_while_singing = True
     counter_spot = HitSpot.HEAD
     limb_chance = 180
-    hurts_legs = True
     burns = "leg"
 
     # What a mob's defences roll, by the attacker's level: (up to this, from, to)
@@ -133,7 +132,6 @@ class CmdSlam(Strike):
     stamina_share = 100
     improve_mode = 1
     limb_chance = 195
-    hurts_legs = True
     burns = "hands"
 
     def cooldown_time(self) -> int:
@@ -191,7 +189,6 @@ class CmdTailwhip(Strike):
     not_while_singing = True
     block_kind = AttackKind.KNEE
     limb_chance = 195
-    hurts_legs = True
     burns = "tail"
 
     def body_ready(self) -> bool:
@@ -224,8 +221,6 @@ class CmdHeadbutt(Strike):
     block_kind = AttackKind.KNEE
     avoid_die = 130
     burns = "head"
-    spent_hurts_first = True
-    spent_free = True
 
     def cooldown_time(self) -> int:
         return 5 if self.ch.sensei is Sensei.KURZAK and self.ch.skill(Skill.HEADBUTT) >= 100 else 6
@@ -269,8 +264,6 @@ class CmdBash(Strike):
     block_kind = AttackKind.KNEE
     avoid_die = 130
     burns = "body"
-    spent_hurts_first = True
-    spent_free = True
 
     def after_hit(self) -> None:
         """Either may be brought down by it."""

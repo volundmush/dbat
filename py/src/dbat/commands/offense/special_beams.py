@@ -6,7 +6,7 @@ from typing import Final
 
 from dbat.combat.accuracy import critical
 from dbat.combat.arith import add_share
-from dbat.combat.engine.ki import Absorbed, KiAttack, Scatter
+from dbat.combat.engine.ki import KiAttack, Scatter
 from dbat.combat.kinds import AttackKind, HitSpot, Outcome
 from dbat.commands.base import Name
 from dbat.commands.offense.texts import special_beams as texts
@@ -78,7 +78,7 @@ class CmdHonoo(KiAttack):
     cooldown = 6
     needs_arms = False
     perfections = True
-    absorbed_costs = Absorbed.ONE
+    absorbable = True
 
     def locate(self) -> int:
         place = super().locate()
@@ -124,7 +124,7 @@ class CmdPsychic(KiAttack):
     least = 0.1
     cooldown = 6
     perfections = True
-    absorbed_costs = Absorbed.ONE
+    absorbable = True
 
     def after_hit(self) -> None:
         vict = self.vict
@@ -161,7 +161,6 @@ class CmdKousengan(KiAttack):
     cooldown = 5
     not_while_singing = True
     needs_arms = False
-    targets_first = True
     dodge_kind = AttackKind.DEATHBEAM
     power_critical = True
     surer = 15
@@ -218,7 +217,6 @@ class CmdSeishou(KiAttack):
     needs_arms = False
     blockable = False
     limb_chance = 0
-    hurts_legs = False
     obj_kind = AttackKind.BEAM
     scatter = None
 

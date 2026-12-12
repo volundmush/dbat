@@ -519,14 +519,15 @@ def _flood_recedes(r: Room) -> None:
 
 
 def _rebuilt(r: Room) -> None:
-    """Damage is mended a little: 5 to 10 from 100 up, 1 to 10 from 10 up, less below. (The C++ tests for 50 up, then
-    10 up, both with the same mending: L16, kept, as nothing says what a 50 tier was meant to do.)"""
+    """Damage is mended a little: 5 to 10 from 100 up, 3 to 10 from 50 up, 1 to 10 from 10 up, less below."""
     g = r.world
     if r.dmg <= 0:
         return
     g.send_to_room(r.number, "The area gets rebuilt a little.\r\n")
     if r.dmg >= 100:
         r.dmg -= rand_number(g, 5, 10)
+    elif r.dmg >= 50:
+        r.dmg -= rand_number(g, 3, 10)
     elif r.dmg >= 10:
         r.dmg -= rand_number(g, 1, 10)
     elif r.dmg > 1:

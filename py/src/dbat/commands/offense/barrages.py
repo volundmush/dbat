@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dbat.combat.arith import tier
-from dbat.combat.engine.ki import Absorbed, KiAttack, Scatter
+from dbat.combat.engine.ki import KiAttack, Scatter
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, Outcome
 from dbat.commands.base import Name
@@ -77,8 +77,7 @@ class CmdRenzokou(KiAttack):
     share = 0.125
     least = 0.05
     cooldown = 5
-    targets_first = True
-    absorbed_costs = Absorbed.ONE
+    absorbable = True
     scatter = None
 
     cheaper: float  # the share of the cost that mastery leaves
@@ -141,7 +140,7 @@ class CmdTsuihidan(KiAttack):
     steers = Flight.HOMING
     limb_chance = 195
     soft_critical = False
-    absorbed_costs = Absorbed.ONE
+    absorbable = True
     scatter = None
 
     mastered: bool

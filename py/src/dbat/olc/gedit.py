@@ -38,7 +38,7 @@ __all__ = ["GuildEditor", "start_guild_editor"]
 class _Teaching(Enum):
     """The three lists a guild teaches from, each toggled by number"""
 
-    FEATS = ("Feats known:\r\n", "\r\nEnter feat num, 0 to quit:  ", None)  # quirk: the feats list has no help
+    FEATS = ("Feats known:\r\n", "\r\nEnter feat num, 0 to quit:  ", None)  # no help: there is none
     SKILLS = ("Skills known:\r\n", "\r\nEnter skill num, 0 to quit:  ", ContextHelp.GEDIT_SELECT_SKILLS)
     LANGUAGES = ("Skills known:\r\n", "\r\nEnter skill num, 0 to quit:  ", ContextHelp.GEDIT_SELECT_LANGS)
 

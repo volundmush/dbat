@@ -26,7 +26,6 @@ class CmdUppercut(Strike):
     stamina_share = 200
     improve_mode = 1
     limb_chance = 195
-    hurts_legs = True
     burns = "hand"
 
     def cooldown_time(self) -> int:
@@ -48,7 +47,6 @@ class CmdRoundhouse(Strike):
     improve_mode = 1
     needs = Needs.LEGS
     limb_chance = 195
-    hurts_legs = True
     burns = "leg"
 
     def cooldown_time(self) -> int:
@@ -74,8 +72,6 @@ class CmdElbow(Strike):
     cooldown = 6
     stamina_share = 300
     burns = "elbow"
-    spent_hurts_first = True
-    spent_free = True
 
 
 class CmdKick(Strike):
@@ -89,7 +85,6 @@ class CmdKick(Strike):
     stamina_share = 400
     needs = Needs.LEGS
     burns = "leg"
-    spent_hurts_first = True
 
 
 class CmdKnee(Strike):
@@ -103,8 +98,6 @@ class CmdKnee(Strike):
     stamina_share = 250
     needs = Needs.LEGS
     burns = "knee"
-    spent_hurts_first = True
-    spent_free = True
 
 
 class CmdPunch(Strike):

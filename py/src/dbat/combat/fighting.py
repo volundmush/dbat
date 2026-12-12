@@ -58,8 +58,10 @@ def impact_sound(ch: Character, text: str) -> None:
 
 
 def regrow_limbs(ch: Character) -> None:
-    """A mutant's limbs mend, and grow back."""
+    """A mutant's limbs mend, and grow back (a cybernetic one is left as it is)."""
     for limb in Limb:
+        if ch.limb_is_cybernetic(limb):
+            continue
         if 0 < ch.limb(limb) < 50:
             to_char = f"The bones in your {limb.label} have mended them selves."
             to_room = f"$n starts moving $s {limb.label} gingerly for a moment."

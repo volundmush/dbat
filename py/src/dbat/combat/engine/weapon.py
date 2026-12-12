@@ -62,7 +62,7 @@ class Style:
     def __init__(self, skill: Skill, main: tuple[ActMessages, ...], off: tuple[ActMessages, ...]) -> None:
         self.skill = skill
         self.main = main
-        self.off = off  # quirk: the follow-up's own wording
+        self.off = off  # the follow-up's own wording (kept)
 
     def bonus(self, blow: WeaponBlow) -> None:
         """What skill with it, or a race's way with it, adds."""
@@ -272,7 +272,7 @@ class WeaponBlow(Attack):
         """What both hands on it add."""
 
     def find_mark(self) -> None:
-        # quirk: a soft fist's critical on the body is only the main blow's, but for the first place
+        # a soft fist's critical on the body is only the main blow's, but for the first place (kept)
         if self.ch.has_bonus(BonusTrait.SOFT) and (self.place == 1 or (self.main and self.place == 3)):
             self.dmg = int(self.dmg * critical(self.ch, HitSpot.BODY))
         self.mark = self.marks[self.place - 1]
@@ -384,7 +384,7 @@ class MainBlow(WeaponBlow):
         self.strike_at()
 
     def to_hit(self) -> int:
-        """quirk: both hands on it make it harder to hit with"""
+        """Both hands on it make it harder to hit with (kept: balance)."""
         return super().to_hit() + (15 if has_flag(self.ch, PlayerFlag.THANDW) else 0)
 
     def handed(self) -> None:
@@ -438,8 +438,7 @@ class OffHandBlow(WeaponBlow):
     """The off hand's follow-up, at whoever ch is fighting here."""
 
     main = False
-    # quirk: what would land on an arm or a leg lands on the chest
-    marks = (Mark.STOMACH, Mark.FACE, Mark.CHEST, Mark.CHEST, Mark.CHEST)
+    marks = MainBlow.marks
     vanish_tires = 200
 
     mastered: bool  # dual wielding

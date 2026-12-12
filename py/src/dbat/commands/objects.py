@@ -737,7 +737,7 @@ def _house_key(house: Object) -> obj_vnum:
 
 
 def _has_housekey(ch: Character, house: Object) -> bool:
-    # quirk: a copied house is no one's
+    # a copied house is no one's, so copies can't be sold (kept)
     if has_flag(house, ExtraFlag.DUPLICATE):
         return False
     return any(key.item_number == _house_key(house) for key in ch.inventory)
@@ -785,10 +785,10 @@ def _sell_house(ch: Character, house: Object) -> None:
     key = _house_key(house)
     price = next((price for houses, price in _HOUSES if vnum in houses), None)
     money = 0
-    # quirk: a house of 19000 to 19099 sells for nothing, and keeps what it holds
+    # a house of 19000 to 19099 sells for nothing, and keeps what it holds (kept, to be looked into)
     if price is not None:
         money = price
-        for raw in range(key.value, key.value + 4):  # quirk: its key's vnum read as its first room's
+        for raw in range(key.value, key.value + 4):  # its key's vnum is its first room's (the world's convention)
             room = room_vnum(raw)
             while contents := g.room_contents_slot(room):
                 nn(g.first_obj(contents)).extract()
@@ -892,7 +892,7 @@ def _deploy_house(ch: Character, capsule: Object) -> None:
         door.value[0] = raw + 1 if room != room_vnum(18800) else 18802
         door.value[2] = raw
         obj_to_room(door, room)
-        ch.inventory.add(g.read_object(obj_vnum(raw)))  # its key; quirk: the object numbered as its first room
+        ch.inventory.add(g.read_object(obj_vnum(raw)))  # its key, numbered as its first room (convention)
         act_triple(
             ActMessages(
                 "@WYou click the capsule and toss it to the ground. A large cloud of smoke erupts from the capsule and "

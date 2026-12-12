@@ -33,16 +33,15 @@ class SpiralBlast(KiAttack):
     kind = AttackKind.SPIRAL_BLAST
     title = "Spiral Comet Blast"
     text = texts.BLAST
-    share = 0.01
+    share = 0.05  # (as much as it costs)
     least = 0.01
     avoid_die = 130
     block_tires = False
     block_kind = AttackKind.BEAM
     dodge_improves = False
     dodge_kind = AttackKind.SPIRAL_BLAST
-    worn_first = True
 
-    costs: ClassVar[float] = 0.05  # (more than what it does is worth)
+    costs: ClassVar[float] = 0.05
 
     @classmethod
     def key(cls) -> str:

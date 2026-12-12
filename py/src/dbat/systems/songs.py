@@ -119,8 +119,8 @@ def _play_safety(ch: Character, vict: Character, skill: int) -> None:
     restore = int((10 * skill) + ((ch.maximum_ki() * 0.0004) * skill))
     vict.gain_health(restore, True)
     vict.gain_stamina(int(restore * 0.5), True)
-    for mended, healed in _LIMBS:
-        if vict.limb(mended) >= 100:
+    for mended, healed in _LIMBS:  # a hurt limb, not a lost one nor a cybernetic one
+        if not 0 < vict.limb(mended) < 100 or vict.limb_is_cybernetic(mended):
             continue
         vict.set_limb(mended, int(vict.limb(mended) + (1 + (skill * 0.1))))
         if vict.limb(mended) > 100:

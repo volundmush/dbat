@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dbat.combat.arith import add_share, tier
 from dbat.combat.combos import multihit
-from dbat.combat.engine.ki import Absorbed, KiAttack, Scatter
+from dbat.combat.engine.ki import KiAttack, Scatter
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Outcome
 from dbat.commands.base import Name
@@ -46,7 +46,7 @@ class CmdGalikgun(KiAttack):
     cooldown = 6
     perfections = True
     block_improves = True
-    absorbed_costs = Absorbed.ONE
+    absorbable = True
 
     def landed(self) -> None:
         super().landed()
@@ -126,7 +126,7 @@ class CmdMasenko(KiAttack):
     least = 0.05
     cooldown = 6
     perfections = True
-    absorbed_costs = Absorbed.ALL
+    absorbable = True
 
     def bonus_damage(self) -> None:
         ch = self.ch
@@ -155,7 +155,7 @@ class CmdKamehameha(KiAttack):
     cooldown = 6
     perfections = True
     block_improves = True
-    absorbed_costs = Absorbed.ALL
+    absorbable = True
 
     def paid(self, outcome: Outcome) -> None:
         if outcome is Outcome.ABSORBED:
@@ -209,7 +209,7 @@ class CmdBeam(KiAttack):
     needs_free_hand = True
     block_improves = True
     limb_chance = 195
-    absorbed_costs = Absorbed.ONE
+    absorbable = True
     scatter = Scatter(explosion="")
 
     def paid(self, outcome: Outcome) -> None:

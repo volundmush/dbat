@@ -73,9 +73,7 @@ class AreaAttack(KiAttack):
 
     told: ClassVar[AreaText]
     cooldown_last: ClassVar[int] = 0  # once it has been made, as cooldown is once there is someone to catch
-    cooldown_early: ClassVar[bool] = False  # quirk: cooldown comes before the roll to hit, not after
     dodge_low: ClassVar[int] = 0  # escaping it is dodge_roll() + rand_number(this, 5) beating the skill
-    dodge_improves_first: ClassVar[bool] = False  # quirk: an escape improves dodge before it hurts, not after
     vanish_hurts: ClassVar[bool] = False  # a vanish hurts (for nothing), as starting a fight
     knockdown_odds: ClassVar[int] = 0  # one in so many of those standing is knocked down; 0 for none
     most: ClassVar[int] = 0  # it catches at most this many, if any
@@ -98,11 +96,9 @@ class AreaAttack(KiAttack):
         if self.count <= 0:
             self.send("There is no one worth targeting around.\r\n")
             return
-        if self.cooldown and self.cooldown_early:
-            cool_down(ch, self.cooldown)
         self.needed = ch.chance_to_hit()
         self.before_roll()
-        if self.cooldown and not self.cooldown_early:
+        if self.cooldown:
             cool_down(ch, self.cooldown)
         if self.roll < self.needed:
             self.tell_all(self.told.fail)
@@ -156,11 +152,8 @@ class AreaAttack(KiAttack):
 
     def escaped(self) -> None:
         self.tell(self.told.escape)
-        if self.dodge_improves_first:
-            self.vict.improve_skill(Skill.DODGE, 0)
         self.hit_for_nothing()
-        if not self.dodge_improves_first:
-            self.vict.improve_skill(Skill.DODGE, 0)
+        self.vict.improve_skill(Skill.DODGE, 0)
 
     def caught(self) -> None:
         self.tell(self.told.hit)

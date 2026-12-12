@@ -42,8 +42,10 @@ class Effort:
 
 
 def attack_damage(ch: Character, kind: AttackKind, skill: int, share: float = 0) -> int:
+    if kind is AttackKind.COUNTER and ch.is_npc():  # a mob's counterblow is a punch
+        kind = AttackKind.PUNCH
     damage = _mob_damage(ch, kind) if ch.is_npc() else _player_damage(Effort(ch, kind, skill, share))
-    if kind is AttackKind.COUNTER and not ch.is_npc():
+    if kind is AttackKind.COUNTER:  # (a player's, once its damage is worked out)
         kind = AttackKind.PUNCH
     if ch.kaioken > 0:
         damage += damage // 200 * ch.kaioken

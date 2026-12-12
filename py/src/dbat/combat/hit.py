@@ -385,12 +385,14 @@ def armor(hit: Hit) -> None:
     if vict.is_npc():
         return
     reduce = int(vict.armor * next((m for under, m in _ARMOR_SCALE if vict.armor < under), 250))
-    against: tuple[DamageSort, ...] = ()
-    bonus = 0.0
-    for obj in vict.equipment:  # quirk: only the last piece worn that has such a material counts
-        against, bonus = _MATERIAL_ARMOR.get(obj.material(), (against, bonus))
-    if hit.sort in against:
-        reduce = add_share(reduce, bonus)
+    # the best of the pieces worn whose material guards against this sort of damage
+    shares: list[float] = []
+    for obj in vict.equipment:
+        against, share = _MATERIAL_ARMOR.get(obj.material(), ((), 0.0))
+        if hit.sort in against:
+            shares.append(share)
+    if shares:
+        reduce = add_share(reduce, max(shares))
     hit.guard += reduce
 
 

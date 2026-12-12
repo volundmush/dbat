@@ -45,7 +45,6 @@ class Ram(BeastAttack):
     cooldown = 4
     surer = -5
     limb_chance = 190
-    hurts_legs = True
 
     def blocked_damage(self, damage: int) -> int:
         return add_share(damage, -0.2)

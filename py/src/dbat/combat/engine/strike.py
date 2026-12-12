@@ -44,9 +44,6 @@ class Strike(Attack):
     counter_spot: ClassVar[HitSpot] = HitSpot.ARM  # where a counterblow counts as landing
     block_kind: ClassVar[AttackKind | None] = None  # what it counts as when blocked, if not kind
     limb_chance: ClassVar[int] = 0  # a Hit's, on an arm or a leg
-    hurts_legs: ClassVar[bool] = False  # a hit on a leg can hurt one (quirk: if not, an arm)
-    spent_hurts_first: ClassVar[bool] = False  # quirk: a miss of one with no stamina left hurts before it is paid for
-    spent_free: ClassVar[bool] = False  # quirk: and is then free
 
     stcost: int  # what a hit or a strike at an object costs in stamina; anything else, half
     spot: HitSpot  # what place counts as
@@ -122,12 +119,8 @@ class Strike(Attack):
     def missed_spent(self) -> None:
         """A miss of someone with no stamina left to avoid it."""
         self.tell(self.text.spent)
-        if self.spent_hurts_first:
-            Hit(self.ch, self.vict, 0).deal()
-            self.pay(0 if self.spent_free else self.stcost // 2)
-        else:
-            self.pay(self.stcost // 2)
-            Hit(self.ch, self.vict, 0).deal()
+        self.pay(self.stcost // 2)
+        Hit(self.ch, self.vict, 0).deal()
 
     def parried(self) -> None:
         """And answered with a blow."""
@@ -186,7 +179,7 @@ class Strike(Attack):
             self.vict,
             self.dmg,
             limb_chance=self.limb_chance if on_limb else 0,
-            leg=self.hurts_legs and self.spot is HitSpot.LEG,
+            leg=self.spot is HitSpot.LEG,
         ).deal()
         damage_worn(self.vict, self.worn_spot())
 

@@ -465,7 +465,7 @@ def start_room_editor(d: GameSession, editor: RoomEditor, number: int) -> None:
     existing = g.room(room_vnum(number))
     if existing is not None:
         editor.room = existing.copy()
-        # quirk: a room without a name or description gets "undefined"
+        # a room without a name or description gets "undefined", as saving writes (kept)
         editor.room.name = text_or_undefined(editor.room.name)
         editor.room.description = text_or_undefined(editor.room.description)
         editor.script.triggers = list(editor.room.proto_script)

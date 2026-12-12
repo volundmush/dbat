@@ -310,7 +310,7 @@ def _weather_change(g: GameWorld) -> None:
     """The pressure drifts (towards the season's), then the sky may change with it; a sky that's none of the four
     clears."""
     w = g.weather_info
-    high = 985 if 9 <= g.time_info.month <= 16 else 1015  # quirk: months run 0 to 11 (L12)
+    high = 985 if 9 <= g.time_info.month <= 16 else 1015  # months are 0 to 11 (kept for now: L12)
     diff = -2 if w.pressure > high else 2
     w.change += dice(g, 1, 4) * diff + dice(g, 2, 6) - dice(g, 2, 6)
     w.change = max(min(w.change, 12), -12)

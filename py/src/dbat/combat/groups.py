@@ -21,11 +21,13 @@ def leader_sensei(ch: Character) -> Sensei | None:
 
 
 def comrades_incensed(ch: Character) -> None:
-    """One of those who follow ch is stronger for ch's death. (quirk: only the first, and never a leader)"""
+    """Everyone else in ch's group, the leader too, is stronger for ch's death: by a quarter of their life force if
+    ch led it, by two fifths otherwise."""
     if not has_flag(ch, AffFlag.GROUP):
         return
-    for fol in ch.followers:
-        if has_flag(fol, AffFlag.GROUP):
-            fol.gain_life_force_percent(0.25 if ch.master is None else 0.4, True)
-            fol.send("@CIncensed by the death of your comrade your life force swells!@n")
-            return
+    leader = ch.master if ch.master is not None else ch
+    share = 0.25 if leader is ch else 0.4
+    for comrade in [leader, *leader.followers]:
+        if comrade is not ch and has_flag(comrade, AffFlag.GROUP):
+            comrade.gain_life_force_percent(share, True)
+            comrade.send("@CIncensed by the death of your comrade your life force swells!@n")

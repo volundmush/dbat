@@ -40,6 +40,12 @@ class Body:
     def set_limb(self: Character, limb: Limb, condition: int) -> None:
         set_or_drop(self.limbs, limb, condition, 0)
 
+    def limb_is_cybernetic(self: Character, limb: Limb) -> bool:
+        """Whether the limb is a cybernetic one, which nothing mends or regrows."""
+        flag = {Limb.RIGHT_ARM: PlayerFlag.CRARM, Limb.LEFT_ARM: PlayerFlag.CLARM, Limb.RIGHT_LEG: PlayerFlag.CRLEG,
+                Limb.LEFT_LEG: PlayerFlag.CLLEG}[limb]  # fmt: skip
+        return has_flag(self, flag)
+
     def has_genome(self: Character, race: Race) -> bool:
         """Whether it's a bio-android with this race's genome."""
         return self.race is Race.BIO and race in self.genomes
@@ -174,7 +180,10 @@ class Body:
         return True
 
     def restore_limbs(self: Character, announce: bool) -> None:
+        """Every limb but a cybernetic one made whole, a lost one regrown."""
         for limb in Limb:
+            if self.limb_is_cybernetic(limb):
+                continue
             if announce:
                 if self.limb(limb) <= 0:
                     self.send(f"Your {limb.label} grows back!\r\n")

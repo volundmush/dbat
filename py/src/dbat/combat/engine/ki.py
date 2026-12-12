@@ -4,7 +4,6 @@ can be parried, and one that is dodged goes on into the room, or after the victi
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum, auto
 from typing import ClassVar, Final
 
 from dbat.combat.accuracy import critical, roll_place
@@ -29,14 +28,7 @@ lazy from dbat.combat.flight import deflected, goes_on
 lazy from dbat.combat.worn import damage_worn
 lazy from dbat.systems.techniques import tech_handle_android_absorb, tech_handle_arms, tech_handle_charge
 
-__all__ = ["Absorbed", "Cutter", "KiAttack", "Scatter", "SwordAttack", "charge_share"]
-
-
-class Absorbed(Enum):
-    """What an attack costs if an android absorbs it."""
-
-    ONE = auto()  # all the charge (quirk: a share of 1, not a point)
-    ALL = auto()  # as for any other ending
+__all__ = ["Cutter", "KiAttack", "Scatter", "SwordAttack", "charge_share"]
 
 
 @dataclass(slots=True, frozen=True)
@@ -63,10 +55,9 @@ class KiAttack(Attack):
     not_while_singing: ClassVar[bool] = False
     needs_arms: ClassVar[bool] = True
     needs_free_hand: ClassVar[bool] = False
-    targets_first: ClassVar[bool] = False  # quirk: the target is found before the charge is checked, not after
     perfections: ClassVar[bool] = False  # 1 uses 5% more, 2 adds 5 to the chance, 3 takes 5% off the least and the cost
     surer: ClassVar[int] = 0  # added to the chance at the last
-    absorbed_costs: ClassVar[Absorbed | None] = None  # none if androids can't absorb it
+    absorbable: ClassVar[bool] = False  # androids can absorb it, and it costs as any other ending
     parry_title: ClassVar[str] = ""  # as the message of one that is deflected names it, if not title
     blockable: ClassVar[bool] = True
     block_improves: ClassVar[bool] = False  # blocking it improves the victim's block skill
@@ -78,10 +69,8 @@ class KiAttack(Attack):
     dodge_flight: ClassVar[Flight] = Flight.STRAIGHT  # how it goes on when dodged
     steers: ClassVar[Flight | None] = None  # a miss goes on too, homing or guided
     limb_chance: ClassVar[int] = 190  # a Hit's, on an arm or a leg
-    hurts_legs: ClassVar[bool] = True  # a hit on a leg can hurt one (quirk: if not, an arm)
     soft_critical: ClassVar[bool] = True  # soft hands soften a hit on the body
     power_critical: ClassVar[bool] = False  # a hit on the head does 3 times the damage, 5 for a power hitter
-    worn_first: ClassVar[bool] = False  # quirk: a hit on an arm or a leg damages what is worn before it hurts
     obj_kind: ClassVar[AttackKind | None] = None  # what it counts as at an object, if not kind
 
     uses: float  # the share it is made with
@@ -101,12 +90,10 @@ class KiAttack(Attack):
         self.uses, self.minimum, self.pays = self.share, self.least, True
         if not self.able() or not self.body_ready() or not self.someone_named() or not self.armed_first():
             return False
-        if self.targets_first and not self.find_target():
-            return False
         if not self.charged() or not self.armed():
             return False
         self.roll = self.ch.skill_for_attempt(self.skill)
-        return self.targets_first or self.find_target()
+        return self.find_target()
 
     def able(self) -> bool:
         if self.not_while_singing and self.ch.is_playing_song():
@@ -241,12 +228,9 @@ class KiAttack(Attack):
         goes_on(self.ch, self.vict, flight, kind, self.roll, self.skill)
 
     def absorbed(self) -> bool:
-        if self.absorbed_costs is None or not tech_handle_android_absorb(self.ch, self.vict):
+        if not self.absorbable or not tech_handle_android_absorb(self.ch, self.vict):
             return False
-        if self.absorbed_costs is Absorbed.ONE:
-            self.ch.pay_points(1, 0)
-        else:
-            self.pay(Outcome.ABSORBED)
+        self.pay(Outcome.ABSORBED)
         return True
 
     def parried(self) -> None:
@@ -324,18 +308,15 @@ class KiAttack(Attack):
         """The hit where it landed."""
         self.critical()
         on_limb = self.spot in (HitSpot.ARM, HitSpot.LEG)
-        if on_limb and self.worn_first:
-            self.damage_worn(self.spot)
         Hit(
             self.ch,
             self.vict,
             self.dmg,
             DamageSort.KI,
             limb_chance=self.limb_chance if on_limb else 0,
-            leg=self.hurts_legs and self.spot is HitSpot.LEG,
+            leg=self.spot is HitSpot.LEG,
         ).deal()
-        if not (on_limb and self.worn_first):
-            self.damage_worn(self.spot)
+        self.damage_worn(self.spot)
 
     def critical(self) -> None:
         """What landing there makes of its damage."""

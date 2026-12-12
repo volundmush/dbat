@@ -1190,6 +1190,8 @@ _REGROWN = (
 
 def _regrow_limbs(ch: Character) -> None:
     for limb, name, regrown_first, mended_first in _REGROWN:
+        if ch.limb_is_cybernetic(limb):
+            continue
         condition = ch.limb(limb)
         regrown, mended = condition <= 0, 0 < condition < 50
         if not regrown and not mended:
@@ -1518,7 +1520,8 @@ def _mend(ch: Character, vict: Character, heal: int) -> None:
         act("$n@w no longer looks as if they could drink an ocean.@n", vict)
         vict.remove_affects_setting(AffFlag.HYDROZAP)
     for limb in Limb:
-        vict.set_limb(limb, 100)
+        if not vict.limb_is_cybernetic(limb):
+            vict.set_limb(limb, 100)
     if not has_flag(vict, PlayerFlag.TAIL) and (vict.race is Race.BIO or vict.race is Race.ICER) and not vict.is_npc():
         set_flag(vict, PlayerFlag.TAIL, True)
     if (

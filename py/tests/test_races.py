@@ -33,9 +33,7 @@ def test_registries() -> None:
     assert Race.by_id(24) is None and Sensei.by_id(-1) is None
     assert Race.SAIYAN.name == "Saiyan" and Race.BIO.name == "BioAndroid" and Race.BIO.pc_name == "Bioandroid"
     assert Sensei.ANDSIX.name == "Android 16" and Sensei.ANDSIX.short == "16" and Sensei.COMMONER.short == "--"
-    assert (
-        Sensei.JINTO.style == "Star's Radiance" and Sensei.COMMONER.style == "\n"
-    )  # Commoner: past the old table's end
+    assert Sensei.JINTO.style == "Star's Radiance" and Sensei.COMMONER.style == "Like a Bum"  # Commoner's own (K28)
 
 
 def test_what_players_may_choose() -> None:

@@ -45,7 +45,6 @@ class CmdWaterrazor(KiAttack):
     avoid_die = 130
     blockable = False
     limb_chance = 0
-    hurts_legs = False
     scatter = None
 
     def may_attack(self) -> bool:
@@ -91,7 +90,6 @@ class CmdWaterspikes(KiAttack):
     block_kind = AttackKind.BEAM
     dodge_improves = False
     limb_chance = 190
-    worn_first = True
 
     def bonus_damage(self) -> None:
         feed_barrier(self)
@@ -122,7 +120,6 @@ class CmdKoteiru(KiAttack):
     cooldown = 7
     avoid_die = 130
     blockable = False
-    worn_first = True
     scatter = None
 
     def paid(self, outcome: Outcome) -> None:

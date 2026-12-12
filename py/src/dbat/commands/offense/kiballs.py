@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dbat.combat.accuracy import critical
 from dbat.combat.arith import tier
-from dbat.combat.engine.ki import Absorbed, KiAttack, Scatter
+from dbat.combat.engine.ki import KiAttack, Scatter
 from dbat.combat.kinds import AttackKind, Flight, HitSpot, Outcome
 from dbat.commands.base import Name
 from dbat.commands.offense.texts import kiballs as texts
@@ -141,7 +141,7 @@ class CmdKiball(KiAttack):
     needs_free_hand = True
     block_improves = True
     limb_chance = 195
-    absorbed_costs = Absorbed.ONE
+    absorbable = True
     scatter = Scatter(damage=2, cap=98, explosion="")
 
     volley: int

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dbat.combat.arith import tier
-from dbat.combat.engine.ki import Absorbed, KiAttack, Scatter
+from dbat.combat.engine.ki import KiAttack, Scatter
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot, Outcome
 from dbat.commands.base import Name
@@ -48,7 +48,7 @@ class CmdEraser(KiAttack):
     cooldown = 6
     not_while_singing = True
     needs_arms = False
-    absorbed_costs = Absorbed.ONE
+    absorbable = True
 
     def paid(self, outcome: Outcome) -> None:
         """It takes some of their ki too."""
@@ -130,7 +130,6 @@ class CmdShogekiha(KiAttack):
     least = 0.05
     cooldown = 5
     limb_chance = 0
-    hurts_legs = False
     soft_critical = False
     scatter = None
 
@@ -181,7 +180,7 @@ class CmdKiblast(KiAttack):
     block_improves = True
     limb_chance = 195
     obj_kind = AttackKind.BEAM
-    absorbed_costs = Absorbed.ONE
+    absorbable = True
     scatter = Scatter(explosion="")
 
     mastered: bool
@@ -286,7 +285,6 @@ class CmdHspiral(KiAttack):
     avoid_die = 130
     blockable = False
     limb_chance = 120
-    worn_first = True
     scatter = None
 
 
@@ -305,7 +303,6 @@ class CmdStarbreaker(KiAttack):
     block_kind = AttackKind.BEAM
     dodge_improves = False
     limb_chance = 180
-    worn_first = True
 
     stolen: int  # of the victim's experience
 

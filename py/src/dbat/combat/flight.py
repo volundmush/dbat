@@ -309,7 +309,6 @@ class FallingBall:
     told: ClassVar[texts.Falling]
     worth: ClassVar[int]  # what its charge counts for, against the target's power level
     strength: ClassVar[float | None] = None  # what its damage to the target is of its charge, if not all
-    vanish_hurts: ClassVar[bool] = False  # a vanish from the explosion hurts (for nothing)
 
     @property
     def g(self) -> GameWorld:
@@ -365,9 +364,8 @@ class FallingBall:
     def engulfs(self, ch: Character, vict: Character, roll: int, damage: int, *, counted: bool) -> None:
         g = self.g
         dodge = dodge_roll(vict)
-        if vanishes(ch, vict, texts.VANISHES):
-            if self.vanish_hurts:
-                Hit(ch, vict, 0, DamageSort.KI).deal()
+        if vanishes(ch, vict, texts.VANISHES):  # dealt nothing, which draws them into the fight, as a dodge does
+            Hit(ch, vict, 0, DamageSort.KI).deal()
             return
         if dodge + rand_number(g, -10, 5) > roll:
             act_triple(texts.ESCAPES, ch, None, vict)
@@ -393,7 +391,6 @@ class FallingGenkiDama(FallingBall):
     told = texts.GENKI_DAMA
     worth = 5
     strength = 1.25
-    vanish_hurts = True
 
 
 class FallingGenocide(FallingBall):

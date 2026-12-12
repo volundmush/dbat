@@ -95,7 +95,7 @@ class AttackKind(GameEnum):
         self.range = range
         self.per_level = per_level
         self.physical = range is not None and label != "weapon"
-        self.raged = self.physical and label != "tailwhip"
+        self.raged = range is not None  # every strike, a weapon's and the tailwhip's too
         self.blow = range is not None and label not in ("bash", "headbutt", "tailwhip")
 
 

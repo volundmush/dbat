@@ -983,7 +983,7 @@ def _check_idling(ch: Character) -> None:
 
 def _heal_limb(ch: Character) -> None:
     """A player's limbs mend as they rest (a bandage helps): a broken one (under 50) mends past it, the rest towards
-    100. A destroyed one (0) mends too, so resting grows a lost limb back (L18, kept: it's how players get limbs back).
+    100. A lost one (0) doesn't grow back, nor does a cybernetic one mend.
     (The C++ showed the right arm's condition for each broken limb, and said the left leg "as fully recovered": L5.)"""
     g = ch.world
     healrate = 0
@@ -1002,6 +1002,8 @@ def _heal_limb(ch: Character) -> None:
         for i in Limb:
             name = i.label
             cond = ch.limb(i)
+            if cond <= 0 or ch.limb_is_cybernetic(i):
+                continue
             if 0 < cond < 50:
                 if cond + healrate >= 50:
                     act(f"You realize your {name} is no longer broken.", ch, to=To.ACTOR)

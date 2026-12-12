@@ -605,11 +605,12 @@ class ObjectEditor(Editor):
 
     def copy_from(self, line: str) -> None:
         proto = self.world.obj_proto(obj_vnum(parse_int(line)))
-        if proto is not None:
-            self.edit_copy_of(proto)  # quirk: which counts as a change
-        else:
+        if proto is None:
             self.send("That object does not exist.\r\n")
-        self.done()
+            self.done()
+            return
+        self.edit_copy_of(proto)  # not a change by itself
+        self.menu()
 
     def confirm_delete(self, line: str) -> None:
         sure = yes_or_no(line)

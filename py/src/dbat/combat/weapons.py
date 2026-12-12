@@ -127,7 +127,7 @@ def disarm(ch: Character, vict: Character) -> None:
     theirs += vict.aff_abils.str + vict.aff_abils.dex
     if not ch.is_npc() and has_flag(ch, PlayerFlag.THANDW):
         mine += 5
-    if rand_number(g, 1, 100) <= 50 and ch.race is not Race.KONATSU:  # quirk: half the time they haven't a chance
+    if rand_number(g, 1, 100) <= 50 and ch.race is not Race.KONATSU:  # half the time no chance (kept)
         mine = -500
     elif rand_number(g, 1, 100) <= 75:
         mine = int(mine * 1.5)
