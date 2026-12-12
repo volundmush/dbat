@@ -17,12 +17,12 @@ from dbat.consts import STRING_TERMINATOR, AdminLevel, LogLevel, ScriptType
 from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.program import lex
 from dbat.dg.triggers import TriggerPrototype, owner_type
+from dbat.dg.wizard import type_family
 from dbat.entities import Character, ObjectTemplate, Room, Zone
 from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.text import TextReader, ascii_flags, scanf
 from dbat.structs import GameWorld
-from dbat.util.cint import uint32
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import trig_vnum
 
@@ -53,7 +53,8 @@ def _read_trigger(g: GameWorld, reader: TextReader, vnum: trig_vnum) -> None:
     trig = TriggerPrototype(vnum=vnum)
     trig.name = name
     trig.attach_type = member_or(ScriptType, attach_type, ScriptType.MOB, what)
-    trig.trigger_type = uint32(ascii_flags(flags, 0, "asciiflag_conv"))
+    family = type_family(trig.attach_type)
+    trig.trigger_type = reader.flags(family, [ascii_flags(flags, 0, "asciiflag_conv")], what).word(0)
     trig.narg = narg if s.read == 3 else 0
     trig.arglist = arglist
     trig.program = lex(script, "* Empty script")  # an empty script gets a placeholder

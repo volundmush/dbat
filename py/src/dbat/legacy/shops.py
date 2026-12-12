@@ -29,8 +29,10 @@ from dbat.consts import (
     MAX_SHOP_OBJ,
     VERSION3_TAG,
     ItemType,
+    ShopFlag,
     ShopList,
     ShopMessage,
+    TradeFlag,
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
@@ -204,13 +206,14 @@ def _read_shop(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> None:
         setattr(shop, _MESSAGES[i.id], _read_message(reader, vnum, i))
 
     shop.temper1 = _read_number(reader, vnum, shop.temper1, "its temper")
-    shop.bitvector = shop.bitvector.with_word(0, uint32(_read_number(reader, vnum, 0, "its flags")))
+    flags = [uint32(_read_number(reader, vnum, 0, "its flags"))]
+    shop.bitvector = reader.flags(ShopFlag, flags, f"shop #{vnum.value:d}")
     shop.keeper = mob_vnum(_read_number(reader, vnum, 0, "its keeper's vnum"))
     if g.mob_proto(shop.keeper) is None:
         shop.keeper = None
 
-    for i, w in enumerate(_with_whom(reader.line() or "", 0, context, "TRADE_WITH")):
-        shop.with_who = shop.with_who.with_word(i, w)
+    trades = _with_whom(reader.line() or "", 0, context, "TRADE_WITH")
+    shop.with_who = reader.flags(TradeFlag, trades, f"shop #{vnum.value:d}")
 
     shop.in_room = [room_vnum(r) for r in _read_list(g, reader, vnum, ShopList.ROOM, "a room it is in")]
     shop.open1 = _read_number(reader, vnum, shop.open1, "the hour it first opens")

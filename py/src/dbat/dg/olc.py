@@ -12,16 +12,13 @@ from dbat.consts import (
     ContextHelp,
     LogLevel,
     MobTrig,
-    ObjTrig,
     ScriptType,
-    WldTrig,
 )
 from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.program import lex
 from dbat.dg.triggers import Trigger, TriggerPrototype
-from dbat.dg.wizard import type_names
+from dbat.dg.wizard import type_family, type_names
 from dbat.entities import Zone
-from dbat.name_table import NameTable
 from dbat.olc.editor import Editor, text_or_undefined, wiznet_text
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
@@ -43,13 +40,10 @@ def _limit(n: int, lo: int, hi: int) -> int:
     return lo if n < lo else hi if n > hi else n
 
 
-def _types_for(attach_type: ScriptType) -> NameTable:
-    """The trigger types of what it is meant for"""
-    if attach_type == ScriptType.ROOM:
-        return WldTrig.labels()
-    if attach_type == ScriptType.OBJECT:
-        return ObjTrig.labels()
-    return MobTrig.labels()
+def _types_for(attach_type: ScriptType) -> list[str | None]:
+    """The trigger types of what it is meant for, by number; None for a number the family has no type at (K27)."""
+    family = type_family(attach_type)
+    return [label if family.from_bit(i) is not None else None for i, label in enumerate(family.labels())]
 
 
 fields(
@@ -119,7 +113,7 @@ class TriggerEditor(Editor):
         self.types.show()
 
     def toggle_type(self, i: int) -> None:
-        if 0 < i <= NUM_TRIG_TYPE_FLAGS:
+        if 0 < i <= NUM_TRIG_TYPE_FLAGS and type_family(self.trig.attach_type).from_bit(i - 1) is not None:
             self.trig.trigger_type ^= 1 << (i - 1)  # the word, read as what the trigger is for
             self.changed = True
 

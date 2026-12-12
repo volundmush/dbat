@@ -10,8 +10,9 @@ and a short description:
 The bit is given, not counted, since it is what the files hold: reordering members never changes a save. A value is
 one member or several (`RoomFlag.DARK | RoomFlag.DEATH`), set-like (`RoomFlag.DARK in flags`, `flags & ~X`,
 iterating gives the members set) and immutable (`room.flags |= RoomFlag.DARK` assigns a new value). Families don't
-mix: testing an `AffFlag` against room flags is a TypeError. Bits a file sets past the named ones are kept as they
-were read (`boundary=KEEP`), so they're saved as they came.
+mix: testing an `AffFlag` against room flags is a TypeError. A bit the family doesn't name doesn't exist
+(`boundary=CONFORM`): building a value drops it, so nothing reads, sets, shows or saves it. The loaders log what a file
+held of them (`unnamed()`).
 
 The files' forms: four 32-bit words (`words()`, `from_words()`), and four letter sections (`letters()`,
 `from_letters()`). The names-based form, for a future save format: `names()` and `from_names()`, the members'
@@ -21,7 +22,7 @@ names lowercased.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from enum import KEEP, Flag
+from enum import CONFORM, Flag
 from typing import Self
 
 from dbat.name_table import NameTable
@@ -34,6 +35,7 @@ _WORD = 0xFFFFFFFF
 _LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEF"
 _GAP_LABEL = "UNUSED"  # what the trigger families' tables call the bits they skip
 _LABELS: dict[type[GameFlag], NameTable] = {}
+_NAMED: dict[type[GameFlag], int] = {}
 
 
 def flag_letters(word: int) -> str:
@@ -41,9 +43,9 @@ def flag_letters(word: int) -> str:
     return "".join(c for i, c in enumerate(_LETTERS) if word & (1 << i)) or "0"
 
 
-class GameFlag(Flag, boundary=KEEP):
+class GameFlag(Flag, boundary=CONFORM):
     """The base of the flag families. A member is `NAME = bit, label, description`; a label of None is a flag the
-    family's table never named (its label reads as "UNDEFINED", past the table's end)."""
+    family's table never labelled (the labels by number end before it, so no list of labels shows it)."""
 
     label: str | None
     doc: str
@@ -57,7 +59,7 @@ class GameFlag(Flag, boundary=KEEP):
 
     @property
     def bit(self) -> int:
-        """The bit of a one-flag value (named or not); -1 for none."""
+        """The bit of a one-flag value; -1 for none."""
         v = self.value
         return v.bit_length() - 1 if v else -1
 
@@ -68,18 +70,27 @@ class GameFlag(Flag, boundary=KEEP):
         return max((m.bit for m in cls.__members__.values()), default=-1) + 1
 
     @classmethod
+    def named_bits(cls) -> int:
+        """The bits the family names, together."""
+        bits = _NAMED.get(cls)
+        if bits is None:
+            bits = _NAMED[cls] = cls.combine(cls.__members__.values()).value
+        return bits
+
+    @classmethod
     def from_bit(cls, n: int) -> Self | None:
-        """The flag at bit n, if n is one of the family's (a gap's bit too, unnamed, as the C++'s enum held it)."""
-        return cls(1 << n) if 0 <= n < cls.count() else None
+        """The flag at bit n, if the family names one there."""
+        return cls(1 << n) if 0 <= n < FLAG_BITS and cls.named_bits() >> n & 1 else None
 
     @classmethod
     def by_label(cls, label: str) -> Self | None:
-        """The flag whose label is exactly this, reading the labels in order up to the first missing one."""
+        """The flag whose label is exactly this, reading the labels in order up to the first missing one (a gap's
+        "UNUSED" names nothing)."""
         for i, text in enumerate(cls.labels()):
             if not text:
                 break
-            if text == label:
-                return cls(1 << i)
+            if text == label and (flag := cls.from_bit(i)) is not None:
+                return flag
         return None
 
     @classmethod
@@ -116,7 +127,7 @@ class GameFlag(Flag, boundary=KEEP):
 
     @classmethod
     def from_words(cls, words: Sequence[int]) -> Self:
-        """The flags of up to four 32-bit words, as the files hold them (bits past the family's kept)."""
+        """The flags of up to four 32-bit words, as the files hold them (bits the family doesn't name dropped)."""
         value = 0
         for i, w in enumerate(words[:FLAG_WORDS]):
             value |= (w & _WORD) << (32 * i)
@@ -130,9 +141,17 @@ class GameFlag(Flag, boundary=KEEP):
 
         return cls.from_words([ascii_flags(s, first_letter_bit, who) for s in sections[:FLAG_WORDS]])
 
+    @classmethod
+    def unnamed(cls, words: Sequence[int]) -> int:
+        """The bits of up to four 32-bit words that the family doesn't name, which from_words() drops: 0 for none."""
+        value = 0
+        for i, w in enumerate(words[:FLAG_WORDS]):
+            value |= (w & _WORD) << (32 * i)
+        return value & ~cls.named_bits()
+
     # ---- a value ----
     def names(self) -> set[str]:
-        """The members set, by their lowercased names (bits without a member aren't named)."""
+        """The members set, by their lowercased names."""
         return {m.name.lower() for m in self if m.name is not None}
 
     def words(self) -> tuple[int, int, int, int]:
@@ -154,7 +173,7 @@ class GameFlag(Flag, boundary=KEEP):
     def with_flag(self, flag: Self, on: bool = True) -> Self:
         return self | flag if on else self & ~flag
 
-    # Bit n, whether or not the family names it: for numbers from a menu or a script past its flags (a kept quirk)
+    # Bit n, for numbers from a menu or a script: a bit the family doesn't name is never set; setting it does nothing
     def has_bit(self, n: int) -> bool:
         return 0 <= n < FLAG_BITS and (self.value >> n) & 1 == 1
 
@@ -173,10 +192,8 @@ class GameFlag(Flag, boundary=KEEP):
         return sep.join(labels[i] for i in range(min(len(labels), FLAG_BITS)) if self.has_bit(i) and labels[i])
 
     def mask_label_list(self, sep: str = " ") -> str:
-        """The labels of word 0's bits, as sprintbit() gave them, a bit past the labels as UNDEFINED; "" for none.
-        (A family with an empty label, AffFlag's bit 0, can give "" with a bit set: where that can show, say "None "
-        only when word(0) is 0.)"""
+        """The labels of word 0's bits, as sprintbit() gave them; "" for none. (A family with an empty label, AffFlag's
+        bit 0, can give "" with a bit set: where that can show, say "None " only when word(0) is 0.)"""
         labels = type(self).labels()
         w = self.word(0)
-        bits = (nr for nr in range(w.bit_length()) if w >> nr & 1)
-        return sep.join(labels[nr] if nr < len(labels) else "UNDEFINED" for nr in bits)
+        return sep.join(labels[nr] for nr in range(min(w.bit_length(), len(labels))) if w >> nr & 1)

@@ -1,5 +1,5 @@
-"""dbat.flags: every family's round trips through the files' forms and the names-based one, unknown bits kept, and
-families kept apart."""
+"""dbat.flags: every family's round trips through the files' forms and the names-based one, unknown bits dropped (K27),
+and families kept apart."""
 
 from __future__ import annotations
 
@@ -34,12 +34,13 @@ def test_round_trips(family: type[GameFlag]) -> None:
             assert found is not None and found.label == m.label
 
 
-def test_unknown_bits_are_kept() -> None:
+def test_unknown_bits_do_not_exist() -> None:
     from dbat.consts import RoomFlag
 
-    v = RoomFlag.from_words([1, 0, 0, 1 << 31])  # bit 127: no room flag has it
-    assert v.has_bit(127) and v.words() == (1, 0, 0, 1 << 31)
-    assert v.with_bit(127, False) == RoomFlag.DARK
+    v = RoomFlag.from_words([1, 0, 0, 1 << 31])  # bit 127: no room flag has it (K27)
+    assert v == RoomFlag.DARK and v.words() == (1, 0, 0, 0)
+    assert not v.with_bit(127).has_bit(127) and v.toggled_bit(127) == v
+    assert v.with_word(3, 0xFFFFFFFF) == v and RoomFlag.unnamed([1, 0, 0, 1 << 31]) == 1 << 127
 
 
 def test_names_are_the_members_lowercased() -> None:
@@ -86,3 +87,28 @@ def test_entity_flags() -> None:
     assert has_flag(room, RoomFlag.DARK)
     with pytest.raises(TypeError):
         has_flag(room, AffFlag.BLIND)  # a room has no affects
+
+
+def test_a_file_logs_its_unnamed_bits_once_per_family() -> None:
+    import io
+    import sys
+
+    from dbat.consts import AffFlag, RoomFlag
+    from dbat.legacy.text import TextReader
+    from dbat.util.log import set_logfile
+
+    log = io.StringIO()
+    set_logfile(log)
+    try:
+        reader = TextReader("lib/world/wld/30.wld", "")
+        assert reader.flags(RoomFlag, [1, 0, 0, 1 << 31], "room #3001") == RoomFlag.DARK
+        assert reader.flags(RoomFlag, [0, 0, 0, 1 << 30], "room #3002") == RoomFlag(0)
+        assert reader.flags(AffFlag, [0, 0, 0, 1 << 30], "room #3002") == AffFlag(0)
+        assert reader.flags(AffFlag, [2], "room #3003") == AffFlag.from_bit(1)
+    finally:
+        set_logfile(sys.stderr)
+    lines = log.getvalue().splitlines()
+    assert len(lines) == 2
+    unnamed = f"{1 << 127:#x}"
+    assert lines[0].endswith(f"30.wld: room #3001 has RoomFlag bits the game doesn't name ({unnamed}), dropped")
+    assert "room #3002 has AffFlag bits" in lines[1]

@@ -22,6 +22,7 @@ from __future__ import annotations
 from dbat.consts import (
     FLAG_WORDS,
     NUM_FEATS_DEFINED,
+    TradeFlag,
     guild_default_no_gold,
     guild_default_no_skill,
 )
@@ -108,8 +109,7 @@ def _read_guild(g: GameWorld, reader: TextReader, vnum: guild_vnum) -> str:
     guild.gm = mob_vnum(_read_number(reader, vnum, 0, "its guildmaster's vnum"))
     if g.mob_proto(guild.gm) is None:
         guild.gm = None
-    first = _read_number(reader, vnum, int32(guild.with_who.word(0)), "with whom it won't trade")
-    guild.with_who = guild.with_who.with_word(0, uint32(first))
+    words = [uint32(_read_number(reader, vnum, int32(guild.with_who.word(0)), "with whom it won't trade"))]
     guild.open = _read_number(reader, vnum, guild.open, "the hour it opens")
     guild.close = _read_number(reader, vnum, guild.close, "the hour it closes")
     guild.func = None
@@ -120,22 +120,18 @@ def _read_guild(g: GameWorld, reader: TextReader, vnum: guild_vnum) -> str:
         raise reader.fail(
             f"guild #{vnum.value:d}: expected the rest of with whom it won't trade, got '{with_who or ''}'"
         )
-    slot = 1
     at = 0
-    while slot < FLAG_WORDS and at < len(with_who):
+    while len(words) < FLAG_WORDS and at < len(with_who):
         (n,) = scanf(with_who[at:], "%d")
         if n is None:
             mud_log(f"SYSERR: Can't parse GM_WITH_WHO line in {context}: '{with_who}'")
             break
-        guild.with_who = guild.with_who.with_word(slot, uint32(n))
+        words.append(uint32(n))
         while at < len(with_who) and (is_digit(with_who[at]) or with_who[at] == "-"):
             at += 1
         while at < len(with_who) and not (is_digit(with_who[at]) or with_who[at] == "-"):
             at += 1
-        slot += 1
-    while slot < FLAG_WORDS:
-        guild.with_who = guild.with_who.with_word(slot, 0)
-        slot += 1
+    guild.with_who = reader.flags(TradeFlag, words, f"guild #{vnum.value:d}")  # a word the line lacks is none
     following = reader.tilde_string(context)
 
     if g.guilds.find(vnum) is not None:

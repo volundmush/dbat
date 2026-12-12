@@ -268,13 +268,18 @@ def do_detach(ch: Character, argument: str) -> None:
             _detach_from(ch, obj, trigger, obj.short_description or obj.name)
 
 
+def type_family(attach_type: ScriptType) -> type[MobTrig | ObjTrig | WldTrig]:
+    """The trigger types' family of what a trigger attaches to."""
+    if attach_type == ScriptType.OBJECT:
+        return ObjTrig
+    if attach_type == ScriptType.ROOM:
+        return WldTrig
+    return MobTrig
+
+
 def type_names(attach_type: ScriptType, word: int) -> str:
     """(consts/triggers.cpp) The names of the trigger types set in word, by what the trigger attaches to."""
-    if attach_type == ScriptType.OBJECT:
-        return ObjTrig.from_words([word]).mask_label_list() or "None "
-    if attach_type == ScriptType.ROOM:
-        return WldTrig.from_words([word]).mask_label_list() or "None "
-    return MobTrig.from_words([word]).mask_label_list() or "None "
+    return type_family(attach_type).from_words([word]).mask_label_list() or "None "
 
 
 def name_of_uid(g: GameWorld, uid: str) -> str:

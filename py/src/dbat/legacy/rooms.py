@@ -19,7 +19,7 @@ $~
 
 from __future__ import annotations
 
-from dbat.consts import STRING_TERMINATOR, Direction, ExitFlag, Sector
+from dbat.consts import STRING_TERMINATOR, Direction, ExitFlag, RoomFlag, Sector
 from dbat.entities import Room, Zone
 from dbat.entities.room import Exit
 from dbat.flags import flag_letters
@@ -108,8 +108,7 @@ def _read_room(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
     if s.read != 6:
         raise reader.fail(f"room #{vnum.value:d}: expected its zone, 4 flags and its sector, got '{line}'")
     sector = s[5]
-    for i, word in enumerate(s[1:5]):
-        room.room_flags = room.room_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
+    room.room_flags = reader.flags(RoomFlag, [ascii_flags(word, 0, "asciiflag_conv") for word in s[1:5]], what)
     room.sector_type = member_or(Sector, sector, Sector.INSIDE, f"room #{vnum.value:d}")
 
     room.func = None

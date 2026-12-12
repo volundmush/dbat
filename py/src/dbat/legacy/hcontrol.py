@@ -38,9 +38,13 @@ def house_flags_number(flags: HouseFlag) -> int:
     return bits - (1 << 64) if bits >= 1 << 63 else bits
 
 
-def house_flags_from_number(n: int) -> HouseFlag:
+def _house_flags_words(n: int) -> list[int]:
     bits = n & 0xFFFFFFFFFFFFFFFF
-    return HouseFlag(0).with_word(0, bits & 0xFFFFFFFF).with_word(1, bits >> 32)
+    return [bits & 0xFFFFFFFF, bits >> 32]
+
+
+def house_flags_from_number(n: int) -> HouseFlag:
+    return HouseFlag.from_words(_house_flags_words(n))
 
 
 def _read_guests(h: House, text: str) -> bool:
@@ -110,6 +114,8 @@ def loads(reader: TextReader) -> list[House]:
             continue
         if not houses:
             raise reader.fail(f"expected '#<vnum>' to begin a house, got '{line}'")
+        if line.startswith("Bits:") and (n := scanf(line[5:], "%lld")[0]) is not None:  # logs the unnamed ones
+            reader.flags(HouseFlag, _house_flags_words(n), f"house #{raw_or_none(houses[-1].vnum)}")
         field = read_tagged(houses[-1], FIELDS, line)
         if field is None:
             raise reader.fail(f"house #{raw_or_none(houses[-1].vnum)}: '{line}' isn't one of its fields")

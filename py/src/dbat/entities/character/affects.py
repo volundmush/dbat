@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dbat.consts import Apply, BonusTrait
 lazy from dbat.consts import (
-    FLAG_BITS,
     SECS_PER_MUD_YEAR,
     AffFlag,
 )
@@ -109,13 +108,10 @@ class Affects:
         self._apply_modifier(loc, mod, spec)
 
     def modify_object_affects(self: Character, obj: Object, add: bool) -> None:
-        """An object's affects, and every bit it sets (whether or not it has affects), those past the family's too, as
-        the file had them."""
-        bits = obj.bitvector
-        if bits:
-            for n in range(FLAG_BITS):
-                if bits.has_bit(n) and (n != AffFlag.INFRAVISION.bit or self.race is not Race.ANDROID):
-                    self.affected_by = self.affected_by.with_bit(n, add)
+        """An object's affects, and every flag it sets (whether or not it has affects)."""
+        for flag in obj.bitvector:
+            if flag is not AffFlag.INFRAVISION or self.race is not Race.ANDROID:
+                self.affected_by = self.affected_by.with_flag(flag, add)
         for af in obj.affected:
             self._apply_modifier(af.location, af.modifier if add else -af.modifier, af.specific)
 

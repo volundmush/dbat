@@ -14,9 +14,9 @@ legacy modules' convenience).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from dbat.load_error import LoadError
 from dbat.util.cscan import (
@@ -33,6 +33,9 @@ from dbat.util.cscan import (
 )
 from dbat.util.ctype import is_space
 from dbat.util.log import mud_log
+
+if TYPE_CHECKING:
+    from dbat.flags import GameFlag
 
 __all__ = [
     "LineCursor",
@@ -151,7 +154,7 @@ class Place:
 class TextReader:
     """A whole text file, read by the rules above from the start to the end."""
 
-    __slots__ = ("_line", "_newlines", "_pos", "name", "text")
+    __slots__ = ("_line", "_newlines", "_pos", "_unnamed", "name", "text")
 
     def __init__(self, name: str, text: str) -> None:
         """text, as though it were the file called name."""
@@ -160,12 +163,23 @@ class TextReader:
         self._pos = 0
         self._line = 0
         self._newlines = 0  # the line ends before _pos
+        self._unnamed: set[type[GameFlag]] = set()  # the families whose unnamed bits have been logged
 
     def copy(self) -> Self:
         """Another reader of the same text, at the same place (the C++ copies one to read ahead)."""
         out = type(self)(self.name, self.text)
         out._pos, out._line, out._newlines = self._pos, self._line, self._newlines
+        out._unnamed = self._unnamed
         return out
+
+    def flags[E: GameFlag](self, family: type[E], words: Sequence[int], what: str) -> E:
+        """The flags of these words. The bits the family doesn't name are dropped, and logged the first time the file
+        has any of that family's (what names the record, for the log)."""
+        unnamed = family.unnamed(words)
+        if unnamed and family not in self._unnamed:
+            self._unnamed.add(family)
+            mud_log(f"{self.name}: {what} has {family.__name__} bits the game doesn't name ({unnamed:#x}), dropped")
+        return family.from_words(words)
 
     @property
     def line_number(self) -> int:
@@ -314,3 +328,6 @@ class LineCursor:
 
     def fail(self, message: str) -> LoadError:
         return self._in.fail(message)
+
+    def flags[E: GameFlag](self, family: type[E], words: Sequence[int], what: str) -> E:
+        return self._in.flags(family, words, what)

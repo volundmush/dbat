@@ -252,9 +252,9 @@ def _read_mob(g: GameWorld, reader: TextReader, vnum: mob_vnum) -> None:
             f"mob #{vnum.value:d}: expected 4 act flags, 4 affect flags, its alignment and S or E, got '{line or ''}'"
         )
     *flags, alignment, kind = s
-    for i in range(4):
-        mob.mob_flags = mob.mob_flags.with_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
-        mob.affected_by = mob.affected_by.with_word(i, ascii_flags(flags[i + 4], 0, "asciiflag_conv"))
+    words = [ascii_flags(word, 0, "asciiflag_conv") for word in flags]
+    mob.mob_flags = reader.flags(MobFlag, words[0:4], what)
+    mob.affected_by = reader.flags(AffFlag, words[4:8], what)
     mob.alignment = alignment
     set_flag(mob, MobFlag.ISNPC, True)
     not_dead_yet_cleared(mob, vnum)

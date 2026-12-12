@@ -117,7 +117,7 @@ def test_flags(case: Case) -> None:
         case "flag_mask_names":
             v = family(case.a[0]).from_words(case.a[1])  # "None " only with no bit at all (one may have no label)
             assert fixture(v.mask_label_list() if v.word(0) else "None ") == case.r
-        case "flags":  # every one of the family's bits that's set, a gap's too
+        case "flags":  # every one of the family's flags that's set (a gap is none, K27)
             fam = family(case.a[0])
             v = fam.from_words(case.a[1])
             assert [i for i in range(fam.count()) if v.has_bit(i)] == case.r
@@ -150,12 +150,13 @@ def test_a_value_is_one_familys() -> None:
     assert RoomFlag.from_words(s.words()) == s
 
 
-def test_a_gap_bit_is_held() -> None:
+def test_a_gap_bit_does_not_exist() -> None:
     from dbat.consts import MobTrig
 
-    gap = MobTrig.from_bit(18)  # MobTrig has no 18, but a file can set it
-    assert gap is not None and gap.bit == 18 and gap.name is None
-    assert MobTrig.from_words([1 << 18]).has_bit(18)
+    assert MobTrig.from_bit(18) is None  # MobTrig has no 18 (K27)
+    assert not MobTrig.from_words([1 << 18]).has_bit(18)
+    assert MobTrig.unnamed([1 << 18 | 1]) == 1 << 18
+    assert MobTrig.by_label("UNUSED") is None  # the gap's label in the labels by number names nothing
 
 
 def test_vnums() -> None:

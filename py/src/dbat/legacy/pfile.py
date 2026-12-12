@@ -128,7 +128,8 @@ class PfileReader:
     def flags[E: GameFlag](self, family: type[E]) -> E:
         """Four flags words, as the family's flags (a word the line lacks is none)."""
         s = scanf(self.value, "%127s %127s %127s %127s")
-        return family.from_words([ascii_flags(s.get(i, ""), 0, "asciiflag_conv") for i in range(4)])
+        words = [ascii_flags(s.get(i, ""), 0, "asciiflag_conv") for i in range(4)]
+        return self.reader.flags(family, words, self.ch.name)
 
     def current_and_max(self) -> int:
         """ "Hit : <current>/<max>" and the like: the max, or 0 if the line doesn't have both."""

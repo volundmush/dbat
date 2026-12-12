@@ -174,7 +174,7 @@ class ObjectTemplate(Entity, ObjectOwner):
         return Liquid.by_id(self.value[VAL_DRINKCON_LIQUID])
 
     def container_flags(self) -> ContainerFlag:
-        """VAL_CONTAINER_FLAGS's value as container flags (with_word() keeps its low 32 bits, as the C++'s word)."""
+        """VAL_CONTAINER_FLAGS's value as container flags (its low 32 bits, those the family names)."""
         from dbat.consts import VAL_CONTAINER_FLAGS
 
         return ContainerFlag(0).with_word(0, self.value[VAL_CONTAINER_FLAGS])

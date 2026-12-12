@@ -24,8 +24,10 @@ from dbat.consts import (
     MAX_OBJ_AFFECT,
     SPELLBOOK_SIZE,
     Apply,
+    ExtraFlag,
     ItemType,
     Size,
+    WearFlag,
     WearSlot,
 )
 from dbat.entities import Character, Object
@@ -82,9 +84,11 @@ def loads(g: GameWorld, in_: LineCursor, kind: RecordKind, loaded: Callable[[Obj
         locate = s.get(0, 0)
         for i in range(8):
             temp.value[i] = s.get(i + 1, temp.value[i])
+        extra = list(temp.extra_flags.words())
         for i in range(4):
             if (word := s[9 + i]) is not None:
-                temp.extra_flags = temp.extra_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
+                extra[i] = ascii_flags(word, 0, "asciiflag_conv")
+        temp.extra_flags = in_.flags(ExtraFlag, extra, f"{file_kind} object #{nr}")
         for i in range(8, 16):
             temp.value[i] = s.get(i + 5, temp.value[i])
         if kind == RecordKind.house:
@@ -104,8 +108,7 @@ def loads(g: GameWorld, in_: LineCursor, kind: RecordKind, loaded: Callable[[Obj
             if not more or s.read != 8:
                 raise in_.fail(f"{file_kind} object #{nr}: expected its type, wear flags, weight and costs")
             temp.type_flag = member_or(ItemType, s[0], temp.type_flag, f"{file_kind} object #{nr}")
-            for i in range(4):
-                temp.wear_flags = temp.wear_flags.with_word(i, s[i + 1])
+            temp.wear_flags = in_.flags(WearFlag, list(s[1:5]), f"{file_kind} object #{nr}")
             temp.weight, temp.cost, temp.cost_per_day = s[5], s[6], s[7]
 
             temp.affected.clear()  # (the record has them all)

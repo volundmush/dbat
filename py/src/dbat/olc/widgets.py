@@ -14,11 +14,15 @@ from dbat.util.stringutils import parse_int
 __all__ = ["ChoiceMenu", "FlagMenu", "list_columns"]
 
 
-def list_columns(e: Editor, names: Sequence[str], count: int, first: int, gap: str, columns: int) -> None:
+def list_columns(e: Editor, names: Sequence[str | None], count: int, first: int, gap: str, columns: int) -> None:
     """A numbered menu of names, `columns` to a line: "@g%2d@n) %-20.20s" then gap after each name. Numbering starts at
-    first."""
+    first; a name of None isn't offered (its number is skipped)."""
+    shown = 0
     for i in range(min(count, len(names))):
-        e.send(f"@g{i + first:>2}@n) {names[i]:<20.20}{gap}{'\r\n' if not (i + 1) % columns else ''}")
+        if (name := names[i]) is None:
+            continue
+        shown += 1
+        e.send(f"@g{i + first:>2}@n) {name:<20.20}{gap}{'\r\n' if not shown % columns else ''}")
 
 
 @dataclass(slots=True)
@@ -27,7 +31,7 @@ class FlagMenu:
     gets `invalid` and the menu again."""
 
     editor: Editor
-    names: Sequence[str]
+    names: Sequence[str | None]  # None: a number not offered
     count: int
     columns: int
     footer: Callable[[], str]  # after the list: the flags set, and the prompt

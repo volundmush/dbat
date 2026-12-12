@@ -14,7 +14,7 @@ commands.
 
 from __future__ import annotations
 
-from dbat.consts import CUR_ZONE_VERSION, NO_ARG, AdminLevel, LogLevel
+from dbat.consts import CUR_ZONE_VERSION, NO_ARG, AdminLevel, LogLevel, ZoneFlag
 from dbat.entities import Zone
 from dbat.entities.zone import ResetCommand
 from dbat.flags import flag_letters
@@ -72,8 +72,8 @@ def _read_numbers(reader: TextReader, zone: Zone, version: int, line: str) -> st
             )
         zone.bot, zone.top, zone.lifespan, zone.reset_mode = s[:4]
         zone.min_level, zone.max_level = s[8:]
-        for i, word in enumerate(s[4:8]):
-            zone.zone_flags = zone.zone_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
+        words = [ascii_flags(word, 0, "asciiflag_conv") for word in s[4:8]]
+        zone.zone_flags = reader.flags(ZoneFlag, words, f"zone #{zone.number.value:d}")
         return None
 
     # A version 1 zone with no builders line has its numbers where its name should be, and its first command where

@@ -1331,13 +1331,15 @@ class RoomFlag(GameFlag):
   `or "None "`.
 - **A value** is set-like (`flags | X`, `X in flags`, `flags & ~X`, iterating
   gives the members set) and immutable: `room.room_flags |= RoomFlag.DARK`
-  assigns a new value. Bits a file sets past the named ones are kept
-  (`boundary=KEEP`) and saved as read.
+  assigns a new value. A bit the family doesn't name doesn't exist
+  (`boundary=CONFORM`, since K27 in §10): building a value drops it, and the
+  loaders log a file's once per family (`TextReader.flags()`).
 - **The class carries everything:** `count()`, `from_bit(n)`, `by_label()`,
   `labels()` (the old name table, derived: a gap reads "UNUSED"); per value
   `words()`/`from_words()` and `letters()`/`from_letters()` (the files' two
   forms, byte-identical), `names()`/`from_names()`, `has_bit()`/`with_bit()`/
-  `toggled_bit()` (menus and scripts that address bits past the named ones),
+  `toggled_bit()` (menus and scripts that go by number; an unnamed bit is never
+  set), `unnamed()`, `named_bits()`,
   `label_list()`, `mask_label_list()`, and `flag.bit`, `flag.label`, `flag.doc`.
 - **Stage 1:** `tools/gen_flag_classes.py` wrote the 27 families: members from
   the old enums, labels from their name tables, descriptions from the C++
@@ -4417,7 +4419,9 @@ live `data/` was never touched.
   RNG doesn't need to match, but the importer shouldn't copy it.)
 - Quirks known from the C++ refactors, to fix in the port (§3): 15 flag mix-ups
   from the flags plan, plus those in the strings, bools, arrays and vnums
-  plans. `[TODO]` Collect them here in one list.
+  plans. **Collected and decided** by the quirks plan (W1–W201, K1–K28,
+  2026-12-09 to 2026-12-11): each fixed one is under "Quirks fixed" below, by
+  stage; each kept one keeps a comment in the code saying why (`kept`).
 
 - **`search_replace()` loops for ever if the replacement contains the search
   text** (`stringutils.cpp:128`). It searches on from `pos - (find.size() - 1)`,
@@ -4573,6 +4577,7 @@ Traps met while porting the commands (P5):
 | DG engine (W184–W200) | `find_nocase` carried on from a failed partial match; an unclosed quote dropped its last character; an act line starting "\r\n" kept all the rest in %arg%; "until" only in lower case; `instances_of` (already unreachable since O10, so deleted); an exit field's unknown argument said nothing (the world has one: trigger 17002, "Elevator Open Mid Deck", reads `north(DOOR)`); an object's teleport all to its own room went ahead, and mteleport all greeted the mob in its own room; wload's, mdoor's and oasound's logs named mload, odoor and oecho; an exit's flags cut to 16 bits. W186, W189, W192, W195–W197, W199, W200 kept, and W170–W174 (the expression reader). | `str.find` on lowered text; the rest; cut at its own "\r"; any case; the prototype counts as itself; logged; returns, `_move`; their own; all 32 (`dg/effects` leaves ON_PURPOSE). |
 | Spelling (W169) | "existant" (12, logs and the rent listing), "rejuvinate(d)" (3), "recieve(d)" (3), "sucessful" (a comment), "prefered", "posess", "agressive" (with "aggresive" beside it) and "automaticly" (5); also "You breath in". | Spelled right. |
 | Kept before (K1–K28, but K27) | K1 the last material worn; K2 only the first follower; K3 spiral's later blasts at 1% for 5%; K6 off-hand limb hits on the chest; K7 fury's favourites left out weapons and the tailwhip; K8 a mob's counterblow by intelligence; K9 the spent-miss order and free strikes; K10 genocide's vanish; K12 kakusanha's order; K13 `Absorbed.ONE`, `targets_first`, `hurts_legs`, `worn_first`; K17 no 50 tier; K18 resting and songs regrew limbs, nothing heeded cybernetics; K20 oedit's copy counted as a change; K28 Commoner's "\n". K15 kept as the rule (animals don't fly); K4, K5, K11, K14, K16, K19, K21–K26 kept, comments reworded. | Best share per sort; everyone in the group, leader included; `share = 0.05`; `MainBlow.marks`; `raged` for every strike; converted first; paid, then hurt; both draw in; the common order; the flags gone (`absorbable`), with the usual behaviour; 3–10; `limb_is_cybernetic`, only the four regrowers; not a change; "Like a Bum". |
+| Unnamed bits (K27) | A bit no member names was read (`has_bit`), set (`with_bit`, `toggled_bit`, `with_word`), shown ("UNDEFINED" in `mask_label_list`, "UNUSED" for a trigger family's gap, offered in trigedit's menu) and kept from load to save (`boundary=KEEP`). | It doesn't exist: `boundary=CONFORM`; the loaders (rooms, objects, mobs, zones, shops, guilds, houses, triggers' types, player files, the player index, object records) go through `TextReader.flags()`, which logs a file's unnamed bits once per family; `from_bit`/`by_label` give None for a gap; trigedit doesn't offer the gaps. The round trip loses the bits files held. |
 
 ## Decision log
 
@@ -4656,3 +4661,4 @@ Traps met while porting the commands (P5):
 | 2026-12-07 | 13 of 18 loop quirks fixed (§10 "Quirks fixed"), among them the level-100 gains told as received, the stardust set's zanzoken, a corpse rotting in a container told to its holder, Arlians' own rates, and an android that stops absorbing fighting its victim. Kept: L3, L12 (for now), L16, L18 (resting is how limbs come back). `-x` removed. Open: an Arlian stamina rate outside regeneration rooms. |
 | 2026-12-07 | The last of the C (§8.19), stages X0–X9: the `check-pythonic` ratchet; data as tables; giant functions split; `act()` redesigned with a `To` enum; the C library layer, the C structs and `c_enum` gone; Python's own formatting (`str_format` deleted); every file read and rewritten, none marked one for one. Byte-identical through X7. |
 | 2026-12-09 | The sweep's review: B1 (Unicode case folding) and B2 (widths by code point) kept; B3 kept, with `g.SHENRON` a bool; S1–S7 fixed (sense by zone vnum, the icer height, food line endings, a mob's plain hello said aloud, `act()` returning its own message, no object from a body part, "nearly dead"). The ratchet is at 0, and what stays C-shaped is listed with its reasons. |
+| 2026-12-11 | The quirks plan finished, eleven stages: W1–W201 and K1–K28 (§10 "Quirks fixed"). Fixed: the flags plan's mix-ups, the dragon balls, focus, movement, crafting, items, systems, the DG's broken parts, spelling, the balance rows (armour by best piece, group fury, spiral comet, a mob's counterblow, limbs and cybernetics) and K27, after which a bit no flag names doesn't exist (dropped on load, logged once per file and family). Kept with a reason in the code: the DG behaviours the world's scripts rely on, the balance rows Andrew kept, and what can't be seen. Left: W79 (zone money, for now) and W168 (the Arlians' help text, Andrew's). |

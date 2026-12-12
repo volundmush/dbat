@@ -189,19 +189,19 @@
 {"f":"flag_mask_names","a":["shop_flag",[1,0,0,0]],"r":"WILL_FIGHT"}
 {"f":"flags","a":["shop_flag",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["shop_flag",[4294967295,0,0,0]],"r":"WILL_FIGHT USES_BANK ALLOW_STEAL"}
-{"f":"flag_mask_names","a":["shop_flag",[4294967295,0,0,0]],"r":"WILL_FIGHT USES_BANK ALLOW_STEAL UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["shop_flag",[4294967295,0,0,0]],"r":"WILL_FIGHT USES_BANK ALLOW_STEAL"}
 {"f":"flags","a":["shop_flag",[4294967295,0,0,0]],"r":[0,1,2]}
 {"f":"flag_names","a":["shop_flag",[5,2147483648,1,0]],"r":"WILL_FIGHT ALLOW_STEAL"}
 {"f":"flag_mask_names","a":["shop_flag",[5,2147483648,1,0]],"r":"WILL_FIGHT ALLOW_STEAL"}
 {"f":"flags","a":["shop_flag",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["shop_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"WILL_FIGHT USES_BANK ALLOW_STEAL"}
-{"f":"flag_mask_names","a":["shop_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"WILL_FIGHT USES_BANK ALLOW_STEAL UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["shop_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"WILL_FIGHT USES_BANK ALLOW_STEAL"}
 {"f":"flags","a":["shop_flag",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2]}
 {"f":"flag_names","a":["shop_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["shop_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["shop_flag",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["shop_flag",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["shop_flag",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["shop_flag",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["shop_flag",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["shop_flag",""],"r":null}
 {"f":"flag_by_name","a":["shop_flag","nonexistent"],"r":null}
@@ -240,19 +240,19 @@
 {"f":"flag_mask_names","a":["admin_flag",[1,0,0,0]],"r":"TELLALL"}
 {"f":"flags","a":["admin_flag",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["admin_flag",[4294967295,0,0,0]],"r":"TELLALL SEEINV SEESECRET KNOWWEATHER FULLWHERE MONEY EATANYTHING NOPOISON WALKANYWHERE NOKEYS INSTANTKILL NOSTEAL TRANSALL SWITCHMORTAL FORCEMASS ALLHOUSES NODAMAGE ALLSHOPS CEDIT"}
-{"f":"flag_mask_names","a":["admin_flag",[4294967295,0,0,0]],"r":"TELLALL SEEINV SEESECRET KNOWWEATHER FULLWHERE MONEY EATANYTHING NOPOISON WALKANYWHERE NOKEYS INSTANTKILL NOSTEAL TRANSALL SWITCHMORTAL FORCEMASS ALLHOUSES NODAMAGE ALLSHOPS CEDIT UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["admin_flag",[4294967295,0,0,0]],"r":"TELLALL SEEINV SEESECRET KNOWWEATHER FULLWHERE MONEY EATANYTHING NOPOISON WALKANYWHERE NOKEYS INSTANTKILL NOSTEAL TRANSALL SWITCHMORTAL FORCEMASS ALLHOUSES NODAMAGE ALLSHOPS CEDIT"}
 {"f":"flags","a":["admin_flag",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]}
 {"f":"flag_names","a":["admin_flag",[5,2147483648,1,0]],"r":"TELLALL SEESECRET"}
 {"f":"flag_mask_names","a":["admin_flag",[5,2147483648,1,0]],"r":"TELLALL SEESECRET"}
 {"f":"flags","a":["admin_flag",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["admin_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"TELLALL SEEINV SEESECRET KNOWWEATHER FULLWHERE MONEY EATANYTHING NOPOISON WALKANYWHERE NOKEYS INSTANTKILL NOSTEAL TRANSALL SWITCHMORTAL FORCEMASS ALLHOUSES NODAMAGE ALLSHOPS CEDIT"}
-{"f":"flag_mask_names","a":["admin_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"TELLALL SEEINV SEESECRET KNOWWEATHER FULLWHERE MONEY EATANYTHING NOPOISON WALKANYWHERE NOKEYS INSTANTKILL NOSTEAL TRANSALL SWITCHMORTAL FORCEMASS ALLHOUSES NODAMAGE ALLSHOPS CEDIT UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["admin_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"TELLALL SEEINV SEESECRET KNOWWEATHER FULLWHERE MONEY EATANYTHING NOPOISON WALKANYWHERE NOKEYS INSTANTKILL NOSTEAL TRANSALL SWITCHMORTAL FORCEMASS ALLHOUSES NODAMAGE ALLSHOPS CEDIT"}
 {"f":"flags","a":["admin_flag",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]}
 {"f":"flag_names","a":["admin_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["admin_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["admin_flag",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["admin_flag",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["admin_flag",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["admin_flag",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["admin_flag",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["admin_flag",""],"r":null}
 {"f":"flag_by_name","a":["admin_flag","nonexistent"],"r":null}
@@ -295,19 +295,19 @@
 {"f":"flag_mask_names","a":["body_part",[1,0,0,0]],"r":"Used as light"}
 {"f":"flags","a":["body_part",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["body_part",[4294967295,0,0,0]],"r":"Used as light Worn on right finger Worn on left finger First worn around Neck Second worn around Neck Worn on body Worn on head Worn on legs Worn on feet Worn on hands Worn on arms Worn as shield Worn about body Worn around waist Worn around right wrist Worn around left wrist Wielded Held Worn on back Worn in ear Worn in ear Worn on shoulders Worn on eye"}
-{"f":"flag_mask_names","a":["body_part",[4294967295,0,0,0]],"r":"Used as light Worn on right finger Worn on left finger First worn around Neck Second worn around Neck Worn on body Worn on head Worn on legs Worn on feet Worn on hands Worn on arms Worn as shield Worn about body Worn around waist Worn around right wrist Worn around left wrist Wielded Held Worn on back Worn in ear Worn in ear Worn on shoulders Worn on eye UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["body_part",[4294967295,0,0,0]],"r":"Used as light Worn on right finger Worn on left finger First worn around Neck Second worn around Neck Worn on body Worn on head Worn on legs Worn on feet Worn on hands Worn on arms Worn as shield Worn about body Worn around waist Worn around right wrist Worn around left wrist Wielded Held Worn on back Worn in ear Worn in ear Worn on shoulders Worn on eye"}
 {"f":"flags","a":["body_part",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22]}
 {"f":"flag_names","a":["body_part",[5,2147483648,1,0]],"r":"Used as light Worn on left finger"}
 {"f":"flag_mask_names","a":["body_part",[5,2147483648,1,0]],"r":"Used as light Worn on left finger"}
 {"f":"flags","a":["body_part",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["body_part",[4294967295,4294967295,4294967295,4294967295]],"r":"Used as light Worn on right finger Worn on left finger First worn around Neck Second worn around Neck Worn on body Worn on head Worn on legs Worn on feet Worn on hands Worn on arms Worn as shield Worn about body Worn around waist Worn around right wrist Worn around left wrist Wielded Held Worn on back Worn in ear Worn in ear Worn on shoulders Worn on eye"}
-{"f":"flag_mask_names","a":["body_part",[4294967295,4294967295,4294967295,4294967295]],"r":"Used as light Worn on right finger Worn on left finger First worn around Neck Second worn around Neck Worn on body Worn on head Worn on legs Worn on feet Worn on hands Worn on arms Worn as shield Worn about body Worn around waist Worn around right wrist Worn around left wrist Wielded Held Worn on back Worn in ear Worn in ear Worn on shoulders Worn on eye UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["body_part",[4294967295,4294967295,4294967295,4294967295]],"r":"Used as light Worn on right finger Worn on left finger First worn around Neck Second worn around Neck Worn on body Worn on head Worn on legs Worn on feet Worn on hands Worn on arms Worn as shield Worn about body Worn around waist Worn around right wrist Worn around left wrist Wielded Held Worn on back Worn in ear Worn in ear Worn on shoulders Worn on eye"}
 {"f":"flags","a":["body_part",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22]}
 {"f":"flag_names","a":["body_part",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["body_part",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["body_part",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["body_part",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["body_part",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["body_part",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["body_part",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["body_part",""],"r":null}
 {"f":"flag_by_name","a":["body_part","nonexistent"],"r":null}
@@ -346,19 +346,19 @@
 {"f":"flag_mask_names","a":["wear_flag",[1,0,0,0]],"r":"TAKE"}
 {"f":"flags","a":["wear_flag",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["wear_flag",[4294967295,0,0,0]],"r":"TAKE FINGER NECK BODY HEAD LEGS FEET HANDS ARMS SHIELD ABOUT WAIST WRIST WIELD HOLD BACK EAR SHOULDERS SCOUTER"}
-{"f":"flag_mask_names","a":["wear_flag",[4294967295,0,0,0]],"r":"TAKE FINGER NECK BODY HEAD LEGS FEET HANDS ARMS SHIELD ABOUT WAIST WRIST WIELD HOLD BACK EAR SHOULDERS SCOUTER UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["wear_flag",[4294967295,0,0,0]],"r":"TAKE FINGER NECK BODY HEAD LEGS FEET HANDS ARMS SHIELD ABOUT WAIST WRIST WIELD HOLD BACK EAR SHOULDERS SCOUTER"}
 {"f":"flags","a":["wear_flag",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]}
 {"f":"flag_names","a":["wear_flag",[5,2147483648,1,0]],"r":"TAKE NECK"}
 {"f":"flag_mask_names","a":["wear_flag",[5,2147483648,1,0]],"r":"TAKE NECK"}
 {"f":"flags","a":["wear_flag",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["wear_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"TAKE FINGER NECK BODY HEAD LEGS FEET HANDS ARMS SHIELD ABOUT WAIST WRIST WIELD HOLD BACK EAR SHOULDERS SCOUTER"}
-{"f":"flag_mask_names","a":["wear_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"TAKE FINGER NECK BODY HEAD LEGS FEET HANDS ARMS SHIELD ABOUT WAIST WRIST WIELD HOLD BACK EAR SHOULDERS SCOUTER UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["wear_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"TAKE FINGER NECK BODY HEAD LEGS FEET HANDS ARMS SHIELD ABOUT WAIST WRIST WIELD HOLD BACK EAR SHOULDERS SCOUTER"}
 {"f":"flags","a":["wear_flag",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]}
 {"f":"flag_names","a":["wear_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["wear_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["wear_flag",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["wear_flag",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["wear_flag",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["wear_flag",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["wear_flag",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["wear_flag",""],"r":null}
 {"f":"flag_by_name","a":["wear_flag","nonexistent"],"r":null}
@@ -509,19 +509,19 @@
 {"f":"flag_mask_names","a":["container_flag",[1,0,0,0]],"r":"CLOSEABLE"}
 {"f":"flags","a":["container_flag",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["container_flag",[4294967295,0,0,0]],"r":"CLOSEABLE PICKPROOF CLOSED LOCKED"}
-{"f":"flag_mask_names","a":["container_flag",[4294967295,0,0,0]],"r":"CLOSEABLE PICKPROOF CLOSED LOCKED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["container_flag",[4294967295,0,0,0]],"r":"CLOSEABLE PICKPROOF CLOSED LOCKED"}
 {"f":"flags","a":["container_flag",[4294967295,0,0,0]],"r":[0,1,2,3]}
 {"f":"flag_names","a":["container_flag",[5,2147483648,1,0]],"r":"CLOSEABLE CLOSED"}
 {"f":"flag_mask_names","a":["container_flag",[5,2147483648,1,0]],"r":"CLOSEABLE CLOSED"}
 {"f":"flags","a":["container_flag",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["container_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"CLOSEABLE PICKPROOF CLOSED LOCKED"}
-{"f":"flag_mask_names","a":["container_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"CLOSEABLE PICKPROOF CLOSED LOCKED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["container_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"CLOSEABLE PICKPROOF CLOSED LOCKED"}
 {"f":"flags","a":["container_flag",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3]}
 {"f":"flag_names","a":["container_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["container_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["container_flag",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["container_flag",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["container_flag",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["container_flag",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["container_flag",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["container_flag",""],"r":null}
 {"f":"flag_by_name","a":["container_flag","nonexistent"],"r":null}
@@ -560,20 +560,20 @@
 {"f":"flag_names","a":["mob_trig",[1,0,0,0]],"r":"Global"}
 {"f":"flag_mask_names","a":["mob_trig",[1,0,0,0]],"r":"Global"}
 {"f":"flags","a":["mob_trig",[1,0,0,0]],"r":[0]}
-{"f":"flag_names","a":["mob_trig",[4294967295,0,0,0]],"r":"Global Random Command Speech Act Death Greet Greet-All Entry Receive Fight HitPrcnt Bribe Load Memory Cast Leave Door UNUSED Time"}
-{"f":"flag_mask_names","a":["mob_trig",[4294967295,0,0,0]],"r":"Global Random Command Speech Act Death Greet Greet-All Entry Receive Fight HitPrcnt Bribe Load Memory Cast Leave Door UNUSED Time UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
-{"f":"flags","a":["mob_trig",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]}
+{"f":"flag_names","a":["mob_trig",[4294967295,0,0,0]],"r":"Global Random Command Speech Act Death Greet Greet-All Entry Receive Fight HitPrcnt Bribe Load Memory Cast Leave Door Time"}
+{"f":"flag_mask_names","a":["mob_trig",[4294967295,0,0,0]],"r":"Global Random Command Speech Act Death Greet Greet-All Entry Receive Fight HitPrcnt Bribe Load Memory Cast Leave Door Time"}
+{"f":"flags","a":["mob_trig",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19]}
 {"f":"flag_names","a":["mob_trig",[5,2147483648,1,0]],"r":"Global Command"}
 {"f":"flag_mask_names","a":["mob_trig",[5,2147483648,1,0]],"r":"Global Command"}
 {"f":"flags","a":["mob_trig",[5,2147483648,1,0]],"r":[0,2]}
-{"f":"flag_names","a":["mob_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command Speech Act Death Greet Greet-All Entry Receive Fight HitPrcnt Bribe Load Memory Cast Leave Door UNUSED Time"}
-{"f":"flag_mask_names","a":["mob_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command Speech Act Death Greet Greet-All Entry Receive Fight HitPrcnt Bribe Load Memory Cast Leave Door UNUSED Time UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
-{"f":"flags","a":["mob_trig",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]}
+{"f":"flag_names","a":["mob_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command Speech Act Death Greet Greet-All Entry Receive Fight HitPrcnt Bribe Load Memory Cast Leave Door Time"}
+{"f":"flag_mask_names","a":["mob_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command Speech Act Death Greet Greet-All Entry Receive Fight HitPrcnt Bribe Load Memory Cast Leave Door Time"}
+{"f":"flags","a":["mob_trig",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19]}
 {"f":"flag_names","a":["mob_trig",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["mob_trig",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["mob_trig",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["mob_trig",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["mob_trig",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["mob_trig",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["mob_trig",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["mob_trig",""],"r":null}
 {"f":"flag_by_name","a":["mob_trig","nonexistent"],"r":null}
@@ -612,20 +612,20 @@
 {"f":"flag_names","a":["obj_trig",[1,0,0,0]],"r":"Global"}
 {"f":"flag_mask_names","a":["obj_trig",[1,0,0,0]],"r":"Global"}
 {"f":"flags","a":["obj_trig",[1,0,0,0]],"r":[0]}
-{"f":"flag_names","a":["obj_trig",[4294967295,0,0,0]],"r":"Global Random Command UNUSED UNUSED Timer Get Drop Give Wear UNUSED Remove UNUSED Load UNUSED Cast Leave UNUSED Consume Time"}
-{"f":"flag_mask_names","a":["obj_trig",[4294967295,0,0,0]],"r":"Global Random Command UNUSED UNUSED Timer Get Drop Give Wear UNUSED Remove UNUSED Load UNUSED Cast Leave UNUSED Consume Time UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
-{"f":"flags","a":["obj_trig",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]}
+{"f":"flag_names","a":["obj_trig",[4294967295,0,0,0]],"r":"Global Random Command Timer Get Drop Give Wear Remove Load Cast Leave Consume Time"}
+{"f":"flag_mask_names","a":["obj_trig",[4294967295,0,0,0]],"r":"Global Random Command Timer Get Drop Give Wear Remove Load Cast Leave Consume Time"}
+{"f":"flags","a":["obj_trig",[4294967295,0,0,0]],"r":[0,1,2,5,6,7,8,9,11,13,15,16,18,19]}
 {"f":"flag_names","a":["obj_trig",[5,2147483648,1,0]],"r":"Global Command"}
 {"f":"flag_mask_names","a":["obj_trig",[5,2147483648,1,0]],"r":"Global Command"}
 {"f":"flags","a":["obj_trig",[5,2147483648,1,0]],"r":[0,2]}
-{"f":"flag_names","a":["obj_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command UNUSED UNUSED Timer Get Drop Give Wear UNUSED Remove UNUSED Load UNUSED Cast Leave UNUSED Consume Time"}
-{"f":"flag_mask_names","a":["obj_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command UNUSED UNUSED Timer Get Drop Give Wear UNUSED Remove UNUSED Load UNUSED Cast Leave UNUSED Consume Time UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
-{"f":"flags","a":["obj_trig",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]}
+{"f":"flag_names","a":["obj_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command Timer Get Drop Give Wear Remove Load Cast Leave Consume Time"}
+{"f":"flag_mask_names","a":["obj_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command Timer Get Drop Give Wear Remove Load Cast Leave Consume Time"}
+{"f":"flags","a":["obj_trig",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,5,6,7,8,9,11,13,15,16,18,19]}
 {"f":"flag_names","a":["obj_trig",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["obj_trig",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["obj_trig",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["obj_trig",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["obj_trig",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["obj_trig",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["obj_trig",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["obj_trig",""],"r":null}
 {"f":"flag_by_name","a":["obj_trig","nonexistent"],"r":null}
@@ -664,20 +664,20 @@
 {"f":"flag_names","a":["wld_trig",[1,0,0,0]],"r":"Global"}
 {"f":"flag_mask_names","a":["wld_trig",[1,0,0,0]],"r":"Global"}
 {"f":"flags","a":["wld_trig",[1,0,0,0]],"r":[0]}
-{"f":"flag_names","a":["wld_trig",[4294967295,0,0,0]],"r":"Global Random Command Speech UNUSED Zone Reset Enter Drop UNUSED UNUSED UNUSED UNUSED UNUSED UNUSED UNUSED Cast Leave Door UNUSED Time"}
-{"f":"flag_mask_names","a":["wld_trig",[4294967295,0,0,0]],"r":"Global Random Command Speech UNUSED Zone Reset Enter Drop UNUSED UNUSED UNUSED UNUSED UNUSED UNUSED UNUSED Cast Leave Door UNUSED Time UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
-{"f":"flags","a":["wld_trig",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]}
+{"f":"flag_names","a":["wld_trig",[4294967295,0,0,0]],"r":"Global Random Command Speech Zone Reset Enter Drop Cast Leave Door Time"}
+{"f":"flag_mask_names","a":["wld_trig",[4294967295,0,0,0]],"r":"Global Random Command Speech Zone Reset Enter Drop Cast Leave Door Time"}
+{"f":"flags","a":["wld_trig",[4294967295,0,0,0]],"r":[0,1,2,3,5,6,7,15,16,17,19]}
 {"f":"flag_names","a":["wld_trig",[5,2147483648,1,0]],"r":"Global Command"}
 {"f":"flag_mask_names","a":["wld_trig",[5,2147483648,1,0]],"r":"Global Command"}
 {"f":"flags","a":["wld_trig",[5,2147483648,1,0]],"r":[0,2]}
-{"f":"flag_names","a":["wld_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command Speech UNUSED Zone Reset Enter Drop UNUSED UNUSED UNUSED UNUSED UNUSED UNUSED UNUSED Cast Leave Door UNUSED Time"}
-{"f":"flag_mask_names","a":["wld_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command Speech UNUSED Zone Reset Enter Drop UNUSED UNUSED UNUSED UNUSED UNUSED UNUSED UNUSED Cast Leave Door UNUSED Time UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
-{"f":"flags","a":["wld_trig",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]}
+{"f":"flag_names","a":["wld_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command Speech Zone Reset Enter Drop Cast Leave Door Time"}
+{"f":"flag_mask_names","a":["wld_trig",[4294967295,4294967295,4294967295,4294967295]],"r":"Global Random Command Speech Zone Reset Enter Drop Cast Leave Door Time"}
+{"f":"flags","a":["wld_trig",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,5,6,7,15,16,17,19]}
 {"f":"flag_names","a":["wld_trig",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["wld_trig",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["wld_trig",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["wld_trig",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["wld_trig",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["wld_trig",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["wld_trig",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["wld_trig",""],"r":null}
 {"f":"flag_by_name","a":["wld_trig","nonexistent"],"r":null}
@@ -700,19 +700,19 @@
 {"f":"flag_mask_names","a":["ocmd_where",[1,0,0,0]],"r":"EQUIP"}
 {"f":"flags","a":["ocmd_where",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["ocmd_where",[4294967295,0,0,0]],"r":"EQUIP INVEN ROOM"}
-{"f":"flag_mask_names","a":["ocmd_where",[4294967295,0,0,0]],"r":"EQUIP INVEN ROOM UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["ocmd_where",[4294967295,0,0,0]],"r":"EQUIP INVEN ROOM"}
 {"f":"flags","a":["ocmd_where",[4294967295,0,0,0]],"r":[0,1,2]}
 {"f":"flag_names","a":["ocmd_where",[5,2147483648,1,0]],"r":"EQUIP ROOM"}
 {"f":"flag_mask_names","a":["ocmd_where",[5,2147483648,1,0]],"r":"EQUIP ROOM"}
 {"f":"flags","a":["ocmd_where",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["ocmd_where",[4294967295,4294967295,4294967295,4294967295]],"r":"EQUIP INVEN ROOM"}
-{"f":"flag_mask_names","a":["ocmd_where",[4294967295,4294967295,4294967295,4294967295]],"r":"EQUIP INVEN ROOM UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["ocmd_where",[4294967295,4294967295,4294967295,4294967295]],"r":"EQUIP INVEN ROOM"}
 {"f":"flags","a":["ocmd_where",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2]}
 {"f":"flag_names","a":["ocmd_where",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["ocmd_where",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["ocmd_where",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["ocmd_where",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["ocmd_where",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["ocmd_where",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["ocmd_where",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["ocmd_where",""],"r":null}
 {"f":"flag_by_name","a":["ocmd_where","nonexistent"],"r":null}
@@ -915,19 +915,19 @@
 {"f":"flag_mask_names","a":["exit_flag",[1,0,0,0]],"r":"DOOR"}
 {"f":"flags","a":["exit_flag",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["exit_flag",[4294967295,0,0,0]],"r":"DOOR CLOSED LOCKED PICKPROOF SECRET"}
-{"f":"flag_mask_names","a":["exit_flag",[4294967295,0,0,0]],"r":"DOOR CLOSED LOCKED PICKPROOF SECRET UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["exit_flag",[4294967295,0,0,0]],"r":"DOOR CLOSED LOCKED PICKPROOF SECRET"}
 {"f":"flags","a":["exit_flag",[4294967295,0,0,0]],"r":[0,1,2,3,4]}
 {"f":"flag_names","a":["exit_flag",[5,2147483648,1,0]],"r":"DOOR LOCKED"}
 {"f":"flag_mask_names","a":["exit_flag",[5,2147483648,1,0]],"r":"DOOR LOCKED"}
 {"f":"flags","a":["exit_flag",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["exit_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"DOOR CLOSED LOCKED PICKPROOF SECRET"}
-{"f":"flag_mask_names","a":["exit_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"DOOR CLOSED LOCKED PICKPROOF SECRET UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["exit_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"DOOR CLOSED LOCKED PICKPROOF SECRET"}
 {"f":"flags","a":["exit_flag",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4]}
 {"f":"flag_names","a":["exit_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["exit_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["exit_flag",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["exit_flag",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["exit_flag",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["exit_flag",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["exit_flag",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["exit_flag",""],"r":null}
 {"f":"flag_by_name","a":["exit_flag","nonexistent"],"r":null}
@@ -965,19 +965,19 @@
 {"f":"flag_mask_names","a":["mag_routine",[1,0,0,0]],"r":"DAMAGE"}
 {"f":"flags","a":["mag_routine",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["mag_routine",[4294967295,0,0,0]],"r":"DAMAGE AFFECTS UNAFFECTS POINTS ALTER_OBJS GROUPS MASSES AREAS SUMMONS CREATIONS MANUAL AFFECTSV ACTION_FREE ACTION_PARTIAL ACTION_FULL NEXTSTRIKE TOUCH_MELEE TOUCH_RANGED"}
-{"f":"flag_mask_names","a":["mag_routine",[4294967295,0,0,0]],"r":"DAMAGE AFFECTS UNAFFECTS POINTS ALTER_OBJS GROUPS MASSES AREAS SUMMONS CREATIONS MANUAL AFFECTSV ACTION_FREE ACTION_PARTIAL ACTION_FULL NEXTSTRIKE TOUCH_MELEE TOUCH_RANGED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["mag_routine",[4294967295,0,0,0]],"r":"DAMAGE AFFECTS UNAFFECTS POINTS ALTER_OBJS GROUPS MASSES AREAS SUMMONS CREATIONS MANUAL AFFECTSV ACTION_FREE ACTION_PARTIAL ACTION_FULL NEXTSTRIKE TOUCH_MELEE TOUCH_RANGED"}
 {"f":"flags","a":["mag_routine",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]}
 {"f":"flag_names","a":["mag_routine",[5,2147483648,1,0]],"r":"DAMAGE UNAFFECTS"}
 {"f":"flag_mask_names","a":["mag_routine",[5,2147483648,1,0]],"r":"DAMAGE UNAFFECTS"}
 {"f":"flags","a":["mag_routine",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["mag_routine",[4294967295,4294967295,4294967295,4294967295]],"r":"DAMAGE AFFECTS UNAFFECTS POINTS ALTER_OBJS GROUPS MASSES AREAS SUMMONS CREATIONS MANUAL AFFECTSV ACTION_FREE ACTION_PARTIAL ACTION_FULL NEXTSTRIKE TOUCH_MELEE TOUCH_RANGED"}
-{"f":"flag_mask_names","a":["mag_routine",[4294967295,4294967295,4294967295,4294967295]],"r":"DAMAGE AFFECTS UNAFFECTS POINTS ALTER_OBJS GROUPS MASSES AREAS SUMMONS CREATIONS MANUAL AFFECTSV ACTION_FREE ACTION_PARTIAL ACTION_FULL NEXTSTRIKE TOUCH_MELEE TOUCH_RANGED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["mag_routine",[4294967295,4294967295,4294967295,4294967295]],"r":"DAMAGE AFFECTS UNAFFECTS POINTS ALTER_OBJS GROUPS MASSES AREAS SUMMONS CREATIONS MANUAL AFFECTSV ACTION_FREE ACTION_PARTIAL ACTION_FULL NEXTSTRIKE TOUCH_MELEE TOUCH_RANGED"}
 {"f":"flags","a":["mag_routine",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]}
 {"f":"flag_names","a":["mag_routine",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["mag_routine",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["mag_routine",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["mag_routine",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["mag_routine",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["mag_routine",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["mag_routine",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["mag_routine",""],"r":null}
 {"f":"flag_by_name","a":["mag_routine","nonexistent"],"r":null}
@@ -1003,19 +1003,19 @@
 {"f":"flag_mask_names","a":["mag_save",[1,0,0,0]],"r":"FORT"}
 {"f":"flags","a":["mag_save",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["mag_save",[4294967295,0,0,0]],"r":"FORT REFLEX WILL HALF NONE PARTIAL"}
-{"f":"flag_mask_names","a":["mag_save",[4294967295,0,0,0]],"r":"FORT REFLEX WILL HALF NONE PARTIAL UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["mag_save",[4294967295,0,0,0]],"r":"FORT REFLEX WILL HALF NONE PARTIAL"}
 {"f":"flags","a":["mag_save",[4294967295,0,0,0]],"r":[0,1,2,3,4,5]}
 {"f":"flag_names","a":["mag_save",[5,2147483648,1,0]],"r":"FORT WILL"}
 {"f":"flag_mask_names","a":["mag_save",[5,2147483648,1,0]],"r":"FORT WILL"}
 {"f":"flags","a":["mag_save",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["mag_save",[4294967295,4294967295,4294967295,4294967295]],"r":"FORT REFLEX WILL HALF NONE PARTIAL"}
-{"f":"flag_mask_names","a":["mag_save",[4294967295,4294967295,4294967295,4294967295]],"r":"FORT REFLEX WILL HALF NONE PARTIAL UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["mag_save",[4294967295,4294967295,4294967295,4294967295]],"r":"FORT REFLEX WILL HALF NONE PARTIAL"}
 {"f":"flags","a":["mag_save",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5]}
 {"f":"flag_names","a":["mag_save",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["mag_save",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["mag_save",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["mag_save",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["mag_save",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["mag_save",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["mag_save",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["mag_save",""],"r":null}
 {"f":"flag_by_name","a":["mag_save","nonexistent"],"r":null}
@@ -1041,19 +1041,19 @@
 {"f":"flag_mask_names","a":["mag_component",[1,0,0,0]],"r":"DIVINE_FOCUS"}
 {"f":"flags","a":["mag_component",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["mag_component",[4294967295,0,0,0]],"r":"DIVINE_FOCUS EXP_COST FOCUS MATERIAL SOMATIC VERBAL"}
-{"f":"flag_mask_names","a":["mag_component",[4294967295,0,0,0]],"r":"DIVINE_FOCUS EXP_COST FOCUS MATERIAL SOMATIC VERBAL UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["mag_component",[4294967295,0,0,0]],"r":"DIVINE_FOCUS EXP_COST FOCUS MATERIAL SOMATIC VERBAL"}
 {"f":"flags","a":["mag_component",[4294967295,0,0,0]],"r":[0,1,2,3,4,5]}
 {"f":"flag_names","a":["mag_component",[5,2147483648,1,0]],"r":"DIVINE_FOCUS FOCUS"}
 {"f":"flag_mask_names","a":["mag_component",[5,2147483648,1,0]],"r":"DIVINE_FOCUS FOCUS"}
 {"f":"flags","a":["mag_component",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["mag_component",[4294967295,4294967295,4294967295,4294967295]],"r":"DIVINE_FOCUS EXP_COST FOCUS MATERIAL SOMATIC VERBAL"}
-{"f":"flag_mask_names","a":["mag_component",[4294967295,4294967295,4294967295,4294967295]],"r":"DIVINE_FOCUS EXP_COST FOCUS MATERIAL SOMATIC VERBAL UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["mag_component",[4294967295,4294967295,4294967295,4294967295]],"r":"DIVINE_FOCUS EXP_COST FOCUS MATERIAL SOMATIC VERBAL"}
 {"f":"flags","a":["mag_component",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5]}
 {"f":"flag_names","a":["mag_component",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["mag_component",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["mag_component",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["mag_component",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["mag_component",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["mag_component",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["mag_component",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["mag_component",""],"r":null}
 {"f":"flag_by_name","a":["mag_component","nonexistent"],"r":null}
@@ -1084,19 +1084,19 @@
 {"f":"flag_mask_names","a":["spell_target",[1,0,0,0]],"r":"IGNORE"}
 {"f":"flags","a":["spell_target",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["spell_target",[4294967295,0,0,0]],"r":"IGNORE CHAR_ROOM CHAR_WORLD FIGHT_SELF FIGHT_VICT SELF_ONLY NOT_SELF OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP"}
-{"f":"flag_mask_names","a":["spell_target",[4294967295,0,0,0]],"r":"IGNORE CHAR_ROOM CHAR_WORLD FIGHT_SELF FIGHT_VICT SELF_ONLY NOT_SELF OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["spell_target",[4294967295,0,0,0]],"r":"IGNORE CHAR_ROOM CHAR_WORLD FIGHT_SELF FIGHT_VICT SELF_ONLY NOT_SELF OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP"}
 {"f":"flags","a":["spell_target",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6,7,8,9,10]}
 {"f":"flag_names","a":["spell_target",[5,2147483648,1,0]],"r":"IGNORE CHAR_WORLD"}
 {"f":"flag_mask_names","a":["spell_target",[5,2147483648,1,0]],"r":"IGNORE CHAR_WORLD"}
 {"f":"flags","a":["spell_target",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["spell_target",[4294967295,4294967295,4294967295,4294967295]],"r":"IGNORE CHAR_ROOM CHAR_WORLD FIGHT_SELF FIGHT_VICT SELF_ONLY NOT_SELF OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP"}
-{"f":"flag_mask_names","a":["spell_target",[4294967295,4294967295,4294967295,4294967295]],"r":"IGNORE CHAR_ROOM CHAR_WORLD FIGHT_SELF FIGHT_VICT SELF_ONLY NOT_SELF OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["spell_target",[4294967295,4294967295,4294967295,4294967295]],"r":"IGNORE CHAR_ROOM CHAR_WORLD FIGHT_SELF FIGHT_VICT SELF_ONLY NOT_SELF OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP"}
 {"f":"flags","a":["spell_target",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6,7,8,9,10]}
 {"f":"flag_names","a":["spell_target",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["spell_target",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["spell_target",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["spell_target",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["spell_target",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["spell_target",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["spell_target",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["spell_target",""],"r":null}
 {"f":"flag_by_name","a":["spell_target","nonexistent"],"r":null}
@@ -1121,19 +1121,19 @@
 {"f":"flag_mask_names","a":["skill_kind",[1,0,0,0]],"r":"SPELL"}
 {"f":"flags","a":["skill_kind",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["skill_kind",[4294967295,0,0,0]],"r":"SPELL SKILL LANG WEAPON ART"}
-{"f":"flag_mask_names","a":["skill_kind",[4294967295,0,0,0]],"r":"SPELL SKILL LANG WEAPON ART UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["skill_kind",[4294967295,0,0,0]],"r":"SPELL SKILL LANG WEAPON ART"}
 {"f":"flags","a":["skill_kind",[4294967295,0,0,0]],"r":[0,1,2,3,4]}
 {"f":"flag_names","a":["skill_kind",[5,2147483648,1,0]],"r":"SPELL LANG"}
 {"f":"flag_mask_names","a":["skill_kind",[5,2147483648,1,0]],"r":"SPELL LANG"}
 {"f":"flags","a":["skill_kind",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["skill_kind",[4294967295,4294967295,4294967295,4294967295]],"r":"SPELL SKILL LANG WEAPON ART"}
-{"f":"flag_mask_names","a":["skill_kind",[4294967295,4294967295,4294967295,4294967295]],"r":"SPELL SKILL LANG WEAPON ART UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["skill_kind",[4294967295,4294967295,4294967295,4294967295]],"r":"SPELL SKILL LANG WEAPON ART"}
 {"f":"flags","a":["skill_kind",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4]}
 {"f":"flag_names","a":["skill_kind",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["skill_kind",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["skill_kind",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["skill_kind",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["skill_kind",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["skill_kind",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["skill_kind",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["skill_kind",""],"r":null}
 {"f":"flag_by_name","a":["skill_kind","nonexistent"],"r":null}
@@ -1167,19 +1167,19 @@
 {"f":"flag_mask_names","a":["skill_flag",[1,0,0,0]],"r":"NEEDTRAIN"}
 {"f":"flags","a":["skill_flag",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["skill_flag",[4294967295,0,0,0]],"r":"NEEDTRAIN STRMOD DEXMOD CONMOD INTMOD WISMOD CHAMOD ARMORBAD ARMORALL TIER1 TIER2 TIER3 TIER4 TIER5"}
-{"f":"flag_mask_names","a":["skill_flag",[4294967295,0,0,0]],"r":"NEEDTRAIN STRMOD DEXMOD CONMOD INTMOD WISMOD CHAMOD ARMORBAD ARMORALL TIER1 TIER2 TIER3 TIER4 TIER5 UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["skill_flag",[4294967295,0,0,0]],"r":"NEEDTRAIN STRMOD DEXMOD CONMOD INTMOD WISMOD CHAMOD ARMORBAD ARMORALL TIER1 TIER2 TIER3 TIER4 TIER5"}
 {"f":"flags","a":["skill_flag",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13]}
 {"f":"flag_names","a":["skill_flag",[5,2147483648,1,0]],"r":"NEEDTRAIN DEXMOD"}
 {"f":"flag_mask_names","a":["skill_flag",[5,2147483648,1,0]],"r":"NEEDTRAIN DEXMOD"}
 {"f":"flags","a":["skill_flag",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["skill_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"NEEDTRAIN STRMOD DEXMOD CONMOD INTMOD WISMOD CHAMOD ARMORBAD ARMORALL TIER1 TIER2 TIER3 TIER4 TIER5"}
-{"f":"flag_mask_names","a":["skill_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"NEEDTRAIN STRMOD DEXMOD CONMOD INTMOD WISMOD CHAMOD ARMORBAD ARMORALL TIER1 TIER2 TIER3 TIER4 TIER5 UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["skill_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"NEEDTRAIN STRMOD DEXMOD CONMOD INTMOD WISMOD CHAMOD ARMORBAD ARMORALL TIER1 TIER2 TIER3 TIER4 TIER5"}
 {"f":"flags","a":["skill_flag",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6,7,8,9,10,11,12,13]}
 {"f":"flag_names","a":["skill_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["skill_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["skill_flag",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["skill_flag",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["skill_flag",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["skill_flag",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["skill_flag",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["skill_flag",""],"r":null}
 {"f":"flag_by_name","a":["skill_flag","nonexistent"],"r":null}
@@ -1206,19 +1206,19 @@
 {"f":"flag_mask_names","a":["house_flag",[1,0,0,0]],"r":"!GUEST"}
 {"f":"flags","a":["house_flag",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["house_flag",[4294967295,0,0,0]],"r":"!GUEST FREE !IMM IMP_ONLY RENTFREE SAVE_!RENT !SAVE"}
-{"f":"flag_mask_names","a":["house_flag",[4294967295,0,0,0]],"r":"!GUEST FREE !IMM IMP_ONLY RENTFREE SAVE_!RENT !SAVE UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["house_flag",[4294967295,0,0,0]],"r":"!GUEST FREE !IMM IMP_ONLY RENTFREE SAVE_!RENT !SAVE"}
 {"f":"flags","a":["house_flag",[4294967295,0,0,0]],"r":[0,1,2,3,4,5,6]}
 {"f":"flag_names","a":["house_flag",[5,2147483648,1,0]],"r":"!GUEST !IMM"}
 {"f":"flag_mask_names","a":["house_flag",[5,2147483648,1,0]],"r":"!GUEST !IMM"}
 {"f":"flags","a":["house_flag",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["house_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"!GUEST FREE !IMM IMP_ONLY RENTFREE SAVE_!RENT !SAVE"}
-{"f":"flag_mask_names","a":["house_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"!GUEST FREE !IMM IMP_ONLY RENTFREE SAVE_!RENT !SAVE UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["house_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"!GUEST FREE !IMM IMP_ONLY RENTFREE SAVE_!RENT !SAVE"}
 {"f":"flags","a":["house_flag",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5,6]}
 {"f":"flag_names","a":["house_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["house_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["house_flag",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["house_flag",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["house_flag",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["house_flag",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["house_flag",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["house_flag",""],"r":null}
 {"f":"flag_by_name","a":["house_flag","nonexistent"],"r":null}
@@ -1334,19 +1334,19 @@
 {"f":"flag_mask_names","a":["pindex_flag",[1,0,0,0]],"r":"DELETED"}
 {"f":"flags","a":["pindex_flag",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["pindex_flag",[4294967295,0,0,0]],"r":"DELETED NODELETE SELFDELETE NOWIZLIST"}
-{"f":"flag_mask_names","a":["pindex_flag",[4294967295,0,0,0]],"r":"DELETED NODELETE SELFDELETE NOWIZLIST UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["pindex_flag",[4294967295,0,0,0]],"r":"DELETED NODELETE SELFDELETE NOWIZLIST"}
 {"f":"flags","a":["pindex_flag",[4294967295,0,0,0]],"r":[0,1,2,3]}
 {"f":"flag_names","a":["pindex_flag",[5,2147483648,1,0]],"r":"DELETED SELFDELETE"}
 {"f":"flag_mask_names","a":["pindex_flag",[5,2147483648,1,0]],"r":"DELETED SELFDELETE"}
 {"f":"flags","a":["pindex_flag",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["pindex_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"DELETED NODELETE SELFDELETE NOWIZLIST"}
-{"f":"flag_mask_names","a":["pindex_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"DELETED NODELETE SELFDELETE NOWIZLIST UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["pindex_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"DELETED NODELETE SELFDELETE NOWIZLIST"}
 {"f":"flags","a":["pindex_flag",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3]}
 {"f":"flag_names","a":["pindex_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["pindex_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["pindex_flag",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["pindex_flag",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["pindex_flag",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["pindex_flag",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["pindex_flag",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["pindex_flag",""],"r":null}
 {"f":"flag_by_name","a":["pindex_flag","nonexistent"],"r":null}
@@ -1470,19 +1470,19 @@
 {"f":"flag_mask_names","a":["find_flag",[1,0,0,0]],"r":"CHAR_ROOM"}
 {"f":"flags","a":["find_flag",[1,0,0,0]],"r":[0]}
 {"f":"flag_names","a":["find_flag",[4294967295,0,0,0]],"r":"CHAR_ROOM CHAR_WORLD OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP"}
-{"f":"flag_mask_names","a":["find_flag",[4294967295,0,0,0]],"r":"CHAR_ROOM CHAR_WORLD OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["find_flag",[4294967295,0,0,0]],"r":"CHAR_ROOM CHAR_WORLD OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP"}
 {"f":"flags","a":["find_flag",[4294967295,0,0,0]],"r":[0,1,2,3,4,5]}
 {"f":"flag_names","a":["find_flag",[5,2147483648,1,0]],"r":"CHAR_ROOM OBJ_INV"}
 {"f":"flag_mask_names","a":["find_flag",[5,2147483648,1,0]],"r":"CHAR_ROOM OBJ_INV"}
 {"f":"flags","a":["find_flag",[5,2147483648,1,0]],"r":[0,2]}
 {"f":"flag_names","a":["find_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"CHAR_ROOM CHAR_WORLD OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP"}
-{"f":"flag_mask_names","a":["find_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"CHAR_ROOM CHAR_WORLD OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED UNDEFINED"}
+{"f":"flag_mask_names","a":["find_flag",[4294967295,4294967295,4294967295,4294967295]],"r":"CHAR_ROOM CHAR_WORLD OBJ_INV OBJ_ROOM OBJ_WORLD OBJ_EQUIP"}
 {"f":"flags","a":["find_flag",[4294967295,4294967295,4294967295,4294967295]],"r":[0,1,2,3,4,5]}
 {"f":"flag_names","a":["find_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flag_mask_names","a":["find_flag",[0,0,0,2147483648]],"r":"None "}
 {"f":"flags","a":["find_flag",[0,0,0,2147483648]],"r":[]}
 {"f":"flag_names","a":["find_flag",[2147483648,16,0,0]],"r":"None "}
-{"f":"flag_mask_names","a":["find_flag",[2147483648,16,0,0]],"r":"UNDEFINED"}
+{"f":"flag_mask_names","a":["find_flag",[2147483648,16,0,0]],"r":"None "}
 {"f":"flags","a":["find_flag",[2147483648,16,0,0]],"r":[]}
 {"f":"flag_by_name","a":["find_flag",""],"r":null}
 {"f":"flag_by_name","a":["find_flag","nonexistent"],"r":null}

@@ -6,7 +6,7 @@ and a "~" line to end it."""
 
 from __future__ import annotations
 
-from dbat.consts import AdminLevel
+from dbat.consts import AdminLevel, PindexFlag
 from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.text import TextReader, ascii_flags, scanf
@@ -32,7 +32,7 @@ def loads(reader: TextReader) -> list[PlayerIndexEntry]:
         p.ship, p.shiproom = s.get(6, p.ship), s.get(7, p.shiproom)
         p.last, p.played = s.get(4, 0), s.get(8, 0)
         p.name = name
-        p.flags = p.flags.with_word(0, ascii_flags(bits, 0, "asciiflag_conv"))
+        p.flags = reader.flags(PindexFlag, [ascii_flags(bits, 0, "asciiflag_conv")], name)
     return table
 
 

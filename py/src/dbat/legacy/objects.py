@@ -29,10 +29,13 @@ from dbat.consts import (
     NUM_OBJ_VAL_POSITIONS,
     SPELLBOOK_SIZE,
     AdminLevel,
+    AffFlag,
     Apply,
+    ExtraFlag,
     ItemType,
     LogLevel,
     Size,
+    WearFlag,
 )
 from dbat.entities import ObjectTemplate, Zone
 from dbat.entities.affect import affect_checked_specific
@@ -136,10 +139,10 @@ def _read_object(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> None:
             f"got '{line or ''}'"
         )
     type_, *flags = s
-    for i in range(4):
-        obj.extra_flags = obj.extra_flags.with_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
-        obj.wear_flags = obj.wear_flags.with_word(i, ascii_flags(flags[i + 4], 0, "asciiflag_conv"))
-        obj.bitvector = obj.bitvector.with_word(i, ascii_flags(flags[i + 8], 0, "asciiflag_conv"))
+    words = [ascii_flags(word, 0, "asciiflag_conv") for word in flags]
+    obj.extra_flags = reader.flags(ExtraFlag, words[0:4], what)
+    obj.wear_flags = reader.flags(WearFlag, words[4:8], what)
+    obj.bitvector = reader.flags(AffFlag, words[8:12], what)
     obj.type_flag = member_or(ItemType, type_, ItemType.UNDEFINED, f"object #{vnum.value:d}")
 
     # its values: as many as the line has (which may be none), the rest 0

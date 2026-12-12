@@ -133,6 +133,7 @@
 - Resting, bandages and the Song of Safety mend a hurt limb but no longer grow back a lost one: only regeneration, the limb-regrowth mutation, heal, revival and an admin restore do. Nothing mends or regrows a cybernetic limb. [Volund]
 - Copying an object in oedit isn't a change by itself: quitting straight after asks nothing. [Volund]
 - A Commoner's martial art is "Like a Bum". [Volund]
+- Flags the game doesn't name are dropped when a file is loaded (and logged once per file), so they no longer show as "UNDEFINED" or "UNUSED" in the builders' menus and listings, and the trigger editor no longer offers the unused trigger types. [Volund]
 - Sensing or scanning someone names their place by their zone's number, rather than by where the zone falls among all the zones, so adding or removing a zone no longer renames every place after it. Every place keeps its name in the game's own world. [Volund]
 - Looking at an icer in their third form shows their height, rather than crashing the game. [Volund]
 - A food's condition ("Half Eaten.", "Partially Eaten.", "Whole.", "Almost gone.", "Insignificant.") ends its line, rather than running into what follows. [Volund]
