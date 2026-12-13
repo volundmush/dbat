@@ -23,7 +23,9 @@ lazy from dbat.commands.objects import CmdGet
 lazy from dbat.systems.class_ import level_exp
 lazy from dbat.systems.local_limits import gain_exp
 
-__all__ = ["kill_gain", "kill_points", "saiyan_gain", "slay", "solo_gain", "spar_gain", "take_spoils"]
+__all__ = [
+    "earner", "kill_gain", "kill_points", "kill_worth", "saiyan_gain", "slay", "solo_gain", "spar_gain", "take_spoils",
+]  # fmt: skip
 
 
 def slay(ch: Character, vict: Character) -> None:
@@ -84,17 +86,36 @@ def _by_nature(ch: Character, victim: Character, exp: int) -> int:
     return exp
 
 
-def solo_gain(ch: Character, victim: Character) -> None:
-    if ch.is_npc() and ch.original is not None:  # a clone's are its maker's
-        ch = ch.original
-    exp = _by_strength(ch, victim, min(2000000, victim.exp), _WEAKER, veteran=0.04)
-    if victim.lasthit not in (0, ch.idnum):
-        ch.send("@RYou didn't do most of the work for this victory.@n\r\n")
-        exp = 1
+def earner(ch: Character) -> Character:
+    """Who gains by what ch does: ch, or for a clone its maker."""
+    return ch.original if ch.is_npc() and ch.original is not None else ch
+
+
+def _solo_worth(ch: Character, victim: Character) -> int:
+    """A kill's experience before its nature counts: by the victim's, as strong as ch is."""
+    return _by_strength(ch, victim, min(2000000, victim.exp), _WEAKER, veteran=0.04)
+
+
+def _as_earned(ch: Character, victim: Character, exp: int) -> int:
+    """exp as ch earns it: by their nature, the victim's kaioken and their gear; at least 1."""
     exp = _by_nature(ch, victim, exp)
     if has_flag(victim, MobFlag.KNOWKAIO):
         exp = add_share(exp, 0.25)
-    exp = max(ch.gear_experience(exp), 1)
+    return max(ch.gear_experience(exp), 1)
+
+
+def kill_worth(ch: Character, victim: Character) -> int:
+    """What killing victim alone is worth to ch (no clone: who earns, see earner()), when ch did the work."""
+    return _as_earned(ch, victim, _solo_worth(ch, victim))
+
+
+def solo_gain(ch: Character, victim: Character) -> None:
+    ch = earner(ch)
+    exp = _solo_worth(ch, victim)
+    if victim.lasthit not in (0, ch.idnum):
+        ch.send("@RYou didn't do most of the work for this victory.@n\r\n")
+        exp = 1
+    exp = _as_earned(ch, victim, exp)
     if exp > 1:
         ch.send(f"You receive {add_commas(exp)} experience points.\r\n")
     else:

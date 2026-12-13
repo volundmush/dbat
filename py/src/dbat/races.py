@@ -57,6 +57,7 @@ class Race:
     abbrev: ClassVar[str]  # the old race_abbrevs: "Bio"
     playable: ClassVar[bool] = True
     mimicable: ClassVar[bool] = True
+    people: ClassVar[bool] = True  # thinking folk, who spar of their own accord (not beasts, saibamen or machines)
     rpp_cost: ClassVar[int] = 0  # what choosing it costs (nothing: the old table is commented out)
     can_transform: ClassVar[bool] = False
     can_revert: ClassVar[bool] = False
@@ -1124,6 +1125,7 @@ class Animal(Race):
     pc_name, lower_name, abbrev = "animal", "animal", "Ict"
     playable = False
     mimicable = False
+    people = False
     size = Size.FINE
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1)
 
@@ -1133,6 +1135,7 @@ class Saiba(Race):
     pc_name, lower_name, abbrev = "Saiba", "saiba", "Sab"
     playable = False
     mimicable = False
+    people = False
     size = Size.LARGE
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1)
 
@@ -1142,6 +1145,7 @@ class Serpent(Race):
     pc_name, lower_name, abbrev = "Serpent", "serpent", "Ser"
     playable = False
     mimicable = False
+    people = False
     size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1)
 
@@ -1186,6 +1190,7 @@ class Mechanical(Race):
     pc_name, lower_name, abbrev = "mechanical", "mechanical", "Mec"
     playable = False
     mimicable = False
+    people = False
     size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 

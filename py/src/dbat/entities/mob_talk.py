@@ -10,7 +10,7 @@ from dbat.net.messages import act
 from dbat.races import Race
 from dbat.util.rng import rand_number
 
-__all__ = ["mob_talk"]
+__all__ = ["mob_talk", "would_spar"]
 
 # What a race says back to a hello: one at random
 _HELLOS: dict[Race, tuple[str, ...]] = {
@@ -135,13 +135,7 @@ def _spar(ch: Character, mob: Character) -> bool:
         _say(mob, ch, "$N, sure. I'll spar with you.")
         set_flag(mob, MobFlag.SPAR, True)
         return False
-    if mob.total_level() <= 4:
-        _say(mob, ch, "Spar? I prefer not to thank you...")
-        return True
-    if mob.alignment < 0:
-        _say(mob, ch, "Spar? I don't play games, I play for blood...")
-        return True
-    refusal = _spar_refusal(ch, mob)
+    refusal = _spar_refusal(ch, mob, gap=True)
     if refusal is not None:
         _say(mob, ch, refusal)
         return True
@@ -154,8 +148,22 @@ def _spar(ch: Character, mob: Character) -> bool:
     return False
 
 
-def _spar_refusal(ch: Character, mob: Character) -> str | None:
-    """Why a good mob won't spar with ch, if it won't."""
+def would_spar(mob: Character, ch: Character) -> bool:
+    """Whether mob spars with ch unasked, when ch takes up a sparring stance: one of the thinking races, and none of
+    the reasons it would refuse when asked, but for how far apart they are in power."""
+    if not mob.is_npc() or ch.is_npc():
+        return False
+    if mob.original == ch:
+        return True
+    return mob.race.people and _spar_refusal(ch, mob, gap=False) is None
+
+
+def _spar_refusal(ch: Character, mob: Character, *, gap: bool) -> str | None:
+    """Why mob won't spar with ch, if it won't; gap: and whether one of them is too strong for the other."""
+    if mob.total_level() <= 4:
+        return "Spar? I prefer not to thank you..."
+    if mob.alignment < 0:
+        return "Spar? I don't play games, I play for blood..."
     if mob.remembers(ch):
         return "$N you will die by my hand!"
     if has_flag(mob, MobFlag.NOKILL):
@@ -164,9 +172,9 @@ def _spar_refusal(ch: Character, mob: Character) -> str | None:
         return "$N, I will kill you instead."
     if has_flag(mob, MobFlag.DUMMY):
         return "..."
-    if ch.effective_maximum_power_level() > mob.effective_maximum_power_level() * 2:
+    if gap and ch.effective_maximum_power_level() > mob.effective_maximum_power_level() * 2:
         return "$N, no way will I spar. I already know I would lose badly."
-    if mob.effective_maximum_power_level() > ch.effective_maximum_power_level() * 2:
+    if gap and mob.effective_maximum_power_level() > ch.effective_maximum_power_level() * 2:
         return "$N, you wouldn't last very long."
     if mob.current_power_level() < mob.effective_maximum_power_level() * 0.8:
         return "$N, I need to recover first."
