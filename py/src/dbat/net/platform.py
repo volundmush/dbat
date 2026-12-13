@@ -29,6 +29,7 @@ __all__ = [
     "SignalFlags",
     "accept_from",
     "close",
+    "debugger_attached",
     "drain_wakeup",
     "executable_path",
     "install_signals",
@@ -348,6 +349,11 @@ def start_deadlock_timer(seconds: int, expiry: Callable[[], None]) -> None:
     """expiry every so many seconds of the process's own time"""
     signal.signal(signal.SIGVTALRM, lambda sig, frame: expiry())
     signal.setitimer(signal.ITIMER_VIRTUAL, seconds, seconds)
+
+
+def debugger_attached() -> bool:
+    """Whether a debugger (debugpy, as VS Code runs it) is watching the process."""
+    return sys.monitoring.get_tool(sys.monitoring.DEBUGGER_ID) is not None or sys.gettrace() is not None
 
 
 def stop_deadlock_timer() -> None:

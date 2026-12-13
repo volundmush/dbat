@@ -108,8 +108,12 @@ class GameServer:
         self.loop = loop = GameLoop(g)
         mud_log("Signal trapping.")
         platform.install_signals(self.heard)
-        # the MUD aborts itself if it gets caught in an infinite loop for more than 3 minutes
-        platform.start_deadlock_timer(180, _Checkpoint(loop).check)
+        # the MUD aborts itself if it gets caught in an infinite loop for more than 3 minutes; not under a debugger,
+        # where a pause at a breakpoint isn't one
+        if platform.debugger_attached():
+            mud_log("A debugger is attached: no deadlock timer.")
+        else:
+            platform.start_deadlock_timer(180, _Checkpoint(loop).check)
         mud_log("Loading Space Map. ")
         _load_surface_map(g)
         load_toplist(g)  # Load the toplist

@@ -2,6 +2,24 @@
     "version": "0.2.0",
     "configurations": [
         {
+            // The Python server, as the README starts it: the world in data/, port 1280.
+            // The debugger comes from py/.venv (uv sync), not the extension's bundled copy: debugpy before
+            // 1.8.22 can't follow a copyover's exec on Python 3.14 and later ("No module named dbat").
+            "name": "Debug dbat server (Python)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "dbat",
+            "args": ["-q", "1280"],
+            "cwd": "${workspaceFolder}",
+            "python": "${workspaceFolder}/py/.venv/bin/python",
+            "pythonArgs": ["-Xfrozen_modules=off"],
+            "debugAdapterPython": "${workspaceFolder}/py/.venv/bin/python",
+            "debugAdapterPath": "${workspaceFolder}/py/.venv/lib/python3.15/site-packages/debugpy/adapter",
+            "console": "integratedTerminal",
+            "justMyCode": true,
+            "subProcess": true
+        },
+        {
             "name": "Debug dbat (LLDB)",
             "type": "lldb",
             "request": "launch",
