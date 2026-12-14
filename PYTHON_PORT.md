@@ -2578,6 +2578,10 @@ back teaches nothing.
   that blow already spares. Not with a mob fighting someone else. Leaving the
   stance ends it, as before. Asking a mob to spar keeps its old rules, and the
   PS-cost spar gain is unchanged.
+- **Sparring partners don't run:** a sparring mob of a people race, fighting
+  one who spars too, no longer flees at a tenth of its power level
+  (`_spars_to_the_end` in `combat/rounds.py`); the spar ends with a knockout or
+  its defeat. A beast asked to spar still runs: it doesn't understand sparring.
 - **Help:** SPARRING rewritten for players, and a paragraph on fight lessons
   in EXPERIENCE (`data/text/help/help.hlp`).
 - **Verification:** `py/tests/test_combat_lessons.py` (23 tests), and the

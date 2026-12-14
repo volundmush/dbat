@@ -22,6 +22,7 @@ from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.util.rng import axion_dice, rand_number
+lazy from dbat.combat.rewards import lessons_on
 lazy from dbat.commands.offense.general import CmdFlee
 lazy from dbat.commands.offense.spiral import SpiralBlast
 lazy from dbat.commands.other.grapple import CmdEscape
@@ -242,6 +243,13 @@ def form(ch: Character) -> None:
         form_upkeep(ch)
 
 
+def _spars_to_the_end(mob: Character) -> bool:
+    """With combat lessons on, a mob of the people races sparring with one who spars too doesn't run when it's hurt:
+    the spar ends with it knocked out or admitting defeat. A beast doesn't understand sparring, and runs."""
+    foe = mob.fighting
+    return lessons_on(mob) and mob.race.people and mob.is_sparring() and foe is not None and foe.is_sparring()
+
+
 def wimps_out(ch: Character) -> None:
     """A player below the power level they set flees, and so may a mob at a tenth of its."""
     if ch.fighting is None:
@@ -254,6 +262,7 @@ def wimps_out(ch: Character) -> None:
     elif (
         0 < power < ch.effective_maximum_power_level() // 10
         and not has_flag(ch, MobFlag.SENTINEL)
+        and not _spars_to_the_end(ch)
         and rand_number(ch.world, 1, 30) >= 25
         and ch.position > Position.SITTING
     ):

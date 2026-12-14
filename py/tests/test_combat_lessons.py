@@ -16,6 +16,7 @@ from dbat.combat.rewards import (
     learn_from_hit,
     solo_gain,
 )
+from dbat.combat.rounds import _spars_to_the_end  # pyright: ignore[reportPrivateUsage]
 from dbat.combat.threat import can_reach, can_threaten, disabled
 from dbat.consts import AffFlag, MobFlag, PlayerFlag, Position
 from dbat.entities import Character
@@ -333,3 +334,22 @@ def test_the_first_blow_already_spares(lessons_on: object) -> None:
     you, mob = _stance(_player()), _mob()
     spar_offered(Hit(you, mob, 10**9))  # before the blow counts: the sparring step then knocks out, not kills
     assert has_flag(mob, MobFlag.SPAR)
+
+
+def test_a_sparring_partner_doesnt_run_when_hurt(lessons_on: object) -> None:
+    you, mob, beast = _stance(_player()), _mob(), _mob(Race.ANIMAL)
+    for m in (mob, beast):
+        set_flag(m, MobFlag.SPAR, True)  # the beast was asked; it doesn't understand
+        m.fighting = you
+    assert _spars_to_the_end(mob) and not _spars_to_the_end(beast)
+    set_flag(you, PlayerFlag.SPAR, False)  # out of the stance: a real fight, and it may run
+    assert not _spars_to_the_end(mob)
+    mob.fighting = beast.fighting = None
+
+
+def test_running_when_hurt_with_the_switch_off() -> None:
+    you, mob = _stance(_player()), _mob()
+    set_flag(mob, MobFlag.SPAR, True)
+    mob.fighting = you
+    assert not _spars_to_the_end(mob)
+    mob.fighting = None
