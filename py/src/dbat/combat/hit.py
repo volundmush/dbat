@@ -48,7 +48,7 @@ lazy from dbat.combat.fighting import set_fighting, stop_fighting
 lazy from dbat.combat.groups import leader_sensei
 lazy from dbat.combat.hit_object import OBJECT_STEPS
 lazy from dbat.combat.limbs import hurt_limb
-lazy from dbat.combat.rewards import kill_gain, saiyan_gain, solo_gain, spar_gain, take_spoils
+lazy from dbat.combat.rewards import kill_gain, learn_from_hit, saiyan_gain, solo_gain, spar_gain, take_spoils
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.movement import CmdStand, carry_drop
 lazy from dbat.dg import events
@@ -640,6 +640,14 @@ def stands(hit: Hit) -> None:
         CmdStand.run(vict)
 
 
+# ---- what a fight teaches (PYTHON_PORT.md §8.20) ----
+
+
+def lessons(hit: Hit) -> None:
+    """Paid before the hit lands, so that a spar's last blow counts before the defeat is."""
+    learn_from_hit(hit.attacker, hit.victim, hit.damage)
+
+
 # ---- sparring, and those who can't die ----
 
 _SPAR_FAINTS: Final = ActMessages(
@@ -962,7 +970,7 @@ CHARACTER_STEPS: Final[tuple[Step, ...]] = (
     ki_fighter, barrier, fireshield, toughness, armor, stoneskin, shell, withered, drunk, ethereal_armor, ki_taken,
     skin, furious, race_taken, in_a_hold, nanite_armor,
     rolls_up, noticed, awoken, guarded, limbs, sadistic, drops_carried, stands,
-    sparring, immortal, holds,
+    lessons, sparring, immortal, holds,
     wound_or_kill,
     focus_learned, fury_grows, spar_gains, saiyan_gains, arlian_evolves, loot,
 )  # fmt: skip

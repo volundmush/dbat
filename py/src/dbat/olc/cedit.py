@@ -377,6 +377,15 @@ CEDIT_OPTIONS: tuple[ConfigOption, ...] = (
         prompt="Enter the multiplier a player will receive to experience gained : ",
     ),
     ConfigOption(
+        key="combat_lessons",
+        comment="* Should fights pay experience as they go, and none for a foe that can't fight back?\n",
+        type=CT_BOOL,
+        field="play.combat_lessons",
+        menu="G",
+        choice="U",
+        label="Combat lessons          ",
+    ),
+    ConfigOption(
         key="ok",
         comment="* Text sent to players when OK is all that is needed.\n",
         type=CT_MSG,

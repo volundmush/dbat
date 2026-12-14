@@ -21,6 +21,7 @@ from dbat.consts.config import (
     auto_save,
     auto_save_olc,
     autosave_time,
+    combat_lessons,
     crash_file_timeout,
     disp_closed_doors,
     donation_room_1,
@@ -110,6 +111,7 @@ def load_default_config(g: GameWorld) -> None:
     c.play.enable_compression = enable_compression
     c.play.enable_languages = enable_languages
     c.play.all_items_unique = all_items_unique
+    c.play.combat_lessons = combat_lessons
     c.play.exp_multiplier = g.exp_multiplier
     c.csd.free_rent = free_rent
     c.csd.max_obj_save = max_obj_save

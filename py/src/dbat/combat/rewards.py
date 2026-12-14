@@ -8,6 +8,8 @@ from typing import Final
 from dbat.combat.arith import add_share
 from dbat.combat.groups import leader_sensei
 from dbat.combat.kinds import DamageSort
+from dbat.combat.ledger import Lesson
+from dbat.combat.threat import can_threaten
 from dbat.consts import AffFlag, BonusTrait, MobFlag, PlayerFlag, PrefFlag, RoomFlag, WearSlot
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
@@ -21,10 +23,11 @@ from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 lazy from dbat.combat.death import die
 lazy from dbat.commands.objects import CmdGet
 lazy from dbat.systems.class_ import level_exp
-lazy from dbat.systems.local_limits import gain_exp
+lazy from dbat.systems.local_limits import gain_exp, is_full_of_exp
 
 __all__ = [
-    "earner", "kill_gain", "kill_points", "kill_worth", "saiyan_gain", "slay", "solo_gain", "spar_gain", "take_spoils",
+    "DEALING_SHARE", "TAKING_SHARE", "earner", "kill_gain", "kill_points", "kill_worth", "learn_from_hit", "lessons_on",
+    "saiyan_gain", "slay", "solo_gain", "spar_gain", "take_spoils",
 ]  # fmt: skip
 
 
@@ -107,6 +110,78 @@ def _as_earned(ch: Character, victim: Character, exp: int) -> int:
 def kill_worth(ch: Character, victim: Character) -> int:
     """What killing victim alone is worth to ch (no clone: who earns, see earner()), when ch did the work."""
     return _as_earned(ch, victim, _solo_worth(ch, victim))
+
+
+# ---- combat lessons (PYTHON_PORT.md §8.20) ----
+
+DEALING_SHARE: Final = 0.5  # of a foe's worth, paid as its whole health is taken while it can fight back
+TAKING_SHARE: Final = 0.25  # of a foe's worth, paid as one's own whole health is lost to it
+
+
+def lessons_on(ch: Character) -> bool:
+    """Whether fights teach as they go (the game's combat_lessons switch)."""
+    return ch.world.config_info.play.combat_lessons
+
+
+def _lesson(mob: Character, player: Character) -> Lesson:
+    return mob.world.combat_ledgers.setdefault(mob.id, {}).setdefault(player.id, Lesson())
+
+
+def _due(cap: int, done: int, whole: int) -> int:
+    """What of cap is earned by done out of whole (all of it, at most)."""
+    return min(cap, cap * done // whole) if whole > 0 else 0
+
+
+def _pay(ch: Character, gained: int) -> bool:
+    """Pays ch a lesson; not if they can hold no more experience (it stays owed until they level). Whether it did."""
+    if ch.total_level() >= 100:  # turned into PL, ki and stamina, which gain_exp tells on a line of their own
+        gain_exp(ch, gained)
+        ch.send("\r\n")
+        return True
+    if is_full_of_exp(ch, gained):
+        return False
+    ch.send(f"@D[@Y+ @G{add_commas(gained)} @mExp@D]@n\r\n")
+    gain_exp(ch, gained, remind=False)
+    return True
+
+
+def learn_from_hit(attacker: Character, victim: Character, damage: int) -> None:
+    """What a hit between a player and a mob teaches the player, before it lands: a share of the mob's worth by the
+    share of its health taken while it could fight back, or by the share of their own health lost to it. Each is
+    capped, per mob, at its share of the mob's worth. Fights between players teach nothing this way."""
+    if damage <= 0 or not lessons_on(attacker):
+        return
+    learner = earner(attacker)
+    if not learner.is_npc() and victim.is_npc() and victim.original is None:
+        _learn_by_dealing(learner, attacker, victim, damage)
+    elif attacker.is_npc() and attacker.original is None and not victim.is_npc():
+        _learn_by_taking(victim, attacker, damage)
+
+
+def _learn_by_dealing(learner: Character, body: Character, mob: Character, damage: int) -> None:
+    """learner (or their clone, the body) hits mob."""
+    dealt = min(damage, mob.current_power_level())
+    if dealt <= 0 or learner.in_arena():
+        return
+    lesson = _lesson(mob, learner)
+    lesson.dealt += dealt
+    if not can_threaten(mob, body):
+        return
+    lesson.threatened += dealt
+    due = _due(int(kill_worth(learner, mob) * DEALING_SHARE), lesson.threatened, mob.effective_maximum_power_level())
+    if due > lesson.paid_dealing and _pay(learner, due - lesson.paid_dealing):
+        lesson.paid_dealing = due
+
+
+def _learn_by_taking(player: Character, mob: Character, damage: int) -> None:
+    taken = min(damage, player.current_power_level())
+    if taken <= 0 or player.in_arena():
+        return
+    lesson = _lesson(mob, player)
+    lesson.taken += taken
+    due = _due(int(kill_worth(player, mob) * TAKING_SHARE), lesson.taken, player.effective_maximum_power_level())
+    if due > lesson.paid_taking and _pay(player, due - lesson.paid_taking):
+        lesson.paid_taking = due
 
 
 def solo_gain(ch: Character, victim: Character) -> None:

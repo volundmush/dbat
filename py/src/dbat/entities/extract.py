@@ -43,6 +43,7 @@ def _finish_character_extractions(g: GameWorld) -> None:
             set_flag(vict, PlayerFlag.NOTDEADYET, False)
         else:
             continue
+        g.combat_ledgers.pop(vict.id, None)
         vict.unlink_from_affect_list()
         vict.extract_final()  # which frees it, unregistering it
         g.extractions_pending -= 1

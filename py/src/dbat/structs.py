@@ -13,6 +13,7 @@ import time
 from dataclasses import dataclass, field
 lazy from collections.abc import Iterator
 
+from dbat.combat.ledger import CombatLedger
 from dbat.consts import (
     AdminLevel,
     AssemblyType,
@@ -295,6 +296,7 @@ class PlayConfig:
     enable_languages: bool = False
     all_items_unique: bool = False
     exp_multiplier: float = 0.0
+    combat_lessons: bool = False
 
 
 @dataclass(slots=True, eq=False)
@@ -494,6 +496,7 @@ class GameWorld(WorldEdits):
     extracted_objects: list[Object | None] = field(default_factory=lambda: [])
     affect_list: IdTable[Character] = field(default_factory=lambda: IdTable[Character]())
     combat_list: IdTable[Character] = field(default_factory=lambda: IdTable[Character]())
+    combat_ledgers: dict[int, CombatLedger] = field(default_factory=lambda: {})  # by mob id (combat/ledger.py)
     mob_prototypes: VnumTable[mob_vnum, MobPrototype] = field(init=False)  # with what the C++'s mob_index held
     max_mob_id: int = 0
     object_prototypes: VnumTable[obj_vnum, ObjectPrototype] = field(init=False)  # with what the C++'s obj_index held

@@ -25,6 +25,7 @@ __all__ = [
     "auto_save",
     "auto_save_olc",
     "autosave_time",
+    "combat_lessons",
     "crash_file_timeout",
     "disp_closed_doors",
     "donation_room_1",
@@ -167,6 +168,7 @@ disp_closed_doors: Final = True
 reroll_status: Final = False
 method: Final = 0
 all_items_unique: Final = True
+combat_lessons: Final = False  # fights pay as they go, and nothing for a foe that can't fight back (§8.20)
 enable_compression: Final = True
 enable_languages: Final = True
 crash_file_timeout: Final = 10

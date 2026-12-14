@@ -84,6 +84,7 @@ __all__ = [
     "gain_exp",
     "gain_exp_regardless",
     "gain_level",
+    "is_full_of_exp",
     "point_update",
     "run_autowiz",
     "set_title",
@@ -155,9 +156,19 @@ def _mind_read(ch: Character, gain: int) -> tuple[int, int]:
     return gain, read
 
 
-def gain_exp(ch: Character, gain: int) -> None:
+def is_full_of_exp(ch: Character, gain: int) -> bool:
+    """Whether ch, below level 100, can't hold gain more experience until they level: up to level 90, five levels'
+    worth; above it, past the next level at all."""
+    after = level_exp(ch, ch.total_level() + 1)
+    difff = after * 5
+    return (ch.total_level() <= 90 and (after - (ch.exp + gain) <= (after - difff))) or (
+        ch.total_level() >= 91 and after - ch.exp <= -1
+    )
+
+
+def gain_exp(ch: Character, gain: int, *, remind: bool = True) -> None:
     """Experience gained (or lost): capped, shared with a mind reader, and at level 100 turned into PL, ki and
-    stamina instead."""
+    stamina instead. remind: tell them they can level even if they already could (else only when they come to)."""
     g = ch.world
     gain = min(gain, 20000000)
 
@@ -191,18 +202,13 @@ def gain_exp(ch: Character, gain: int) -> None:
         if ch.total_level() < 100:
             if ch.mindlink is not None and gain > 0 and not ch.linker:
                 gain, _ = _mind_read(ch, gain)
-            difff = level_exp(ch, ch.total_level() + 1) * 5
-            if (
-                ch.total_level() <= 90
-                and (
-                    level_exp(ch, ch.total_level() + 1) - (ch.exp + gain)
-                    <= (level_exp(ch, ch.total_level() + 1) - difff)
-                )
-            ) or (ch.total_level() >= 91 and level_exp(ch, ch.total_level() + 1) - ch.exp <= -1):
+            if is_full_of_exp(ch, gain):
                 ch.send("@WYou -@RNEED@W- to @ylevel@W you can't hold any more experience.@n\r\n")
             else:
+                could = ch.exp >= level_exp(ch, ch.total_level() + 1)
                 ch.exp = ch.exp + gain
-        if ch.total_level() < 100 and ch.exp >= level_exp(ch, ch.total_level() + 1):
+                remind = remind or not could
+        if remind and ch.total_level() < 100 and ch.exp >= level_exp(ch, ch.total_level() + 1):
             ch.send("@rYou have earned enough experience to gain a @ylevel@r.@n\r\n")
 
         if ch.total_level() == 100 and ch.admlevel < AdminLevel.IMMORTAL:
