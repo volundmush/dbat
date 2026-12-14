@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import pytest
 
+from dbat.combat.fighting import offer_spar, set_fighting, stop_fighting
+from dbat.combat.hit import Hit, spar_offered
 from dbat.combat.rewards import (
     DEALING_SHARE,
     TAKING_SHARE,
@@ -15,10 +17,10 @@ from dbat.combat.rewards import (
     solo_gain,
 )
 from dbat.combat.threat import can_reach, can_threaten, disabled
-from dbat.consts import AffFlag, MobFlag, Position
+from dbat.consts import AffFlag, MobFlag, PlayerFlag, Position
 from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
-from dbat.entities.flags import set_flag
+from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_world_create
 from dbat.entities.mob_talk import would_spar
 from dbat.races import Race
@@ -263,3 +265,70 @@ def test_the_switch_off_pays_the_kill_as_before() -> None:
         assert _exp_by(you, lambda: solo_gain(you, mob)) == worth
     finally:
         _WORLD.config_info.play.max_exp_gain = 0
+
+
+def _stance(ch: Character) -> Character:
+    set_flag(ch, PlayerFlag.SPAR, True)
+    return ch
+
+
+def _part(*who: Character) -> None:
+    for ch in who:
+        stop_fighting(ch)
+
+
+def test_a_willing_mob_spars_unasked(lessons_on: object) -> None:
+    you, mob = _stance(_player()), _mob(pl=100000)
+    set_fighting(you, mob)
+    set_fighting(mob, you)
+    assert has_flag(mob, MobFlag.SPAR)  # whatever the power gap
+    _part(you, mob)
+    you, mob = _stance(_player()), _mob()
+    set_fighting(mob, you)  # whichever side starts it
+    assert has_flag(mob, MobFlag.SPAR)
+    _part(you, mob)
+
+
+def test_an_unwilling_mob_fights_for_real(lessons_on: object) -> None:
+    for mob in (_mob(Race.ANIMAL), _mob(level=4)):
+        you = _stance(_player())
+        set_fighting(you, mob)
+        assert not has_flag(mob, MobFlag.SPAR), mob.race
+        _part(you, mob)
+    you, mob = _player(), _mob()  # no stance, no spar
+    set_fighting(you, mob)
+    assert not has_flag(mob, MobFlag.SPAR)
+    _part(you, mob)
+
+
+def test_a_mob_busy_with_another_doesnt_spar(lessons_on: object) -> None:
+    you, other, mob = _stance(_player()), _player(), _mob()
+    set_fighting(mob, other)
+    set_fighting(you, mob)
+    assert not has_flag(mob, MobFlag.SPAR)
+    _part(you, other, mob)
+
+
+def test_taking_up_the_stance_mid_fight(lessons_on: object) -> None:
+    you, mob = _player(), _mob()
+    set_fighting(you, mob)
+    set_fighting(mob, you)
+    assert not has_flag(mob, MobFlag.SPAR)
+    _stance(you)
+    offer_spar(you, mob)
+    assert has_flag(mob, MobFlag.SPAR)
+    _part(you, mob)
+
+
+def test_no_spar_unasked_with_the_switch_off() -> None:
+    you, mob = _stance(_player()), _mob()
+    set_fighting(you, mob)
+    set_fighting(mob, you)
+    assert not has_flag(mob, MobFlag.SPAR)
+    _part(you, mob)
+
+
+def test_the_first_blow_already_spares(lessons_on: object) -> None:
+    you, mob = _stance(_player()), _mob()
+    spar_offered(Hit(you, mob, 10**9))  # before the blow counts: the sparring step then knocks out, not kills
+    assert has_flag(mob, MobFlag.SPAR)

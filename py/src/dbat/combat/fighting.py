@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from dbat.consts import AffFlag, Direction, Limb, Position
+from dbat.consts import AffFlag, Direction, Limb, MobFlag, PlayerFlag, Position
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dir_option
 from dbat.net.messages import To, act
 from dbat.util.asserts import nn
+lazy from dbat.combat.rewards import lessons_on
+lazy from dbat.entities.mob_talk import would_spar
 
-__all__ = ["impact_sound", "regrow_limbs", "set_fighting", "stop_fighting", "update_position"]
+__all__ = ["impact_sound", "offer_spar", "regrow_limbs", "set_fighting", "stop_fighting", "update_position"]
 
 
 def set_fighting(ch: Character, vict: Character) -> None:
@@ -17,6 +19,26 @@ def set_fighting(ch: Character, vict: Character) -> None:
     if ch is not vict and ch.fighting is None:
         ch.world.combat_list.add(ch.id, ch)
         ch.fighting = vict
+        offer_spar(ch, vict)
+
+
+def offer_spar(ch: Character, foe: Character) -> None:
+    """With combat lessons on, a willing mob spars with a player in a sparring stance, unasked, when the two of them
+    fight each other and no one else."""
+    player, mob = (foe, ch) if ch.is_npc() else (ch, foe)
+    if (
+        not lessons_on(player)
+        or player.is_npc()
+        or not mob.is_npc()
+        or not has_flag(player, PlayerFlag.SPAR)
+        or has_flag(mob, MobFlag.SPAR)
+        or player.fighting not in (None, mob)
+        or mob.fighting not in (None, player)
+        or not would_spar(mob, player)
+    ):
+        return
+    set_flag(mob, MobFlag.SPAR, True)
+    act("@C$n@w moves into $s sparring stance.@n", mob, hide_invisible=False)
 
 
 def stop_fighting(ch: Character) -> None:

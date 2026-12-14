@@ -9,6 +9,7 @@ import sys
 from typing import ClassVar
 
 from dbat.combat.death import die
+from dbat.combat.fighting import offer_spar
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.other.dragonballs import dball_count
@@ -91,6 +92,8 @@ class CmdSpar(Command):
             act("@wYou move into your sparring stance.@n", ch, to=To.ACTOR)
             act("@C$n@w moves into $s sparring stance.@n", ch, hide_invisible=False)
         toggle_flag(ch, PlayerFlag.SPAR)
+        if ch.fighting is not None:
+            offer_spar(ch, ch.fighting)
 
 
 def _cannot_quit(ch: Character) -> str:
