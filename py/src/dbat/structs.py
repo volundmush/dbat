@@ -296,7 +296,7 @@ class PlayConfig:
     enable_languages: bool = False
     all_items_unique: bool = False
     exp_multiplier: float = 0.0
-    combat_lessons: bool = False
+    combat_lessons: bool = True
 
 
 @dataclass(slots=True, eq=False)

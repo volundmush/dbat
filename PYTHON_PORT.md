@@ -2523,6 +2523,69 @@ records. The quirks the sweep found were kept until a review.
   files to 115,023 in 422. The lines once exempt from the line length are now
   wrapped.
 
+### 8.20 Combat lessons (`[DECIDED]`, 2026-12-13)
+
+The first gameplay change in the port. A kill used to be the only real reward,
+and it paid the same however the fight went: a foe put to sleep with
+yoikominminken, tripped, or out of reach below a flier paid in full. That made
+the quick kill the way to level, against Dragon Ball, where the fight matters
+more than the outcome. Fights now teach as they go, and a foe that can't fight
+back teaches nothing.
+
+- **The switch:** `PlayConfig.combat_lessons` (cedit, play menu, "U"; the
+  config file's `combat_lessons`). On by default. Off is byte-identical to the
+  game before the change: stages C1–C4 kept every reference with it off, and
+  the references were recorded again only when the default was turned on.
+- **One worth:** `kill_worth(ch, foe)` in `combat/rewards.py`, what a solo kill
+  paid before (the 2M cap, the weak-foe cuts, race and husk, KNOWKAIO, gear).
+  Every new reward is a share of it.
+- **Can the foe threaten you?** `can_threaten(foe, target)` in
+  `combat/threat.py`: the same room, not a dummy, not disabled (sitting or
+  lower, KNOCKED, SLEEP, PARA, or a humanoid PARALYZE or ENSNARED), and able to
+  reach (the target doesn't fly, or the foe does, or it's a humanoid above
+  level 10; a player always can). Built from the reasons `mob_ai` skips a
+  round, without their dice; `mob_ai` itself is unchanged.
+- **The ledger:** `CombatLedger` (`combat/ledger.py`) in
+  `GameWorld.combat_ledgers`, keyed by mob id, one `Lesson` per player: damage
+  dealt, dealt while the mob could threaten, and what was paid each way. It
+  lasts until the mob is extracted, so fleeing and healing don't reset the
+  caps. Players have none: PvP pays nothing during the fight, or two friends
+  could farm each other.
+- **During the fight:** the `lessons` step in `CHARACTER_STEPS` (before
+  `sparring`, so before `wound_or_kill`). Dealing pays
+  `worth × DEALING_SHARE (0.5) × damage ÷ the mob's maximum`, only while it
+  could threaten, up to `0.5 × worth`. Taking pays
+  `kill_worth(you, mob) × TAKING_SHARE (0.25) × damage ÷ your maximum`, up to
+  `0.25 × worth`. A clone's hits pay its maker. Shown as `[+ N Exp]`; a lesson
+  that can't be held (the experience cap) stays owed. The arena teaches
+  nothing.
+- **The victory:** `solo_gain` and the group share pay
+  `worth × 0.5 × the threat ratio` for a mob (the damage dealt while it could
+  threaten ÷ all the damage dealt; a group's from all its members), and the
+  whole kill XP for a player if they could threaten as they fell. At 0:
+  "They never stood a chance against you. There's nothing to learn from that."
+  Instant kills (beheading, cut in half, liquefy, poison, ki kills) count what
+  was left of the foe as the last blow. The random lethal-blow bonus pays only
+  for a foe that could threaten. Zenni, loot and scripts are unchanged.
+- **Totals:** an honest fight to the kill pays `worth` to `1.25 × worth`
+  (before: `worth`); a sleeping, tripped or unreachable foe pays 0.
+- **Automatic sparring:** `would_spar(mob, ch)` (`entities/mob_talk.py`): a
+  "people" race (`Race.people`, False for Animal, Saiba, Serpent and
+  Mechanical) and none of the asked spar's refusals but the power gap. A
+  willing mob takes up a sparring stance with a player in one (`offer_spar` in
+  `combat/fighting.py`): from `set_fighting`, from the `spar` command
+  mid-fight, and from the `spar_offered` step before the first blow counts, so
+  that blow already spares. Not with a mob fighting someone else. Leaving the
+  stance ends it, as before. Asking a mob to spar keeps its old rules, and the
+  PS-cost spar gain is unchanged.
+- **Help:** SPARRING rewritten for players, and a paragraph on fight lessons
+  in EXPERIENCE (`data/text/help/help.hlp`).
+- **Verification:** `py/tests/test_combat_lessons.py` (23 tests), and the
+  combat reference's 65,908 fights run with the switch forced on before the
+  default changed (no crash; the differences checked were lessons).
+- **Follow-ups:** whether `kill_points` and `saiyan_gain` should follow the
+  threat rule; a per-round summary of gains if the per-hit lines are too many.
+
 ## 9. Phases
 
 
@@ -4662,3 +4725,4 @@ Traps met while porting the commands (P5):
 | 2026-12-07 | The last of the C (§8.19), stages X0–X9: the `check-pythonic` ratchet; data as tables; giant functions split; `act()` redesigned with a `To` enum; the C library layer, the C structs and `c_enum` gone; Python's own formatting (`str_format` deleted); every file read and rewritten, none marked one for one. Byte-identical through X7. |
 | 2026-12-09 | The sweep's review: B1 (Unicode case folding) and B2 (widths by code point) kept; B3 kept, with `g.SHENRON` a bool; S1–S7 fixed (sense by zone vnum, the icer height, food line endings, a mob's plain hello said aloud, `act()` returning its own message, no object from a body part, "nearly dead"). The ratchet is at 0, and what stays C-shaped is listed with its reasons. |
 | 2026-12-11 | The quirks plan finished, eleven stages: W1–W201 and K1–K28 (§10 "Quirks fixed"). Fixed: the flags plan's mix-ups, the dragon balls, focus, movement, crafting, items, systems, the DG's broken parts, spelling, the balance rows (armour by best piece, group fury, spiral comet, a mob's counterblow, limbs and cybernetics) and K27, after which a bit no flag names doesn't exist (dropped on load, logged once per file and family). Kept with a reason in the code: the DG behaviours the world's scripts rely on, the balance rows Andrew kept, and what can't be seen. Left: W79 (zone money, for now) and W168 (the Arlians' help text, Andrew's). |
+| 2026-12-14 | Combat lessons (§8.20), stages C0–C5: fights pay experience as they go (by damage dealt to an NPC and taken from one), a kill pays the rest by the share of damage dealt while the foe could fight back, a foe that can't fight back teaches nothing, and willing NPCs of the people races spar unasked with a player in a sparring stance. Behind the `combat_lessons` switch, on by default. PvP pays only at the kill. |

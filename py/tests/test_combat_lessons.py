@@ -26,6 +26,7 @@ from dbat.entities.mob_talk import would_spar
 from dbat.races import Race
 
 _WORLD = game_world_create()
+_WORLD.config_info.play.combat_lessons = False  # on only where a test asks for it (the lessons_on fixture)
 
 
 def _mob(race: Race = Race.HUMAN, level: int = 20, pl: int = 1000, exp: int = 100000) -> Character:
