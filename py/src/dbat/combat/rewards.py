@@ -26,8 +26,8 @@ lazy from dbat.systems.class_ import level_exp
 lazy from dbat.systems.local_limits import gain_exp, is_full_of_exp
 
 __all__ = [
-    "DEALING_SHARE", "TAKING_SHARE", "earner", "kill_gain", "kill_points", "kill_worth", "learn_from_hit", "lessons_on",
-    "saiyan_gain", "slay", "solo_gain", "spar_gain", "take_spoils",
+    "DEALING_SHARE", "NOTHING_TO_LEARN", "TAKING_SHARE", "earner", "kill_gain", "kill_points", "kill_worth",
+    "learn_from_hit", "lessons_on", "saiyan_gain", "slay", "solo_gain", "spar_gain", "take_spoils",
 ]  # fmt: skip
 
 
@@ -48,8 +48,11 @@ def take_spoils(ch: Character, vict: Character) -> None:
         CmdGet.run(ch, "all corpse")
 
 
-def kill_gain(ch: Character, victim: Character) -> None:
-    """The experience for a kill."""
+def kill_gain(ch: Character, victim: Character, *, blow_counted: bool = False) -> None:
+    """The experience for a kill. blow_counted: the killing blow was a hit, which counted in the fight's lessons
+    already; otherwise (a beheading, a liquefying, poison) what was left of the victim is counted as that blow."""
+    if not blow_counted and lessons_on(ch) and not earner(ch).is_npc():
+        learn_from_hit(ch, victim, victim.current_power_level())
     if has_flag(ch, AffFlag.GROUP):
         _group_gain(ch, victim)
     else:
@@ -184,20 +187,48 @@ def _learn_by_taking(player: Character, mob: Character, damage: int) -> None:
         lesson.paid_taking = due
 
 
+NOTHING_TO_LEARN: Final = "@RThey never stood a chance against you. There's nothing to learn from that.@n\r\n"
+
+
+def _threat_ratio(body: Character, victims_side: list[Character], victim: Character) -> float:
+    """How much of the damage those on victims_side (by who earns) dealt victim was dealt while it could fight back:
+    by a mob's ledger, or for a player (who keeps none) whether they could as they fell, fighting body."""
+    if not victim.is_npc() or victim.original is not None:
+        return 1.0 if can_threaten(victim, body) else 0.0
+    ledger = victim.world.combat_ledgers.get(victim.id, {})
+    lessons = [ledger[who.id] for who in victims_side if who.id in ledger]
+    dealt = sum(lesson.dealt for lesson in lessons)
+    return sum(lesson.threatened for lesson in lessons) / dealt if dealt else 0.0
+
+
+def _victory_share(exp: int, ratio: float, victim: Character) -> int:
+    """What is left of a kill's experience when fights teach as they go: of a mob, the half not taught during the
+    fight; of a player, all of it; either by the share of the damage dealt while the victim could fight back (at
+    least 1, if any was)."""
+    if ratio <= 0:
+        return 0
+    kept = 1 - DEALING_SHARE if victim.is_npc() and victim.original is None else 1.0
+    return max(1, int(exp * kept * ratio))
+
+
 def solo_gain(ch: Character, victim: Character) -> None:
-    ch = earner(ch)
+    body, ch = ch, earner(ch)
     exp = _solo_worth(ch, victim)
     if victim.lasthit not in (0, ch.idnum):
         ch.send("@RYou didn't do most of the work for this victory.@n\r\n")
         exp = 1
-    exp = _as_earned(ch, victim, exp)
+    exp = lost = _as_earned(ch, victim, exp)
+    if lessons_on(ch) and not ch.is_npc():
+        exp = _victory_share(exp, _threat_ratio(body, [ch], victim), victim)
+        if exp <= 0:
+            ch.send(NOTHING_TO_LEARN)
     if exp > 1:
         ch.send(f"You receive {add_commas(exp)} experience points.\r\n")
-    else:
+    elif exp == 1 or not lessons_on(ch) or ch.is_npc():
         ch.send("You receive one lousy experience point. That fight was hardly worth it...\r\n")
-    if not ch.is_npc():
+    if not ch.is_npc() and exp > 0:
         gain_exp(ch, exp)
-    gain_exp(victim, -exp if victim.is_npc() else -(exp // 5))
+    gain_exp(victim, -lost if victim.is_npc() else -(lost // 5))
 
 
 def _group_gain(ch: Character, victim: Character) -> None:
@@ -222,10 +253,12 @@ def _group_gain(ch: Character, victim: Character) -> None:
         base = max(1, exp // levels)
         percent = 20 * members
         base += base // 100 * (60 if percent >= 80 else percent)
-    _share_gain(leader, base, victim)
+    sharing = [who for who in (leader, *leader.followers) if has_flag(who, AffFlag.GROUP) and who.in_room == ch.in_room]
+    ratio = _threat_ratio(ch, [earner(who) for who in sharing], victim) if lessons_on(ch) else 1.0
+    _share_gain(leader, base, victim, ratio)
     for fol in leader.followers:
         if has_flag(fol, AffFlag.GROUP) and fol.in_room == ch.in_room:
-            _share_gain(fol, base, victim)
+            _share_gain(fol, base, victim, ratio)
 
 
 def _group_struck(ch: Character, victim: Character) -> bool:
@@ -240,8 +273,9 @@ def _group_struck(ch: Character, victim: Character) -> bool:
     )
 
 
-def _share_gain(ch: Character, base: int, victim: Character) -> None:
-    """One of a group's share of the experience."""
+def _share_gain(ch: Character, base: int, victim: Character, ratio: float) -> None:
+    """One of a group's share of the experience; ratio: the share of the group's damage dealt while the victim could
+    fight back (when fights teach as they go)."""
     if ch.in_arena():
         return
     share = min(2000000, base * ch.total_level())
@@ -260,6 +294,12 @@ def _share_gain(ch: Character, base: int, victim: Character) -> None:
     expertise = (ch.combatexpertise + 1) // 20
     share = add_share(share, 0.16) if expertise > share * 0.16 else int(share + (share * 0.02) * expertise)
     share = ch.gear_experience(_leaders_gift(ch, share))
+    taught = lessons_on(ch) and not ch.is_npc()
+    if taught:
+        share = _victory_share(share, ratio, victim)
+    if taught and share <= 0:
+        ch.send(NOTHING_TO_LEARN)
+        return
     if share > 1:
         ch.send(f"You receive your share of experience -- {add_commas(share)} points.\r\n")
     else:

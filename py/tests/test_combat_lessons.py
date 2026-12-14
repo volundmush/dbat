@@ -5,7 +5,15 @@ from __future__ import annotations
 
 import pytest
 
-from dbat.combat.rewards import DEALING_SHARE, TAKING_SHARE, kill_worth, learn_from_hit
+from dbat.combat.rewards import (
+    DEALING_SHARE,
+    TAKING_SHARE,
+    _threat_ratio,  # pyright: ignore[reportPrivateUsage]
+    kill_gain,
+    kill_worth,
+    learn_from_hit,
+    solo_gain,
+)
 from dbat.combat.threat import can_reach, can_threaten, disabled
 from dbat.consts import AffFlag, MobFlag, Position
 from dbat.entities import Character
@@ -100,8 +108,10 @@ def test_who_can_reach_a_flier() -> None:
 @pytest.fixture
 def lessons_on() -> object:
     _WORLD.config_info.play.combat_lessons = True
+    _WORLD.config_info.play.max_exp_gain = 10**9
     yield
     _WORLD.config_info.play.combat_lessons = False
+    _WORLD.config_info.play.max_exp_gain = 0
     _WORLD.combat_ledgers.clear()
 
 
@@ -179,3 +189,77 @@ def test_one_who_can_hold_no_more_is_owed_the_lesson() -> None:
     assert _paid(mob, you, you, mob, 500) == 0
     you.exp = 0  # leveled (as far as holding goes)
     assert _paid(mob, you, you, mob, 1) == worth * 501 // 1000  # the lesson owed, and this one
+
+
+def _exp_by(you: Character, *what: object) -> int:
+    before = you.exp
+    for w in what:
+        assert callable(w)
+        w()
+    return you.exp - before
+
+
+@pytest.mark.usefixtures("lessons_on")
+def test_an_honest_fight_pays_the_whole_worth() -> None:
+    you, mob = _player(), _mob()
+    worth = kill_worth(you, mob)
+    got = _exp_by(you, lambda: learn_from_hit(you, mob, 1000), lambda: solo_gain(you, mob))
+    assert got == int(worth * DEALING_SHARE) + int(worth * (1 - DEALING_SHARE))
+
+
+@pytest.mark.usefixtures("lessons_on")
+def test_a_foe_that_never_fought_back_pays_nothing_at_the_end() -> None:
+    you, mob = _player(), _mob()
+    set_flag(mob, AffFlag.SLEEP, True)
+    assert _exp_by(you, lambda: learn_from_hit(you, mob, 1000), lambda: solo_gain(you, mob)) == 0
+
+
+@pytest.mark.usefixtures("lessons_on")
+def test_the_victory_by_the_share_dealt_while_it_could_fight_back() -> None:
+    you, mob = _player(), _mob()
+    worth = kill_worth(you, mob)
+    learn_from_hit(you, mob, 500)
+    set_flag(mob, AffFlag.SLEEP, True)
+    mob.health = 0.5
+    learn_from_hit(you, mob, 500)  # half of it while it slept
+    assert _exp_by(you, lambda: solo_gain(you, mob)) == int(worth * (1 - DEALING_SHARE) * 0.5)
+
+
+@pytest.mark.usefixtures("lessons_on")
+def test_an_instant_kill_counts_what_was_left() -> None:
+    you, mob, asleep = _player(), _mob(), _mob()
+    worth = kill_worth(you, mob)
+    assert _exp_by(you, lambda: kill_gain(you, mob)) == int(worth * DEALING_SHARE) + int(worth * (1 - DEALING_SHARE))
+    set_flag(asleep, AffFlag.SLEEP, True)
+    assert _exp_by(you, lambda: kill_gain(you, asleep)) == 0  # beheading one asleep
+
+
+@pytest.mark.usefixtures("lessons_on")
+def test_a_group_shares_its_ratio() -> None:
+    you, friend, mob = _player(), _player(), _mob()
+    learn_from_hit(you, mob, 300)
+    set_flag(mob, AffFlag.KNOCKED, True)
+    learn_from_hit(friend, mob, 100)
+    assert _threat_ratio(you, [you, friend], mob) == 0.75
+    assert _threat_ratio(you, [friend], mob) == 0.0
+
+
+@pytest.mark.usefixtures("lessons_on")
+def test_killing_a_player_by_whether_they_could_fight_back_as_they_fell() -> None:
+    you, other = _player(), _player()
+    other.exp = 100000
+    assert _threat_ratio(you, [you], other) == 1.0
+    other.position = Position.SLEEPING
+    assert _threat_ratio(you, [you], other) == 0.0
+    assert _exp_by(you, lambda: solo_gain(you, other)) == 0
+
+
+def test_the_switch_off_pays_the_kill_as_before() -> None:
+    you, mob = _player(), _mob()
+    _WORLD.config_info.play.max_exp_gain = 10**9
+    try:
+        set_flag(mob, AffFlag.SLEEP, True)
+        worth = kill_worth(you, mob)  # (before the kill: the mob loses it)
+        assert _exp_by(you, lambda: solo_gain(you, mob)) == worth
+    finally:
+        _WORLD.config_info.play.max_exp_gain = 0

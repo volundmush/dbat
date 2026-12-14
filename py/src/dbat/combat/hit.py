@@ -48,7 +48,16 @@ lazy from dbat.combat.fighting import set_fighting, stop_fighting
 lazy from dbat.combat.groups import leader_sensei
 lazy from dbat.combat.hit_object import OBJECT_STEPS
 lazy from dbat.combat.limbs import hurt_limb
-lazy from dbat.combat.rewards import kill_gain, learn_from_hit, saiyan_gain, solo_gain, spar_gain, take_spoils
+lazy from dbat.combat.rewards import (
+    kill_gain,
+    learn_from_hit,
+    lessons_on,
+    saiyan_gain,
+    solo_gain,
+    spar_gain,
+    take_spoils,
+)
+lazy from dbat.combat.threat import can_threaten
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.movement import CmdStand, carry_drop
 lazy from dbat.dg import events
@@ -809,7 +818,7 @@ def _kill(hit: Hit) -> None:
         ch.send("@D[@GDamage@W: @BPitiful...@D]@n\r\n")
         vict.send("@D[@rDamage@W: @BPitiful...@D]@n\r\n")
     vict.lose_health_percent(1, 0)
-    kill_gain(ch, vict)
+    kill_gain(ch, vict, blow_counted=True)
     if ch.race is Race.DEMON and hit.sort is DamageSort.KI:
         set_flag(vict, AffFlag.ASHED, True)
     die(vict, ch)
@@ -856,7 +865,7 @@ def _last_blow(hit: Hit) -> None:
     _natural_energy(hit)
     if not ch.is_sparring() and vict.is_npc():
         blow = hit.sort is DamageSort.PHYSICAL
-        if rand_number(g, 1, 100) >= (97 if blow else 93):
+        if rand_number(g, 1, 100) >= (97 if blow else 93) and (not lessons_on(ch) or can_threaten(vict, ch)):
             bonus = int(vict.exp * 0.05) + 1
             gained = "@YY@yo@Yu @yg@Ya@yi@Yn@y s@Yo@ym@Ye @yb@Yo@yn@Yu@ys @Ye@yx@Yp@ye@Yr@yi@Ye@yn@Yc@ye@Y!"
             ch.send(f"{gained} @D[@G+{add_commas(bonus)}@D]@n\r\n")
