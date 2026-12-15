@@ -1,5 +1,5 @@
 """The server process's own settings (PYTHON_PORT.md §8.22), apart from the game's configuration that cedit edits
-(etc/config): where it listens, its data folder, its log, its loop driver; later TLS, the web port and the database.
+(etc/config): where it listens, its data folder, its log, its loop driver, its web port; later the database.
 
 Each comes from, strongest first: the command line (net/server.py's read_options), a DBAT_* environment variable
 (DBAT_PORT, DBAT_DATA_DIR...), then dbat.toml in the folder the server starts in (or the file DBAT_SETTINGS names).
@@ -9,17 +9,20 @@ starts the new process in that folder with the same environment, so it reads the
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import tomllib
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
     SettingsConfigDict,
     TomlConfigSettingsSource,
 )
+
+from dbat.net.web_port import WebOptions
 
 __all__ = ["SETTINGS_FILE", "ServerSettings", "SettingsError", "load_settings"]
 
@@ -43,6 +46,37 @@ class ServerSettings(BaseSettings):
     log_file: str | None = None  # etc/config's LOGNAME (empty: stderr)
     driver: Literal["async", "poll"] | None = None  # the loop's driver; asyncio's by default
     log_json: str | None = None  # a second log, one JSON object a line, for log tools; none by default
+    web_port: Annotated[int, Field(ge=1, le=65535)] | None = None  # none: no web port
+    web_ip: str | None = None  # the address the web port listens on; this machine only by default
+    tls_cert: str | None = None  # a certificate and its key (PEM files) make the web port wss://
+    tls_key: str | None = None
+    trusted_proxies: str | None = None  # the proxies whose word is taken for where a web client is
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _are_networks(cls, value: str | None) -> str | None:
+        for one in (value or "").split(","):
+            if one.strip():
+                ipaddress.ip_network(one.strip())
+        return value
+
+    @model_validator(mode="after")
+    def _cert_with_key(self) -> Self:
+        if bool(self.tls_cert) != bool(self.tls_key):
+            raise ValueError("tls_cert and tls_key go together")
+        return self
+
+    def web(self) -> WebOptions | None:
+        """The web port's options, if it has one: the files' paths in full, as the server changes folder."""
+        if self.web_port is None:
+            return None
+        return WebOptions(
+            self.web_port,
+            self.web_ip if self.web_ip is not None else WebOptions.ip,
+            os.path.abspath(self.tls_cert) if self.tls_cert else None,
+            os.path.abspath(self.tls_key) if self.tls_key else None,
+            ",".join(one.strip() for one in (self.trusted_proxies or "").split(",") if one.strip()) or None,
+        )
 
     @classmethod
     def settings_customise_sources(
@@ -65,7 +99,7 @@ def load_settings() -> ServerSettings:
     try:
         return ServerSettings()
     except ValidationError as e:
-        problems = "; ".join(f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in e.errors())
+        problems = "; ".join(": ".join((*(str(p) for p in err["loc"]), err["msg"])) for err in e.errors())
         raise SettingsError(f"{_settings_file()} or DBAT_*: {problems}") from e
     except tomllib.TOMLDecodeError as e:
         raise SettingsError(f"{_settings_file()}: {e}") from e

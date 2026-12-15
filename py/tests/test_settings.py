@@ -10,10 +10,12 @@ import pytest
 
 from dbat.entities.game_world import game_world_create
 from dbat.net import server
+from dbat.net.web_port import WebOptions
 from dbat.olc.cedit import save_config
 from dbat.settings import ServerSettings, SettingsError, load_settings
 
-_KEYS = ("PORT", "BIND_IP", "DATA_DIR", "LOG_FILE", "DRIVER", "LOG_JSON", "SETTINGS")
+_KEYS = ("PORT", "BIND_IP", "DATA_DIR", "LOG_FILE", "DRIVER", "LOG_JSON", "SETTINGS", "WEB_PORT", "WEB_IP",
+         "TLS_CERT", "TLS_KEY", "TRUSTED_PROXIES")  # fmt: skip
 
 
 @pytest.fixture(autouse=True)
@@ -92,6 +94,20 @@ def test_dbat_settings_missing_file(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         load_settings()
 
 
+def test_no_web_port_unless_one_is_set(tmp_path: Path) -> None:
+    _toml(tmp_path, 'web_ip = "0.0.0.0"\n')
+    assert load_settings().web() is None
+
+
+def test_the_web_port(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _toml(tmp_path, "web_port = 4080\n")
+    assert load_settings().web() == WebOptions(4080, "127.0.0.1", None, None, None)
+    _toml(tmp_path, 'web_port = 4080\nweb_ip = ""\ntls_cert = "c.pem"\ntls_key = "/k.pem"\n')
+    monkeypatch.setenv("DBAT_TRUSTED_PROXIES", "10.0.0.0/8, ::1")
+    expected = WebOptions(4080, "", str(tmp_path / "c.pem"), "/k.pem", "10.0.0.0/8,::1")
+    assert load_settings().web() == expected
+
+
 def test_no_file_is_fine() -> None:
     assert load_settings() == ServerSettings()
 
@@ -103,6 +119,10 @@ def test_no_file_is_fine() -> None:
         ("port = 80\n", "port: Input should be greater than or equal to 1025"),
         ("port = 70000\n", "port: Input should be less than or equal to 65535"),
         ('driver = "uvloop"\n', "driver: Input should be 'async' or 'poll'"),
+        ("web_port = 0\n", "web_port: Input should be greater than or equal to 1"),
+        ('web_port = 4080\ntls_cert = "c.pem"\n', "tls_cert and tls_key go together"),
+        ('tls_key = "k.pem"\n', "tls_cert and tls_key go together"),
+        ('trusted_proxies = "10.0.0.1, *"\n', "trusted_proxies: Value error"),
         ("port = \n", "dbat.toml: "),  # not TOML
     ],
 )

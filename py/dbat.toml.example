@@ -23,3 +23,19 @@
 
 # A second log, one JSON object a line, for log tools. None by default.
 # log_json = "log/game.jsonl"
+
+# The web port, 1 to 65535, where clients that speak dbat.v1 play over a WebSocket (ws://address:port/play). None by
+# default: no web server runs. If it can't be opened, the log says so and the game runs on with telnet alone.
+# web_port = 4080
+
+# The address the web port listens on. Defaults to "127.0.0.1", this machine only, because passwords travel in the
+# messages: use TLS, or a proxy that has it, before opening it wider ("0.0.0.0" or "::").
+# web_ip = "127.0.0.1"
+
+# A certificate and its key, PEM files, which make the web port wss://. Both or neither.
+# tls_cert = "tls/fullchain.pem"
+# tls_key = "tls/privkey.pem"
+
+# The proxies in front of the web port whose word (X-Forwarded-For) is taken for where a client is, which bans and the
+# limit on one address go by: addresses or networks, with commas between. None by default.
+# trusted_proxies = "127.0.0.1, 10.0.0.0/8"

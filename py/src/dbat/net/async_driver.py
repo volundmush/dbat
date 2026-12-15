@@ -26,8 +26,10 @@ from dbat.net.connection import accept_waiting, admit
 from dbat.net.link import FlushResult, Link, ReadResult
 from dbat.net.telnet_link import TelnetLink
 from dbat.net.transport import SocketTransport, WatchedSocketTransport
+from dbat.net.web_port import WebPort
 from dbat.util.log import mud_log
 lazy from dbat.loop.game_loop import GameLoop
+lazy from dbat.systems.rent import save_changed_players
 
 __all__ = ["AsyncDriver", "LoopFactory"]
 
@@ -39,11 +41,12 @@ _SHUTDOWN_SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 @dataclass(slots=True, eq=False)
 class AsyncDriver:
     """Runs loop on an asyncio event loop (loop_factory's, or the standard one) until the game shuts down, or a signal
-    asks it to (heard)."""
+    asks it to (heard). web, if there is to be a web port, is open for as long, on the event loop it wants."""
 
     loop: GameLoop
     heard: platform.SignalFlags
     loop_factory: LoopFactory | None = None
+    web: WebPort | None = None
     clock: PulseClock = field(default_factory=lambda: PulseClock(time.monotonic()))
     _events: asyncio.AbstractEventLoop | None = None
     _wake: asyncio.Event | None = None  # set when a sleeping driver has something to wake for
@@ -55,7 +58,8 @@ class AsyncDriver:
 
     def run(self) -> None:
         try:
-            asyncio.run(self._main(), loop_factory=self.loop_factory)
+            factory = self.loop_factory if self.web is None else self.web.loop_factory
+            asyncio.run(self._main(), loop_factory=factory)
         finally:
             # Closing the event loop put the signals back to their defaults; the shutdown after it wants the game's.
             platform.install_signals(self.heard)
@@ -142,6 +146,8 @@ class AsyncDriver:
             self._loop.add_signal_handler(sig, self._signal, sig)
         self._arm_listener()
         self._adopt()
+        if self.web is not None:
+            self.web.open(self.arrive)
         try:
             # The Main Loop. The Big Cheese. The Top Dog. The Head Honcho. The..
             while not g.circle_shutdown:
@@ -161,8 +167,23 @@ class AsyncDriver:
                 if delay > 0:
                     await asyncio.sleep(delay)
                 self._pass(missed)
+            await self._say_goodbye()
         finally:
             self._stop_watching()
+
+    async def _say_goodbye(self) -> None:
+        """The game is shutting down: the clients that only this loop can reach are closed while it still runs, and told
+        why. (Telnet's are closed after it, by the server's shut_down(). Everyone is saved first, as there.)"""
+        g = self.loop.g
+        remote = [d for d in g.each_connection() if d.link.handle is None]
+        if remote:
+            save_changed_players(g)
+        for d in remote:
+            d.close("restart" if g.circle_reboot else "shutdown")
+        while self._arrivals:
+            self._arrivals.popleft()[0].refuse("The game is shutting down.")
+        if self.web is not None:
+            await self.web.close()
 
     async def _sleep_alone(self) -> None:
         """Nobody is connected: sleep until a client or a signal comes."""

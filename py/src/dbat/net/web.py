@@ -1,0 +1,187 @@
+"""The web port (PYTHON_PORT.md §9.2, S4): a WebSocket at /play for clients that speak dbat.v1 (net/protocol.py), and
+GET /health for whatever watches the server. It is a FastAPI application served by Weft inside the game's own event
+loop, beside telnet, and only if the settings name a web port: nothing else imports this module, and so FastAPI or Weft.
+
+A client's messages go into its MessageLink as they come, and what the link's outbox has is sent as it fills. Nothing
+here touches the world: the driver admits the client and reads and flushes its link in the pass, like any other's.
+
+The application is plain ASGI. Weft is known only to WebServer.loop_factory(), open() and close()."""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import socket
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, cast
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from weft.config import Config
+from weft.loop import WeftEventLoop
+
+from dbat.net.link import Link
+from dbat.net.message_link import MessageLink
+from dbat.net.protocol import MAX_MESSAGE, PROTOCOL, Bye, encode
+from dbat.net.web_port import WebOptions
+from dbat.util.log import mud_log
+
+__all__ = ["GOODBYE_TIME", "STALL_TIME", "WebServer", "plain_address"]
+
+STALL_TIME = 5.0  # the seconds one message may take to go before the client is cut off: it has stopped reading
+GOODBYE_TIME = 2.0  # the seconds the last messages have to go out when the server closes
+
+
+def plain_address(host: str) -> str:
+    """An address as telnet's listener gives it, so that a ban matches either: IPv4 that came in IPv6 form
+    (::ffff:1.2.3.4) is turned back. What isn't an address (a proxy may say anything) is "unknown"."""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return "unknown"
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return str(ip)
+
+
+def _report(problem: BaseException) -> None:
+    """What Weft is told to do with an exception the application lets out"""
+    mud_log(f"SYSERR: The web server: {type(problem).__name__}: {problem}")
+
+
+async def _receive(ws: WebSocket, link: MessageLink) -> None:
+    """Hands the link each message, until the client is gone."""
+    while True:
+        message = await ws.receive()
+        if message["type"] == "websocket.disconnect":
+            return
+        text: str | None = message.get("text")
+        link.receive(text if text is not None else message.get("bytes") or b"")
+
+
+async def _send(ws: WebSocket, link: MessageLink, filled: asyncio.Event) -> None:
+    """Sends what the link has for the client as it comes, up to its bye. TimeoutError if the client stops reading."""
+    while True:
+        await filled.wait()
+        filled.clear()
+        for message in link.drain():
+            async with asyncio.timeout(STALL_TIME):
+                await ws.send_text(encode(message))
+                if isinstance(message, Bye):
+                    await ws.close(1000, message.d.reason)
+                    return
+
+
+@dataclass(slots=True, eq=False)
+class WebServer:
+    """The web port, open() to close(), both called on the event loop loop_factory() makes."""
+
+    options: WebOptions
+    port: int = 0  # the port it listens on, once open
+    _arrive: Callable[[Link, str], None] | None = None  # the driver's: admits a client at the next pass
+    _listener: socket.socket | None = None
+    _clients: set[asyncio.Task[None]] = field(default_factory=lambda: set[asyncio.Task[None]]())
+
+    @staticmethod
+    def loop_factory() -> asyncio.AbstractEventLoop:
+        return WeftEventLoop()
+
+    def open(self, arrive: Callable[[Link, str], None]) -> bool:
+        """Listens, each client handed to arrive. If it can't, the log says why and the game goes on without it."""
+        options = self.options
+        loop = asyncio.get_running_loop()
+        assert isinstance(loop, WeftEventLoop)
+        listener: socket.socket | None = None
+        try:
+            v6 = ":" in options.ip
+            family = socket.AF_INET6 if v6 else socket.AF_INET
+            listener = socket.create_server(
+                (options.ip, options.port), family=family, dualstack_ipv6=options.ip == "::"
+            )
+            listener.setblocking(False)
+            app = self._application()
+            config = Config(
+                app=app,
+                ws_max_message=MAX_MESSAGE,
+                forwarded_allow_ips=options.trusted_proxies,
+                tls_certs=[options.tls_cert] if options.tls_cert else [],
+                tls_keys=[options.tls_key] if options.tls_key else [],
+                scheme="https" if options.tls_cert else "http",
+            )
+            how = cast("dict[str, Any]", config.serve_options())  # pyright: ignore[reportUnknownMemberType]
+            how |= {"protocol": "asgi", "state": None, "report": _report, "exclusive": True}
+            loop.worker.serve(listener.fileno(), app, loop, how)
+        except (OSError, ValueError, RuntimeError) as e:
+            if listener is not None:
+                listener.close()
+            mud_log(f"SYSERR: The web port {options.port} can't be opened, so there's only telnet: {e}")
+            return False
+        self._arrive = arrive
+        self._listener = listener
+        self.port = listener.getsockname()[1]
+        where = f"[{options.ip}]" if v6 else options.ip or "0.0.0.0"
+        mud_log(f"Web clients are served at {'wss' if options.tls_cert else 'ws'}://{where}:{self.port}/play.")
+        return True
+
+    async def close(self) -> None:
+        """Stops taking clients, and gives those there up to GOODBYE_TIME to be sent what their links still have."""
+        if self._listener is None:
+            return
+        self._arrive = None
+        until = time.monotonic() + GOODBYE_TIME
+        if self._clients:
+            await asyncio.wait(self._clients, timeout=GOODBYE_TIME)
+        loop = asyncio.get_running_loop()
+        assert isinstance(loop, WeftEventLoop)
+        loop.worker.shutdown()
+        while loop.worker.connections() and time.monotonic() < until:
+            await asyncio.sleep(0.02)
+        self._listener.close()
+        self._listener = None
+
+    # ---- the application ----
+
+    def _application(self) -> FastAPI:
+        app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+        app.add_api_route("/health", self._health)
+        app.add_api_websocket_route("/play", self._play)
+        return app
+
+    async def _health(self) -> dict[str, str]:
+        return {"status": "ok"}
+
+    async def _play(self, ws: WebSocket) -> None:
+        arrive = self._arrive
+        if arrive is None or PROTOCOL not in ws.scope["subprotocols"]:
+            await ws.close(1002)  # before it's accepted: the client gets HTTP's 403
+            return
+        me = asyncio.current_task()
+        assert me is not None
+        self._clients.add(me)
+        link = MessageLink()
+        try:
+            await ws.accept(subprotocol=PROTOCOL)
+            filled = asyncio.Event()
+            link.on_outbox = filled.set
+            arrive(link, plain_address(ws.client.host if ws.client is not None else ""))
+            await self._serve(ws, link, filled)
+        finally:
+            link.hang_up()
+            self._clients.discard(me)
+
+    async def _serve(self, ws: WebSocket, link: MessageLink, filled: asyncio.Event) -> None:
+        """Both ways at once, until either ends: the client is gone, or has had its bye, or doesn't read."""
+        ways = [asyncio.create_task(_receive(ws, link)), asyncio.create_task(_send(ws, link, filled))]
+        try:
+            await asyncio.wait(ways, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for way in ways:
+                way.cancel()
+            ended = await asyncio.gather(*ways, return_exceptions=True)
+        for problem in ended:
+            # (Starlette says RuntimeError of a message sent to a client already gone)
+            if isinstance(problem, Exception) and not isinstance(
+                problem, (TimeoutError, WebSocketDisconnect, RuntimeError, OSError)
+            ):
+                raise problem

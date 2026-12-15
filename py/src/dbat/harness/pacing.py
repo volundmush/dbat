@@ -1,7 +1,8 @@
 """The pacing check (PYTHON_PORT.md §9.2, S1): how steadily each driver runs the game's passes, on the fixture world,
-with real clients over TCP. For each driver (poll, asyncio, asyncio on uvloop) it serves the world twice, with players
-idle and with every player typing all the time, and reports the pulses a second, the gaps between passes (one pass
-is due every 100 ms) and the process time used.
+with real clients over TCP. The drivers are poll, asyncio, asyncio on uvloop, asyncio on Weft with a web port (weft),
+and that last with the players on WebSockets instead of telnet (web). Each serves the world twice, with players idle
+and with every player typing all the time; the report has the pulses a second, the gaps between passes (one pass is
+due every 100 ms) and the process time used.
 
     python -m dbat.harness.pacing [--seconds N] [--players N] [--gc-off]
 
@@ -35,7 +36,7 @@ from dbat.util.log import set_logfile
 
 __all__ = ["main"]
 
-DRIVERS = ("poll", "async", "uvloop")
+DRIVERS = ("poll", "async", "uvloop", "weft", "web")
 LOADS = ("idle", "busy")
 WARM_UP = 6.0  # seconds for every player to log in before the passes are timed
 BUSY_EVERY = 0.25  # seconds between a busy player's commands: well within one a pass, the most the game runs, so the
@@ -92,6 +93,50 @@ class _Player:
         sock.close()
 
 
+class _WebPlayer(_Player):
+    """The same player, over the web port"""
+
+    def play(self) -> None:
+        from websockets.sync.client import connect
+        from websockets.typing import Subprotocol
+
+        from dbat.net import protocol as p
+
+        url = f"ws://127.0.0.1:{self.port}/play"
+        while True:  # until the port is open, which is once the driver runs
+            try:
+                socket.create_connection(("127.0.0.1", self.port)).close()
+                break
+            except ConnectionRefusedError:
+                time.sleep(0.05)
+        with connect(url, subprotocols=[Subprotocol(p.PROTOCOL)], proxy=None) as ws:
+            ws.send(p.encode(p.Hello()))
+
+            def say(line: str | None, wait: float) -> None:
+                if line is not None:
+                    ws.send(p.encode(p.Command(d=p.CommandData(line=line))))
+                end = time.monotonic() + wait
+                while (left := end - time.monotonic()) > 0:
+                    try:
+                        ws.recv(timeout=left)
+                    except TimeoutError:
+                        return
+
+            say(None, 1.0)  # the greeting
+            for line in (f"Probe{self.letter}", "Pa55word1", "1", "", "1"):
+                say(line, 0.6)
+            lines = ("look", "score", "say pacing")
+            n = 0
+            while time.monotonic() < self.until:
+                say(lines[n % len(lines)] if self.busy else None, BUSY_EVERY)
+                n += 1
+
+
+def _free_port() -> int:
+    with socket.create_server(("127.0.0.1", 0)) as s:
+        return s.getsockname()[1]
+
+
 def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> dict[str, float]:
     """One run, as a dict of its numbers."""
     letters = string.ascii_lowercase[:players]
@@ -112,7 +157,9 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
 
     start = time.monotonic()
     timed_from, until = start + WARM_UP, start + WARM_UP + seconds
-    clients = [threading.Thread(target=_Player(c, port, load == "busy", until).play, daemon=True) for c in letters]
+    web_port = _free_port()
+    kind, to = (_WebPlayer, web_port) if driver == "web" else (_Player, port)
+    clients = [threading.Thread(target=kind(c, to, load == "busy", until).play, daemon=True) for c in letters]
     for c in clients:
         c.start()
 
@@ -137,6 +184,12 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
             from dbat.net.async_driver import AsyncDriver
 
             AsyncDriver(loop, heard).run()
+        case "weft" | "web":
+            from dbat.net.async_driver import AsyncDriver
+            from dbat.net.web import WebServer
+            from dbat.net.web_port import WebOptions
+
+            AsyncDriver(loop, heard, web=WebServer(WebOptions(web_port))).run()
         case _:
             import uvloop
 

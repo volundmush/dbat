@@ -1,7 +1,8 @@
 """The server: the command line (apps/server/src/main.cpp), and booting the game and running its loop (init_game(),
 libs/dbat/src/net/game_loop.cpp), with the signals (net/signals.cpp). The loop is loop/game_loop.py's GameLoop, driven
 by net/async_driver.py's AsyncDriver on asyncio (PYTHON_PORT.md §8.21), PASSES_PER_SEC passes a second; -P drives it
-with net/poll_driver.py's PollDriver instead, one synchronous poll a pass.
+with net/poll_driver.py's PollDriver instead, one synchronous poll a pass. A web port (net/web.py) is open beside it if
+the settings name one.
 
     python -m dbat [-A | -P] [-c] [-m] [-q] [-r] [-s] [-d dir] [-f config] [-o logfile] [port]
 """
@@ -29,6 +30,7 @@ from dbat.net.async_driver import AsyncDriver
 from dbat.net.connection import close_all, get_max_players
 from dbat.net.copyover import copyover_recover
 from dbat.net.poll_driver import PollDriver
+from dbat.net.web_port import WebOptions
 from dbat.storage.etc import load_config, load_toplist, save_time
 from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
@@ -37,6 +39,9 @@ from dbat.systems.rent import save_changed_players
 from dbat.util.log import add_json_log, mud_log, route_standard_logging, setup_log
 from dbat.util.rng import circle_srandom
 from dbat.util.stringutils import parse_int
+
+# lazy: it brings FastAPI and Weft, which only a server with a web port needs
+lazy from dbat.net.web import WebServer
 
 # lazy: pydantic takes a tenth of a second to import, and only main() needs the settings
 lazy from dbat.settings import ServerSettings, SettingsError, load_settings
@@ -91,6 +96,7 @@ class GameServer:
     loop: GameLoop | None = None
     driver: str = "async"  # what runs the loop: "async" (net/async_driver.py) or "poll" (net/poll_driver.py)
     bind_ip: str | None = None  # the address to listen on, from the settings; None: etc/config's DFLT_IP
+    web: WebOptions | None = None  # the web port, if there is one
 
     def serve(self, port: int) -> None:
         self.boot(port)
@@ -134,8 +140,11 @@ class GameServer:
         assert self.loop is not None
         if self.driver == "async":
             mud_log("The game loop runs on asyncio.")
-            AsyncDriver(self.loop, self.heard).run()
+            web = WebServer(self.web) if self.web is not None else None
+            AsyncDriver(self.loop, self.heard, web=web).run()
         else:
+            if self.web is not None:
+                mud_log("SYSERR: The poll driver can't serve a web port, so there's only telnet.")
             PollDriver(self.loop, self.heard).run()
 
     def shut_down(self) -> None:
@@ -367,6 +376,7 @@ def main(argv: list[str] | None = None) -> int:
     platform.stop_deadlock_timer()
     g.launch_args = args
     g.launch_dir = os.getcwd()
+    web = settings.web()  # here, as its paths are from this folder
 
     read_config_option(g, args)
     if not g.config_info.CONFFILE:
@@ -394,7 +404,7 @@ def main(argv: list[str] | None = None) -> int:
         world_audit(g, lambda problem: mud_log(f"SYSERR: World audit: {problem}"))
     else:
         mud_log(f"Running game on port {g.port}.")
-        GameServer(g, driver=launch.driver, bind_ip=settings.bind_ip).serve(g.port)
+        GameServer(g, driver=launch.driver, bind_ip=settings.bind_ip, web=web).serve(g.port)
     # game_world_free_contents() frees the world here, which the collector does for Python; only its log lines are
     # left (destroy_db() sends and writes nothing: every connection is closed by now)
     mud_log("Clearing game world.")
