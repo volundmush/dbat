@@ -1,8 +1,11 @@
 """The live server check: the real server (python -m dbat) on a scratch copy of the fixture world, a client over a
 real socket logging in and playing, a copyover (the server execs itself, keeping the connection), playing on after
-it, then SIGTERM for a clean shutdown. No driver reaches these: they are the process's own doings.
+it, a new client after it, then SIGTERM for a clean shutdown; then the server booted again and stopped by a SIGTERM
+while nobody is connected. No driver reaches these: they are the process's own doings.
 
-    python -m dbat.harness.live [--world DIR] [port]
+    python -m dbat.harness.live [--world DIR] [--driver poll|async] [port]
+
+--driver picks the game loop's driver: the poll one (the default), or asyncio's (-A, net/async_driver.py).
 
 It never touches the live data: the world is the test fixture, or --world's (a copy of the real data, say), copied to
 a temp directory; DIR itself is only read.
@@ -84,56 +87,95 @@ def _wait_for(path: str, text: str, seconds: float) -> bool:
     return False
 
 
+def _stop(server: subprocess.Popen[bytes], log: str, problems: list[str], when: str) -> None:
+    """SIGTERM, and a clean shutdown expected."""
+    server.send_signal(signal.SIGTERM)
+    try:
+        code = server.wait(30)
+    except subprocess.TimeoutExpired:
+        server.kill()
+        code = None
+        problems.append(f"SIGTERM {when} didn't stop the server")
+    if code not in (0, None):
+        problems.append(f"the server exited {code} after SIGTERM {when}")
+    if not _wait_for(log, "Normal termination of game.", 1):
+        problems.append(f"no normal termination in the log after SIGTERM {when}")
+
+
+def _start(command: list[str], data: str, log: str) -> subprocess.Popen[bytes]:
+    with open(log, "w") as out:
+        return subprocess.Popen(command, cwd=data, stdout=out, stderr=out)
+
+
+def _play(server: subprocess.Popen[bytes], port: int, log: str, problems: list[str]) -> None:
+    """Log in, copyover, play on, and a new client after it."""
+    c = _client(port)
+    c.read(1.5)
+    c.say("Probe")
+    c.say("Pa55word1")
+    c.say("1")
+    c.say("")
+    c.say("1")
+    c.say("copyover", 1.0)
+    if not _wait_for(log, "Copyover recovery initiated", 60):
+        problems.append("the copyover didn't come back")
+        return
+    c.read(2.0)
+    if "You say, 'still here'" not in c.say("say still here", 2.0):
+        problems.append("the player can't play on after the copyover")
+    newcomer = _client(port)
+    if "Enter Username" not in newcomer.read(3.0):
+        problems.append("a new client after the copyover isn't greeted")
+    if server.poll() is not None:
+        problems.append("the server's process ended at the copyover")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     world = None
-    if args[:1] == ["--world"]:
-        world, args = args[1], args[2:]
+    driver = "poll"
+    while args[:1] in (["--world"], ["--driver"]):
+        if args[0] == "--world":
+            world = args[1]
+        else:
+            driver = args[1]
+        args = args[2:]
+    if driver not in ("poll", "async"):
+        print(f"--driver is poll or async, not {driver}")
+        return 2
     port = int(args[0]) if args else 4567
     top = tempfile.mkdtemp(prefix="dbat-live.")
     data = os.path.join(top, "data")
     log = os.path.join(top, "server.out")
     problems: list[str] = []
     _prepare(data, world)
-    with open(log, "w") as out:
-        command = [sys.executable, "-m", "dbat", "-d", ".", str(port)]
-        server = subprocess.Popen(command, cwd=data, stdout=out, stderr=out)
+    command = [sys.executable, "-m", "dbat", *(["-A"] if driver == "async" else []), "-d", ".", str(port)]
+    server = _start(command, data, log)
     try:
         if not _wait_for(log, "Going to sleep", 60):
             problems.append("the server didn't boot")
         else:
-            c = _client(port)
-            c.read(1.5)
-            c.say("Probe")
-            c.say("Pa55word1")
-            c.say("1")
-            c.say("")
-            c.say("1")
-            c.say("copyover", 1.0)
-            if not _wait_for(log, "Copyover recovery initiated", 60):
-                problems.append("the copyover didn't come back")
-            c.read(2.0)
-            if "You say, 'still here'" not in c.say("say still here", 2.0):
-                problems.append("the player can't play on after the copyover")
-            if server.poll() is not None:
-                problems.append("the server's process ended at the copyover")
-        server.send_signal(signal.SIGTERM)
-        try:
-            code = server.wait(30)
-        except subprocess.TimeoutExpired:
-            server.kill()
-            code = None
-            problems.append("SIGTERM didn't stop the server")
-        if code not in (0, None):
-            problems.append(f"the server exited {code}")
-        if not _wait_for(log, "Normal termination of game.", 1):
-            problems.append("no normal termination in the log")
+            _play(server, port, log, problems)
+        _stop(server, log, problems, "with players on")
     finally:
         if server.poll() is None:
             server.kill()
+
+    # booted again, and stopped while asleep, nobody connected
+    quiet_log = os.path.join(top, "quiet.out")
+    server = _start(command, data, quiet_log)
+    try:
+        if not _wait_for(quiet_log, "Going to sleep", 60):
+            problems.append("the server didn't boot the second time")
+        else:
+            _stop(server, quiet_log, problems, "with nobody connected")
+    finally:
+        if server.poll() is None:
+            server.kill()
+
     for p in problems:
         print(f"FAIL: {p}")
-    print(f"live server: {'ok' if not problems else 'failed'} (log: {log})")
+    print(f"live server ({driver}): {'ok' if not problems else 'failed'} (log: {log})")
     if not problems and not os.environ.get("TH_KEEP"):
         shutil.rmtree(top, ignore_errors=True)
     return 1 if problems else 0
