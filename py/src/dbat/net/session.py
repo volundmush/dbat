@@ -110,9 +110,13 @@ OVERFLOW = "**OVERFLOW**\r\n"
 class OutputBuffer:
     """What a session is yet to be sent. It holds SMALL_BUFSIZE - 1 characters until a text doesn't fit, then
     LARGE_BUFSIZE - 1 (large); when that's full, it is in the overflow state and takes nothing more. The world counts
-    the switches to a large buffer, the overflows, and the most large buffers in use at once (who's stats)."""
+    the switches to a large buffer, the overflows, and the most large buffers in use at once (who's stats).
+
+    text is as the client gets it; said is what the game said since the last flush, its colour codes left in, for a
+    snooper's copy."""
 
     text: str = ""
+    said: list[str] = field(default_factory=lambda: [])
     large: bool = False
 
     def room(self) -> int:
@@ -144,6 +148,7 @@ class OutputBuffer:
             g.buf_large_in_use -= 1
         self.large = False
         self.text = ""
+        self.said.clear()
 
 
 @dataclass(slots=True, eq=False)
@@ -187,10 +192,28 @@ class GameSession:
 
         if self.output.room() == 0:
             return 0
+        self.output.said.append(text)
         text, wanted = colour_for(self, text)
+        return self._queue(text, wanted)
+
+    def _queue(self, text: str, wanted: int) -> int:
+        """Queues text as it is to be sent: the room left in the output."""
         if self.output.write(self.world, text, wanted) and self.character is not None:
             self.character.overf = True
         return self.output.room()
+
+    def clear_screen(self) -> None:
+        """Clears the client's screen, in turn with what's queued. (A snooper's stays as it is.)"""
+        from dbat.net.colour import CLEAR_SCREEN
+
+        if self.output.room() != 0:
+            self._queue(CLEAR_SCREEN, len(CLEAR_SCREEN))
+
+    def send_now(self, text: str) -> bool:
+        """Sends text past what's queued, its colour codes worked out: False if the client is gone."""
+        from dbat.net.output import send_coloured_now
+
+        return send_coloured_now(self, text)
 
     def flush(self) -> FlushResult:
         """Sends what's queued, with the prompt; closes the session if its client is gone (net/output.py)."""

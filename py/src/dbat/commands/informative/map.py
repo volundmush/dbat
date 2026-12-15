@@ -318,11 +318,10 @@ def _scan_room(ch: Character, room: room_vnum | None, far: str, direction: str) 
     from dbat.commands.informative.show import list_char_to_char, list_obj_to_char
     from dbat.entities.room_utils import room_get_name
     from dbat.registry import IdList
-    from dbat.util.screen import C_NRM, CCCYN, CCNRM
 
     ch.send("@w-----------------------------------------@n\r\n")
     name = room_get_name(g, room) or "You don't think you saw what you just saw."
-    ch.send(f"          {CCCYN(ch, C_NRM)}{far}{direction}: {name} {CCNRM(ch, C_NRM)}\n\r")
+    ch.send(f"          @c{far}{direction}: {name} @n\n\r")
     ch.send("@W          -----------------          @n\r\n")
     r = g.room(room)
     list_obj_to_char(r.contents if r is not None else IdList(), ch, ObjectDisplay.LONG, False)
@@ -358,7 +357,6 @@ class CmdScan(Command):
         g, ch = self.g, self.ch
         from dbat.consts import AffFlag, PlayerFlag
         from dbat.entities.room_utils import room_is_dark
-        from dbat.util.screen import C_BRI, CCCYN, CCMAG, CCNRM
 
         if ch.position < Position.SLEEPING:
             ch.send("You can't see anything but stars!\n\r")
@@ -392,10 +390,7 @@ class CmdScan(Command):
             if far is None or far.to_room == room_vnum(0) or far.to_room is None or ExitFlag.CLOSED in far.exit_info:
                 continue
             if room_is_dark(g, far.to_room):
-                ch.send(
-                    f"{CCMAG(ch, C_BRI)}<-> {CCCYN(ch, C_BRI)}Far {_DIRNAMES[way.id]}: Too dark to tell! "
-                    f"{CCMAG(ch, C_BRI)}<->{CCNRM(ch, C_BRI)}\r\n"
-                )
+                ch.send(f"@m<-> @cFar {_DIRNAMES[way.id]}: Too dark to tell! @m<->@n\r\n")
             else:
                 _scan_room(ch, far.to_room, "Far ", _DIRNAMES[way.id])
         ch.send("@w-----------------------------------------@n\r\n")

@@ -193,7 +193,7 @@ def _save_players_without_connections(g: GameWorld) -> None:
             save_player(ch)
 
 
-_FOLD = "\t\x1b[1;31m \x07\x07\x07The universe stops for a moment as space and time fold.\x1b[0;0m\r\n"
+_FOLD = "\t@R \x07\x07\x07The universe stops for a moment as space and time fold.@n\r\n"
 
 
 def execute_copyover(g: GameWorld) -> None:
@@ -241,7 +241,7 @@ def execute_copyover(g: GameWorld) -> None:
             send_now(transport, "\n\rWhatever you were editing has been lost.\n\r")
         rent_out(player, 0)
         save_player(player)
-        send_now(transport, _FOLD)
+        d.send_now(_FOLD)
         kept.append(sock)
 
     # Everything the game was started with, so that it comes back the same, and in the same place.

@@ -33,7 +33,7 @@ type Answer = Callable[[str], None]  # what takes the next line typed
 def clear_screen(d: GameSession) -> None:
     """The builder's screen cleared, if they asked for that (only player characters use OLC anyway)."""
     if has_flag(nn(d.character), PrefFlag.CLS):
-        d.send("\x1b[H\x1b[J")
+        d.clear_screen()
 
 
 def text_or_undefined(text: str) -> str:

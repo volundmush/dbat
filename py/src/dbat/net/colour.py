@@ -18,40 +18,61 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
-from dbat.consts.ansi import (
-    AA_BLINK,
-    AA_BOLD,
-    AA_NORMAL,
-    AA_REVERSE,
-    AA_UNDERLINE,
-    AB_BLACK,
-    AB_BLUE,
-    AB_CYAN,
-    AB_GREEN,
-    AB_MAGENTA,
-    AB_RED,
-    AB_WHITE,
-    AB_YELLOW,
-    AF_BLACK,
-    AF_BLUE,
-    AF_CYAN,
-    AF_GREEN,
-    AF_MAGENTA,
-    AF_RED,
-    AF_WHITE,
-    AF_YELLOW,
-    ANSIENDSTR,
-    ANSISEPSTR,
-    ANSISTART,
-)
 from dbat.consts.colors import COLOR_NORMAL, NUM_COLOR
-from dbat.consts.display import default_color_choices
 from dbat.util.ctype import is_digit
 from dbat.util.rng import HasRng, rand_number
 
-__all__ = ["Colourized", "colourize"]
+__all__ = ["CLEAR_SCREEN", "Colourized", "colourize"]
+
+# The only ANSI in the port (tests/test_no_ansi.py): the game's text has colour codes, and this makes them escapes.
+ANSISTART: Final = "\x1b["
+ANSISEPSTR: Final = ";"
+ANSIENDSTR: Final = "m"
+AA_NORMAL: Final = "0"
+AA_BOLD: Final = "1"
+AA_UNDERLINE: Final = "4"
+AA_BLINK: Final = "5"
+AA_REVERSE: Final = "7"
+AF_BLACK: Final = "30"
+AF_RED: Final = "31"
+AF_GREEN: Final = "32"
+AF_YELLOW: Final = "33"
+AF_BLUE: Final = "34"
+AF_MAGENTA: Final = "35"
+AF_CYAN: Final = "36"
+AF_WHITE: Final = "37"
+AB_BLACK: Final = "40"
+AB_RED: Final = "41"
+AB_GREEN: Final = "42"
+AB_YELLOW: Final = "43"
+AB_BLUE: Final = "44"
+AB_MAGENTA: Final = "45"
+AB_CYAN: Final = "46"
+AB_WHITE: Final = "47"
+CLEAR_SCREEN: Final = ANSISTART + "H" + ANSISTART + "J"  # the cursor home, and all below it erased
+
+# The @[num] colours of a player who hasn't chosen their own, as the insides of escapes
+DEFAULT_CHOICES: Final = (
+    "0",
+    "0;36",
+    "0;32",
+    "0;33",
+    "0;31",
+    "0;32",
+    "0;33",
+    "1;33",
+    "1;33",
+    "1;33",
+    "0;33",
+    "0;36",
+    "0;32",
+    "0;31",
+    "0;36",
+    "0;37",
+    "",
+)
 
 # Each code and what it becomes: a replacement starting with a digit is the inside of an ANSI escape
 _CODES: dict[str, str] = {
@@ -100,7 +121,7 @@ class Colourized(NamedTuple):
 def _choice(choices: Mapping[int, str], i: int) -> str:
     """A player's colour choice i, or the default."""
     chosen = choices.get(i)
-    return chosen if chosen else default_color_choices[i]
+    return chosen if chosen else DEFAULT_CHOICES[i]
 
 
 def colourize(g: HasRng, txt: str, parse: bool, choices: Mapping[int, str], maxlen: int) -> Colourized:

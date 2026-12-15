@@ -65,6 +65,11 @@ class Status:
             return self.desc.send(text)
         return 0
 
+    def clear_screen(self: Character) -> None:
+        """Clears ch's screen: nothing for a character with no session."""
+        if self.desc is not None:
+            self.desc.clear_screen()
+
     def sensei_ranks(self: Character, whichclass: Sensei | int) -> int:
         """Every class's ranks are the character's level: kept, as prestige classes are off."""
         return self.total_level()

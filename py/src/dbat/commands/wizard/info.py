@@ -10,8 +10,6 @@ from dbat.commands.cmdargs import find_char, find_player, reject
 from dbat.commands.objects import check_insidebag
 from dbat.consts import (
     AEDIT_PERMISSION,
-    C_BRI,
-    C_NRM,
     HEDIT_PERMISSION,
     MAX_SPELLS,
     ROOM_ID_BASE,
@@ -124,7 +122,6 @@ from dbat.util.asserts import nn
 from dbat.util.cscan import scan_ints, scan_range
 from dbat.util.ctype import is_digit, lower
 from dbat.util.formatting import printf_digits
-from dbat.util.screen import CCCYN, CCNRM, CCYEL
 from dbat.util.stringutils import (
     CAP,
     add_commas,
@@ -1147,10 +1144,10 @@ def _show_errors(ch: Character, value: str) -> None:
             name = room_get_name(g, r)
             if ex.to_room == room_vnum(0):
                 k += 1
-                buf += f"{k:>2}: (void   ) [{r.value:>5}] {pad_coloured(name, 40)}{CCNRM(ch, C_BRI)} ({dir_.label})\r\n"
+                buf += f"{k:>2}: (void   ) [{r.value:>5}] {pad_coloured(name, 40)}@n ({dir_.label})\r\n"
             if ex.to_room is None and not ex.general_description:
                 k += 1
-                buf += f"{k:>2}: (Nowhere) [{r.value:>5}] {pad_coloured(name, 40)}{CCNRM(ch, C_BRI)} ({dir_.label})\r\n"
+                buf += f"{k:>2}: (Nowhere) [{r.value:>5}] {pad_coloured(name, 40)}@n ({dir_.label})\r\n"
     ch.send(buf)
 
 
@@ -1359,10 +1356,7 @@ class CmdPlayers(Command):
                 ch.send(f"{_PLIST_FORMAT}\r\n")
                 return
 
-        buf = (
-            "@W[ Id] (Lv) Name         Last@n\r\n"
-            f"{CCCYN(ch, C_NRM)}-----------------------------------------------{CCNRM(ch, C_NRM)}\r\n"
-        )
+        buf = "@W[ Id] (Lv) Name         Last@n\r\n@c-----------------------------------------------@n\r\n"
 
         for i in range(g.top_of_p_table + 1):
             p = g.player_table[i]
@@ -1387,10 +1381,7 @@ class CmdPlayers(Command):
 
             buf += f"[{p.id:>3}] ({p.level:>2}) {CAP(p.name):<12} {time_str}\r\n"
             count += 1
-        buf += (
-            f"{CCCYN(ch, C_NRM)}-----------------------------------------------{CCNRM(ch, C_NRM)}\r\n{count} "
-            "players listed.\r\n"
-        )
+        buf += f"@c-----------------------------------------------@n\r\n{count} players listed.\r\n"
         ch.send(buf)
 
 
@@ -1545,10 +1536,7 @@ def _zcheck_mobs(ch: Character, zone: Zone) -> MobPrototype | None:
             strongest = mob
         problems = _mob_problems(ch, mob)
         if problems:
-            ch.send(
-                f"{CCCYN(ch, C_NRM)}[{raw_or_none(mob.mob_vnum()):>5}]{CCYEL(ch, C_NRM)} {mob.display_name():<30}: "
-                f"{CCNRM(ch, C_NRM)}\r\n{''.join(problems)}"
-            )
+            ch.send(f"@c[{raw_or_none(mob.mob_vnum()):>5}]@y {mob.display_name():<30}: @n\r\n{''.join(problems)}")
     return strongest
 
 
@@ -1572,7 +1560,7 @@ def _mob_problems(ch: Character, mob: MobPrototype) -> list[str]:
     if avg_dam > _MAX_MOB_DAM_ALLOWED:
         problems.append(f"- average damage of {avg_dam:>4.1f} is too high (limit: {_MAX_MOB_DAM_ALLOWED})\r\n")
     if mob.mob_specials.damsizedice == 1 and mob.mob_specials.damnodice == 1 and mob.total_level() == 0:
-        problems.append(f"- Needs to be fixed - {CCYEL(ch, C_NRM)}Autogenerate!{CCNRM(ch, C_NRM)}\r\n")
+        problems.append("- Needs to be fixed - @yAutogenerate!@n\r\n")
     if has_flag(mob, MobFlag.AGGRESSIVE) and any(
         has_flag(mob, f) for f in (MobFlag.AGGR_GOOD, MobFlag.AGGR_EVIL, MobFlag.AGGR_NEUTRAL)
     ):

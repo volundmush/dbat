@@ -9,7 +9,6 @@ from typing import ClassVar
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import Rejected
 from dbat.consts import (
-    C_ON,
     HIST_LENGTH,
     AdminFlag,
     AdminLevel,
@@ -30,7 +29,6 @@ from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import printf_digits
 from dbat.util.log import mudlog
-from dbat.util.screen import COLOR_LEV
 from dbat.util.stringutils import levenshtein_distance, search_block
 
 __all__ = [
@@ -233,7 +231,7 @@ class CmdClear(TextPage):
     names = (Name("clear", "cle"), "cls")
 
     def execute(self) -> None:
-        self.ch.send("\033[H\033[J")
+        self.ch.clear_screen()
 
 
 class CmdVersion(TextPage):
@@ -250,7 +248,7 @@ class CmdWhoami(TextPage):
         self.ch.send(f"{self.ch.display_name()}\r\n")
 
 
-_CTYPES = NameTable(("off", "on"))  # by C_OFF and C_ON
+_CTYPES = NameTable(("off", "on"))
 
 
 class CmdColor(Command):
@@ -264,7 +262,7 @@ class CmdColor(Command):
         if tp == -1:
             ch.send("Usage: color [ off | on ]\r\n")
             return
-        set_flag(ch, PrefFlag.COLOR, tp == C_ON)
+        set_flag(ch, PrefFlag.COLOR, tp == 1)
         ch.send(f"Your color is now @o{_CTYPES[tp]}@n.\r\n")
 
 
@@ -309,8 +307,9 @@ class CmdToggle(Command):
             f"  Wimp Level: {wimp:<3}\r\n Gossip Channel: {_onoff(not on(PrefFlag.NOGOSS)):<3}    Auction Channel: "
             f"{_onoff(not on(PrefFlag.NOAUCT)):<3}      Grats Channel: {_onoff(not on(PrefFlag.NOGRATZ)):<3}\r\n      "
             f"Auto Loot: {_onoff(on(PrefFlag.AUTOLOOT)):<3}          Auto Gold: {_onoff(on(PrefFlag.AUTOGOLD)):<3}     "
-            f"   Color Level: {_CTYPES[COLOR_LEV(ch)]}\r\n     Auto Split: {_onoff(on(PrefFlag.AUTOSPLIT)):<3}         "
-            f"  Auto Sac: {_onoff(on(PrefFlag.AUTOSAC)):<3}           Auto Mem: {_onoff(on(PrefFlag.AUTOMEM)):<3}\r\n  "
+            f"   Color Level: {_CTYPES[int(on(PrefFlag.COLOR))]}\r\n     Auto Split: "
+            f"{_onoff(on(PrefFlag.AUTOSPLIT)):<3}           Auto Sac: {_onoff(on(PrefFlag.AUTOSAC)):<3}           "
+            f"Auto Mem: {_onoff(on(PrefFlag.AUTOMEM)):<3}\r\n  "
             f"   View Order: {_onoff(on(PrefFlag.VIEWORDER)):<3}        Auto Assist: "
             f"{_onoff(on(PrefFlag.AUTOASSIST)):<3}     Auto Show Exit: {_onoff(on(PrefFlag.AUTOEXIT)):<3}\r\n    TNL "
             f"Display: {_onoff(on(PrefFlag.DISPTNL)):<3}    "

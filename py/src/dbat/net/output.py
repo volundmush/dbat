@@ -16,7 +16,7 @@ from dbat.util.encoding import encode
 lazy from dbat.net.session import GameSession
 lazy from dbat.net.transport import Transport
 
-__all__ = ["FlushResult", "colour_for", "flush_output", "send_now"]
+__all__ = ["FlushResult", "colour_for", "flush_output", "send_coloured_now", "send_now"]
 
 
 class FlushResult(Enum):
@@ -76,7 +76,7 @@ def _packet(t: GameSession) -> str:
 
 def flush_output(t: GameSession) -> FlushResult:
     """Sends what's queued for t, with the prompt, as much as its transport takes; what it doesn't take goes first
-    next time. A snooper is sent a copy of the output."""
+    next time. A snooper is sent a copy of what the game said, in their own colours."""
     packet = _packet(t)
     unprompted = packet[2:]
     if t.has_prompt:  # it interrupts the last prompt
@@ -92,8 +92,10 @@ def flush_output(t: GameSession) -> FlushResult:
     if sent == 0:
         return FlushResult.FULL
 
-    if t.snoop_by is not None:
-        t.snoop_by.send(f"\nvvvvvvvvvvvvv[Snoop]vvvvvvvvvvvvv\n{t.output.text}\n^^^^^^^^^^^^^[Snoop]^^^^^^^^^^^^^\n")
+    if t.snoop_by is not None and t.output.said:
+        said = "".join(t.output.said)
+        t.snoop_by.send(f"\nvvvvvvvvvvvvv[Snoop]vvvvvvvvvvvvv\n{said}\n^^^^^^^^^^^^^[Snoop]^^^^^^^^^^^^^\n")
+    t.output.said.clear()  # (what's still to be sent has been copied)
     if sent >= len(t.output.text):  # all the output was sent
         t.output.reset(t.world)
         # what's left of the overflow notice or prompt goes first next time (it fits: the prompt is never near the
@@ -103,6 +105,14 @@ def flush_output(t: GameSession) -> FlushResult:
     else:
         t.output.text = t.output.text[sent:]
     return FlushResult.SENT
+
+
+def send_coloured_now(t: GameSession, text: str) -> bool:
+    """GameSession.send_now(): text straight to t's transport, in colour if t's character has it on."""
+    ch = t.character
+    choices = ch.player_specials.color_choices if ch is not None and ch.player_specials is not None else {}
+    coloured = colourize(t.world, text, ch is not None and _color_on(ch), choices, LARGE_BUFSIZE)
+    return send_now(t.transport, coloured.text) is not None
 
 
 def send_now(transport: Transport, text: str) -> int | None:

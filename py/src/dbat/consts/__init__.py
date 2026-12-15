@@ -11,7 +11,6 @@ from dbat.consts.admlevel import *
 from dbat.consts.affflags import *
 from dbat.consts.aliases import *
 from dbat.consts.aligns import *
-from dbat.consts.ansi import *
 from dbat.consts.appearance import *
 from dbat.consts.applies import *
 from dbat.consts.assemblytypes import *
