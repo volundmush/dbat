@@ -29,6 +29,7 @@ from dbat.net.transport import SocketTransport, WatchedSocketTransport
 from dbat.net.web_port import WebPort
 from dbat.util.log import mud_log
 lazy from dbat.loop.game_loop import GameLoop
+lazy from dbat.net.copyover import dismiss_for_copyover, finish_copyover
 lazy from dbat.systems.rent import save_changed_players
 
 __all__ = ["AsyncDriver", "LoopFactory"]
@@ -50,6 +51,7 @@ class AsyncDriver:
     clock: PulseClock = field(default_factory=lambda: PulseClock(time.monotonic()))
     _events: asyncio.AbstractEventLoop | None = None
     _wake: asyncio.Event | None = None  # set when a sleeping driver has something to wake for
+    _turning_away: str = ""  # why a client that arrives now is refused, if it is
     _accept: bool = False  # the listener is ready (its reader paused until the next accept)
     _signalled: bool = False  # a signal came since the driver last went to sleep
     _arrivals: deque[tuple[Link, str]] = field(default_factory=lambda: deque[tuple[Link, str]]())  # yet to be admitted
@@ -67,6 +69,9 @@ class AsyncDriver:
     def arrive(self, link: Link, host: str) -> None:
         """A client has come by something other than the listener (a WebSocket): the next pass admits it. To be called
         on the event loop's thread."""
+        if self._turning_away:
+            link.refuse(self._turning_away)
+            return
         self._arrivals.append((link, host))
         self._wake_up()
 
@@ -167,9 +172,31 @@ class AsyncDriver:
                 if delay > 0:
                     await asyncio.sleep(delay)
                 self._pass(missed)
+                if g.copyover_due and not g.circle_shutdown:
+                    await self._copyover()
             await self._say_goodbye()
         finally:
             self._stop_watching()
+
+    def _turn_away(self, why: str) -> None:
+        """Refuses the clients not admitted yet, and those that come from now on."""
+        self._turning_away = why
+        while self._arrivals:
+            self._arrivals.popleft()[0].refuse(why)
+
+    async def _copyover(self) -> None:
+        """A copyover is due, and some clients can't come across: they're sent away, then it's done. It doesn't come
+        back, unless a signal to shut down came meanwhile, or it was aborted: then the game goes on."""
+        g = self.loop.g
+        dismiss_for_copyover(g)
+        self._turn_away("The game is restarting. Come back in a few seconds.")
+        if self.web is not None:
+            await self.web.wait_sent()
+        if self.heard.shutdown:
+            g.copyover_due = False
+        else:
+            finish_copyover(g)
+        self._turning_away = ""
 
     async def _say_goodbye(self) -> None:
         """The game is shutting down: the clients that only this loop can reach are closed while it still runs, and told
@@ -180,8 +207,7 @@ class AsyncDriver:
             save_changed_players(g)
         for d in remote:
             d.close("restart" if g.circle_reboot else "shutdown")
-        while self._arrivals:
-            self._arrivals.popleft()[0].refuse("The game is shutting down.")
+        self._turn_away("The game is shutting down.")
         if self.web is not None:
             await self.web.close()
 

@@ -36,6 +36,10 @@ class WebPort(Protocol):
         """Starts listening, each client handed to arrive, with its address. Called on the running event loop."""
         ...
 
+    async def wait_sent(self) -> None:
+        """Waits, not for long, for the clients whose links are closed to have had their last messages."""
+        ...
+
     async def close(self) -> None:
         """Stops, the last messages sent first."""
         ...

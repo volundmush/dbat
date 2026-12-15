@@ -2,7 +2,9 @@
 process, and bringing the players back after it.
 
 The copyover file has a line per player, "socket name host loadroom user", then "-1 restrict N". The sockets come across
-as open descriptors: Python makes its own close on exec, so they're made inheritable just before the exec."""
+as open descriptors: Python makes its own close on exec, so they're made inheritable just before the exec.
+
+A client of the web port can't come across: it is told so (its bye says restart), and logs in again."""
 
 from __future__ import annotations
 
@@ -39,10 +41,18 @@ from dbat.storage.houses import save_all_houses
 from dbat.storage.players import load_player, save_player
 from dbat.structs import GameWorld, room_vnum
 from dbat.systems.rent import rent_out, save_belongings
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
 lazy from dbat.net.session import GameSession
 
-__all__ = ["copyover_check", "copyover_recover", "execute_copyover", "game_info"]
+__all__ = [
+    "copyover_check",
+    "copyover_recover",
+    "dismiss_for_copyover",
+    "execute_copyover",
+    "finish_copyover",
+    "game_info",
+]
 
 
 def game_info(g: GameWorld, text: str) -> None:
@@ -196,28 +206,50 @@ def _save_players_without_connections(g: GameWorld) -> None:
 _FOLD = "\t@R \x07\x07\x07The universe stops for a moment as space and time fold.@n\r\n"
 
 
+def _ready_to_copyover(g: GameWorld) -> bool:
+    """Everything that can fail, while nothing has changed and the game can simply carry on: the log says why not."""
+    if platform.executable_path() is None:
+        why = "can't run the server binary: not executable"
+    elif not _write_copyover_file(g):
+        why = f"can't write {COPYOVER_FILE}: write failed"
+    else:
+        return True
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, f"SYSERR: Copyover aborted: {why}")
+    return False
+
+
 def execute_copyover(g: GameWorld) -> None:
-    """Everything that can fail comes first, while nothing has changed and the game can simply carry on:
-    rent_out() takes each player's objects out of the game, so after that there's no way back."""
-    exe = platform.executable_path()
-    if exe is None:
-        mudlog(
-            g,
-            LogLevel.BRIEF,
-            AdminLevel.IMMORTAL,
-            True,
-            f"SYSERR: Copyover aborted: can't run the server binary: {'not executable'}",
-        )
+    """A copyover, now; or, if there are clients the new process can't be handed (they've no socket of the game's), once
+    the pass is done: the driver sends them away first, which takes its event loop, then calls finish_copyover()."""
+    if not _ready_to_copyover(g):
         return
-    if not _write_copyover_file(g):
-        mudlog(
-            g,
-            LogLevel.BRIEF,
-            AdminLevel.IMMORTAL,
-            True,
-            f"SYSERR: Copyover aborted: can't write {COPYOVER_FILE}: {'write failed'}",
-        )
-        return
+    if any(d.link.handle is None for d in g.each_connection()):
+        g.copyover_due = True
+    else:
+        _copyover(g)
+
+
+def dismiss_for_copyover(g: GameWorld) -> None:
+    """Sends away the clients that can't come across: what they haven't been sent yet, and that they may come back. A
+    character left without its player is saved with the other link-dead ones."""
+    for d in g.each_connection():
+        if d.link.handle is None:
+            d.link.send_rest(d)
+            d.send_now(_FOLD)
+            d.close("restart")
+
+
+def finish_copyover(g: GameWorld) -> None:
+    """The copyover execute_copyover() put off."""
+    g.copyover_due = False
+    if _ready_to_copyover(g):
+        _copyover(g)
+
+
+def _copyover(g: GameWorld) -> None:
+    """Everything that can fail has come first (_ready_to_copyover()): rent_out() takes each player's objects out of the
+    game, so after that there's no way back."""
+    exe = nn(platform.executable_path())
 
     # Consider changing all saved areas here, if you use OLC
     g.save_all()

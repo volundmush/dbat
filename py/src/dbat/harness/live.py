@@ -1,9 +1,11 @@
 """The live server check: the real server (python -m dbat) on a scratch copy of the fixture world, a client over a
 real socket logging in and playing, a copyover (the server execs itself, keeping the connection), playing on after
-it, a new client after it, then SIGTERM for a clean shutdown; then the server booted again and stopped by a SIGTERM
-while nobody is connected. No driver reaches these: they are the process's own doings.
+it, a new client after it, then SIGTERM for a clean shutdown. Beside it plays a client of the web port (but with the
+poll driver, which can't have one): it is told "restart" at the copyover, logs in again after it, and is told
+"shutdown" at the end. Then the server is booted again and stopped by a SIGTERM while nobody is connected. No driver
+reaches these: they are the process's own doings.
 
-    python -m dbat.harness.live [--world DIR] [--driver poll|async] [port]
+    python -m dbat.harness.live [--world DIR] [--driver poll|async] [--telnet-only] [port]
 
 --driver picks the game loop's driver: asyncio's (the server's default, net/async_driver.py), or the poll one. It goes
 through the environment (DBAT_DRIVER, dbat/settings.py), and the log must show it ran before and after the copyover:
@@ -27,6 +29,7 @@ import time
 
 from dbat.consts import AdminLevel
 from dbat.harness import th
+from dbat.harness.web_client import WebClient
 from dbat.races import Race
 from dbat.senseis import Sensei
 
@@ -37,7 +40,7 @@ ACCOUNT = "Probe\ntester<AT>example.com\nPa55word1\n3\n40\nBuilder\nEmpty\nEmpty
 
 def _prepare(dest: str, world: str | None) -> None:
     """The world (the fixture if None), with the account Probe (no "test": the real data bans names with it) and its
-    first character, Builder, an implementor."""
+    first character, Builder, an implementor; and Probeb, with Builderb, a player like any other."""
     from dbat.storage.players import save_index, save_player
 
     here = os.getcwd()
@@ -46,10 +49,13 @@ def _prepare(dest: str, world: str | None) -> None:
     ch = th.th_player_as(g, "Builder", AdminLevel.IMPLEMENTOR, Race.HUMAN, Sensei.ROSHI)
     # saved as an implementor before the copy (the fixture's first player is one anyway; the real data's isn't)
     save_player(ch)
+    save_player(th.th_player_as(g, "Builderb", AdminLevel.MORTAL, Race.HUMAN, Sensei.ROSHI))
     save_index(g)
     os.makedirs("user/P-T", exist_ok=True)
     with open("user/P-T/probe.usr", "w", encoding="utf-8", newline="") as fl:
         fl.write(ACCOUNT)
+    with open("user/P-T/probeb.usr", "w", encoding="utf-8", newline="") as fl:
+        fl.write(ACCOUNT.replace("Probe", "Probeb").replace("Builder", "Builderb"))
     shutil.copytree(os.getcwd(), dest, symlinks=True)
     th.th_shutdown(g)
     os.chdir(here)
@@ -104,8 +110,10 @@ def _stop(server: subprocess.Popen[bytes], log: str, problems: list[str], when: 
         problems.append(f"no normal termination in the log after SIGTERM {when}")
 
 
-def _start(command: list[str], data: str, log: str, driver: str) -> subprocess.Popen[bytes]:
+def _start(command: list[str], data: str, log: str, driver: str, web_port: int) -> subprocess.Popen[bytes]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("DBAT_")} | {"DBAT_DRIVER": driver}
+    if web_port:
+        env["DBAT_WEB_PORT"] = str(web_port)
     with open(log, "w") as out:
         return subprocess.Popen(command, cwd=data, stdout=out, stderr=out, env=env)
 
@@ -118,8 +126,17 @@ def _check_driver(log: str, driver: str, problems: list[str]) -> None:
         problems.append(f"DBAT_DRIVER={driver}, but asyncio's driver ran {said} times (before and after the copyover)")
 
 
-def _play(server: subprocess.Popen[bytes], port: int, log: str, problems: list[str]) -> None:
-    """Log in, copyover, play on, and a new client after it."""
+def _web_player(web_port: int) -> WebClient:
+    c = WebClient(web_port)
+    c.log_in("Probeb")
+    c.say("say over the web", "over the web")
+    return c
+
+
+def _play(server: subprocess.Popen[bytes], port: int, web_port: int, log: str, problems: list[str]) -> WebClient | None:
+    """Log in, copyover, play on, and a new client after it; the same over the web port, if there is one. That client
+    is still there at the end."""
+    web = _web_player(web_port) if web_port else None
     c = _client(port)
     c.read(1.5)
     c.say("Probe")
@@ -128,9 +145,11 @@ def _play(server: subprocess.Popen[bytes], port: int, log: str, problems: list[s
     c.say("")
     c.say("1")
     c.say("copyover", 1.0)
+    if web is not None and (reason := web.bye(10).d.reason) != "restart":
+        problems.append(f"the web client was told {reason} at the copyover")
     if not _wait_for(log, "Copyover recovery initiated", 60):
         problems.append("the copyover didn't come back")
-        return
+        return None
     c.read(2.0)
     if "You say, 'still here'" not in c.say("say still here", 2.0):
         problems.append("the player can't play on after the copyover")
@@ -139,13 +158,19 @@ def _play(server: subprocess.Popen[bytes], port: int, log: str, problems: list[s
         problems.append("a new client after the copyover isn't greeted")
     if server.poll() is not None:
         problems.append("the server's process ended at the copyover")
+    return _web_player(web_port) if web_port else None
 
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     world = None
     driver = "async"
-    while args[:1] in (["--world"], ["--driver"]):
+    telnet_only = False
+    while args[:1] in (["--world"], ["--driver"], ["--telnet-only"]):
+        if args[0] == "--telnet-only":
+            telnet_only = True
+            args = args[1:]
+            continue
         if args[0] == "--world":
             world = args[1]
         else:
@@ -155,19 +180,26 @@ def main(argv: list[str] | None = None) -> int:
         print(f"--driver is poll or async, not {driver}")
         return 2
     port = int(args[0]) if args else 4567
+    web_port = 0 if telnet_only or driver == "poll" else port + 1
     top = tempfile.mkdtemp(prefix="dbat-live.")
     data = os.path.join(top, "data")
     log = os.path.join(top, "server.out")
     problems: list[str] = []
+    web: WebClient | None = None
     _prepare(data, world)
     command = [sys.executable, "-m", "dbat", "-d", ".", str(port)]
-    server = _start(command, data, log, driver)
+    server = _start(command, data, log, driver, web_port)
     try:
         if not _wait_for(log, "Going to sleep", 60):
             problems.append("the server didn't boot")
         else:
-            _play(server, port, log, problems)
+            try:
+                web = _play(server, port, web_port, log, problems)
+            except (AssertionError, OSError) as e:
+                problems.append(f"the web client: {e}")
         _stop(server, log, problems, "with players on")
+        if web is not None and (reason := web.bye().d.reason) != "shutdown":
+            problems.append(f"the web client was told {reason} at the shutdown")
         _check_driver(log, driver, problems)
     finally:
         if server.poll() is None:
@@ -175,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # booted again, and stopped while asleep, nobody connected
     quiet_log = os.path.join(top, "quiet.out")
-    server = _start(command, data, quiet_log, driver)
+    server = _start(command, data, quiet_log, driver, web_port)
     try:
         if not _wait_for(quiet_log, "Going to sleep", 60):
             problems.append("the server didn't boot the second time")
@@ -187,7 +219,8 @@ def main(argv: list[str] | None = None) -> int:
 
     for p in problems:
         print(f"FAIL: {p}")
-    print(f"live server ({driver}): {'ok' if not problems else 'failed'} (log: {log})")
+    clients = "telnet and web" if web_port else "telnet"
+    print(f"live server ({driver}, {clients}): {'ok' if not problems else 'failed'} (log: {log})")
     if not problems and not os.environ.get("TH_KEEP"):
         shutil.rmtree(top, ignore_errors=True)
     return 1 if problems else 0

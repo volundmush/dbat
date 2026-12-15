@@ -124,14 +124,18 @@ class WebServer:
         mud_log(f"Web clients are served at {'wss' if options.tls_cert else 'ws'}://{where}:{self.port}/play.")
         return True
 
+    async def wait_sent(self) -> None:
+        """Waits for the clients there to be sent what their links still have, and go: up to GOODBYE_TIME."""
+        if self._clients:
+            await asyncio.wait(self._clients, timeout=GOODBYE_TIME)
+
     async def close(self) -> None:
-        """Stops taking clients, and gives those there up to GOODBYE_TIME to be sent what their links still have."""
+        """Stops taking clients, and stops once those there have been sent what their links still have."""
         if self._listener is None:
             return
         self._arrive = None
         until = time.monotonic() + GOODBYE_TIME
-        if self._clients:
-            await asyncio.wait(self._clients, timeout=GOODBYE_TIME)
+        await self.wait_sent()
         loop = asyncio.get_running_loop()
         assert isinstance(loop, WeftEventLoop)
         loop.worker.shutdown()

@@ -4,6 +4,10 @@ WebSockets on a thread of their own."""
 from __future__ import annotations
 
 import asyncio
+import os
+import pty
+import select
+import signal
 import socket
 import ssl
 import subprocess
@@ -17,77 +21,17 @@ from pathlib import Path
 import pytest
 from serving import Served, TelnetClient
 from websockets.asyncio.client import connect as async_connect
-from websockets.exceptions import ConnectionClosed, InvalidStatus
-from websockets.sync.client import ClientConnection, connect
+from websockets.exceptions import InvalidStatus
+from websockets.sync.client import connect
 from websockets.typing import Subprotocol
 
-from dbat.consts import MAX_CONNECTIONS_PER_IP, Ban
+from dbat.consts import COPYOVER_FILE, MAX_CONNECTIONS_PER_IP, Ban
+from dbat.harness.web_client import WebClient
+from dbat.net import async_driver, copyover, web
 from dbat.net import protocol as p
-from dbat.net import web
 from dbat.net.web import WebServer, plain_address
 from dbat.net.web_port import WebOptions
-from dbat.structs import BanEntry
-
-
-class WebClient:
-    """A dbat.v1 client over a WebSocket"""
-
-    def __init__(self, port: int, *, hello: bool = True, forwarded: str = ""):
-        self.ws: ClientConnection = connect(
-            f"ws://127.0.0.1:{port}/play",
-            subprotocols=[Subprotocol("dbat.v2"), Subprotocol(p.PROTOCOL)],
-            additional_headers={"X-Forwarded-For": forwarded} if forwarded else None,
-            proxy=None,
-            legacy=True,
-        )
-        self.had: list[p.ServerMessage] = []
-        self.code: int | None = None  # what it was closed with
-        if hello:
-            self.put(p.Hello())
-
-    def put(self, message: p.ClientMessage) -> None:
-        self.ws.send(p.encode(message))
-
-    def read(self, until: Callable[[p.ServerMessage], bool], wait: float = 5.0) -> list[p.ServerMessage]:
-        """The messages that come, up to the one wanted (or the WebSocket's closing)"""
-        end = time.monotonic() + wait
-        got: list[p.ServerMessage] = []
-        while (left := end - time.monotonic()) > 0:
-            try:
-                message = p.decode_server(self.ws.recv(timeout=left))
-            except TimeoutError:
-                break
-            except ConnectionClosed as e:
-                self.code = e.rcvd.code if e.rcvd is not None else 1006
-                break
-            got.append(message)
-            if until(message):
-                break
-        self.had += got
-        return got
-
-    def text(self, until: str, wait: float = 5.0) -> str:
-        got = self.read(lambda m: isinstance(m, p.Text) and until in m.text, wait)
-        said = "".join(m.text for m in got if isinstance(m, p.Text))
-        assert until in said, said
-        return said
-
-    def say(self, line: str, until: str = "") -> str:
-        self.put(p.Command(d=p.CommandData(line=line)))
-        return self.text(until)
-
-    def log_in(self) -> None:
-        self.text("Enter Username")
-        for line in ("Probe", "Pa55word1", "1", "", "1"):
-            self.say(line)
-            time.sleep(0.3)
-
-    def bye(self, wait: float = 5.0) -> p.Bye:
-        """Its bye, after which the WebSocket must close"""
-        last = self.read(lambda m: isinstance(m, p.Bye), wait)[-1]
-        assert isinstance(last, p.Bye)
-        assert self.read(lambda _: True) == []
-        return last
+from dbat.structs import BanEntry, GameWorld
 
 
 def _serve(served: Served, client: Callable[[int], None], options: WebOptions | None = None) -> None:
@@ -336,3 +280,117 @@ print([m for m in ("fastapi", "weft", "dbat.net.web") if m in sys.modules])
 def test_a_signal_ends_it_asleep(served: Served) -> None:
     _serve(served, lambda _: time.sleep(0.3))
     assert "Waking up to process signal." in served.log()
+
+
+def test_a_copyover_sends_web_clients_away_first(served: Served, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Typed by one of them: each has its bye before the exec, and only telnet's player is handed across"""
+    byes: list[p.Bye] = []
+    handed: list[tuple[list[str], list[int], list[str]]] = []
+
+    def replace(exe: str, args: list[str], keep: list[int]) -> None:
+        handed.append((args, keep, Path(COPYOVER_FILE).read_text().splitlines()))
+
+    monkeypatch.setattr(copyover.platform, "replace_process", replace)
+
+    def client(port: int) -> None:
+        c, menu = WebClient(port), WebClient(port)
+        c.log_in()
+        menu.text("Enter Username")
+        c.put(p.Command(d=p.CommandData(line="copyover")))
+        for one in (c, menu):
+            byes.append(one.bye())
+            assert one.code == 1000
+        said = "".join(m.text for m in c.had if isinstance(m, p.Text))
+        assert "The universe stops for a moment" in said
+
+    with pytest.raises(SystemExit) as stopped:  # (the exec, which "failed")
+        _serve(served, client)
+    assert stopped.value.code == 52
+    assert [b.d.reason for b in byes] == ["restart", "restart"]
+    [(args, keep, lines)] = handed
+    assert args[3] == f"-C{served.g.listener}"
+    assert keep == [served.g.listener]
+    assert not any("Builder" in line for line in lines)
+    assert "Closing link to: Builder." in served.log()
+
+
+def test_a_copyover_that_cant_be_done_sends_nobody_away(served: Served, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(copyover.platform, "executable_path", lambda: None)
+
+    def client(port: int) -> None:
+        c = WebClient(port)
+        c.log_in()
+        c.put(p.Command(d=p.CommandData(line="copyover")))
+        c.say("say carrying on", "carrying on")
+
+    _serve(served, client)
+    assert "Copyover aborted: can't run the server binary" in served.log()
+
+
+def test_one_that_fails_late_leaves_the_web_port_open(served: Served, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The web clients are gone by then, but may come back"""
+
+    def client(port: int) -> None:
+        c = WebClient(port)
+        c.log_in()
+        real = copyover.dismiss_for_copyover
+
+        def dismiss(g: GameWorld) -> None:
+            real(g)
+            monkeypatch.setattr(copyover.platform, "executable_path", lambda: None)
+
+        monkeypatch.setattr(async_driver, "dismiss_for_copyover", dismiss)
+        c.put(p.Command(d=p.CommandData(line="copyover")))
+        assert c.bye().d.reason == "restart"
+        again = WebClient(port)
+        again.log_in()
+        again.say("say back again", "back again")
+
+    _serve(served, client)
+
+
+def test_the_terminal_client(served: Served) -> None:
+    """harness/play.py on a terminal: what's typed is shown, but for the password; colour; the prompt; bye"""
+    shown: list[str] = []
+    codes: list[int | None] = []
+    mine, theirs = pty.openpty()
+
+    def client(port: int) -> None:
+        command = [sys.executable, "-m", "dbat.harness.play", f"ws://127.0.0.1:{port}/play"]
+        player = subprocess.Popen(command, stdin=theirs, stdout=theirs, stderr=theirs)
+        os.close(theirs)
+
+        def read(until: str, wait: float = 10.0) -> None:
+            end = time.monotonic() + wait
+            got = ""
+            while until not in got and time.monotonic() < end:
+                if select.select([mine], [], [], 0.1)[0]:
+                    try:
+                        got += os.read(mine, 65536).decode()
+                    except OSError:  # it has ended
+                        break
+            shown.append(got)
+            assert until in got, got
+
+        def say(line: str, until: str) -> None:
+            os.write(mine, line.encode() + b"\n")
+            read(until)
+            time.sleep(0.3)
+
+        read("Enter Username")
+        say("Probe", "assword")
+        say("Pa55word1", "Builder")
+        for line in ("1", "", "1"):
+            say(line, "\n")
+        say("say from a terminal", "You say, '")
+        os.kill(os.getpid(), signal.SIGTERM)
+        read("[Closed by the server: shutdown]")
+        codes.append(player.wait(10))
+
+    _serve(served, client)
+    os.close(mine)
+    everything = "".join(shown)
+    assert "Pa55word1" not in everything
+    assert "say from a terminal" in everything  # (shown as it was typed)
+    assert "\x1b[" in everything
+    assert codes == [0]

@@ -53,8 +53,10 @@ class Served:
 
         thread = threading.Thread(target=talk, daemon=True)
         thread.start()
-        self.driver.run()
-        thread.join(10)
+        try:
+            self.driver.run()
+        finally:
+            thread.join(10)
         if problems:
             raise problems[0]
 

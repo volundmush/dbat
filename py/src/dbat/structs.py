@@ -542,6 +542,7 @@ class GameWorld(WorldEdits):
     circle_reboot: int = 0
     circle_restrict: int = 0
     copyover_timer: int = 0
+    copyover_due: bool = False  # the driver is to finish one once the pass is done (net/copyover.py)
     boot_time: int = 0
     pulse: int = 0
     mins_since_crashsave: int = 0
