@@ -34,7 +34,7 @@ from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
 from dbat.structs import GameWorld, room_vnum
 from dbat.systems.rent import save_changed_players
-from dbat.util.log import mud_log, setup_log
+from dbat.util.log import mud_log, route_standard_logging, setup_log
 from dbat.util.rng import circle_srandom
 from dbat.util.stringutils import parse_int
 
@@ -352,6 +352,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # All arguments have been parsed, try to open log file.
     setup_log(g.config_info.operation.LOGNAME, g.fCopyOver)
+    route_standard_logging()  # asyncio's messages, and any library's, into the same log
     mud_log(f"Using {g.config_info.CONFFILE} for configuration.")
     try:
         os.chdir(launch.dir)
