@@ -232,7 +232,7 @@ def execute_copyover(g: GameWorld) -> None:
         sock = handle if handle is not None else platform.no_handle
         if player is None:
             d.send_now("\n\rSorry, we are rebooting. Come back in a few seconds.\n\r")
-            d.close()  # throw'em out
+            d.close("restart")  # throw'em out
             continue
         d.link.send_rest(d)  # whatever they haven't been sent yet
         if d.state != ConnectionState.PLAYING:

@@ -14,7 +14,7 @@ from dbat.consts import LARGE_BUFSIZE, MAX_RAW_INPUT_LENGTH, MAX_SOCK_BUF, SMALL
 from dbat.entities.flags import has_flag
 from dbat.net.colour import CLEAR_SCREEN, Colourized, colourize
 from dbat.net.input import clean_line, take_line
-from dbat.net.link import FlushResult, ReadResult, copy_to_snooper
+from dbat.net.link import FlushResult, LeaveReason, ReadResult, colours_of, copy_to_snooper
 from dbat.net.platform import IoStatus, report_error
 from dbat.net.prompt import make_prompt
 from dbat.net.transport import NO_TRANSPORT, Transport
@@ -86,10 +86,8 @@ def _find_newline(raw: str, start: int) -> int | None:
 
 def _colourized(t: GameSession, text: str, maxlen: int) -> Colourized:
     """text as t's client is to have it: in colour if its character wants that, with the colours they chose."""
-    ps = t.character.player_specials if t.character is not None else None
-    if ps is None:
-        return colourize(t.world, text, False, {}, maxlen)
-    return colourize(t.world, text, PrefFlag.COLOR in ps.pref, ps.color_choices, maxlen)
+    wanted, choices = colours_of(t)
+    return colourize(t.world, text, wanted, choices, maxlen)
 
 
 def _chars_in(text: str, sent: int) -> int:
@@ -252,7 +250,7 @@ class TelnetLink:
             send_now(self.transport, why)
         self.transport.close()
 
-    def close(self, t: GameSession) -> None:
+    def close(self, t: GameSession, reason: LeaveReason) -> None:
         self.transport.close()
         self.transport = NO_TRANSPORT
         self.output.reset(t.world)

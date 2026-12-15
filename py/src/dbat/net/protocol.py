@@ -27,6 +27,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter,
 from pydantic_core import from_json
 
 from dbat.consts import MAX_INPUT_LENGTH
+from dbat.net.link import LeaveReason
 from dbat.util.encoding import encode as encode_text
 
 __all__ = [
@@ -57,7 +58,7 @@ __all__ = [
 ]
 
 PROTOCOL: Final = "dbat.v1"  # the WebSocket subprotocol, and what welcome says
-MAX_LINE: Final = MAX_INPUT_LENGTH - 1  # the longest line typed, in characters, as telnet's
+MAX_LINE: Final = MAX_INPUT_LENGTH - 2  # the longest line typed, in characters: what clean_line() keeps of one
 MAX_MESSAGE: Final = 128 * 1024  # the longest message from a client, in bytes (a whole line, every character escaped)
 
 # The control characters text may have are the line end, the tab and the bell; "\r" goes as "\r\n" and "\n\r" both do
@@ -78,7 +79,6 @@ type GameText = Annotated[str, BeforeValidator(_plain)]
 type Size = Annotated[int, Field(ge=1, le=10_000)]
 type ErrorCode = Literal["bad_json", "unknown_type", "invalid", "too_long", "unsupported"]
 type InputMode = Literal["command", "menu", "editor"]
-type LeaveReason = Literal["quit", "refused", "flood", "slow", "shutdown", "restart"]
 
 
 class _Data(BaseModel):
@@ -120,7 +120,7 @@ class Text(_FromServer):
 
 
 class Prompt(_FromServer):
-    """The prompt, in place of the last one."""
+    """The prompt, in place of the last one, when it changes (empty: there is none)."""
 
     t: Literal["prompt"] = "prompt"
     text: GameText
@@ -214,7 +214,7 @@ class Hello(_FromClient):
 
 
 class CommandData(_Data):
-    line: str = Field(max_length=MAX_LINE, description="One line, without its end")
+    line: str = Field(max_length=MAX_LINE, pattern=r"^[^\r\n]*$", description="One line, without its end")
 
 
 class Command(_FromClient):

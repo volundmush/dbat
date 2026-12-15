@@ -237,7 +237,8 @@
       "properties": {
         "line": {
           "description": "One line, without its end",
-          "maxLength": 16383,
+          "maxLength": 16382,
+          "pattern": "^[^\\r\\n]*$",
           "title": "Line",
           "type": "string"
         }
@@ -574,7 +575,7 @@
       "type": "string"
     },
     "Prompt": {
-      "description": "The prompt, in place of the last one.",
+      "description": "The prompt, in place of the last one, when it changes (empty: there is none).",
       "properties": {
         "id": {
           "description": "The server's number for it: each message's is one more than the last's",

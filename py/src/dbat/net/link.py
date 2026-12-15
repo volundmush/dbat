@@ -7,12 +7,17 @@ lines, over a Transport (net/transport.py). MessageLink (net/message_link.py) is
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from enum import Enum, auto
-from typing import Protocol
+from typing import Literal, Protocol
 
+from dbat.consts import PrefFlag
 lazy from dbat.net.session import GameSession
 
-__all__ = ["FlushResult", "Link", "ReadResult", "copy_to_snooper"]
+__all__ = ["FlushResult", "LeaveReason", "Link", "ReadResult", "colours_of", "copy_to_snooper"]
+
+# Why a session is closed, for a client that is told (dbat.v1's bye)
+type LeaveReason = Literal["quit", "refused", "flood", "slow", "shutdown", "restart"]
 
 
 class FlushResult(Enum):
@@ -69,9 +74,15 @@ class Link(Protocol):
         """Tells a client that isn't to have a session why (if there's anything to say), and closes."""
         ...
 
-    def close(self, t: GameSession) -> None:
+    def close(self, t: GameSession, reason: LeaveReason) -> None:
         """Closes: nothing more is sent or comes, and what's queued is thrown away."""
         ...
+
+
+def colours_of(t: GameSession) -> tuple[bool, Mapping[int, str]]:
+    """Whether t's character wants colour, and the colours they chose for the @[num] codes."""
+    ps = t.character.player_specials if t.character is not None else None
+    return (False, {}) if ps is None else (PrefFlag.COLOR in ps.pref, ps.color_choices)
 
 
 def copy_to_snooper(t: GameSession, said: str) -> None:

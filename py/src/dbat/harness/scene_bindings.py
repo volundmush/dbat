@@ -31,7 +31,7 @@ _LAST: tuple[str, ...] = ()
 
 # Not looked in: the process's settings and the message protocol define no game function, and import pydantic (a tenth
 # of a second, in each forked case that asks for the index)
-_SKIP: tuple[str, ...] = ("dbat.settings", "dbat.net.protocol")
+_SKIP: tuple[str, ...] = ("dbat.settings", "dbat.net.protocol", "dbat.net.message_link")
 
 
 def game_index() -> dict[str, Callable[..., Any]]:

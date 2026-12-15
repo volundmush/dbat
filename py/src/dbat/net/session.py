@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from dbat.consts import HISTORY_SIZE, MAX_INPUT_LENGTH, ConnectionState
 from dbat.net.accounts import Account
-from dbat.net.link import FlushResult, Link, ReadResult
+from dbat.net.link import FlushResult, LeaveReason, Link, ReadResult
 from dbat.net.telnet_link import TelnetLink
 lazy from dbat.entities import Character
 lazy from dbat.net.platform import Readiness
@@ -164,11 +164,11 @@ class GameSession:
         if found is not None and found.prompt is not None:
             found.prompt(self)
 
-    def close(self) -> None:
-        """Closes the session: its transport, its queues, and its character's link (net/connection.py)."""
+    def close(self, reason: LeaveReason = "quit") -> None:
+        """Closes the session: its link, its queues, and its character's place (net/connection.py)."""
         from dbat.net.connection import close_session
 
-        close_session(self)
+        close_session(self, reason)
 
     def parse(self, line: str) -> None:
         """Runs a line typed while not playing, by the menu of the state it's in (net/login.py)."""

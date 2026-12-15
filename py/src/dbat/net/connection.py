@@ -23,7 +23,7 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net import platform
-from dbat.net.link import Link
+from dbat.net.link import LeaveReason, Link
 from dbat.net.messages import act
 from dbat.net.telnet_link import TelnetLink
 from dbat.net.transport import SocketTransport
@@ -121,15 +121,15 @@ def admit(g: GameWorld, link: Link, host: str) -> GameSession | None:
 
 def close_all(g: GameWorld) -> None:
     for d in g.each_connection():
-        d.close()
+        d.close("shutdown")
 
 
-def close_session(d: GameSession) -> None:
-    """GameSession.close(): the link closed, what's queued thrown away, the snoops ended, and the character left
-    link-dead in the game if it's playing, freed if not."""
+def close_session(d: GameSession, reason: LeaveReason) -> None:
+    """GameSession.close(): the link closed (its client told why, if it can be), what's queued thrown away, the snoops
+    ended, and the character left link-dead in the game if it's playing, freed if not."""
     g = d.world
     g.descriptors.remove(d.number, d)
-    d.link.close(d)
+    d.link.close(d, reason)
     d.commands.clear()
 
     # Forget snooping

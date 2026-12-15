@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Final, NamedTuple
 
@@ -24,7 +25,7 @@ from dbat.consts.colors import COLOR_NORMAL, NUM_COLOR
 from dbat.util.ctype import is_digit
 from dbat.util.rng import HasRng, rand_number
 
-__all__ = ["CLEAR_SCREEN", "Colourized", "colourize"]
+__all__ = ["CLEAR_SCREEN", "Colourized", "colourize", "resolve_choices"]
 
 # The only ANSI in the port (tests/test_no_ansi.py): the game's text has colour codes, and this makes them escapes.
 ANSISTART: Final = "\x1b["
@@ -193,3 +194,45 @@ def _skip_digits(txt: str, at: int) -> int:
     while at < len(txt) and is_digit(txt[at]):
         at += 1
     return at - 1 if at == len(txt) else at
+
+
+# The plain codes for the insides of escapes
+_PLAIN = {inside: f"@{code}" for code, inside in _CODES.items() if code != "@"} | {AA_NORMAL: "@n"}
+# A code: "@[num]" (what ends its digits, "]" or not, is part of it), "@" and a character, or "@" ending the text
+_A_CODE = re.compile(r"@(?:\[([0-9]*)(.?)|(.?))", re.DOTALL)
+
+
+def _as_codes(inside: str) -> str:
+    """The plain codes that do what the inside of an escape does (what none does is left out)."""
+    if inside in _PLAIN:
+        return _PLAIN[inside]
+    parts = inside.split(ANSISEPSTR)
+    found = ""
+    at = 0
+    while at < len(parts):
+        pair = _PLAIN.get(ANSISEPSTR.join(parts[at : at + 2])) if at + 1 < len(parts) else None
+        found += pair if pair is not None else _PLAIN.get(parts[at], "")
+        at += 1 if pair is None else 2
+    return found
+
+
+def resolve_choices(txt: str, choices: Mapping[int, str]) -> str:
+    """txt with only plain colour codes, for a client that works them out itself: each @[num] made the codes the
+    player's choice stands for (and @n, if they chose that), and a lone "@" at its end made "@@", so it doesn't take
+    the next text's first character for its code."""
+    if "@" not in txt:
+        return txt
+
+    def plain(m: re.Match[str]) -> str:
+        if m[3] is None:  # @[num]
+            if not m[1] and not m[2]:
+                return ""  # "@[" ending the text
+            i = int(m[1] or 0)
+            return _as_codes(_choice(choices, i if i < NUM_COLOR else COLOR_NORMAL))
+        if not m[3]:
+            return "@@"
+        if m[3] == "n" and choices.get(COLOR_NORMAL):
+            return _as_codes(choices[COLOR_NORMAL])
+        return m[0]
+
+    return _A_CODE.sub(plain, txt)
