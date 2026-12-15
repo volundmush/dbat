@@ -1,0 +1,25 @@
+# The server process's own settings (PYTHON_PORT.md §8.22). Copy this file to dbat.toml in the folder the server
+# starts in, or name another file with DBAT_SETTINGS=path. Every key is optional: one left out falls back as its
+# comment says. Each key can also be set by an environment variable, DBAT_ and the key in capitals (DBAT_PORT=4000),
+# which wins over this file; the command line wins over both. Paths are relative to the folder the server starts in.
+# A misspelt key or a bad value stops the server before it boots, saying which.
+#
+# These are never written into etc/config: a cedit save keeps etc/config's own values.
+
+# The port to listen on, 1025 to 65535. Falls back to etc/config's DFLT_PORT. The command line's port # wins.
+# port = 4000
+
+# The address to listen on. Falls back to etc/config's DFLT_IP; empty means every address.
+# bind_ip = "127.0.0.1"
+
+# The data folder. Falls back to etc/config's DFLT_DIR. The command line's -d wins.
+# data_dir = "data"
+
+# The game log. Falls back to etc/config's LOGNAME; empty means stderr. The command line's -o wins.
+# log_file = "log/syslog"
+
+# The main loop's driver: "async" (asyncio) or "poll" (a synchronous poll). Defaults to "async". -A and -P win.
+# driver = "async"
+
+# A second log, one JSON object a line, for log tools. None by default.
+# log_json = "log/game.jsonl"

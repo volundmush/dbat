@@ -22,7 +22,7 @@ def test_each_flag(capsys: pytest.CaptureFixture[str]) -> None:
     assert (g.mini_mud, g.no_rent_check, g.scheck, g.circle_restrict, g.no_specials) == (1, 1, 1, 1, 1)
     assert g.fCopyOver and g.listener == 7
     assert launch.dir == "mylib"
-    assert g.config_info.operation.LOGNAME == "my.log"
+    assert launch.log_file == "my.log" and not g.config_info.operation.LOGNAME  # never into etc/config
     assert g.port == 4000
     assert capsys.readouterr().out == (
         "Running in minimized mode & with no rent check.\n"

@@ -5,7 +5,9 @@ while nobody is connected. No driver reaches these: they are the process's own d
 
     python -m dbat.harness.live [--world DIR] [--driver poll|async] [port]
 
---driver picks the game loop's driver: asyncio's (the server's default, net/async_driver.py), or the poll one (-P).
+--driver picks the game loop's driver: asyncio's (the server's default, net/async_driver.py), or the poll one. It goes
+through the environment (DBAT_DRIVER, dbat/settings.py), and the log must show it ran before and after the copyover:
+the settings survive the exec.
 
 It never touches the live data: the world is the test fixture, or --world's (a copy of the real data, say), copied to
 a temp directory; DIR itself is only read.
@@ -102,9 +104,18 @@ def _stop(server: subprocess.Popen[bytes], log: str, problems: list[str], when: 
         problems.append(f"no normal termination in the log after SIGTERM {when}")
 
 
-def _start(command: list[str], data: str, log: str) -> subprocess.Popen[bytes]:
+def _start(command: list[str], data: str, log: str, driver: str) -> subprocess.Popen[bytes]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("DBAT_")} | {"DBAT_DRIVER": driver}
     with open(log, "w") as out:
-        return subprocess.Popen(command, cwd=data, stdout=out, stderr=out)
+        return subprocess.Popen(command, cwd=data, stdout=out, stderr=out, env=env)
+
+
+def _check_driver(log: str, driver: str, problems: list[str]) -> None:
+    """asyncio's driver says so at each boot: twice with a copyover between, for asyncio; never, for the poll"""
+    with open(log, encoding="latin-1") as f:
+        said = f.read().count("The game loop runs on asyncio.")
+    if said != (2 if driver == "async" else 0):
+        problems.append(f"DBAT_DRIVER={driver}, but asyncio's driver ran {said} times (before and after the copyover)")
 
 
 def _play(server: subprocess.Popen[bytes], port: int, log: str, problems: list[str]) -> None:
@@ -149,21 +160,22 @@ def main(argv: list[str] | None = None) -> int:
     log = os.path.join(top, "server.out")
     problems: list[str] = []
     _prepare(data, world)
-    command = [sys.executable, "-m", "dbat", *(["-P"] if driver == "poll" else []), "-d", ".", str(port)]
-    server = _start(command, data, log)
+    command = [sys.executable, "-m", "dbat", "-d", ".", str(port)]
+    server = _start(command, data, log, driver)
     try:
         if not _wait_for(log, "Going to sleep", 60):
             problems.append("the server didn't boot")
         else:
             _play(server, port, log, problems)
         _stop(server, log, problems, "with players on")
+        _check_driver(log, driver, problems)
     finally:
         if server.poll() is None:
             server.kill()
 
     # booted again, and stopped while asleep, nobody connected
     quiet_log = os.path.join(top, "quiet.out")
-    server = _start(command, data, quiet_log)
+    server = _start(command, data, quiet_log, driver)
     try:
         if not _wait_for(quiet_log, "Going to sleep", 60):
             problems.append("the server didn't boot the second time")

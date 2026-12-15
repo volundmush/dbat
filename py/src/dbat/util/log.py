@@ -26,6 +26,7 @@ lazy from dbat.util.stringutils import asctime_text  # lazy: stringutils needs d
 
 __all__ = [
     "InterceptHandler",
+    "add_json_log",
     "log_death_trap",
     "mud_log",
     "mudlog",
@@ -75,6 +76,12 @@ class InterceptHandler(logging.Handler):
         except ValueError:
             level = record.levelno
         logger.bind(source=record.name).opt(exception=record.exc_info).log(level, record.getMessage())
+
+
+def add_json_log(path: str) -> None:
+    """A second log at path (appended to): every line, the game's and others', as one JSON object, its level and time
+    with it, for log tools."""
+    logger.add(path, serialize=True, level=0)
 
 
 def route_standard_logging() -> None:

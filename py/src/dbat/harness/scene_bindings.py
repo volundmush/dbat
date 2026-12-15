@@ -29,6 +29,10 @@ _index: dict[str, Callable[..., Any]] | None = None
 # Where a name is in more than one module, the first of these wins; these come last
 _LAST: tuple[str, ...] = ()
 
+# Not looked in: the process's settings define no game function, and import pydantic (a tenth of a second, in each
+# forked case that asks for the index)
+_SKIP: tuple[str, ...] = ("dbat.settings",)
+
 
 def game_index() -> dict[str, Callable[..., Any]]:
     """Every function the port defines, by name (the harness's own aside)."""
@@ -40,7 +44,7 @@ def game_index() -> dict[str, Callable[..., Any]]:
     found: dict[str, Callable[..., Any]] = {}
     late: dict[str, Callable[..., Any]] = {}
     for m in pkgutil.walk_packages(dbat.__path__, "dbat."):
-        if m.name.startswith("dbat.harness"):
+        if m.name.startswith("dbat.harness") or m.name in _SKIP:
             continue
         mod = importlib.import_module(m.name)
         into = late if m.name in _LAST else found

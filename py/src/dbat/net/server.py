@@ -34,11 +34,14 @@ from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
 from dbat.structs import GameWorld, room_vnum
 from dbat.systems.rent import save_changed_players
-from dbat.util.log import mud_log, route_standard_logging, setup_log
+from dbat.util.log import add_json_log, mud_log, route_standard_logging, setup_log
 from dbat.util.rng import circle_srandom
 from dbat.util.stringutils import parse_int
 
-__all__ = ["GameServer", "LaunchOptions", "main", "read_config_option", "read_options"]
+# lazy: pydantic takes a tenth of a second to import, and only main() needs the settings
+lazy from dbat.settings import ServerSettings, SettingsError, load_settings
+
+__all__ = ["GameServer", "LaunchOptions", "launch_options", "main", "read_config_option", "read_options"]
 
 
 @dataclass(slots=True, eq=False)
@@ -87,6 +90,7 @@ class GameServer:
     heard: platform.SignalFlags = field(default_factory=lambda: platform.SignalFlags())
     loop: GameLoop | None = None
     driver: str = "async"  # what runs the loop: "async" (net/async_driver.py) or "poll" (net/poll_driver.py)
+    bind_ip: str | None = None  # the address to listen on, from the settings; None: etc/config's DFLT_IP
 
     def serve(self, port: int) -> None:
         self.boot(port)
@@ -104,7 +108,8 @@ class GameServer:
         g.max_players = get_max_players(g)
         if not g.fCopyOver:  # After a copyover, the listener came across with the -C option
             mud_log("Opening mother connection.")
-            g.listener = platform.listen_on(g.config_info.operation.DFLT_IP, port)
+            ip = self.bind_ip if self.bind_ip is not None else g.config_info.operation.DFLT_IP
+            g.listener = platform.listen_on(ip, port)
         g.scheduler.clear()
         boot_db(g)
         self.loop = loop = GameLoop(g)
@@ -163,6 +168,22 @@ class LaunchOptions:
     program: str  # as it was run, for -h
     dir: str  # the data directory
     driver: str = "async"  # -P: "poll"
+    log_file: str = ""  # -o; empty: stderr
+
+
+def launch_options(g: GameWorld, program: str, settings: ServerSettings) -> LaunchOptions:
+    """What the settings say (dbat/settings.py), each falling back to etc/config's value (g's configuration, loaded);
+    the command line comes after, over both. None of it is written into the configuration, which a cedit save would
+    copy into etc/config."""
+    op = g.config_info.operation
+    g.port = settings.port if settings.port is not None else op.DFLT_PORT
+    return LaunchOptions(
+        g,
+        program,
+        settings.data_dir if settings.data_dir is not None else op.DFLT_DIR,
+        driver=settings.driver or "async",
+        log_file=settings.log_file if settings.log_file is not None else op.LOGNAME,
+    )
 
 
 def _print_usage(program: str) -> None:
@@ -185,7 +206,8 @@ def _print_usage(program: str) -> None:
 
 
 def _set_logname(launch: LaunchOptions, value: str) -> None:
-    launch.g.config_info.operation.LOGNAME = value
+    """-o: the log file, for this run only (never into etc/config, as a cedit save would have written it)"""
+    launch.log_file = value
 
 
 def _copyover(launch: LaunchOptions, value: str) -> None:
@@ -334,6 +356,11 @@ def read_options(args: list[str], launch: LaunchOptions) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv if argv is None else argv)
+    try:
+        settings = load_settings()
+    except SettingsError as e:
+        print(f"SYSERR: {e}", file=sys.stderr)
+        sys.exit(1)
     g = game_world_create()
     # Until the server's boot starts it again. The deadlock timer outlives a copyover's exec, and an older server won't
     # have stopped it, so this process could otherwise die part way through booting.
@@ -346,13 +373,14 @@ def main(argv: list[str] | None = None) -> int:
         g.config_info.CONFFILE = CONFIG_FILE
     load_config(g)
 
-    g.port = g.config_info.operation.DFLT_PORT
-    launch = LaunchOptions(g, args[0], g.config_info.operation.DFLT_DIR)
+    launch = launch_options(g, args[0], settings)
     read_options(args, launch)
 
     # All arguments have been parsed, try to open log file.
-    setup_log(g.config_info.operation.LOGNAME, g.fCopyOver)
+    setup_log(launch.log_file, g.fCopyOver)
     route_standard_logging()  # asyncio's messages, and any library's, into the same log
+    if settings.log_json:
+        add_json_log(settings.log_json)
     mud_log(f"Using {g.config_info.CONFFILE} for configuration.")
     try:
         os.chdir(launch.dir)
@@ -366,7 +394,7 @@ def main(argv: list[str] | None = None) -> int:
         world_audit(g, lambda problem: mud_log(f"SYSERR: World audit: {problem}"))
     else:
         mud_log(f"Running game on port {g.port}.")
-        GameServer(g, driver=launch.driver).serve(g.port)
+        GameServer(g, driver=launch.driver, bind_ip=settings.bind_ip).serve(g.port)
     # game_world_free_contents() frees the world here, which the collector does for Python; only its log lines are
     # left (destroy_db() sends and writes nothing: every connection is closed by now)
     mud_log("Clearing game world.")
