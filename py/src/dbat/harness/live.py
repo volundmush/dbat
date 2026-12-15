@@ -5,7 +5,7 @@ while nobody is connected. No driver reaches these: they are the process's own d
 
     python -m dbat.harness.live [--world DIR] [--driver poll|async] [port]
 
---driver picks the game loop's driver: the poll one (the default), or asyncio's (-A, net/async_driver.py).
+--driver picks the game loop's driver: asyncio's (the server's default, net/async_driver.py), or the poll one (-P).
 
 It never touches the live data: the world is the test fixture, or --world's (a copy of the real data, say), copied to
 a temp directory; DIR itself is only read.
@@ -133,7 +133,7 @@ def _play(server: subprocess.Popen[bytes], port: int, log: str, problems: list[s
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     world = None
-    driver = "poll"
+    driver = "async"
     while args[:1] in (["--world"], ["--driver"]):
         if args[0] == "--world":
             world = args[1]
@@ -149,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     log = os.path.join(top, "server.out")
     problems: list[str] = []
     _prepare(data, world)
-    command = [sys.executable, "-m", "dbat", *(["-A"] if driver == "async" else []), "-d", ".", str(port)]
+    command = [sys.executable, "-m", "dbat", *(["-P"] if driver == "poll" else []), "-d", ".", str(port)]
     server = _start(command, data, log)
     try:
         if not _wait_for(log, "Going to sleep", 60):

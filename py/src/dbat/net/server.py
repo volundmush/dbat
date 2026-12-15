@@ -1,9 +1,9 @@
 """The server: the command line (apps/server/src/main.cpp), and booting the game and running its loop (init_game(),
 libs/dbat/src/net/game_loop.cpp), with the signals (net/signals.cpp). The loop is loop/game_loop.py's GameLoop, driven
-by net/poll_driver.py's PollDriver: one synchronous poll a pass, PASSES_PER_SEC passes a second ([DECIDED] for Step 1,
-PYTHON_PORT.md).
+by net/async_driver.py's AsyncDriver on asyncio (PYTHON_PORT.md §8.21), PASSES_PER_SEC passes a second; -P drives it
+with net/poll_driver.py's PollDriver instead, one synchronous poll a pass.
 
-    python -m dbat [-c] [-m] [-q] [-r] [-s] [-d dir] [-f config] [-o logfile] [port]
+    python -m dbat [-A | -P] [-c] [-m] [-q] [-r] [-s] [-d dir] [-f config] [-o logfile] [port]
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ class GameServer:
     g: GameWorld
     heard: platform.SignalFlags = field(default_factory=lambda: platform.SignalFlags())
     loop: GameLoop | None = None
-    driver: str = "poll"  # what runs the loop: "poll" (net/poll_driver.py) or "async" (net/async_driver.py)
+    driver: str = "async"  # what runs the loop: "async" (net/async_driver.py) or "poll" (net/poll_driver.py)
 
     def serve(self, port: int) -> None:
         self.boot(port)
@@ -162,14 +162,15 @@ class LaunchOptions:
     g: GameWorld
     program: str  # as it was run, for -h
     dir: str  # the data directory
-    driver: str = "poll"  # -A: "async"
+    driver: str = "async"  # -P: "poll"
 
 
 def _print_usage(program: str) -> None:
     # From: Anil Mahajan <amahajan@proxicom.com>
     print(
-        f"Usage: {program} [-A] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n"
-        "  -A             Run the game loop on asyncio.\n"
+        f"Usage: {program} [-A | -P] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n"
+        "  -A             Run the game loop on asyncio (the default).\n"
+        "  -P             Run the game loop with a synchronous poll.\n"
         "  -c             Enable syntax check mode.\n"
         "  -d <directory> Specify library directory (defaults to 'lib').\n"
         "  -f<file>       Use <file> for configuration.\n"
@@ -194,8 +195,14 @@ def _copyover(launch: LaunchOptions, value: str) -> None:
 
 
 def _asyncio(launch: LaunchOptions, value: str) -> None:
-    """-A: the game loop runs on asyncio (net/async_driver.py)"""
+    """-A: the game loop runs on asyncio (net/async_driver.py), the default; kept for servers started with it, which a
+    copyover starts again with it"""
     launch.driver = "async"
+
+
+def _poll(launch: LaunchOptions, value: str) -> None:
+    """-P: the game loop runs with a synchronous poll (net/poll_driver.py), until Step 2's S4 removes it"""
+    launch.driver = "poll"
 
 
 def _mini(launch: LaunchOptions, value: str) -> None:
@@ -254,6 +261,7 @@ class Option:
 
 _OPTIONS: dict[str, Option] = {
     "A": Option(Takes.NOTHING, "", _asyncio),
+    "P": Option(Takes.NOTHING, "", _poll),
     "f": Option(Takes.VALUE, "", _read_later),
     "o": Option(Takes.VALUE, "SYSERR: File name to log to expected after option -o.", _set_logname),
     "C": Option(Takes.ATTACHED, "", _copyover),
@@ -316,7 +324,7 @@ def read_options(args: list[str], launch: LaunchOptions) -> None:
     if pos < len(args):
         port = args[pos]
         if not port or not port[0].isdigit():
-            print(f"Usage: {args[0]} [-A] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]")
+            print(f"Usage: {args[0]} [-A | -P] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]")
             sys.exit(1)
         launch.g.port = parse_int(port)
         if launch.g.port <= 1024:

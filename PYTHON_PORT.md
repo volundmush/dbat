@@ -2590,6 +2590,59 @@ back teaches nothing.
 - **Follow-ups:** whether `kill_points` and `saiyan_gain` should follow the
   threat rule; a per-round summary of gains if the per-hit lines are too many.
 
+### 8.21 The main loop on asyncio (`[DECIDED]`, 2026-12-14)
+
+Step 2's first phase (§9.2, S1). Every later phase needs the game on an
+asyncio event loop: Weft and FastAPI (S4), websockets and httpx, asyncpg. The
+loop ran on a synchronous `poll()` once a pass (`net/poll_driver.py`). It now
+runs on asyncio by default, **with the same passes in the same order**.
+
+- **The driver:** `net/async_driver.py`'s `AsyncDriver`, beside
+  `PollDriver`. A tick task waits for `PulseClock` (`await asyncio.sleep`),
+  then runs one pass in the poll driver's order: accept, read, commands,
+  write, `finish_sessions`, the pulses, the signals, `finish_pass`.
+- **Readiness from asyncio; reading and writing in the pass.**
+  - `loop.add_reader` watches the listener and each session's socket. Its
+    callback only flags the session and pauses that reader.
+  - The pass then reads, accepts and writes synchronously, exactly as the poll
+    driver does, and re-arms the reader.
+  - So no byte is read outside a pass, a client with unread input can't make
+    the loop spin, and the sockets stay plain descriptors. A copyover's
+    `exec` still hands them across with nothing left in an asyncio buffer.
+- **`WatchedSocketTransport`** (`net/transport.py`) tells the loop to stop
+  watching before its socket closes, so a reused descriptor number can't
+  confuse the selector. The driver adopts every session still on a plain
+  `SocketTransport` at the start of each pass: new clients, and the sessions a
+  copyover brings back. Copyover, `connection.py` and the harness are
+  unchanged.
+- **Signals:** `loop.add_signal_handler` for HUP, INT, TERM, USR1 and USR2
+  sets the same `SignalFlags`, and wakes a server sleeping with nobody
+  connected. `install_signals` still handles CHLD, PIPE and ALRM. The deadlock
+  timer (`SIGVTALRM` on process time) is unchanged.
+- **One small difference:** output is flushed every pass without asking
+  whether the socket is writable. A full socket takes nothing (`FULL`), and the
+  rest waits, as before; only `has_prompt` isn't set after a `FULL` flush.
+- **The options:** asyncio is the default. `-P` runs the poll driver until S4
+  removes it. `-A` is still accepted, because a server started with it
+  copyovers with it.
+- **The event loop:** the standard one. uvloop showed no gain at this load
+  (below), and S4 moves the game onto Weft's own loop. `AsyncDriver` takes a
+  `loop_factory` for both. Linux is the target; on Windows, `add_reader` needs
+  the selector loop.
+- **Verification:**
+  - the quick and slow tiers byte-identical (no driver of the references uses
+    a network driver);
+  - `tests/test_async_driver.py`: the real driver on the fixture world with
+    real TCP clients (login and play, a hang-up, a 40-line paste, SIGUSR1,
+    sleeping alone), each run ended by a real SIGTERM;
+  - the live check (`harness/live.py --driver async|poll`), now with a new
+    client after the copyover and a SIGTERM with nobody connected, passing
+    for both drivers, on the fixture and on a copy of the real data;
+  - pacing (`harness/pacing.py`, 10 players for 30 s, idle and busy):
+    every driver held 10.00 pulses a second with no pass over 150 ms; busy
+    worst gaps 125–139 ms for all three; CPU within noise (0.4% idle, about
+    7% busy).
+
 ## 9. Phases
 
 
@@ -4497,6 +4550,8 @@ phase plugs in.
   directly, not the network driver, so phases S1–S6 should keep them
   byte-identical.
 
+**Status:** S1 done 2026-12-14 (§8.21).
+
 **The phases**
 
 | # | Phase | What changes | Why at this point | How it's checked |
@@ -4799,3 +4854,4 @@ Traps met while porting the commands (P5):
 | 2026-12-11 | The quirks plan finished, eleven stages: W1–W201 and K1–K28 (§10 "Quirks fixed"). Fixed: the flags plan's mix-ups, the dragon balls, focus, movement, crafting, items, systems, the DG's broken parts, spelling, the balance rows (armour by best piece, group fury, spiral comet, a mob's counterblow, limbs and cybernetics) and K27, after which a bit no flag names doesn't exist (dropped on load, logged once per file and family). Kept with a reason in the code: the DG behaviours the world's scripts rely on, the balance rows Andrew kept, and what can't be seen. Left: W79 (zone money, for now) and W168 (the Arlians' help text, Andrew's). |
 | 2026-12-14 | Combat lessons (§8.20), stages C0–C5: fights pay experience as they go (by damage dealt to an NPC and taken from one), a kill pays the rest by the share of damage dealt while the foe could fight back, a foe that can't fight back teaches nothing, and willing NPCs of the people races spar unasked with a player in a sparring stance. Behind the `combat_lessons` switch, on by default. PvP pays only at the kill. |
 | 2026-12-14 | The Step 2 route (§9.2) added as a proposed outline: S1 an asyncio driver, S2 settings and logging, S3 the message protocol, S4 Weft and FastAPI in the game process, S5 accounts in SQL, S6 the Portal, S7 stable ids, S8 characters in the database, S9 content as JSON files in git (with the room and zone rework), S10 the persistent world. Each phase its own plan; the simulation stays single-threaded behind a queue seam. |
+| 2026-12-14 | S1 done (§8.21): the main loop runs on asyncio by default (`AsyncDriver`), with the same passes in the same order; asyncio gives readiness only, and reading and writing stay in the pass, so copyover is unchanged. `-P` keeps the poll driver until S4. The standard event loop, not uvloop: the pacing check showed no difference. |
