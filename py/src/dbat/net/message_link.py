@@ -3,13 +3,15 @@ colour codes in it, for the client to show as it likes, and what the prompt, the
 are is said in messages of their own, when they change.
 
 It has no socket. What serves it (S4's WebSocket) hands it each message as it comes (receive(), hang_up()), and sends
-what the outbox has (drain()); the game's side is the pass's, as telnet's is: read() and flush().
+what the outbox has (drain(), when on_outbox says so). The game's side is the pass's, as telnet's is: read() and
+flush().
 
 The client opens with hello. Nothing is sent before that, so the greeting waits for the welcome."""
 
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
@@ -87,6 +89,7 @@ class MessageLink:
     width: int | None = None
     height: int | None = None
     opened: bool = False  # it has said hello, and been welcomed
+    on_outbox: Callable[[], None] | None = None  # told when there is something to drain
     closed: bool = False  # its bye is in the outbox: nothing comes after
     _last_id: int = 0  # the number of the last message put in the outbox
     _outbox: deque[ServerMessage] = field(default_factory=lambda: deque[ServerMessage]())
@@ -106,7 +109,8 @@ class MessageLink:
 
     @property
     def pending(self) -> bool:
-        return self.opened and bool(self._queued)
+        """(Or too much waiting for the client, which a flush closes it for.)"""
+        return (self.opened and bool(self._queued)) or len(self._outbox) >= MAX_OUTBOX
 
     # ---- for what serves it ----
 
@@ -128,6 +132,11 @@ class MessageLink:
         return taken
 
     # ---- what's said ----
+
+    def _put(self, message: ServerMessage) -> None:
+        self._outbox.append(message)
+        if self.on_outbox is not None:
+            self.on_outbox()
 
     def _next_id(self) -> int:
         self._last_id += 1
@@ -171,7 +180,7 @@ class MessageLink:
     def send_now(self, t: GameSession, text: str) -> bool:
         if self.closed or self._hung_up:
             return False
-        self._outbox.append(Text(id=self._next_id(), text=resolve_choices(text, colours_of(t)[1])))
+        self._put(Text(id=self._next_id(), text=resolve_choices(text, colours_of(t)[1])))
         return True
 
     def _put_queued(self) -> str:
@@ -183,7 +192,7 @@ class MessageLink:
 
         def end_run() -> None:
             if run:
-                self._outbox.append(Text(id=self._next_id(), text="".join(run)))
+                self._put(Text(id=self._next_id(), text="".join(run)))
                 said.extend(run)
                 run.clear()
 
@@ -193,9 +202,9 @@ class MessageLink:
                 continue
             end_run()
             if item is _Mark.CLEAR:
-                self._outbox.append(Clear(id=self._next_id()))
+                self._put(Clear(id=self._next_id()))
             else:
-                self._outbox.append(Display(id=self._next_id(), d=DisplayData(colour=item is _Mark.COLOUR)))
+                self._put(Display(id=self._next_id(), d=DisplayData(colour=item is _Mark.COLOUR)))
         end_run()
         self._queued.clear()
         self._size = 0
@@ -220,11 +229,11 @@ class MessageLink:
             wanted = _input_for(t)
             if wanted != self._input:
                 self._input = wanted
-                self._outbox.append(Input(id=self._next_id(), d=wanted))
+                self._put(Input(id=self._next_id(), d=wanted))
             prompt = resolve_choices(make_prompt(t), colours_of(t)[1])
             if prompt != self._prompt:
                 self._prompt = prompt
-                self._outbox.append(Prompt(id=self._next_id(), text=prompt))
+                self._put(Prompt(id=self._next_id(), text=prompt))
         if said:
             copy_to_snooper(t, said)
         return FlushResult.SENT
@@ -236,7 +245,7 @@ class MessageLink:
     # ---- what comes ----
 
     def _refuse_message(self, code: ErrorCode, why: str, re: int | None) -> None:
-        self._outbox.append(Error(id=self._next_id(), re=re, d=ErrorData(code=code), text=why.replace("@", "@@")))
+        self._put(Error(id=self._next_id(), re=re, d=ErrorData(code=code), text=why.replace("@", "@@")))
 
     def _hello(self, t: GameSession, hello: Hello) -> None:
         if self.opened:
@@ -249,7 +258,7 @@ class MessageLink:
             self.client, self.version = hello.d.client or "", hello.d.version or ""
             self.width, self.height = hello.d.width, hello.d.height
             self.opened = True
-            self._outbox.append(Welcome(id=self._next_id(), re=hello.id, d=WelcomeData(session=t.number)))
+            self._put(Welcome(id=self._next_id(), re=hello.id, d=WelcomeData(session=t.number)))
 
     def _take(self, t: GameSession, data: str | bytes) -> bool:
         """Does what a message asks: False if the session is to be closed."""
@@ -291,7 +300,7 @@ class MessageLink:
     # ---- its end ----
 
     def _bye(self, reason: LeaveReason, text: str | None) -> None:
-        self._outbox.append(Bye(id=self._next_id(), d=ByeData(reason=reason), text=text))
+        self._put(Bye(id=self._next_id(), d=ByeData(reason=reason), text=text))
         self.closed = True
         self._inbox.clear()
         self._queued.clear()

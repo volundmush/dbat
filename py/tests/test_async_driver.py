@@ -19,7 +19,9 @@ from dbat.harness import th
 from dbat.harness.live import ACCOUNT
 from dbat.loop.game_loop import GameLoop
 from dbat.net import platform
+from dbat.net import protocol as p
 from dbat.net.async_driver import AsyncDriver
+from dbat.net.message_link import MAX_OUTBOX, MessageLink
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.structs import GameWorld
@@ -189,3 +191,90 @@ def test_asleep_with_no_one_connected_a_signal_wakes_it(served: Served) -> None:
     assert "No connections.  Going to sleep." in log
     assert "Waking up to process signal." in log
     assert "Received signal 15" in log
+
+
+class _MessageClient:
+    """A dbat.v1 client on the client's thread, handing its messages to the event loop's as an endpoint would"""
+
+    def __init__(self, served: Served) -> None:
+        self.link = MessageLink()
+        self.told = threading.Event()
+        self.link.on_outbox = self.told.set
+        self.driver = served.driver
+        self.had: list[p.ServerMessage] = []
+        self._soon(self.driver.arrive, self.link, "10.0.0.7")
+
+    def _soon(self, f: Callable[..., None], *args: object) -> None:
+        for _ in range(100):  # (the driver may not have started)
+            events = self.driver._events  # pyright: ignore[reportPrivateUsage]
+            if events is not None:
+                events.call_soon_threadsafe(f, *args)
+                return
+            time.sleep(0.05)
+        raise AssertionError("the driver isn't running")
+
+    def put(self, message: p.ClientMessage) -> None:
+        self._soon(self.link.receive, p.encode(message))
+
+    def hang_up(self) -> None:
+        self._soon(self.link.hang_up)
+
+    def read(self, until: str, wait: float = 3.0) -> str:
+        """The text that comes, until until has (or a bye)"""
+        end = time.monotonic() + wait
+        got = ""
+        while until not in got and time.monotonic() < end and not (self.had and isinstance(self.had[-1], p.Bye)):
+            self.told.wait(0.1)
+            self.told.clear()
+            new = self.link.drain()
+            self.had += new
+            got += "".join(m.text for m in new if isinstance(m, p.Text))
+        return got
+
+    def say(self, line: str, until: str) -> str:
+        self.put(p.Command(d=p.CommandData(line=line)))
+        return self.read(until)
+
+
+def test_a_message_client_plays_beside_telnet(served: Served) -> None:
+    heard: list[str] = []
+
+    def client() -> None:
+        c = _MessageClient(served)  # wakes the driver, asleep
+        c.put(p.Hello())
+        assert "Enter Username" in c.read("Enter Username")
+        for line, until in (("Probe", "Password"), ("Pa55word1", "@n"), ("1", "@n"), ("", "@n"), ("1", "@n")):
+            c.say(line, until)
+            time.sleep(0.3)
+        telnet = _Client(served.port)
+        assert "Enter Username" in telnet.read(3, "Enter Username")
+        heard.append(c.say("say over messages", "over messages"))
+        heard.append(c.say("users", "10.0.0.7"))
+        c.hang_up()
+        time.sleep(0.5)
+        telnet.close()
+
+    served.run(client)
+    assert "over messages" in heard[0]
+    assert "10.0.0.7" in heard[1]
+    assert not any(isinstance(d.link, MessageLink) for d in served.g.each_connection())
+    assert "Closing link to: Builder." in served.log()
+
+
+def test_a_message_client_that_takes_nothing_is_closed(served: Served) -> None:
+    """Even one that never says hello, and is only answered with errors"""
+    clients: list[_MessageClient] = []
+
+    def client() -> None:
+        c = _MessageClient(served)
+        clients.append(c)
+        for _ in range(12):
+            for _ in range(100):
+                c._soon(c.link.receive, "{")  # pyright: ignore[reportPrivateUsage]
+            time.sleep(0.2)
+
+    served.run(client)
+    waiting = clients[0].link.drain()
+    assert len(waiting) < MAX_OUTBOX + 200
+    last = waiting[-1]
+    assert isinstance(last, p.Bye) and last.d.reason == "slow"

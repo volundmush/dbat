@@ -5,7 +5,10 @@ can share the loop with the game.
 asyncio only says when a socket is ready. Its callback flags the session (or the listener) and pauses that reader;
 the tick then reads, accepts and writes synchronously, exactly as the poll driver does, and arms the reader again.
 So no byte is read outside a pass, a client with unread input never makes the loop spin, and the sockets stay plain
-descriptors: a copyover's exec hands them across with nothing left in an asyncio buffer."""
+descriptors: a copyover's exec hands them across with nothing left in an asyncio buffer.
+
+A client with no socket of the game's (a MessageLink, net/message_link.py) is handed to arrive() by whatever serves it,
+and is read and flushed in the pass like any other."""
 
 from __future__ import annotations
 
@@ -13,13 +16,14 @@ import asyncio
 import contextlib
 import signal
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from dbat.loop.clock import PulseClock
 from dbat.net import platform
-from dbat.net.connection import accept_waiting
-from dbat.net.link import FlushResult, ReadResult
+from dbat.net.connection import accept_waiting, admit
+from dbat.net.link import FlushResult, Link, ReadResult
 from dbat.net.telnet_link import TelnetLink
 from dbat.net.transport import SocketTransport, WatchedSocketTransport
 from dbat.util.log import mud_log
@@ -45,6 +49,7 @@ class AsyncDriver:
     _wake: asyncio.Event | None = None  # set when a sleeping driver has something to wake for
     _accept: bool = False  # the listener is ready (its reader paused until the next accept)
     _signalled: bool = False  # a signal came since the driver last went to sleep
+    _arrivals: deque[tuple[Link, str]] = field(default_factory=lambda: deque[tuple[Link, str]]())  # yet to be admitted
     _watched: set[int] = field(default_factory=lambda: set())  # the sessions' descriptors the loop watches
     _ready: set[int] = field(default_factory=lambda: set())  # ... those that are readable (their readers paused)
 
@@ -54,6 +59,12 @@ class AsyncDriver:
         finally:
             # Closing the event loop put the signals back to their defaults; the shutdown after it wants the game's.
             platform.install_signals(self.heard)
+
+    def arrive(self, link: Link, host: str) -> None:
+        """A client has come by something other than the listener (a WebSocket): the next pass admits it. To be called
+        on the event loop's thread."""
+        self._arrivals.append((link, host))
+        self._wake_up()
 
     # ---- what the event loop is told ----
 
@@ -160,7 +171,7 @@ class AsyncDriver:
         mud_log("No connections.  Going to sleep.")
         wake.clear()
         self._signalled = False
-        if not self._accept:
+        if not self._accept and not self._arrivals:
             await wake.wait()
         if self._signalled:
             mud_log("Waking up to process signal.")
@@ -181,16 +192,20 @@ class AsyncDriver:
             accept_waiting(g)
             self._adopt()
             self._arm_listener()
+        while self._arrivals:
+            admit(g, *self._arrivals.popleft())
 
-        # Process descriptors with input pending (a hang-up or an error is readable, and its read is LOST)
+        # Process descriptors with input pending (a hang-up or an error is readable, and its read is LOST). A link
+        # with no descriptor has what came in itself, if anything did.
         for d in g.each_connection():
             fd = d.link.handle
-            if fd is None or fd not in self._ready:
-                continue
-            self._ready.discard(fd)
+            if fd is not None:
+                if fd not in self._ready:
+                    continue
+                self._ready.discard(fd)
             if d.read() is ReadResult.LOST:
                 d.close()
-            elif fd in self._watched:
+            elif fd is not None and fd in self._watched:
                 self._arm(fd)
 
         loop.run_commands()
@@ -198,7 +213,7 @@ class AsyncDriver:
         # Send queued output out to the operating system (ultimately to user). A full socket takes nothing (FULL),
         # and what's left waits for the next pass.
         for d in g.each_connection():
-            if d.link.pending and d.link.handle is not None:
+            if d.link.pending:
                 flushed = d.flush()
                 if flushed is FlushResult.LOST:
                     mud_log("ERROR: Tried to send output to dead socket!")
