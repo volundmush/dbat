@@ -107,7 +107,7 @@ _THIRST = (
 
 def make_prompt(d: GameSession) -> str:
     """The prompt for d: the editor's, or a player's (what they asked to see), or a switched immortal's mob's name.
-    Truncated at MAX_PROMPT_LENGTH - 1 characters, at the end (the room flush_output() keeps for it)."""
+    Truncated at MAX_PROMPT_LENGTH - 1 characters, at the end (the room a flush keeps for it)."""
     if d.text_editor is not None:
         prompt = _editor_prompt(d, nn(d.character))
     elif d.state == ConnectionState.PLAYING and not nn(d.character).is_npc():

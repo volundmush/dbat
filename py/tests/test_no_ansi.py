@@ -15,7 +15,7 @@ from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_world_create
 from dbat.harness import th
 from dbat.net.colour import CLEAR_SCREEN
-from dbat.net.output import FlushResult
+from dbat.net.link import FlushResult
 from dbat.net.session import GameSession
 
 SRC = Path(next(iter(dbat.__path__)))
@@ -80,7 +80,7 @@ def test_clear_screen(two: tuple[tuple[GameSession, int], tuple[GameSession, int
     victim.send("after")
     assert victim.flush() is FlushResult.SENT
     assert os.read(peer, 65536).decode().endswith(f"before {CLEAR_SCREEN}after")
-    assert "before after" in snooper.output.text  # the snooper's screen stays
+    assert "before after" in th.th_sent(snooper).text  # the snooper's screen stays
 
 
 def test_the_snooper_has_their_own_colours(two: tuple[tuple[GameSession, int], tuple[GameSession, int]]) -> None:
@@ -89,16 +89,16 @@ def test_the_snooper_has_their_own_colours(two: tuple[tuple[GameSession, int], t
     set_flag(snooper.character, PrefFlag.COLOR, False)
     victim.send("@Rred@n, and typed @@R")
     victim.flush()
-    assert "\nred, and typed @R\n" in snooper.output.text  # not a code the second time
+    assert "\nred, and typed @R\n" in th.th_sent(snooper).text  # not a code the second time
 
 
 def test_the_snooper_is_told_once(two: tuple[tuple[GameSession, int], tuple[GameSession, int]]) -> None:
     (victim, _), (snooper, _) = two
     victim.send("once")
     victim.flush()
-    victim.output.text = "left over"  # as a full socket leaves it
+    th.th_sent(victim).text = "left over"  # as a full socket leaves it
     victim.flush()
-    assert snooper.output.text.count("[Snoop]") == 2  # one copy's two borders
+    assert th.th_sent(snooper).text.count("[Snoop]") == 2  # one copy's two borders
 
 
 def test_send_now_in_colour(two: tuple[tuple[GameSession, int], tuple[GameSession, int]]) -> None:

@@ -150,7 +150,7 @@ def test_a_hang_up_closes_the_session_and_its_watch(served: Served) -> None:
         time.sleep(0.5)  # a few passes
 
     served.run(client)
-    open_handles = {d.transport.handle for d in served.g.each_connection()}
+    open_handles = {d.link.handle for d in served.g.each_connection()}
     kept[0].close()
     assert len(open_handles) == 1
     assert served.driver._watched == open_handles  # pyright: ignore[reportPrivateUsage]

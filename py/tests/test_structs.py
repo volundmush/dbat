@@ -23,7 +23,8 @@ from dbat.entities.room import Exit
 from dbat.entities.shop import ShopBuyType
 from dbat.entities.zone import ResetCommand
 from dbat.net.accounts import Account
-from dbat.net.session import ChargenDraft, CommandQueue, GameSession, History, OutputBuffer, QueuedLine
+from dbat.net.session import ChargenDraft, CommandQueue, GameSession, History, QueuedLine
+from dbat.net.telnet_link import OutputBuffer, TelnetLink
 from dbat.registry import IdList, IdTable, VnumTable
 from dbat.storage.etc import HouseFile
 from dbat.systems.aliases import Alias
@@ -36,7 +37,7 @@ ALL = (
     + [Exit, ResetCommand, ObjectAffect, SpellbookSpell, Affect, ShopBuyType, ScriptData, ScriptMemory, SkillLevel]
     + [PlayerSpecials, PlayerTimes, AbilityScores, MobSpecials, Alias, TransformBonus, Account, ChargenDraft, HouseFile]
     + [TriggerTemplate, TriggerPrototype, Trigger]
-    + [GameSession, CommandQueue, QueuedLine, History, OutputBuffer]
+    + [GameSession, CommandQueue, QueuedLine, History, OutputBuffer, TelnetLink]
 )
 
 

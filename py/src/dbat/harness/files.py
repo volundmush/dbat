@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from dbat.entities.zone import ResetCommand
+from dbat.harness import th
 from dbat.harness.cases import Tally, fork_case, read_transcripts
 
 __all__ = ["main", "run_shard"]
@@ -341,7 +342,7 @@ def _kinds() -> list[kind]:
         c.d.account.user = "zorbexb"
         if (customs := read_customs("zorbexb", False)) is not None:
             c.d.send(customs)
-        return c.d.output.text
+        return th.th_sent(c.d).text
 
     def intros(c: case_context) -> object:
         return [intro_name(c.ch, word) for word in ("tallguy", "redhair", "Nobody", "nothing")]
@@ -681,7 +682,7 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
     roots = k.roots(c)
     roots["returned"] = result
     if k.name != "customs":
-        roots["sent"] = c.d.output.text
+        roots["sent"] = th.th_sent(c.d).text
     after = snapshot(roots)
     out.append("".join(line + "\n" for line in changes(before, after)))
     shutil.rmtree(work, ignore_errors=True)

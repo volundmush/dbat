@@ -131,12 +131,12 @@ class _journey_run:
 
     def received(self) -> str:
         """What the game has sent the client (one character for each byte, as the C++ record holds it)."""
-        from dbat.net.output import FlushResult
+        from dbat.net.link import FlushResult
 
         c = self.c
         if c.d is None or c.peer < 0:
             return ""
-        if c.d.output.text and c.d.flush() is FlushResult.LOST:
+        if c.d.link.pending and c.d.flush() is FlushResult.LOST:
             return ""
         got = b""
         while True:
@@ -226,7 +226,7 @@ class _journey_run:
         """The network journeys' own doings; False if line isn't one."""
         import socket as _socket
 
-        from dbat.net.input import ReadResult
+        from dbat.net.link import ReadResult
 
         c = self.c
         d = c.d
@@ -258,10 +258,10 @@ class _journey_run:
         elif line.startswith("@stall "):
             # sends n times without the client reading: the socket fills
             n = int(line[7:].split()[0])
-            while n > 0 and self.still_connected() and d.output.text:
+            while n > 0 and self.still_connected() and d.link.pending:
                 d.flush()
                 n -= 1
-            left = len(d.output.text) if self.still_connected() else 0
+            left = len(th.th_sent(d).text) if self.still_connected() else 0
             self.print(f"{line}\n{left} bytes still waiting\n")
         elif line == "@eof":
             # the client closes its sending side: the game reads the end of the stream
@@ -275,13 +275,13 @@ class _journey_run:
         elif line == "@drain":
             got = ""
             rounds = 0
-            while rounds < 100 and self.still_connected() and d.output.text:
+            while rounds < 100 and self.still_connected() and d.link.pending:
                 got += self.received()
                 rounds += 1
             self.print(f"> {line}\n" + self.summary(got))
         elif line.startswith("@sndbuf "):
             n = int(line[8:].split()[0])
-            for fd, opt in ((d.transport.handle, _socket.SO_SNDBUF), (c.peer, _socket.SO_RCVBUF)):
+            for fd, opt in ((d.link.handle, _socket.SO_SNDBUF), (c.peer, _socket.SO_RCVBUF)):
                 sock = _socket.socket(fileno=fd)
                 sock.setsockopt(_socket.SOL_SOCKET, opt, n)
                 sock.detach()

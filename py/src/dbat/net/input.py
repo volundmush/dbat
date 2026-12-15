@@ -1,56 +1,14 @@
-"""Reading what a session's client sends, and queueing the lines typed (PYTHON_PORT.md §8.17), as
-libs/dbat/src/net/input.cpp. What comes is kept a character for each byte (as Latin-1 reads it), so the C++'s byte
-limits hold; a typed line keeps only printable ASCII."""
+"""The lines typed, whatever link they came by (PYTHON_PORT.md §8.17, §8.23): each cleaned to printable ASCII within an
+input line's length, the history's shortcuts worked out, and queued to be run."""
 
 from __future__ import annotations
 
-from enum import Enum, auto
-
-from dbat.consts import MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, MAX_RAW_INPUT_LENGTH, AdminLevel, LogLevel
-from dbat.net.output import send_now
-from dbat.net.platform import IoStatus
+from dbat.consts import MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, AdminLevel, LogLevel
 from dbat.util.args import skip_spaces
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mudlog
 lazy from dbat.net.session import GameSession
 
-__all__ = ["ReadResult", "read_input", "receive", "substitute", "take_lines"]
-
-NEWLINES = "\r\n"
-
-
-class ReadResult(Enum):
-    LINES = auto()  # whole lines came, and were queued
-    WAITING = auto()  # nothing whole yet
-    LOST = auto()  # the session is to be closed: its client is gone, or it flooded
-
-
-def _find_newline(raw: str, start: int) -> int | None:
-    """Where the next newline in raw is, from start on, if there is one."""
-    for i in range(start, len(raw)):
-        if raw[i] in NEWLINES:
-            return i
-    return None
-
-
-def receive(t: GameSession) -> ReadResult:
-    """Reads what has come for t's transport onto its raw input, until a newline comes: LINES (one has), WAITING, or
-    LOST. Returns after the first read with nothing in it, so a client that sends no newline never holds the game up.
-    (A driver whose own reader puts what comes on the raw input, an asyncio one, has the session take_lines()
-    instead.)"""
-    while True:
-        room = MAX_RAW_INPUT_LENGTH - 1 - len(t.raw_input)
-        if room == 0:
-            mud_log("WARNING: process_input: about to close connection: input overflow")
-            return ReadResult.LOST
-        start = len(t.raw_input)
-        got = t.transport.receive(room)
-        if got.status == IoStatus.would_block:
-            return ReadResult.WAITING
-        if got.status != IoStatus.done:
-            return ReadResult.LOST
-        t.raw_input += got.data.decode("latin-1")
-        if _find_newline(t.raw_input, start) is not None:  # only what just came is searched
-            return ReadResult.LINES
+__all__ = ["clean_line", "substitute", "take_line"]
 
 
 def clean_line(raw: str) -> tuple[str, bool]:
@@ -90,12 +48,14 @@ def substitute(orig: str, typed: str) -> str | None:
     return changed
 
 
-def _take_line(t: GameSession, line: str, cut: bool) -> bool:
+def take_line(t: GameSession, line: str, cut: bool) -> bool:
     """What a typed line does before it is queued: '!' repeats the last command, '!text' the latest that starts with
     text, '^old^new' the last with old changed to new, and '--' cancels what is queued. False if the session is to be
     closed."""
-    if cut and send_now(t.transport, f"Line too long.  Truncated to:\r\n{line}\r\n") is None:
-        return False
+    if cut:
+        shown = line.replace("@", "@@")  # as it was typed, not as colour codes
+        if not t.send_now(f"Line too long.  Truncated to:\r\n{shown}\r\n"):
+            return False
     if t.snoop_by is not None:
         t.snoop_by.send(f"% {line}\r\n")
     queue = True
@@ -123,36 +83,9 @@ def _take_line(t: GameSession, line: str, cut: bool) -> bool:
         return True
     # commands run at most one a pulse; a client sending far faster is flooding
     if t.commands.typed >= MAX_QUEUED_INPUT:
-        send_now(t.transport, "\r\nToo many commands waiting to run; disconnecting.\r\n")
+        t.send_now("\r\nToo many commands waiting to run; disconnecting.\r\n")
         text = f"Input flood from [{t.host}]: more than {MAX_QUEUED_INPUT} commands queued; disconnecting."
         mudlog(t.world, LogLevel.COMPLETE, AdminLevel.GOD, True, text)
         return False
     t.commands.put(line, False)
     return True
-
-
-def take_lines(t: GameSession) -> ReadResult:
-    """Queues each whole line in t's raw input (what is left over holds no newline: it waits for the next): LINES, or
-    LOST if the session is to be closed (it flooded, or telling it a line was cut failed)."""
-    raw = t.raw_input
-    begin = 0
-    end = _find_newline(raw, begin)
-    while end is not None:
-        line, cut = clean_line(raw[begin:end])
-        if not _take_line(t, line, cut):
-            return ReadResult.LOST
-        begin = end  # past this line's newlines: \r\n, \n\r, or blank lines, which are skipped
-        while begin < len(raw) and raw[begin] in NEWLINES:
-            begin += 1
-        end = _find_newline(raw, begin)
-    t.raw_input = raw[begin:]  # the rest waits for its newline
-    return ReadResult.LINES
-
-
-def read_input(t: GameSession) -> ReadResult:
-    """Reads what t's client has sent, and queues each whole line in it. What follows the last newline waits for the
-    next."""
-    got = receive(t)
-    if got is not ReadResult.LINES:
-        return got
-    return take_lines(t)

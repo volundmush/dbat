@@ -23,9 +23,10 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net import platform
+from dbat.net.link import Link
 from dbat.net.messages import act
-from dbat.net.output import send_now
-from dbat.net.transport import NO_TRANSPORT, SocketTransport, Transport
+from dbat.net.telnet_link import TelnetLink
+from dbat.net.transport import SocketTransport
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld
 from dbat.systems.bans import isbanned
@@ -87,20 +88,14 @@ def accept_waiting(g: GameWorld) -> None:
     """Accepts a client waiting at the listener, if there is one."""
     peer = platform.accept_from(g.listener if isinstance(g.listener, int) else platform.no_handle)
     if peer is not None:
-        admit(g, SocketTransport(peer.sock), peer.host)
+        admit(g, TelnetLink(SocketTransport(peer.sock)), peer.host)
 
 
-def _refuse(transport: Transport, why: str) -> None:
-    if why:
-        send_now(transport, why)
-    transport.close()
-
-
-def admit(g: GameWorld, transport: Transport, host: str) -> GameSession | None:
+def admit(g: GameWorld, link: Link, host: str) -> GameSession | None:
     """A session for a newly connected client, greeted, unless the game is full or the site isn't welcome."""
     # make sure we have room for it
     if sum(1 for _ in g.each_connection()) >= g.config_info.operation.max_playing:
-        _refuse(transport, "Sorry, Dragonball Advent Truth is full right now... please try again later!\r\n")
+        link.refuse("Sorry, Dragonball Advent Truth is full right now... please try again later!\r\n")
         return None
 
     site = host[:HOST_LENGTH]
@@ -108,18 +103,18 @@ def admit(g: GameWorld, transport: Transport, host: str) -> GameSession | None:
     # one host may not take all the slots
     from_same_ip = sum(1 for other in g.each_connection() if other.host == site)
     if from_same_ip >= MAX_CONNECTIONS_PER_IP:
-        _refuse(transport, "Too many connections from your address. Please close some and try again.\r\n")
+        link.refuse("Too many connections from your address. Please close some and try again.\r\n")
         refused = f"Connection from [{site}] refused: already {from_same_ip} connections from it"
         mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, refused)
         return None
 
     # determine if the site is banned
     if isbanned(g, site) == Ban.ALL:
-        _refuse(transport, "")
+        link.refuse("")
         mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, f"Connection attempt denied from [{site}]")
         return None
 
-    d = g.accept(transport, site)
+    d = g.accept(link, site)
     _greet(d)
     return d
 
@@ -130,13 +125,11 @@ def close_all(g: GameWorld) -> None:
 
 
 def close_session(d: GameSession) -> None:
-    """GameSession.close(): the transport closed, what's queued thrown away, the snoops ended, and the character left
+    """GameSession.close(): the link closed, what's queued thrown away, the snoops ended, and the character left
     link-dead in the game if it's playing, freed if not."""
     g = d.world
     g.descriptors.remove(d.number, d)
-    d.transport.close()
-    d.transport = NO_TRANSPORT
-    d.output.reset(g)
+    d.link.close(d)
     d.commands.clear()
 
     # Forget snooping

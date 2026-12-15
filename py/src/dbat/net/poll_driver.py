@@ -12,8 +12,7 @@ from dataclasses import dataclass, field
 from dbat.loop.clock import PulseClock
 from dbat.net import platform
 from dbat.net.connection import accept_waiting
-from dbat.net.input import ReadResult
-from dbat.net.output import FlushResult
+from dbat.net.link import FlushResult, ReadResult
 from dbat.util.log import mud_log
 lazy from dbat.loop.game_loop import GameLoop
 
@@ -57,7 +56,7 @@ class PollDriver:
         polled.add(self._listener(), False)
         sessions = list(g.each_connection())
         for d in sessions:
-            handle = d.transport.handle
+            handle = d.link.handle
             polled.add(handle if handle is not None else platform.no_handle, True)
         while (waited := polled.wait(0)) != "ready":
             if waited == "failed":  # a signal arriving here is no reason to stop
@@ -115,7 +114,7 @@ class PollDriver:
             # Send queued output out to the operating system (ultimately to user).
             for d in g.each_connection():
                 r = d.ready
-                if d.output.text and isinstance(r, platform.Readiness) and r.writable:
+                if d.link.pending and isinstance(r, platform.Readiness) and r.writable:
                     if d.flush() is FlushResult.LOST:
                         mud_log("ERROR: Tried to send output to dead socket!")
                     else:

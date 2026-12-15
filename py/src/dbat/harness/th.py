@@ -30,7 +30,7 @@ from dbat.entities.game_world import game_world_create
 from dbat.harness.legacy_api import player_path
 from dbat.loop.game_loop import GameLoop
 from dbat.net.login import enter_player_game
-from dbat.net.transport import NO_TRANSPORT
+from dbat.net.telnet_link import OutputBuffer, TelnetLink
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.storage.etc import load_config, load_toplist
@@ -58,10 +58,12 @@ __all__ = [
     "th_player_as",
     "th_pulses",
     "th_send",
+    "th_sent",
     "th_shutdown",
     "th_start_again",
     "th_stop",
     "th_take_output",
+    "th_telnet",
     "th_type",
     "th_type_at",
     "th_use_world",
@@ -184,7 +186,7 @@ def th_shutdown(g: GameWorld) -> None:
 
 
 def _new_test_descriptor(g: GameWorld) -> GameSession:
-    d = g.accept(NO_TRANSPORT, "test")
+    d = g.accept(TelnetLink(), "test")
     d.state = ConnectionState.PLAYING  # as it was made: the caller puts the player in the game
     d.account.user = d.account.password = d.account.email = "Test"
     d.account.slots = ["Empty"] * len(d.account.slots)
@@ -245,10 +247,10 @@ def th_connect(g: GameWorld) -> tuple[GameSession | None, int]:
     ours.setblocking(False)
     theirs.setblocking(False)
     game_fd, peer = ours.detach(), theirs.detach()
-    admit(g, SocketTransport(game_fd), "127.0.0.1")
+    admit(g, TelnetLink(SocketTransport(game_fd)), "127.0.0.1")
     # a new connection goes on the front, and a refused one is closed
     newest = g.descriptors.newest()
-    if newest is not None and newest.transport.handle == game_fd:
+    if newest is not None and newest.link.handle == game_fd:
         return newest, peer
     os.close(peer)
     return None, -1
@@ -257,7 +259,7 @@ def th_connect(g: GameWorld) -> tuple[GameSession | None, int]:
 def th_send(d: GameSession, peer: int, data: bytes) -> bool:
     """The client sends data, and the game reads it and runs what it can: False if the game closed the connection."""
     g = d.world
-    from dbat.net.input import ReadResult
+    from dbat.net.link import ReadResult
 
     try:
         os.write(peer, data)
@@ -305,18 +307,29 @@ def th_mask_script_context(text: str) -> str:
         at = end
 
 
+def th_telnet(d: GameSession) -> TelnetLink:
+    """d's link, which is telnet's, as all the harness's are"""
+    assert isinstance(d.link, TelnetLink)
+    return d.link
+
+
+def th_sent(d: GameSession) -> OutputBuffer:
+    """What d is yet to be sent"""
+    return th_telnet(d).output
+
+
 def th_output(ch: Character) -> str:
     """What ch has been sent since it was last taken, its script errors' context masked."""
-    d = ch.desc
-    assert d is not None
-    if " [trig #" in d.output.text:
-        d.output.text = th_mask_script_context(d.output.text)
-    return d.output.text
+    assert ch.desc is not None
+    output = th_sent(ch.desc)
+    if " [trig #" in output.text:
+        output.text = th_mask_script_context(output.text)
+    return output.text
 
 
 def th_take_output(ch: Character) -> None:
     assert ch.desc is not None
-    ch.desc.output.reset(ch.desc.world)
+    th_sent(ch.desc).reset(ch.desc.world)
 
 
 def th_file_text(path: str) -> str:

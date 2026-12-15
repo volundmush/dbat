@@ -99,14 +99,15 @@ class _replay:
 
     def _mask(self, d: GameSession) -> None:
 
-        if " [trig #" in d.output.text:
-            d.output.text = th.th_mask_script_context(d.output.text)
+        output = th.th_sent(d)
+        if " [trig #" in output.text:
+            output.text = th.th_mask_script_context(output.text)
 
     def _send_real_output(self, c: _connection) -> None:
         """A connection's output goes through the game's real output code, and the client reads it."""
-        from dbat.net.output import FlushResult
+        from dbat.net.link import FlushResult
 
-        if c.d.output.text and c.d.flush() is not FlushResult.LOST:
+        if c.d.link.pending and c.d.flush() is not FlushResult.LOST:
             while True:
                 try:
                     data = os.read(c.peer, 32768)
@@ -126,8 +127,8 @@ class _replay:
                 self._send_real_output(c)
         for d in self.g.each_connection():
             self._mask(d)
-            self._fingerprint_bytes(encode(d.output.text))
-            d.output.reset(d.world)
+            self._fingerprint_bytes(encode(th.th_sent(d).text))
+            th.th_sent(d).reset(d.world)
 
     # ---- the connections ----
 

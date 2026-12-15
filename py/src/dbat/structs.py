@@ -59,9 +59,9 @@ lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.iterate import chars_in_room_list, each_member_of, objs_in_content_list, walk
 lazy from dbat.entities.object_utils import money_desc
 lazy from dbat.entities.objects import clear_object
+lazy from dbat.net.link import Link
 lazy from dbat.net.messages import arena_watch
 lazy from dbat.net.session import GameSession
-lazy from dbat.net.transport import Transport
 lazy from dbat.storage.files import append as append_file
 lazy from dbat.storage.paths import file_size
 lazy from dbat.systems.search import isname
@@ -666,13 +666,13 @@ class GameWorld(WorldEdits):
         """Every connection, playing or not."""
         return walk([(num, 0) for num, _ in self.descriptors.visit()], self.descriptors.find, lambda _: 0)
 
-    def accept(self, transport: Transport, host: str) -> GameSession:
-        """A new session on transport, from host, at the account name's prompt (its first prompt is the greeting's).
+    def accept(self, link: Link, host: str) -> GameSession:
+        """A new session on link, from host, at the account name's prompt (its first prompt is the greeting's).
         Numbers run from 1 to 999 and wrap, skipping any still in use."""
         from dbat.consts import HOST_LENGTH, ConnectionState
         from dbat.net.session import GameSession
 
-        d = GameSession(self, transport, host[:HOST_LENGTH])
+        d = GameSession(self, link, host[:HOST_LENGTH])
         d.login_time = self.now()
         d.has_prompt = True
         d.state = ConnectionState.GET_USER

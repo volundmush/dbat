@@ -19,8 +19,8 @@ from dataclasses import dataclass, field
 from dbat.loop.clock import PulseClock
 from dbat.net import platform
 from dbat.net.connection import accept_waiting
-from dbat.net.input import ReadResult
-from dbat.net.output import FlushResult
+from dbat.net.link import FlushResult, ReadResult
+from dbat.net.telnet_link import TelnetLink
 from dbat.net.transport import SocketTransport, WatchedSocketTransport
 from dbat.util.log import mud_log
 lazy from dbat.loop.game_loop import GameLoop
@@ -95,9 +95,12 @@ class AsyncDriver:
     def _adopt(self) -> None:
         """Every session on a plain socket (new, or brought back by a copyover) is watched from now on."""
         for d in self.loop.g.each_connection():
-            t = d.transport
+            link = d.link
+            if not isinstance(link, TelnetLink):
+                continue
+            t = link.transport
             if type(t) is SocketTransport:
-                d.transport = WatchedSocketTransport(t.fd, self._unwatch)
+                link.transport = WatchedSocketTransport(t.fd, self._unwatch)
                 self._watched.add(t.fd)
                 self._arm(t.fd)
 
@@ -181,7 +184,7 @@ class AsyncDriver:
 
         # Process descriptors with input pending (a hang-up or an error is readable, and its read is LOST)
         for d in g.each_connection():
-            fd = d.transport.handle
+            fd = d.link.handle
             if fd is None or fd not in self._ready:
                 continue
             self._ready.discard(fd)
@@ -195,7 +198,7 @@ class AsyncDriver:
         # Send queued output out to the operating system (ultimately to user). A full socket takes nothing (FULL),
         # and what's left waits for the next pass.
         for d in g.each_connection():
-            if d.output.text and d.transport.handle is not None:
+            if d.link.pending and d.link.handle is not None:
                 flushed = d.flush()
                 if flushed is FlushResult.LOST:
                     mud_log("ERROR: Tried to send output to dead socket!")

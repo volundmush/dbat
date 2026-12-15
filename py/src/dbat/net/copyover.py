@@ -25,7 +25,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.load_error import LoadError
 from dbat.net import platform
 from dbat.net.login import enter_player_game
-from dbat.net.output import send_now
+from dbat.net.telnet_link import TelnetLink, send_now
 from dbat.net.transport import SocketTransport
 from dbat.storage.etc import (
     CopyoverMalformed,
@@ -83,7 +83,7 @@ def _close_orphaned_sockets(g: GameWorld) -> None:
     would otherwise wait forever on a game that doesn't know they're there."""
     closed = 0
     for h in platform.open_sockets():
-        claimed = h == g.listener or any(d.transport.handle == h for d in g.each_connection())
+        claimed = h == g.listener or any(d.link.handle == h for d in g.each_connection())
         if not claimed:
             lost = "\n\rSomething went wrong during the folding. Please log back in.\n\r"
             send_now(SocketTransport(h), lost)
@@ -102,7 +102,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     transport = SocketTransport(sock)
     if send_now(transport, "\n\rFolding initiated...\n\r") is None:
         return  # nope: closed
-    d = g.accept(transport, host)
+    d = g.accept(TelnetLink(transport), host)
     d.account.set_empty()  # what a new session has, for Account.load() to fill in
     d.state = ConnectionState.CLOSE
 
@@ -122,10 +122,10 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         d.account.load(user)
         found = True
     if not found:  # Player file not found?!
-        send_now(transport, "\n\rSomehow, your character was lost during the folding. Sorry.\n\r")
+        d.send_now("\n\rSomehow, your character was lost during the folding. Sorry.\n\r")
         d.close()
         return
-    send_now(transport, "\n\rFolding complete.\n\r")
+    d.send_now("\n\rFolding complete.\n\r")
     set_loadroom = ch.load_room
     ch.load_room = loadroom
     enter_player_game(d)
@@ -177,7 +177,7 @@ def _write_copyover_file(g: GameWorld) -> bool:
             room = here
         elif was is not None and was > room_vnum(1):
             room = was
-        handle = d.transport.handle
+        handle = d.link.handle
         sock = handle if handle is not None else -1
         user = d.account.user or "Empty"
         players.append(CopyoverPlayer(sock, player.display_name(), d.host or "unknown", room, user))
@@ -228,17 +228,15 @@ def execute_copyover(g: GameWorld) -> None:
     kept: list[int] = []
     for d in list(g.each_connection()):
         player = _copyover_player(d)
-        transport = d.transport
-        handle = transport.handle
+        handle = d.link.handle
         sock = handle if handle is not None else platform.no_handle
         if player is None:
-            send_now(transport, "\n\rSorry, we are rebooting. Come back in a few seconds.\n\r")
+            d.send_now("\n\rSorry, we are rebooting. Come back in a few seconds.\n\r")
             d.close()  # throw'em out
             continue
-        if d.output.text:
-            send_now(transport, d.output.text)  # whatever they haven't been sent yet (to a '\0')
+        d.link.send_rest(d)  # whatever they haven't been sent yet
         if d.state != ConnectionState.PLAYING:
-            send_now(transport, "\n\rWhatever you were editing has been lost.\n\r")
+            d.send_now("\n\rWhatever you were editing has been lost.\n\r")
         rent_out(player, 0)
         save_player(player)
         d.send_now(_FOLD)
