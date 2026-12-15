@@ -815,14 +815,14 @@ Step 1's networking was cleaned up (§8.17), and some of it carries over:
   they are, or a REST endpoint can call the rules behind them (`Account`'s
   methods, `Valid_Name`).
 - **One choke point for output.** Everything a session is sent goes through
-  `GameSession.send` and `OutputBuffer.write`, and the prompt is built from
+  `GameSession.send` and its link (§8.23), and the prompt is built from
   parts (vitals, charge, barrier, status flags...), which map onto the fields
   of a prompt-and-vitals message (§6.3, §6.5).
 - **The loop seam** (2026-12-07, §8.18). What a pass of the game does is
   `GameLoop` (`run_commands`, `finish_sessions`, `pulses`, `handle_signals`,
   `finish_pass`), the timing arithmetic is `PulseClock`, and the poll is one
   driver of them, `PollDriver`. An asyncio driver would be a second: one
-  reader task per connection appending to the session's `raw_input` (taking
+  reader task per connection appending to the session's raw input (taking
   lines is apart from reading), and a game task that sleeps until
   `PulseClock.next()` and calls `GameLoop` in the same order. The heartbeat
   is a table of named beats with their periods, which a timer queue could
@@ -832,8 +832,10 @@ Step 1's networking was cleaned up (§8.17), and some of it carries over:
 
 ### 6.3 Session protocol (`[PROPOSED]`)
 
-`[DECIDED]` Messages are JSON. What follows is a proposal for their structure,
-versioning and authentication.
+`[DECIDED]` Messages are JSON. The envelope, the message types and the
+versioning rules were built in S3 (§8.23), which has the full list. The types
+that carry data (`room.view` and the like) and the authentication are still
+proposals.
 
 **Envelope.** Every message, in both directions, is one JSON object:
 
@@ -841,10 +843,12 @@ versioning and authentication.
 {"t": "room.view", "id": 1042, "re": 17, "d": { ... }, "text": "..."}
 ```
 
-- `t` is the type, namespaced with dots: `text`, `prompt`, `char.vitals`,
-  `room.view`, `comm.channel`, `act`, `chargen.step`, `error`, `system.notice`.
+- `t` is the type, namespaced with dots. Built: `welcome`, `text`, `prompt`,
+  `input`, `clear`, `display`, `error`, `bye`. Later: `char.vitals`,
+  `room.view`, `comm.channel`, `act`, `chargen.step`.
 - `d` is the payload, whose shape depends on `t`.
-- `id` is optional; the sender's sequence number.
+- `id` is the sender's sequence number. The Server numbers every message,
+  from 1; a client may leave it out.
 - `re` is optional; the `id` of the message this one replies to, so commands
   and results can be matched up.
 - `text` is optional: **the message already written as text, with colour
@@ -854,10 +858,13 @@ versioning and authentication.
 
 **Client → Server**, during play:
 ```json
+{"t": "hello", "id": 1, "d": {"client": "web", "width": 100, "height": 40}}
 {"t": "cmd", "id": 17, "d": {"line": "kamehameha goku"}}
+{"t": "client.info", "d": {"width": 120}}
 {"t": "gmcp", "d": {"package": "Core.Supports.Set", "data": [...]}}
-{"t": "client.info", "d": {"width": 100, "height": 40, "ttype": "Mudlet", "mtts": 2349}}
 ```
+`hello` is always first. `gmcp`, and `ttype` and `mtts` in `client.info`, are
+still to come.
 The portal turns NAWS and TTYPE/MTTS into `client.info`. A web client sends the
 same message itself.
 
@@ -882,7 +889,8 @@ same message itself.
 - To play, the client asks for a **play ticket**:
   `POST /api/v1/sessions {"character": 123}` returns a single-use ticket
   that expires after about 30 seconds. The client opens the WebSocket and sends
-  `{"t": "auth", "d": {"ticket": "..."}}` as its first message. This step
+  `{"t": "hello", "d": {"ticket": "..."}}` as its first message (there is no
+  separate `auth` message, so every connection opens the same way). This step
   exists because browsers can't set an `Authorization` header on a WebSocket,
   and putting tokens in URLs leaks them into logs.
 - The Server checks the active-character cap (§5.2) when it issues a ticket.
@@ -898,8 +906,9 @@ updates. Proposal:
 - **Updating the Server.** An admin runs `reboot` (or the deploy tool asks the
   Server over the admin API).
   1. The Server warns everyone, stops accepting commands, saves the world and
-     every character, and sends each session `{"t": "system.restart"}` with a
-     **resume token** for each active character.
+     every character, and ends each session with a `bye` whose reason is
+     `restart` and whose `resume` is true (§8.23). The client already has its
+     **resume token**, from its `welcome`.
   2. The Server exits, and the process supervisor (systemd or similar) starts
      the new version.
   3. The portal keeps the telnet sockets open. It shows something like "The
@@ -2248,7 +2257,7 @@ calls, `server.py`'s loop, the heartbeat and `act()` are as they were.
 - **Input** (`net/input.py`): `clean_line`, `substitute` (pure) and the
   typed-line rules (`!`, `!text`, `^old^new`, `--`, the flood limit) as
   named functions, with the same limits.
-- **Output and the prompt** (`net/output.py`, `net/prompt.py`):
+- **Output and the prompt** (`net/telnet_link.py` since S3, §8.23; `net/prompt.py`):
   `colour_for` and `flush_output` behind `send` and `flush`; the prompt is a
   sequence of part functions, each its text or "", over tables for the
   charge, barrier, hunger and thirst bars (checked against the old prompt on
@@ -2328,7 +2337,7 @@ as they were.
   pass is written once. `PollDriver` (`net/poll_driver.py`) is the
   synchronous driver: sleeping with no one connected, the poll, accepting,
   reading, flushing, then `GameLoop` in the old order. Reading the transport
-  is apart from taking lines (`input.receive`, `GameSession.take_lines`), so
+  is apart from taking lines (`input.receive`, `TelnetLink` since S3), so
   an asyncio reader can push input in and the session doesn't change.
 - **The heartbeat** (`loop/heartbeat.py`): `HEARTBEAT` is a `Heartbeat` of
   named `Beat(name, every, run, when)` in the old order (it is part of the
@@ -2696,6 +2705,88 @@ it starts from `etc/config` as before.
 its driver through `DBAT_DRIVER` and checks that the same one runs after the
 copyover; and a server booted from a `dbat.toml`, checked for its address, port
 and JSON log.
+
+### 8.23 The message protocol (`[DECIDED]`, 2026-12-15)
+
+Step 2's third phase (§9.2, S3): the contract between the game and every client
+that isn't telnet, and the seam that lets a session speak either. A telnet
+player sees what they saw before. There is no network endpoint yet; that is S4.
+
+**No raw ANSI.** Escapes are made in one place, `net/colour.py`. Everywhere
+else the game's text has colour codes (`@R`), and the screen is cleared with
+`clear_screen()`. `tests/test_no_ansi.py` fails if an escape appears elsewhere.
+Two things changed for telnet: the few cyan texts that used `ESC[36m` now use
+`ESC[0;36m` like the rest, and a snooper sees the victim's text once, in their
+own colour setting.
+
+**The messages, `dbat.v1`** (`net/protocol.py`), in the envelope of §6.3:
+
+| From | `t` | Carries | When |
+|---|---|---|---|
+| Server | `welcome` | `protocol`, `session`, `resume` (none until S6) | the answer to `hello` |
+| Server | `text` | `text` | what the game says; everything since the last flush is one message |
+| Server | `prompt` | `text` | when the prompt changes; it replaces the last one, and empty means none |
+| Server | `input` | `mode` (`command`, `menu`, `editor`), `secret` | when what the next line is for changes; `secret` at a password |
+| Server | `clear` | | the screen is to be cleared |
+| Server | `display` | `colour` | at the start, and when the player changes it |
+| Server | `error` | `code`, `text` | a message couldn't be used; `re` names it, and the session carries on |
+| Server | `bye` | `reason`, sometimes `text` | the last message |
+| Client | `hello` | `client`, `version`, `width`, `height`, `ticket`, `resume` (all optional) | first, and only first |
+| Client | `cmd` | `line` | a line typed |
+| Client | `client.info` | `width`, `height` | when they change |
+
+- **Error codes:** `bad_json`, `unknown_type`, `invalid`, `too_long`,
+  `unsupported`. **Reasons for `bye`:** `quit`, `refused`, `flood`, `slow`,
+  `shutdown`, `restart`.
+- **Text** has `\n` line ends, and no control characters but `\n`, `\t` and
+  `\a`. Its colour codes are those listed at the top of `net/colour.py`, less
+  `@[num]`, which is sent as the plain codes it stands for. Colour carries on
+  from one `text` to the next. The client picks `@x`'s random colour, shows
+  `@@` as `@`, and drops a code it doesn't know.
+- **A line** is at most 16,382 characters, with no line break in it.
+- **Order:** nothing is sent before `hello`, so `welcome` comes first, except
+  an `error` about what came instead of it, or a `bye`. `display` and `clear`
+  keep their place among the text.
+- **Not yet:** a `hello` with a `ticket` (S5) or `resume` (S6) is answered
+  with `unsupported`, and the client may say `hello` again without it.
+- **The JSON Schema** for client authors is `py/protocol/dbat.v1.schema.json`,
+  generated by `python -m dbat.net.protocol`. A test fails if it is out of date.
+
+**The seam** (`net/link.py`): a `GameSession` keeps its state, menus, command
+queue, history and character, and speaks through `d.link`. Game code still
+calls `send()`.
+
+- **`TelnetLink`** (`net/telnet_link.py`) has what was the session's: colour
+  made ANSI as text is queued, the prompt added at the flush, partial sends,
+  and bytes cut into lines, over the `Transport` of §8.17. Colour is worked out
+  as text is queued because `@x` draws from the game's random numbers and the
+  buffer limit counts the coloured text.
+- **`MessageLink`** (`net/message_link.py`) queues text with its codes and puts
+  messages in an outbox at the flush. An endpoint calls `receive()`,
+  `hang_up()` and `drain()`; the game reads and flushes in its pass, as for
+  telnet.
+- **Limits:** the same output limit and overflow notice as telnet, and the same
+  100 queued commands. Over 200 messages between two passes is a `flood`, and
+  with 1,024 waiting to be sent at a flush the client is `slow`; both close the
+  session.
+- **`d.close(reason)`** takes the reason a message client is told. Telnet
+  ignores it.
+- **pydantic stays out of the telnet path:** only `message_link.py` imports
+  `protocol.py`, and the harness's `game_index` skips both.
+
+**Left for S4:** the endpoint; the drivers, which flush only links that have a
+descriptor; and what a copyover does with the others (save the player, and say
+`bye` with `restart`).
+
+**Known, left as it was:** while a player is playing, telnet works colour codes
+out a second time as it sends, so a typed `@` can be read as a code (`say one@`
+loses its `@`). Message clients get it right.
+
+**Verification:** the references are byte-identical but for P1's cyan and
+snooping, whose every changed byte was accounted for; the live check with both
+drivers; the pacing check, unchanged from S1. `tests/test_message_link.py` plays
+character creation and 18 commands over both links at once, and compares what a
+terminal would show from the messages with telnet's output at every flush.
 
 ## 9. Phases
 
@@ -4604,7 +4695,8 @@ phase plugs in.
   directly, not the network driver, so phases S1–S6 should keep them
   byte-identical.
 
-**Status:** S1 done 2026-12-14 (§8.21); S2 done 2026-12-15 (§8.22).
+**Status:** S1 done 2026-12-14 (§8.21); S2 done 2026-12-15 (§8.22);
+S3 done 2026-12-15 (§8.23).
 
 **The phases**
 
@@ -4910,3 +5002,4 @@ Traps met while porting the commands (P5):
 | 2026-12-14 | The Step 2 route (§9.2) added as a proposed outline: S1 an asyncio driver, S2 settings and logging, S3 the message protocol, S4 Weft and FastAPI in the game process, S5 accounts in SQL, S6 the Portal, S7 stable ids, S8 characters in the database, S9 content as JSON files in git (with the room and zone rework), S10 the persistent world. Each phase its own plan; the simulation stays single-threaded behind a queue seam. |
 | 2026-12-14 | S1 done (§8.21): the main loop runs on asyncio by default (`AsyncDriver`), with the same passes in the same order; asyncio gives readiness only, and reading and writing stay in the pass, so copyover is unchanged. `-P` keeps the poll driver until S4. The standard event loop, not uvloop: the pacing check showed no difference. |
 | 2026-12-15 | S2 done (§8.22): process settings come from the command line, `DBAT_*` or `dbat.toml`, with `etc/config` as the fallback, and are never written into it. The game log runs on loguru with the same lines, and the standard library's `logging` goes into it; a JSON log is optional. |
+| 2026-12-15 | S3 done (§8.23): `dbat.v1`, one Pydantic model per message with a generated JSON Schema, and a `Link` under each `GameSession`, telnet's or a message client's. Raw ANSI only where colour codes are converted (`net/colour.py`). A play ticket goes in `hello`, not a separate `auth` message. No endpoint until S4. |
