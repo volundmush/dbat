@@ -25,6 +25,7 @@ from dbat.entities.game_world import game_world_create
 from dbat.entities.world_audit import world_audit
 from dbat.loop.game_loop import GameLoop
 from dbat.net import platform
+from dbat.net.async_driver import AsyncDriver
 from dbat.net.connection import close_all, get_max_players
 from dbat.net.copyover import copyover_recover
 from dbat.net.poll_driver import PollDriver
@@ -85,6 +86,7 @@ class GameServer:
     g: GameWorld
     heard: platform.SignalFlags = field(default_factory=lambda: platform.SignalFlags())
     loop: GameLoop | None = None
+    driver: str = "poll"  # what runs the loop: "poll" (net/poll_driver.py) or "async" (net/async_driver.py)
 
     def serve(self, port: int) -> None:
         self.boot(port)
@@ -125,7 +127,11 @@ class GameServer:
     def run(self) -> None:
         mud_log("Entering game loop.")
         assert self.loop is not None
-        PollDriver(self.loop, self.heard).run()
+        if self.driver == "async":
+            mud_log("The game loop runs on asyncio.")
+            AsyncDriver(self.loop, self.heard).run()
+        else:
+            PollDriver(self.loop, self.heard).run()
 
     def shut_down(self) -> None:
         """Everyone saved and every connection closed; the world saved (unless it's a reboot without saving) and the
@@ -156,12 +162,14 @@ class LaunchOptions:
     g: GameWorld
     program: str  # as it was run, for -h
     dir: str  # the data directory
+    driver: str = "poll"  # -A: "async"
 
 
 def _print_usage(program: str) -> None:
     # From: Anil Mahajan <amahajan@proxicom.com>
     print(
-        f"Usage: {program} [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n"
+        f"Usage: {program} [-A] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n"
+        "  -A             Run the game loop on asyncio.\n"
         "  -c             Enable syntax check mode.\n"
         "  -d <directory> Specify library directory (defaults to 'lib').\n"
         "  -f<file>       Use <file> for configuration.\n"
@@ -183,6 +191,11 @@ def _copyover(launch: LaunchOptions, value: str) -> None:
     """recover from copyover: this is the control socket"""
     launch.g.fCopyOver = True
     launch.g.listener = int(parse_int(value))
+
+
+def _asyncio(launch: LaunchOptions, value: str) -> None:
+    """-A: the game loop runs on asyncio (net/async_driver.py)"""
+    launch.driver = "async"
 
 
 def _mini(launch: LaunchOptions, value: str) -> None:
@@ -240,6 +253,7 @@ class Option:
 
 
 _OPTIONS: dict[str, Option] = {
+    "A": Option(Takes.NOTHING, "", _asyncio),
     "f": Option(Takes.VALUE, "", _read_later),
     "o": Option(Takes.VALUE, "SYSERR: File name to log to expected after option -o.", _set_logname),
     "C": Option(Takes.ATTACHED, "", _copyover),
@@ -302,7 +316,7 @@ def read_options(args: list[str], launch: LaunchOptions) -> None:
     if pos < len(args):
         port = args[pos]
         if not port or not port[0].isdigit():
-            print(f"Usage: {args[0]} [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]")
+            print(f"Usage: {args[0]} [-A] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]")
             sys.exit(1)
         launch.g.port = parse_int(port)
         if launch.g.port <= 1024:
@@ -343,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
         world_audit(g, lambda problem: mud_log(f"SYSERR: World audit: {problem}"))
     else:
         mud_log(f"Running game on port {g.port}.")
-        GameServer(g).serve(g.port)
+        GameServer(g, driver=launch.driver).serve(g.port)
     # game_world_free_contents() frees the world here, which the collector does for Python; only its log lines are
     # left (destroy_db() sends and writes nothing: every connection is closed by now)
     mud_log("Clearing game world.")

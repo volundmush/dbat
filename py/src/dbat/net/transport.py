@@ -7,13 +7,14 @@ server polls and a copyover hands across, or None when there's no socket (the te
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
 from dbat.net import platform
 from dbat.net.platform import IoResult, IoStatus
 
-__all__ = ["NO_TRANSPORT", "NoTransport", "SocketTransport", "Transport"]
+__all__ = ["NO_TRANSPORT", "NoTransport", "SocketTransport", "Transport", "WatchedSocketTransport"]
 
 
 class Transport(Protocol):
@@ -50,6 +51,18 @@ class SocketTransport:
         return platform.receive_some(self.fd, most)
 
     def close(self) -> None:
+        platform.close(self.fd)
+
+
+@dataclass(slots=True, eq=False)
+class WatchedSocketTransport(SocketTransport):
+    """A connected socket an event loop watches (net/async_driver.py): unwatch is told before the descriptor closes,
+    so the loop never watches a closed descriptor, nor a new socket that reuses its number."""
+
+    unwatch: Callable[[int], None] = lambda fd: None
+
+    def close(self) -> None:
+        self.unwatch(self.fd)
         platform.close(self.fd)
 
 

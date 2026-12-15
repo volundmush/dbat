@@ -33,6 +33,13 @@ def test_each_flag(capsys: pytest.CaptureFixture[str]) -> None:
     )
 
 
+def test_asyncio_driver() -> None:
+    _, launch = _read(["dbat", "-A", "4000"])
+    assert launch.driver == "async"
+    _, launch = _read(["dbat", "4000"])
+    assert launch.driver == "poll"
+
+
 def test_x_is_gone(capsys: pytest.CaptureFixture[str]) -> None:
     _read(["dbat", "-x"])  # it did nothing (L2, L8): now it's an unknown option, passed over
     assert capsys.readouterr().out == "SYSERR: Unknown option -x in argument string.\n"
@@ -56,7 +63,7 @@ def test_unknown_option_passed_over(capsys: pytest.CaptureFixture[str]) -> None:
     [
         (["dbat", "-d"], "SYSERR: Directory arg expected after option -d.\n", 1),
         (["dbat", "-o"], "SYSERR: File name to log to expected after option -o.\n", 1),
-        (["dbat", "lib"], "Usage: dbat [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n", 1),
+        (["dbat", "lib"], "Usage: dbat [-A] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n", 1),
         (["dbat", "80"], "SYSERR: Illegal port number 80.\n", 1),
     ],
 )
@@ -72,7 +79,7 @@ def test_help(capsys: pytest.CaptureFixture[str]) -> None:
         _read(["dbat", "-h"])
     assert e.value.code == 0
     out = capsys.readouterr().out
-    assert out.startswith("Usage: dbat [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n")
+    assert out.startswith("Usage: dbat [-A] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n")
     assert out.endswith(" Note:         These arguments are 'CaSe SeNsItIvE!!!'\n")
 
 
