@@ -2643,6 +2643,60 @@ runs on asyncio by default, **with the same passes in the same order**.
     worst gaps 125–139 ms for all three; CPU within noise (0.4% idle, about
     7% busy).
 
+### 8.22 Process settings and logging (`[DECIDED]`, 2026-12-15)
+
+Step 2's second phase (§9.2, S2). The later phases need settings for the
+process itself, apart from the game's cedit configuration, and one log that
+libraries write to as well. The live game needs no new file: with nothing set,
+it starts from `etc/config` as before.
+
+**Settings** (`dbat/settings.py`, `ServerSettings`, on pydantic-settings):
+
+| Key | Environment | What it sets | If unset |
+|---|---|---|---|
+| `port` | `DBAT_PORT` | the port, 1025–65535 | `etc/config`'s `DFLT_PORT` |
+| `bind_ip` | `DBAT_BIND_IP` | the address to listen on; empty is every address | `DFLT_IP` |
+| `data_dir` | `DBAT_DATA_DIR` | the data folder | `DFLT_DIR` |
+| `log_file` | `DBAT_LOG_FILE` | the game log; empty is stderr | `LOGNAME` |
+| `driver` | `DBAT_DRIVER` | `async` or `poll` (§8.21) | `async` |
+| `log_json` | `DBAT_LOG_JSON` | a second log in JSON | no JSON log |
+
+- **The order, strongest first:** the command line, `DBAT_*`, `dbat.toml`,
+  `etc/config`, the default. `dbat.toml` is read from the folder the server
+  starts in, or `DBAT_SETTINGS` names another file. Paths are relative to that
+  folder. `py/dbat.toml.example` lists every key.
+- **Errors:** a misspelt key in the file, a bad value, broken TOML or a missing
+  `DBAT_SETTINGS` file stops the server before it boots, with a message and
+  exit code 1. A misspelt `DBAT_*` variable is not noticed.
+- **Never into `etc/config`:** the settings aren't copied into `config_info`,
+  so a cedit save keeps `etc/config`'s own values. `-o` used to be written
+  there by a cedit save; it now lasts for the run only.
+- **Copyover:** the new process starts in the same folder with the same
+  environment and arguments, so it reads the same settings. The address and
+  port stay as they were, because the listening socket is handed across;
+  changing them takes a full restart.
+- **Imported lazily:** pydantic takes about 0.1 s to import, so `net/server.py`
+  imports the settings with `lazy from`, and the harness's `game_index` skips
+  the module. Without that, the slow tier took 42 minutes instead of 25.
+
+**Logging** (`util/log.py`, on loguru):
+
+- **The same lines:** `mud_log()` goes through loguru to one sink, which writes
+  `Nov 27 09:43:00 :: text` byte for byte as before. The references read these
+  lines. `set_logfile()` and `setup_log()` mean what they did.
+- **Levels** come from the text: `SYSERR` is an error, `WARNING` a warning,
+  anything else info. They don't show in the game log; the JSON log has them.
+- **Libraries:** `route_standard_logging()`, called by `main()`, sends the
+  standard library's `logging`, from INFO up, into the same log, with the
+  logger's name in front (`asyncio: ...`) and any traceback after.
+- **Cost:** about 8 µs a line, against 1.4 µs for a plain write.
+
+**Verification:** the quick and slow tiers pass with the references unchanged;
+`tests/test_log.py` and `tests/test_settings.py`; the live check, which passes
+its driver through `DBAT_DRIVER` and checks that the same one runs after the
+copyover; and a server booted from a `dbat.toml`, checked for its address, port
+and JSON log.
+
 ## 9. Phases
 
 
@@ -4550,7 +4604,7 @@ phase plugs in.
   directly, not the network driver, so phases S1–S6 should keep them
   byte-identical.
 
-**Status:** S1 done 2026-12-14 (§8.21).
+**Status:** S1 done 2026-12-14 (§8.21); S2 done 2026-12-15 (§8.22).
 
 **The phases**
 
@@ -4855,3 +4909,4 @@ Traps met while porting the commands (P5):
 | 2026-12-14 | Combat lessons (§8.20), stages C0–C5: fights pay experience as they go (by damage dealt to an NPC and taken from one), a kill pays the rest by the share of damage dealt while the foe could fight back, a foe that can't fight back teaches nothing, and willing NPCs of the people races spar unasked with a player in a sparring stance. Behind the `combat_lessons` switch, on by default. PvP pays only at the kill. |
 | 2026-12-14 | The Step 2 route (§9.2) added as a proposed outline: S1 an asyncio driver, S2 settings and logging, S3 the message protocol, S4 Weft and FastAPI in the game process, S5 accounts in SQL, S6 the Portal, S7 stable ids, S8 characters in the database, S9 content as JSON files in git (with the room and zone rework), S10 the persistent world. Each phase its own plan; the simulation stays single-threaded behind a queue seam. |
 | 2026-12-14 | S1 done (§8.21): the main loop runs on asyncio by default (`AsyncDriver`), with the same passes in the same order; asyncio gives readiness only, and reading and writing stay in the pass, so copyover is unchanged. `-P` keeps the poll driver until S4. The standard event loop, not uvloop: the pacing check showed no difference. |
+| 2026-12-15 | S2 done (§8.22): process settings come from the command line, `DBAT_*` or `dbat.toml`, with `etc/config` as the fallback, and are never written into it. The game log runs on loguru with the same lines, and the standard library's `logging` goes into it; a JSON log is optional. |
