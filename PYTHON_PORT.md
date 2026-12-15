@@ -4470,9 +4470,77 @@ live `data/` was never touched.
 - What's left is Andrew's: `uv sync` in `py/` where the server runs,
   the `SERVER` line in `.env`, and `shutdown reboot`.
 
-### 9.2 Step 2 phases
+### 9.2 Step 2 phases (`[PROPOSED]`, 2026-12-14)
 
-- `[TODO]` After P8. The portal may already exist by then (§0).
+How the port gets from today's single process (one poll loop, flat files,
+built-in telnet) to the end state of §4 and §6: a Portal for telnet, a Game
+Server with REST and WebSocket (and later WebTransport), and a database. It is
+**a sequence of plans, not a rewrite.** Each phase is its own plan, with a
+survey, stages and verification, committed stage by stage like those of §8.
+The seams the earlier plans left (`GameLoop`, `PulseClock`, `Transport`,
+`GameSession`, the `@menu` registry, the storage modules) are where each
+phase plugs in.
+
+**Rules for every phase**
+
+- **The simulation stays synchronous and single-threaded.** Network tasks,
+  the database and REST handlers never touch the world. They put work on a
+  queue that the tick drains, and read only what the tick hands them.
+- **No `await` inside the tick.**
+  - Saving: the tick turns entities into bytes, and an async task writes them.
+  - Loading: an async task fetches before entering the game, and the tick
+    adds the result to the world.
+  - CPU-heavy work (Argon2 hashing, about 50 ms) runs in a thread executor.
+- **The old path keeps working until the new one matches it,** behind a
+  switch or on a second port, and is removed in a later stage.
+- **The references stay the safety net.** The drivers call `GameLoop`
+  directly, not the network driver, so phases S1–S6 should keep them
+  byte-identical.
+
+**The phases**
+
+| # | Phase | What changes | Why at this point | How it's checked |
+|---|---|---|---|---|
+| S1 | asyncio driver | An `AsyncDriver` beside `PollDriver`: `asyncio.start_server` for telnet, a reader task per connection filling the session's input queue, and a tick task calling the same `GameLoop` steps at the pulse rate. `PollDriver` stays as a fallback | Weft, websockets and asyncpg all need an asyncio loop; the queue seam is born here | References byte-identical; the live server and copyover test; the pulse benchmark |
+| S2 | Settings and logging | pydantic-settings for each process's settings (ports, TLS, paths, the database URL), apart from the game's cedit config. loguru everywhere, with the standard library's `logging` and `mudlog` routed into it | Small and low-risk, and every later phase needs both | Existing tests; logs compared by eye |
+| S3 | The message protocol | The Pydantic models of §6.3 for both directions (a typed line, text with colour codes, the prompt, hello and resume, sequence numbers). A `GameSession`'s output becomes messages, and turning them into telnet bytes moves into the transport | The contract between every later part: designed once, here | Telnet output byte-identical, since the bytes are made later |
+| S4 | Weft and FastAPI in the game process | A WebSocket endpoint speaking S3's messages, beside the built-in telnet. At first, login runs as today's text menus carried in messages | Proves the protocol end to end before there's a second process | A Python websockets client that logs in and plays; the bot driver over WebSocket |
+| S5 | Accounts in SQL | SQLAlchemy and Alembic (SQLite for tests, PostgreSQL live). A migration tool from `user/*.usr` that hashes the plaintext passwords with Argon2. REST for auth (JWT and play tickets, §6.3), listing characters, chargen options and creation (§5), and bans (`inet`/`cidr`). The menus call the same service functions as REST | The Portal needs REST, and accounts are the easy, relational part | Migration round trips; the login driver unchanged |
+| S6 | The Portal | Its own process: uvloop and telnetlib3; the login and chargen menus over REST (httpx); then a WebSocket to the Server with a service token and the client's IP; colour codes to ANSI. Resume tokens (§6.4) carry players through a Server restart. Runs on a new port beside the old telnet | Everything it needs exists by now | Login and play through the Portal; a Server restart with players on; then copyover and the built-in telnet retire |
+| S7 | Stable ids | Persistent ids for rooms, objects and mobs, with vnums kept as aliases (the DG UID idea of 2026-12-13, or its successor) | S8–S10 store entities by id, and rooms that move between zones need ids not tied to vnums | References re-recorded once, every change accounted for |
+| S8 | Characters in the database | Player saves (the player file, inventory, equipment) as entity documents (cattrs and orjson) behind the storage seam. Dirty tracking through the setter hooks, flushed periodically. A migration tool from the legacy files | Accounts are there; items get their one owner | Round trips against the legacy loaders; killing the process mid-flush |
+| S9 | Content as files in git | Prototypes (zones, rooms, mobs, objects, shops, triggers) as JSON, migrated from the flat files; the OLC writes JSON. The room and zone rework (rooms own their resets; zones can relink rooms) happens here | Needs stable ids; a large but separate piece | Legacy loaded, saved as JSON, loaded again: the same world; the statedump reference |
+| S10 | The persistent world | Dropped items, corpses, houses, mob positions as entity rows, restored at boot | The last piece, and the most behaviour to get right | A reboot test: what was where is still there |
+
+**Storage, as planned for S5–S10**
+
+- **Accounts, characters' index and bans:** SQL tables, relational and
+  transactional.
+- **Every entity** (characters' bodies, what they carry, houses, vehicles,
+  items in the world): one owner, as documents in the same database, so one
+  transaction can cover a `drop` or a `give`. Columns only for what's queried
+  (location, owner, prototype); the rest a versioned JSON document upgraded
+  on load.
+- **Prototypes:** JSON files in git, for history, review and rollback.
+- **Memory is the source of truth;** the database is a checkpoint.
+
+**After S10:** structured messages instead of text (`score` as data), a web
+client, and WebTransport over HTTP/3 for mobile clients (QUIC's connection
+migration across Wi-Fi and mobile data), always with a WebSocket fallback.
+The simulation moves to its own process only if load demands it: the queue
+seam makes that a change of transport, and free-threaded Python is another
+option.
+
+**Where the risk is**
+
+- **S3** is the design-heavy phase. With the message shape right, S4–S6 are
+  mostly plumbing; it deserves a planning round of its own.
+- **S7** touches everything, as vnums did, and is the one early phase that
+  can't stay byte-identical. It needs the re-record discipline of the quirks
+  plan.
+- **S1 and S6** carry timing risk: pulse drift under asyncio, and the order
+  of input against output across two processes. The pulse benchmark and the
+  live/copyover test are the checks.
 
 ## 10. Known quirks and traps
 
@@ -4730,3 +4798,4 @@ Traps met while porting the commands (P5):
 | 2026-12-09 | The sweep's review: B1 (Unicode case folding) and B2 (widths by code point) kept; B3 kept, with `g.SHENRON` a bool; S1–S7 fixed (sense by zone vnum, the icer height, food line endings, a mob's plain hello said aloud, `act()` returning its own message, no object from a body part, "nearly dead"). The ratchet is at 0, and what stays C-shaped is listed with its reasons. |
 | 2026-12-11 | The quirks plan finished, eleven stages: W1–W201 and K1–K28 (§10 "Quirks fixed"). Fixed: the flags plan's mix-ups, the dragon balls, focus, movement, crafting, items, systems, the DG's broken parts, spelling, the balance rows (armour by best piece, group fury, spiral comet, a mob's counterblow, limbs and cybernetics) and K27, after which a bit no flag names doesn't exist (dropped on load, logged once per file and family). Kept with a reason in the code: the DG behaviours the world's scripts rely on, the balance rows Andrew kept, and what can't be seen. Left: W79 (zone money, for now) and W168 (the Arlians' help text, Andrew's). |
 | 2026-12-14 | Combat lessons (§8.20), stages C0–C5: fights pay experience as they go (by damage dealt to an NPC and taken from one), a kill pays the rest by the share of damage dealt while the foe could fight back, a foe that can't fight back teaches nothing, and willing NPCs of the people races spar unasked with a player in a sparring stance. Behind the `combat_lessons` switch, on by default. PvP pays only at the kill. |
+| 2026-12-14 | The Step 2 route (§9.2) added as a proposed outline: S1 an asyncio driver, S2 settings and logging, S3 the message protocol, S4 Weft and FastAPI in the game process, S5 accounts in SQL, S6 the Portal, S7 stable ids, S8 characters in the database, S9 content as JSON files in git (with the room and zone rework), S10 the persistent world. Each phase its own plan; the simulation stays single-threaded behind a queue seam. |
