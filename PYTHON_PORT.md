@@ -2778,9 +2778,12 @@ calls `send()`.
 descriptor; and what a copyover does with the others (save the player, and say
 `bye` with `restart`).
 
-**Known, left as it was:** while a player is playing, telnet works colour codes
-out a second time as it sends, so a typed `@` can be read as a code (`say one@`
-loses its `@`). Message clients get it right.
+**A typed `@`, fixed after S3** (2026-12-15). While a player was playing, telnet
+worked the colour codes out a second time as it sent, so an `@` shown to them
+could be read as a code; each piece of text is now worked out once. And a
+command that ends partway through a code (`say one@`, `say one@[3`) has that
+`@` doubled before it runs (`finish_codes()` in `net/colour.py`), so it can't
+join the code the game puts after it.
 
 **Verification:** the references are byte-identical but for P1's cyan and
 snooping, whose every changed byte was accounted for; the live check with both

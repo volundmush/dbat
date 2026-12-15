@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from dbat.consts import AdminLevel, ConnectionState, LogLevel
 from dbat.entities.relocate import char_to_room
 from dbat.loop.heartbeat import HEARTBEAT
+from dbat.net.colour import finish_codes
 from dbat.net.messages import act
 from dbat.systems.aliases import perform_alias
 from dbat.util.asserts import nn
@@ -69,7 +70,7 @@ def _run_command(d: GameSession, line: QueuedLine) -> None:
             nxt = d.commands.get()
             if nxt is not None:
                 comm = nxt.text
-    nn(d.character).execute_command(comm)  # Send it to interpreter
+    nn(d.character).execute_command(finish_codes(comm))  # Send it to interpreter
 
 
 @dataclass(slots=True, eq=False)

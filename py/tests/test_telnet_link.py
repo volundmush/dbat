@@ -4,17 +4,22 @@ what goes past the queue, and a client refused. The rest of it is the references
 from __future__ import annotations
 
 import os
+import socket
+import sys
 from collections.abc import Iterator
 
 import pytest
 
-from dbat.consts import MAX_INPUT_LENGTH
+from dbat.consts import MAX_INPUT_LENGTH, AdminLevel, PrefFlag
+from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_world_create
 from dbat.harness import th
 from dbat.net.connection import admit
 from dbat.net.link import ReadResult
 from dbat.net.session import GameSession
 from dbat.net.telnet_link import TelnetLink
+from dbat.net.transport import SocketTransport
+from dbat.util.log import set_logfile
 
 
 @pytest.fixture
@@ -79,3 +84,25 @@ def test_refuse_says_why_and_closes() -> None:
     wire = Wire()
     assert admit(g, TelnetLink(wire), "example.org") is None  # max_playing is 0
     assert wire.sent.startswith(b"Sorry, ") and wire.closed
+
+
+def test_an_at_sign_said_while_playing_is_kept() -> None:
+    """The colours of what's queued are worked out once, not again as it's sent"""
+    g = th.th_boot_at(1_800_000_000)
+    try:
+        ch = th.th_player(g, "Speaker", AdminLevel.MORTAL)
+        d = ch.desc
+        assert d is not None
+        for colour, shown in ((True, "\x1b[1;31mred@ @R"), (False, "red@ @R")):
+            ours, theirs = socket.socketpair()
+            ours.setblocking(False)
+            th.th_telnet(d).transport = SocketTransport(ours.detach())
+            set_flag(ch, PrefFlag.COLOR, colour)
+            d.send("@Rred@@ @@R")
+            d.flush()
+            assert shown in theirs.recv(65536).decode()
+            theirs.close()
+            d.link.close(d, "quit")
+    finally:
+        th.th_shutdown(g)
+        set_logfile(sys.stderr)  # the log th wrote to is closed

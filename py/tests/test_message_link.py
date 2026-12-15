@@ -18,7 +18,7 @@ from dbat.harness.live import ACCOUNT
 from dbat.harness.login import load_grid
 from dbat.loop.game_loop import GameLoop
 from dbat.net import protocol as p
-from dbat.net.colour import CLEAR_SCREEN, colourize, resolve_choices
+from dbat.net.colour import CLEAR_SCREEN, colourize, finish_codes, resolve_choices
 from dbat.net.connection import admit, close_all
 from dbat.net.link import FlushResult, LeaveReason, Link, ReadResult
 from dbat.net.message_link import MAX_INBOX, MAX_OUTBOX, MessageLink
@@ -412,8 +412,7 @@ class Wire:
 
 class Both(MessageLink):
     """One session's game over both kinds of link. At each flush, what the messages say, shown as a terminal would,
-    is what telnet's client was sent, with the blank line and the prompt telnet puts after each. (But for "@@" while
-    playing, so nothing typed here has it: telnet works the codes out again as it sends, and takes the "@" for one.)"""
+    is what telnet's client was sent, with the blank line and the prompt telnet puts after each."""
 
     __slots__ = ("colour", "compared", "prompt", "telnet", "wire")
 
@@ -494,8 +493,8 @@ def test_the_same_game_over_both(world: GameWorld) -> None:
         c.type(answers[used[state]] if used[state] < len(answers) else "1")
         used[state] += 1
     assert c.d.state is ConnectionState.PLAYING
-    for line in ("look", "score", "inventory", "equipment", "who", "help", "color off", "look", "color on",
-                 "prompt all", "toggle", "time", "say one", "skills", "clear", "nonsense", "compact",
+    for line in ("say @@R", "look", "score", "inventory", "equipment", "who", "help", "color off", "look", "color on",
+                 "prompt all", "toggle", "time", "say one@", "skills", "clear", "nonsense", "compact",
                  "look"):  # fmt: skip
         c.type(line)
     assert c.d.character is not None
@@ -504,3 +503,26 @@ def test_the_same_game_over_both(world: GameWorld) -> None:
     kinds = {m.t for m in link.compared}
     assert kinds == {"welcome", "text", "prompt", "input", "display", "clear"}
     assert len(said(link.compared)) > 20_000
+
+
+@pytest.mark.parametrize(
+    ("typed", "finished"),
+    [
+        ("say one@", "say one@@"),
+        ("say one@@", "say one@@"),
+        ("say one@@@", "say one@@@@"),
+        ("say one@[", "say one@@["),
+        ("say one@[3", "say one@@[3"),
+        ("say one@[3]", "say one@[3]"),
+        ("say one@@[3", "say one@@[3"),
+        ("say @Rone", "say @Rone"),
+        ("@", "@@"),
+    ],
+)
+def test_codes_typed_are_finished(typed: str, finished: str) -> None:
+    assert finish_codes(typed) == finished
+
+
+def test_an_at_sign_typed_last_is_shown(world: GameWorld) -> None:
+    c = play(world)
+    assert "@WYou say, '@Cone@@@W'@n" in said(c.type("say one@"))

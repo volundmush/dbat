@@ -160,7 +160,8 @@ class TelnetLink:
     def _packet(self, t: GameSession) -> str:
         """What's queued, the overflow notice if it overflowed, a blank line for a player who isn't in compact mode,
         and the prompt; after a \\r\\n, sent only if it interrupts the last prompt. (GARBAGE_SPACE in MAX_SOCK_BUF
-        leaves room for what goes around the output.)"""
+        leaves room for what goes around the output.) The output had its colours worked out as it was queued, and only
+        the prompt's are here: an "@" left in the output is one that was said."""
         packet = "\r\n" + self.output.text
         if self.output.room() == 0:
             packet += OVERFLOW
@@ -168,8 +169,8 @@ class TelnetLink:
         playing = t.state == ConnectionState.PLAYING
         if playing and ch is not None and not ch.is_npc() and not has_flag(ch, PrefFlag.COMPACT):
             packet += "\r\n"
-        packet += make_prompt(t)
-        return _colourized(t, packet, MAX_SOCK_BUF).text if playing else packet
+        prompt = make_prompt(t)
+        return packet + (_colourized(t, prompt, MAX_SOCK_BUF - len(packet)).text if playing else prompt)
 
     def flush(self, t: GameSession) -> FlushResult:
         """As much as the transport takes is sent; what it doesn't take goes first next time. A snooper is sent a copy

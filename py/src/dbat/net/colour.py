@@ -25,7 +25,7 @@ from dbat.consts.colors import COLOR_NORMAL, NUM_COLOR
 from dbat.util.ctype import is_digit
 from dbat.util.rng import HasRng, rand_number
 
-__all__ = ["CLEAR_SCREEN", "Colourized", "colourize", "resolve_choices"]
+__all__ = ["CLEAR_SCREEN", "Colourized", "colourize", "finish_codes", "resolve_choices"]
 
 # The only ANSI in the port (tests/test_no_ansi.py): the game's text has colour codes, and this makes them escapes.
 ANSISTART: Final = "\x1b["
@@ -198,6 +198,8 @@ def _skip_digits(txt: str, at: int) -> int:
 
 # The plain codes for the insides of escapes
 _PLAIN = {inside: f"@{code}" for code, inside in _CODES.items() if code != "@"} | {AA_NORMAL: "@n"}
+# A code the text ends in the middle of: "@" or "@[num" at its end, where the "@"s before don't make it an "@@"
+_UNFINISHED = re.compile(r"(?<!@)((?:@@)*@)(\[[0-9]*)?\Z")
 # A code: "@[num]" (what ends its digits, "]" or not, is part of it), "@" and a character, or "@" ending the text
 _A_CODE = re.compile(r"@(?:\[([0-9]*)(.?)|(.?))", re.DOTALL)
 
@@ -214,6 +216,12 @@ def _as_codes(inside: str) -> str:
         found += pair if pair is not None else _PLAIN.get(parts[at], "")
         at += 1 if pair is None else 2
     return found
+
+
+def finish_codes(txt: str) -> str:
+    """txt with a code its end cuts short ("@" or "@[num") made the characters typed ("@@"), so it doesn't take what
+    is put after it for the rest of the code."""
+    return _UNFINISHED.sub(r"\1@\2", txt)
 
 
 def resolve_choices(txt: str, choices: Mapping[int, str]) -> str:

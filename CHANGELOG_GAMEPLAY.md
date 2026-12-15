@@ -1,5 +1,6 @@
 # 2.9.4 (latest)
 - ???
+- An @ you type shows as an @: "say one@" no longer loses it or the colour after it, and "@@R" shows as "@R" rather than as a color. [Volund]
 - Emptying a drink container takes only the liquid's own word from its name, so a "waterskin" emptied of water keeps its name. [Volund]
 - Watering a plant says it's full once it reaches full, whether watered carefully or carelessly. [Volund]
 - Clippers worn dull by a harvest still bring that harvest in, then go dull. [Volund]
