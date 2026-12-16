@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.consts import MAX_ACCOUNT_SLOTS, MAX_PWD_LENGTH, Ban, PindexFlag
+from dbat.consts import MAX_ACCOUNT_SLOTS, Ban, PindexFlag
+from dbat.net.account_rules import email_problem, password_problem
 from dbat.net.accounts import Account
 from dbat.storage.players import locked_out
 from dbat.structs import GameWorld
@@ -21,19 +22,16 @@ __all__ = [
     "character_slots",
     "check_new_account",
     "check_site",
-    "email_problem",
     "log_in",
     "make_account",
     "name_free",
     "name_problem",
-    "password_problem",
     "password_wrong",
     "play_ticket",
     "playable",
     "ticket_holder",
 ]
 
-MAX_EMAIL_LENGTH = 64  # as typed; stored with each @ as <AT>, read back into 100 bytes
 _WIZLOCK = 101  # circle_restrict: no mortals at all
 
 
@@ -59,27 +57,6 @@ def name_problem(g: GameWorld, name: str, asking: GameSession | None) -> str | N
         return "Name must at least be 3 characters long"
     if len(name) > 10:
         return "Name must be at most 10 characters long"
-    return None
-
-
-def _one_word(value: str, max_length: int) -> bool:
-    """Whether value is one word of what telnet can send, short enough, and not a comment line of the old files."""
-    return not value.startswith("*") and len(value) <= max_length and all("!" <= c <= "~" for c in value)
-
-
-def email_problem(email: str) -> str | None:
-    if ".com" not in email and ".net" not in email and ".org" not in email:
-        return "Improper email format missing '.com' or '.net' or '.org'."
-    if not _one_word(email, MAX_EMAIL_LENGTH):
-        return f"Emails can be at most {MAX_EMAIL_LENGTH} characters, with no spaces, and can't start with '*'."
-    return None
-
-
-def password_problem(password: str) -> str | None:
-    if len(password) > MAX_PWD_LENGTH:
-        return "Password is too long."
-    if not _one_word(password, MAX_PWD_LENGTH):
-        return "Passwords can't contain spaces or start with '*'."
     return None
 
 

@@ -35,12 +35,11 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
+from dbat.net.account_rules import email_problem, password_problem
 from dbat.net.account_service import (
     Refused,
     account_allowed,
-    email_problem,
     name_problem,
-    password_problem,
     playable,
     ticket_holder,
 )

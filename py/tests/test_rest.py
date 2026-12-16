@@ -36,9 +36,10 @@ class Site:
     served: Served
     database: Path
     late: float = 0.0  # how far on the API's clock is
+    trusted: str | None = None  # its trusted_proxies
 
     def serve(self, client: Callable[[httpx.Client], None]) -> None:
-        server = WebServer(WebOptions(0))
+        server = WebServer(WebOptions(0, trusted_proxies=self.trusted))
         self.served.driver.web = server
 
         def run() -> None:
