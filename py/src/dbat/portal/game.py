@@ -64,12 +64,25 @@ class Play:
 class Game:
     def __init__(self, url: str) -> None:
         self.url = url
+        self._away = False  # when last heard of
         self._api = httpx.AsyncClient(
             base_url=f"{url}/api/v1",
             trust_env=False,
             timeout=ANSWER_TIME,
             limits=httpx.Limits(max_connections=None, max_keepalive_connections=10),
         )
+
+    def note_away(self, why: str) -> None:
+        """A player has lost it. (The log has this once, however many do.)"""
+        if not self._away:
+            self._away = True
+            mud_log(f"Portal: the game server is away ({why}): its players are kept until it's back.")
+
+    def note_there(self) -> None:
+        """A player has it."""
+        if self._away:
+            self._away = False
+            mud_log("Portal: the game server is back.")
 
     async def close(self) -> None:
         await self._api.aclose()
@@ -88,6 +101,7 @@ class Game:
             raise Away(f"{path} answered with something else")
         told = cast("dict[str, Any]", found)
         if answer.is_success:
+            self.note_there()
             return told
         if told.get("error") in (None, "closed"):
             raise Away(f"{path} answered {answer.status_code}")

@@ -6,6 +6,8 @@ before the copyover, and its password changed over telnet, is logged in to after
 with a play ticket, straight into the game. Then the server is booted again
 and stopped by a SIGTERM while nobody is connected; and once more, for a client that loses its connection, then lives
 through a copyover, a reboot and the server killed outright, each time taking its session up again (net/resume.py).
+Beside it a telnet player comes through the Portal (python -m dbat.portal), whose one connection lives through them all,
+as do the commands typed while the server is away.
 No test driver reaches these: they are the process's own doings.
 
     python -m dbat.harness.live [--world DIR] [--telnet-only] [port]
@@ -72,7 +74,10 @@ def _prepare(dest: str, world: str | None) -> None:
     save_belongings(ch)
     # saved as an implementor before the copy (the fixture's first player is one anyway; the real data's isn't)
     save_player(ch)
-    save_player(th.th_player_as(g, "Builderb", AdminLevel.MORTAL, Race.HUMAN, Sensei.ROSHI))
+    other = th.th_player_as(g, "Builderb", AdminLevel.MORTAL, Race.HUMAN, Sensei.ROSHI)
+    other.inventory.add(next(o for v in g.object_prototypes.vnums() if _kept(o := nn(g.obj_proto(v)))).spawn())
+    save_belongings(other)
+    save_player(other)
     save_index(g)
     os.makedirs("user/P-T", exist_ok=True)
     with open("user/P-T/probe.usr", "w", encoding="utf-8", newline="") as fl:
@@ -140,6 +145,7 @@ def _start(command: list[str], data: str, log: str, web_port: int) -> subprocess
     env = {k: v for k, v in os.environ.items() if not k.startswith("DBAT_")}
     if web_port:
         env["DBAT_WEB_PORT"] = str(web_port)
+        env["DBAT_TRUSTED_PROXIES"] = "127.0.0.1"  # the Portal
     with open(log, "a") as out:
         return subprocess.Popen(command, cwd=data, stdout=out, stderr=out, env=env)
 
@@ -236,6 +242,69 @@ def _play(server: subprocess.Popen[bytes], port: int, web_port: int, log: str, p
     return _web_player_by_ticket(web_port) if web_port else None
 
 
+def _read_until(c: _client, text: str, seconds: float) -> str:
+    end = time.monotonic() + seconds
+    got = ""
+    while text not in got:
+        assert time.monotonic() < end, f"through the Portal, no {text!r} in {got!r}"
+        got += c.read(0.2)
+    return got
+
+
+@dataclass
+class _Portal:
+    """The Portal's process, and Probeb's player, who stays connected to it throughout"""
+
+    process: subprocess.Popen[bytes]
+    log: str
+    player: _client
+    before: tuple[str, str] = ("", "")
+
+    @classmethod
+    def start(cls, top: str, port: int, web_port: int) -> _Portal:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("DBAT_")}
+        env |= {"DBAT_PORTAL_PORT": str(port), "DBAT_PORTAL_SERVER_URL": f"http://127.0.0.1:{web_port}"}
+        log = os.path.join(top, "portal.out")
+        with open(log, "a") as out:
+            process = subprocess.Popen([sys.executable, "-m", "dbat.portal"], cwd=top, stdout=out, stderr=out, env=env)
+        try:
+            assert _wait_for(log, "the game server is there", 20), "the Portal didn't find the game"
+            it = cls(process, log, _client(port))
+            _read_until(it.player, "Enter Username", 10)
+            for line in ("Probeb", "Pa55word1", "1", "", "1"):
+                it.player.say(line)
+            it.before = it.whereabouts()
+            assert len(it.before[1].splitlines()) > 1, f"Builderb has nothing: {it.before[1]}"
+        except BaseException:
+            process.kill()
+            raise
+        return it
+
+    def whereabouts(self) -> tuple[str, str]:
+        """Where the player's character is, and what it carries"""
+        self.player.read(0.3)
+        room = next(line for line in self.player.say("look").splitlines() if "Location:" in line)
+        things = self.player.say("inventory").partition("Inventory")[2].partition("\r\n\r\n")[0]
+        return room, things
+
+    def type_ahead(self, what: str) -> None:
+        """Once the player has been told that the game is away"""
+        _read_until(self.player, "The world shimmers", 30)
+        self.player.sock.sendall(f"say one after {what}\r\nsay two after {what}\r\n".encode())
+
+    def check(self, what: str) -> None:
+        said = _read_until(self.player, f"You say, 'two after {what}", 90)
+        assert said.count(f"one after {what}") == 1, f"after {what}, what was typed is wrong: {said!r}"
+        assert "User Menu" not in said and "Enter Username" not in said, f"after {what}, it is at the menus"
+        assert (now := self.whereabouts()) == self.before, f"after {what}, through the Portal: {now}, not {self.before}"
+
+    def stop(self) -> None:
+        self.process.send_signal(signal.SIGTERM)
+        assert self.process.wait(10) == 0, f"the Portal exited {self.process.returncode}"
+        with open(self.log) as f:
+            assert "SYSERR" not in (said := f.read()), f"the Portal's log: {said}"
+
+
 def _whereabouts(c: WebClient) -> tuple[str, list[str]]:
     """Where c's character is, and what it carries"""
     c.say("look", "Location:")
@@ -257,8 +326,9 @@ def _taken_up_again(web_port: int, token: str) -> WebClient:
 
 
 def _resuming(start: Callable[[], subprocess.Popen[bytes]], web_port: int, log: str, problems: list[str]) -> None:
-    """Builder, an implementor, through all that may end a connection"""
+    """Builder, an implementor, through all that may end a connection; and Builderb, through the Portal"""
     server = start()
+    portal: _Portal | None = None
     try:
         if not _wait_for(log, "Going to sleep", 60):
             problems.append("the server didn't boot the third time")
@@ -266,6 +336,7 @@ def _resuming(start: Callable[[], subprocess.Popen[bytes]], web_port: int, log: 
         c = _web_player_by_ticket(web_port, "Probe")
         before = _whereabouts(c)
         assert before[1], f"Builder has nothing: {before[1]}"
+        portal = _Portal.start(os.path.dirname(log), web_port + 1, web_port)
         for what in ("a lost connection", "a copyover", "a reboot", "a crash"):
             token = c.token()
             if what == "a lost connection":
@@ -273,11 +344,13 @@ def _resuming(start: Callable[[], subprocess.Popen[bytes]], web_port: int, log: 
             elif what == "a crash":
                 server.kill()
                 server.wait()
+                portal.type_ahead(what)
                 server = start()
             else:
                 c.put(p.Command(d=p.CommandData(line="copyover" if what == "a copyover" else "shutdown reboot")))
                 bye = c.bye(15)
                 assert bye.d.reason == "restart" and bye.d.resume, f"at {what}, the client was told {bye.d}"
+                portal.type_ahead(what)
                 if what == "a reboot":
                     assert server.wait(30) == 52, f"the server ended with {server.returncode} to reboot"
                     server = start()
@@ -286,9 +359,15 @@ def _resuming(start: Callable[[], subprocess.Popen[bytes]], web_port: int, log: 
             said = "".join(m.text for m in c.had if m.t == "text")
             assert "User Menu" not in said and "Enter Username" not in said, f"after {what}, it is at the menus"
             assert (now := _whereabouts(c)) == before, f"after {what}: {now}, not {before}"
+            if what != "a lost connection":
+                portal.check(what)
         _stop(server, log, problems, "after the resuming")
         assert c.bye().d.resume
+        _read_until(portal.player, "The world shimmers", 10)
+        portal.stop()
     finally:
+        if portal is not None and portal.process.poll() is None:
+            portal.process.kill()
         if server.poll() is None:
             server.kill()
 
@@ -348,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
 
     for problem in problems:
         print(f"FAIL: {problem}")
-    clients = "telnet and web" if web_port else "telnet"
+    clients = "telnet, web and the Portal" if web_port else "telnet"
     print(f"live server ({clients}): {'ok' if not problems else 'failed'} (log: {log})")
     if not problems and not os.environ.get("TH_KEEP"):
         shutil.rmtree(top, ignore_errors=True)

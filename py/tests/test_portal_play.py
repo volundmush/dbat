@@ -4,10 +4,12 @@ Portal on its own event loop, and telnet clients over real sockets."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import re
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -22,7 +24,7 @@ from test_rest import PASSWORD, Site, site
 
 from dbat.consts import Ban
 from dbat.net.session import GameSession
-from dbat.portal import login
+from dbat.portal import login, session
 from dbat.portal.__main__ import Portal
 from dbat.portal.settings import PortalSettings
 from dbat.structs import BanEntry
@@ -253,17 +255,147 @@ def test_a_client_that_hangs_up(site: Site) -> None:
     _through(site, talk)
 
 
-def test_the_game_is_away(site: Site) -> None:
+class _Between:
+    """A relay to the game's web port, which may be cut: every connection lost, and new ones refused"""
+
+    def __init__(self, to: int) -> None:
+        self.to = to
+        self.port = 0
+        self.server: asyncio.Server | None = None
+        self.ways: set[asyncio.StreamWriter] = set()
+
+    async def _relay(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        there, back = await asyncio.open_connection("127.0.0.1", self.to)
+        self.ways |= {writer, back}
+
+        async def copy(a: asyncio.StreamReader, b: asyncio.StreamWriter) -> None:
+            with contextlib.suppress(OSError):
+                while data := await a.read(65536):
+                    b.write(data)
+            b.close()
+
+        await asyncio.gather(copy(reader, back), copy(there, writer))
+        self.ways -= {writer, back}
+
+    async def restore(self) -> None:
+        self.server = await asyncio.start_server(self._relay, "127.0.0.1", self.port)
+        self.port = self.server.sockets[0].getsockname()[1]
+
+    def cut(self) -> None:
+        assert self.server is not None
+        self.server.close()
+        for way in self.ways:
+            way.transport.abort()
+
+
+async def _put_between(site: Site, portal: Portal) -> _Between:
+    between = _Between(int(portal.game.url.rpartition(":")[2]))
+    await between.restore()
+    await portal.game.close()
+    portal.game = type(portal.game)(f"http://127.0.0.1:{between.port}")
+    return between
+
+
+@pytest.fixture
+def quick(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It tries again often"""
+    monkeypatch.setattr(session, "RETRY", (0.1, 0.2))
+
+
+@pytest.mark.usefixtures("quick")
+def test_the_player_stays_when_the_game_goes(site: Site) -> None:
     async def talk(portal: Portal, connect: Callable[..., Awaitable[Player]]) -> None:
-        with socket.create_server(("127.0.0.1", 0)) as s:
-            nowhere = f"http://127.0.0.1:{s.getsockname()[1]}"
-        there = portal.game.url
-        await portal.game.close()
-        portal.game = type(portal.game)(nowhere)
-        assert "isn't running just now" in await (await connect()).rest()
-        await portal.game.close()
-        portal.game = type(portal.game)(there)
-        await (await connect()).read("Enter Username")
+        between = await _put_between(site, portal)
+        one = await connect()
+        await one.log_in()
+        [d] = _sessions(site)
+        body = d.character
+        for again in range(2):  # (the token is a new one each time)
+            between.cut()
+            await one.read("The world shimmers")
+            one.writer.write(b"".join(b"say held %d\r\n" % n for n in range(21)))
+            await one.read("Only 20 commands can wait")
+            await asyncio.sleep(0.3)
+            await between.restore()
+            for n in range(20):
+                await one.read(f"You say, 'held {n}'", 10)
+            assert "held 20" not in await one.say(f"say after it {again}", f"after it {again}")
+            [d] = _sessions(site)
+            assert d.character is body
+        assert "Enter Username" not in one.raw.decode("latin-1").split("The world shimmers", 1)[1]
+
+    _through(site, talk)
+
+
+@pytest.mark.usefixtures("quick")
+def test_at_a_menu_nothing_typed_waits(site: Site) -> None:
+    async def talk(portal: Portal, connect: Callable[..., Awaitable[Player]]) -> None:
+        between = await _put_between(site, portal)
+        one = await connect()
+        await one.read("Enter Username")
+        await one.say("Probe", "Password: ")
+        await one.say(PASSWORD, "Make your choice")
+        between.cut()
+        await one.read("The world shimmers")
+        await one.say("Q", "isn't back yet")
+        await between.restore()
+        await one.read("Make your choice")
+        await one.say("1", "Press Return")
+
+    _through(site, talk)
+
+
+@pytest.mark.usefixtures("quick")
+def test_a_session_that_cant_be_taken_up(site: Site) -> None:
+    """The player is told, and logs in again, over the same connection"""
+
+    async def talk(portal: Portal, connect: Callable[..., Awaitable[Player]]) -> None:
+        between = await _put_between(site, portal)
+        one = await connect()
+        await one.log_in()
+        between.cut()
+        await one.read("The world shimmers")
+        with sqlite3.connect(site.database) as db:
+            db.execute("delete from resume_tokens")
+        await between.restore()
+        assert "can't be taken up again" in await one.read("Enter Username")
+        await one.say("Probe", "Password: ")
+        await one.say(PASSWORD, "Make your choice")
+        await one.say("1", "Press Return")
+
+    _through(site, talk)
+
+
+@pytest.mark.usefixtures("quick")
+def test_the_game_is_away_too_long(site: Site) -> None:
+    async def talk(portal: Portal, connect: Callable[..., Awaitable[Player]]) -> None:
+        between = await _put_between(site, portal)
+        one, two = await connect(), await connect()
+        await one.log_in()
+        await two.read("Enter Username")
+        between.cut()
+        await two.say("Probe", "isn't running just now")  # in the middle of logging in
+        portal.settings.hold_time = 1
+        late = await connect()
+        assert (await late.rest()).endswith("isn't coming back soon. Please try again later.\r\n")
+        await between.restore()
+        assert "Welcome to Dragonball" in await two.read("Enter Username")  # it starts over
+        await one.read("TNL: ")
+
+    _through(site, talk)
+
+
+@pytest.mark.usefixtures("quick")
+def test_told_not_to_wait(site: Site) -> None:
+    """shutdown die: the game won't be back, so no one is kept"""
+
+    async def talk(_: Portal, connect: Callable[..., Awaitable[Player]]) -> None:
+        one = await connect()
+        await one.log_in()
+        site.served.g.staying_down = True
+        os.kill(os.getpid(), signal.SIGTERM)
+        said = await one.rest()
+        assert said.endswith("The game has closed. Please try again later.\r\n") and "shimmers" not in said
 
     _through(site, talk)
 

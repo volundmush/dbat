@@ -40,7 +40,7 @@ class Portal:
         self._checking: asyncio.Task[None] | None = None
 
     async def _serve(self, terminal: Terminal) -> None:
-        await PlayerSession(terminal, self.game).run()
+        await PlayerSession(terminal, self.game, self.settings.hold_time).run()
 
     async def open(self) -> None:
         """Listens. OSError if it can't (or the certificate can't be read: ssl.SSLError is one)."""
