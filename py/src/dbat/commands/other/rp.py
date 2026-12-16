@@ -87,7 +87,7 @@ def _pay_rpp(ch: Character, pay: int) -> None:
     d = ch.desc
     assert d is not None
     d.account.rpp = ch.rp
-    d.account.save()
+    d.save_account()
     save_player(ch)
     ch.send(f"@R{pay}@W RPP paid for your selection. Enjoy!@n\r\n")
     g.send_to_imm(f"RPP Purchase: {ch.display_name()} {pay}")

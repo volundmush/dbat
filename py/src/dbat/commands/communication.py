@@ -147,7 +147,7 @@ class CmdVoice(Command):
         ch.rp = ch.rp - 1
         assert ch.desc is not None
         ch.desc.account.rpp = ch.rp
-        ch.desc.account.save()
+        ch.desc.save_account()
         ch.send("@D(@cRPP@W: @w-1@D)@n\n\n")
 
 

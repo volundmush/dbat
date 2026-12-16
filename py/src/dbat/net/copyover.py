@@ -113,7 +113,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     if send_now(transport, "\n\rFolding initiated...\n\r") is None:
         return  # nope: closed
     d = g.accept(TelnetLink(transport), host)
-    d.account.set_empty()  # what a new session has, for Account.load() to fill in
+    d.account.set_empty()  # what a new session has, until its account is found
     d.state = ConnectionState.CLOSE
 
     # Now, find the pfile
@@ -129,7 +129,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         set_flag(ch, PlayerFlag.WRITING, False)
         set_flag(ch, PlayerFlag.MAILING, False)
         set_flag(ch, PlayerFlag.CRYO, False)
-        d.account.load(user)
+        d.account = g.accounts.find(user) or d.account
         found = True
     if not found:  # Player file not found?!
         d.send_now("\n\rSomehow, your character was lost during the folding. Sorry.\n\r")

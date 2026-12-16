@@ -274,7 +274,8 @@ def _load_world_file(read: Callable[[Any, Any], None]) -> Callable[[case_context
 
 
 def _kinds() -> list[kind]:
-    from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
+    from dbat.harness.file_accounts import FileAccounts
+    from dbat.legacy import accounts, guilds, help, mobiles, objects, rooms, shops, triggers, zones
     from dbat.net.accounts import Account
     from dbat.storage.boards import load_board
     from dbat.storage.etc import (
@@ -294,9 +295,7 @@ def _kinds() -> list[kind]:
         intro_name,
         load_player,
         locked_out,
-        read_account,
         read_aliases,
-        read_customs,
         read_variables,
         sensed,
     )
@@ -336,12 +335,10 @@ def _kinds() -> list[kind]:
 
     def account_file(c: case_context) -> object:
         c.account = Account()
-        return read_account("zorbexb", c.account)
+        return FileAccounts().read_into("zorbexb", c.account)
 
     def customs(c: case_context) -> object:
-        c.d.account.user = "zorbexb"
-        if (customs := read_customs("zorbexb", False)) is not None:
-            c.d.send(customs)
+        c.d.send("".join(f"{line}\n" for line in accounts.customs(_reader(c))))
         return th.th_sent(c.d).text
 
     def intros(c: case_context) -> object:

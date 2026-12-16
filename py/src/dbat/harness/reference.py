@@ -35,6 +35,7 @@ from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness import cases as cases_module
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
+from dbat.harness.file_accounts import FileAccounts
 from dbat.harness.statedump import section_of, state_dump
 from dbat.olc.cedit import save_config
 from dbat.storage.boards import save_board
@@ -69,7 +70,6 @@ from dbat.systems.rent import save_belongings
 from dbat.util.log import set_logfile
 from dbat.util.rng import circle_srandom
 from dbat.vnum import trig_vnum
-lazy from dbat.net.session import GameSession
 
 __all__ = ["main", "run"]
 
@@ -146,9 +146,9 @@ def roundtrip(g: GameWorld) -> None:
     for _, _, names in os.walk("user"):  # every account, by its file's name
         for name in names:
             if name.endswith(".usr"):
-                d = GameSession(g)
-                d.account.load(name.removesuffix(".usr"))
-                d.account.save()
+                a = g.accounts.find(name.removesuffix(".usr"))
+                assert a is not None
+                g.accounts.save(a)
     for z in g.zones.all():
         save_mobiles(g, z)
         save_objects(g, z)
@@ -206,6 +206,7 @@ def _boot_and_save(world: Path, out: Path, mode: str, resets: int) -> list[str]:
             set_logfile(log)
             dg_run.stubbed = True  # tools/py_ref.sh patches the C++'s run_trigger() to return 1
             g = game_world_create()
+            g.accounts = FileAccounts()
             g.config_info.CONFFILE = CONFIG_FILE  # main(): the config, before the boot
             load_config(g)
             circle_srandom(g, 12345)  # as tools/py_ref.sh pins them, when boot_db() starts

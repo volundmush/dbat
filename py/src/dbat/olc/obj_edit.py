@@ -18,7 +18,6 @@ from dbat.consts import (
 )
 from dbat.entities import Object
 from dbat.entities.flags import set_flag
-from dbat.storage.players import append_custom
 from dbat.structs import obj_vnum
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
@@ -312,12 +311,12 @@ class CustomOrder(EquipmentOrder):
         d.order = None
         ch.rp = ch.rp - 20
         d.account.rpp -= 20
-        d.account.save()
+        d.save_account()
         obj.size = get_size(ch)
         set_flag(obj, ExtraFlag.CUSTOM, True)
         g.send_to_imm(f"Custom Eq: {ch.display_name()} has bought: {obj.short_description}.")
         if not ch.is_npc():
-            append_custom(nn(ch.desc).account.user, obj.short_description)
+            g.accounts.add_custom(nn(ch.desc).account.user, obj.short_description)
         log_custom(d, obj)
 
 

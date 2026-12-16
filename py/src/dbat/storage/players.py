@@ -1,7 +1,7 @@
 """The players' files: the player index, each player's file, aliases, script variables, introductions and sense
-memory, and the accounts with their customs (PYTHON_PORT.md §8.15).
+memory, and the lockout file (PYTHON_PORT.md §8.15).
 
-Each kind of file is kept for a player or account in its directory, by the first letter of the name (dbat.storage.
+Each kind of file is kept for a player in its directory, by the first letter of the name (dbat.storage.
 paths.player_file()); the formats are dbat.legacy's player_index, pfile, aliases, script_vars, intros, senses and
 accounts.
 """
@@ -30,21 +30,15 @@ from dbat.entities.affect import Affect
 from dbat.entities.flags import has_flag
 from dbat.legacy import accounts, aliases, intros, pfile, player_index, script_vars, senses
 from dbat.load_error import LoadError
-from dbat.net.accounts import Account
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import raw_or_none
-lazy from dbat.net.session import GameSession
 
 __all__ = [
-    "account_exists",
-    "append_custom",
-    "create_customs",
     "create_intros",
     "create_senses",
-    "delete_account",
     "delete_aliases",
     "delete_player_files",
     "delete_variables",
@@ -56,16 +50,13 @@ __all__ = [
     "locked_out",
     "lockout_names",
     "lockout_path",
-    "read_account",
     "read_aliases",
-    "read_customs",
     "read_variables",
     "remember_sensed",
     "save_index",
     "save_player",
     "save_variables",
     "sensed",
-    "write_account",
     "write_aliases",
     "write_intro",
     "write_lockout",
@@ -154,7 +145,7 @@ def save_player(ch: Character) -> None:
     if ch.trp < ch.rp:
         ch.trp = ch.rp
     if d is not None and d.account.user:
-        d.account.save()
+        d.save_account()
 
     # remove affects from eq and spells (from char_to_store)
     char_eq: list[tuple[WearSlot, Object]] = [
@@ -409,97 +400,7 @@ def remember_sensed(ch: Character, vict: Character) -> None:
         mud_log(f"ERROR: could not save sense memory file, {ch.display_name()}, to filename, {path}.")
 
 
-# ---- accounts and their customs -----------------------------------------------------------------------------------
-
-
-def account_exists(name: str) -> bool:
-    """Whether there is an account file by that name."""
-    path = player_file(PlayerFile.ACCOUNT, name)
-    if path is None:
-        return False
-    try:
-        files.read(path)
-    except OSError:
-        return False
-    return True
-
-
-def read_account(name: str, a: Account) -> bool | None:
-    """name's account file read over a: True; False if it can't be read; None if there can be none (no name)."""
-    path = player_file(PlayerFile.ACCOUNT, name)
-    if path is None:
-        return None
-    try:
-        text = files.read(path)
-    except OSError:
-        return False
-    accounts.loads(text, a)
-    return True
-
-
-def account_path(name: str) -> str | None:
-    return player_file(PlayerFile.ACCOUNT, name)
-
-
-def write_account(name: str, a: Account) -> bool:
-    """Writes a to name's account file; False, and logged, if it couldn't."""
-    path = player_file(PlayerFile.ACCOUNT, name)
-    if path is None:
-        return False
-    if not files.replace(path, accounts.dumps(a), True):
-        mud_log(f"ERROR: could not save user, {name}, to filename, {path}.")
-        return False
-    return True
-
-
-def delete_account(name: str) -> bool:
-    """Removes name's account file; False if there can be none (no name)."""
-    path = player_file(PlayerFile.ACCOUNT, name)
-    if path is None:
-        return False
-    with contextlib.suppress(OSError):
-        os.remove(path)
-    return True
-
-
-def create_customs(d: GameSession) -> None:
-    """The customs file of d's account, if it hasn't one."""
-    if d.account.customfile:
-        return
-    path = player_file(PlayerFile.CUSTOMS, d.account.user)
-    if path is None:
-        return
-    d.account.customfile = True
-    if not files.replace(path, "@D--@RUser @GC@gustom@Gs@D--@n\n", True):
-        mud_log("ERROR: could not create custom file.")
-
-
-def append_custom(user: str, short_description: str) -> None:
-    """short_description added to the customs file of the account called user, without the lines that repeat the one
-    before (which go as it is rewritten)."""
-    path = player_file(PlayerFile.CUSTOMS, user)
-    if path is None:
-        mud_log("ERROR: Custom unable to be saved to user file!")
-        return
-    try:
-        reader: object = files.open_text(path)
-    except LoadError:
-        reader = None
-    files.replace(path, accounts.customs_with(reader, short_description), True)  # type: ignore[arg-type]
-
-
-def read_customs(name: str, for_another: bool) -> str | None:
-    """The customs of the account called name, as shown (or None, logged, if they can't be read)."""
-    path = player_file(PlayerFile.CUSTOMS, name)
-    if path is None:
-        mud_log("ERROR: Custom unable to be read from user file!")
-        return None
-    try:
-        reader = files.open_text(path)
-    except LoadError:
-        mud_log("ERROR: Custom file unable to be read!")
-        return None
-    return accounts.customs(reader, for_another)
+# ---- the lockout file ---------------------------------------------------------------------------------------------
 
 
 def lockout_path() -> str | None:

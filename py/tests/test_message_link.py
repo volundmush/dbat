@@ -15,6 +15,7 @@ from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_world_create
 from dbat.harness import th
 from dbat.harness.both import Both
+from dbat.harness.file_accounts import FileAccounts
 from dbat.harness.live import ACCOUNT
 from dbat.harness.login import load_grid
 from dbat.loop.game_loop import GameLoop
@@ -98,6 +99,7 @@ def opened(g: GameWorld) -> Client:
 def g() -> Iterator[GameWorld]:
     """No world, only room for players: sessions stay at the user name"""
     g = game_world_create()
+    g.accounts = FileAccounts()
     g.config_info.operation.max_playing = 10
     yield g
     close_all(g)

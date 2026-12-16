@@ -23,6 +23,7 @@ from dbat.consts import (
 )
 from dbat.entities.game_world import game_world_create
 from dbat.entities.world_audit import world_audit
+from dbat.harness.file_accounts import FileAccounts
 from dbat.loop.game_loop import GameLoop
 from dbat.net import platform
 from dbat.net.async_driver import AsyncDriver
@@ -358,6 +359,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"SYSERR: {e}", file=sys.stderr)
         sys.exit(1)
     g = game_world_create()
+    g.accounts = FileAccounts()
     # Until the server's boot starts it again. The deadlock timer outlives a copyover's exec, and an older server won't
     # have stopped it, so this process could otherwise die part way through booting.
     platform.stop_deadlock_timer()

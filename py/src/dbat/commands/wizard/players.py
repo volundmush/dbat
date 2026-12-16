@@ -44,7 +44,7 @@ from dbat.game_enum import GameEnum
 from dbat.net.accounts import reward_offline_user
 from dbat.net.messages import To, act
 from dbat.skills import UNUSED_LABEL, Skill, label_of
-from dbat.storage.players import account_exists, load_player, lockout_names, lockout_path, save_player, write_lockout
+from dbat.storage.players import load_player, lockout_names, lockout_path, save_player, write_lockout
 from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp, sensei_find
 from dbat.systems.local_limits import gain_exp_regardless, set_title
@@ -204,7 +204,7 @@ class CmdReward(Command):
         if not arg or not arg2:
             ch.send("Syntax: reward (target) (amount)\r\nThis is either a positive number or a negative.\r\n")
             return
-        if not account_exists(arg):
+        if not g.accounts.exists(arg):
             ch.send("That is not a recognised user file.\r\n")
             return
         amt = parse_int(arg2)
@@ -259,7 +259,7 @@ class CmdReward(Command):
             vict.trp += amt
         d = nn(vict.desc)
         d.account.rpp += amt
-        d.account.save()
+        d.save_account()
 
 
 class CmdPermission(Command):

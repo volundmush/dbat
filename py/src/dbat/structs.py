@@ -59,6 +59,7 @@ lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.iterate import chars_in_room_list, each_member_of, objs_in_content_list, walk
 lazy from dbat.entities.object_utils import money_desc
 lazy from dbat.entities.objects import clear_object
+lazy from dbat.net.accounts import AccountStore
 lazy from dbat.net.link import Link
 lazy from dbat.net.messages import arena_watch
 lazy from dbat.net.session import GameSession
@@ -522,6 +523,7 @@ class GameWorld(WorldEdits):
     warned_mob_lookup: bool = False
     warned_obj_lookup: bool = False
     scheduler: Scheduler = field(default_factory=lambda: Scheduler())  # timed events: the scripts' waits
+    accounts: AccountStore = field(init=False)  # (set by what makes the world: the server, or the harness)
     player_table: list[PlayerIndexEntry] = field(default_factory=lambda: [])
     top_of_p_table: int = 0
     top_of_p_file: int = 0

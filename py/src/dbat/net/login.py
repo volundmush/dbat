@@ -35,6 +35,7 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
+from dbat.net.accounts import customs_shown, delete_account
 from dbat.net.menus import find_menu, menu
 from dbat.net.messages import act
 from dbat.net.session import ChargenDraft
@@ -42,8 +43,6 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.storage.players import (
-    account_exists,
-    create_customs,
     create_intros,
     create_senses,
     delete_aliases,
@@ -51,7 +50,6 @@ from dbat.storage.players import (
     load_player,
     locked_out,
     read_aliases,
-    read_customs,
     read_variables,
     save_player,
     sensed,
@@ -201,9 +199,7 @@ def enter_player_game(d: GameSession) -> int:
         ch.invis_level = ch.total_level()
 
     load_result = place_player(d)
-    if not d.account.customfile:
-        create_customs(d)
-        d.account.save()
+    d.world.accounts.prepare_customs(d.account)
     reset_session_state(ch)
 
     if intro_known(ch, ch) == 2:
@@ -478,7 +474,7 @@ def _payout(g: GameWorld, num: int) -> None:
             k.account.rpp += rpp
             ch.rp = k.account.rpp
             ch.trp = ch.trp + rpp
-            k.account.save()
+            k.save_account()
             ch.send(_PAYOUT_WHY[rpp - 1])
             ch.rewtime = g.LASTPAYOUT
 
@@ -501,7 +497,7 @@ def _character_missing(d: GameSession) -> None:
     """The account's slot names a character with no player file: empty it."""
     d.account.empty_slots_named(d.loading)
     d.loading = ""
-    d.account.save()
+    d.save_account()
     d.send("Character missing. Emptying slot.\r\n")
     d.enter(ConnectionState.UMENU)
 
@@ -548,7 +544,7 @@ def _start_new_character(d: GameSession, name: str) -> None:
     ch.name = CAP(name)
     ch.rp = d.account.rpp
     d.account.slots[d.new_slot - 1] = ch.name
-    d.account.save()
+    d.save_account()
     d.chargen = ChargenDraft()
     d.enter(ConnectionState.QRACE)
 
@@ -679,7 +675,8 @@ def _account_name(d: GameSession, typed: str) -> None:
     if len(arg) > 10:
         d.send("Name must be at most 10 characters long, username?\r\n")
         return
-    if not account_exists(arg):
+    found = g.accounts.find(arg)
+    if found is None:
         if g.circle_restrict == 101:
             d.send("The mud is locked for mortals at this time.\r\n")
             d.send("Please check: www.advent-truth.com/forum for further details.\r\n")
@@ -690,8 +687,7 @@ def _account_name(d: GameSession, typed: str) -> None:
             _ask_account_name_confirmed(d)
             d.state = ConnectionState.USER_CONF
     elif g.circle_restrict == 101:
-        d.account.user = arg
-        d.account.load(d.account.user)
+        d.account = found
         if d.account.level == 0:
             d.send("The mud is locked for mortals at this time.\r\n")
             g.send_to_imm(f"{d.account.user} rejected by wizlock")
@@ -701,7 +697,7 @@ def _account_name(d: GameSession, typed: str) -> None:
             g.send_to_imm(f"Username, {arg}, logging in.")
             d.state = ConnectionState.PASSWORD
     else:
-        d.account.load(arg)
+        d.account = found
         d.send("Password: \r\n")
         g.send_to_imm(f"Username, {arg}, logging in.")
         d.state = ConnectionState.PASSWORD
@@ -738,7 +734,7 @@ def _fits_user_file(value: str, max_length: int) -> bool:
 @menu(ConnectionState.GET_EMAIL)
 def _email(d: GameSession, arg: str) -> None:
     """A new account's email, or a new email for this one (or M for the menu)."""
-    existing = account_exists(d.account.user)
+    existing = d.world.accounts.exists(d.account.user)
     if not arg:
         d.send("Email, or M for menu?\r\n" if existing else "Email?\r\n")
     elif existing and arg.lower() == "m":
@@ -750,11 +746,12 @@ def _email(d: GameSession, arg: str) -> None:
             f"Emails can be at most {MAX_EMAIL_LENGTH} characters, with no spaces, and can't start with '*'. Email?\r\n"
         )
     else:
-        d.account.email = search_replace(arg, "@", "<AT>")
+        email = search_replace(arg, "@", "<AT>")
         if existing:
-            d.account.save()
+            d.world.accounts.set_email(d.account, email)
             d.enter(ConnectionState.UMENU)
         else:
+            d.account.email = email
             d.send(f"Your email is: {d.account.email}\n")
             d.send("Password: \r\n")
             d.state = ConnectionState.NEW_PASSWORD
@@ -763,7 +760,7 @@ def _email(d: GameSession, arg: str) -> None:
 @menu(ConnectionState.NEW_PASSWORD)
 def _new_password(d: GameSession, arg: str) -> None:
     """A new account's password, or a new password for this one (or M for the menu)."""
-    existing = account_exists(d.account.user)
+    existing = d.world.accounts.exists(d.account.user)
     or_menu = ", or M for menu" if existing else ""
     if not arg:
         d.send(f"Password{or_menu}?\r\n")
@@ -775,11 +772,10 @@ def _new_password(d: GameSession, arg: str) -> None:
         d.send(f"Passwords can't contain spaces or start with '*'. Password{or_menu}?\r\n")
     else:
         d.send("Your password and user account have been fully saved.\r\n")
-        d.account.password = arg
         if existing:
-            d.account.save()
-        elif d.account.create():
-            create_customs(d)
+            d.world.accounts.set_password(d.account, arg)
+        else:
+            d.account = d.world.accounts.create(d.account.user, d.account.email, arg) or d.account
         d.enter(ConnectionState.UMENU)
 
 
@@ -859,7 +855,7 @@ def _buy_slot(d: GameSession) -> None:
     else:
         d.account.rpp -= 15
         d.account.total += 1
-        d.account.save()
+        d.save_account()
         show_account_menu(d)
         d.send("New slot purchased, -15 RPP.\n")
 
@@ -900,7 +896,7 @@ def _option_password(d: GameSession) -> None:
 
 def _option_customs(d: GameSession) -> None:
     d.send("\n")
-    if (customs := read_customs(d.account.user, False)) is not None:
+    if (customs := customs_shown(d.world, d.account.user)) is not None:
         d.send(customs)
     d.send("\r\n@n--Press Enter--\n@n")
 
@@ -1055,7 +1051,7 @@ def _confirm_account_delete(d: GameSession, arg: str) -> None:
     """Delete the account and all its characters? (yes or no, in any case)"""
     if arg.lower() == "yes":
         d.send("Your user and character files have been deleted. Good bye.\n")
-        if not d.account.delete(d.world):
+        if not delete_account(d.world, d.account):
             d.send("Error. Your user file doesn't even exist!\n")
         d.state = ConnectionState.CLOSE
     elif arg.lower() == "no":
@@ -1112,7 +1108,7 @@ def _confirm_character_delete(d: GameSession, arg: str) -> None:
             f"User {d.account.user} has deleted character {ch.display_name()} (lev {ch.total_level()}).",
         )
         d.account.empty_slots_named(ch.display_name())
-        d.account.save()
+        d.save_account()
         d.enter(ConnectionState.UMENU)
         return
     d.send(f"\r\nCharacter not deleted.\r\n{g.motd}\r\n{g.config_info.operation.MENU}")

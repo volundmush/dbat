@@ -746,9 +746,9 @@ def _handle_gain(keeper: Character, guild: Guild, ch: Character, argument: str) 
             ch.send(f"You need at least {rpp_cost} RPP to gain the next level.\r\n")
         else:
             ch.rp -= rpp_cost
-            account = nn(ch.desc).account
-            account.rpp = ch.rp
-            account.save()
+            d = nn(ch.desc)
+            d.account.rpp = ch.rp
+            d.save_account()
             ch.send(f"@D(@cRPP@W: @w-{rpp_cost}@D)@n\n\n")
             gain_level(ch, whichclass)
     else:

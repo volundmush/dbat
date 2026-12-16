@@ -763,8 +763,9 @@ POST   /api/v1/chargen/drafts/{id}/finalize → validate everything and create t
 - `[DECIDED]` It is largely agnostic of the protocol in use, but still knows
   which one each session uses.
 - `[DECIDED]` It must know each session's original IP address. It accepts a
-  forwarded client IP **only from local processes on a local authorized list**.
-  For everyone else, it uses the address of the socket.
+  forwarded client IP **only from the addresses on an authorized list** (the
+  `trusted_proxies` setting, §8.24), which needn't be local. For everyone else,
+  it uses the address of the socket.
 - `[DECIDED]` A web client can speak HTTP and WebSocket to the Server directly,
   without knowing or caring that the portal exists. To the Server, the portal is
   just another client.
@@ -889,7 +890,7 @@ same message itself.
 - The Server checks the active-character cap (§5.2) when it issues a ticket.
 - The portal logs in the same way, using the account credentials the player
   types. On top of that, it is allowed to forward an IP only because it is on
-  the local authorized list.
+  the authorized list.
 
 ### 6.4 Updates without copyover (`[PROPOSED]`)
 
@@ -2805,8 +2806,7 @@ standard event loop and never imports Weft or FastAPI (a test checks).
 - `web_ip` defaults to this machine only, because passwords travel in the
   messages. Use TLS, or a proxy that has it, before opening it wider.
 - `trusted_proxies` is the authorized list of §6.2, and refuses `*`: anyone
-  could then claim any address, and no ban would hold. It doesn't check that
-  what's listed is local; that is up to whoever sets it.
+  could then claim any address, and no ban would hold.
 - A bad setting stops the server before it boots. **A web port that can't be
   opened doesn't:** the log says why and telnet carries on, so a copyover
   always brings the game back.

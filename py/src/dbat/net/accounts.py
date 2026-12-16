@@ -1,20 +1,31 @@
-"""User accounts, as libs/dbat/src/net/accounts.cpp: finger, and rewarding one offline. (Loading, saving, creating and
-deleting one are Account's own; the account menu is login.py's.)"""
+"""User accounts, as libs/dbat/src/net/accounts.cpp: an account, the store every account is kept in (GameWorld.
+accounts), finger, rewarding an account no one is logged in to, and deleting one. (The account menu is login.py's.)
+
+A session has its own copy of its account (GameSession.account), and saves it as the game changes it; save() leaves the
+email and the password alone, as another session, or another client, may have changed them since."""
 
 from __future__ import annotations
 
-import copy
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from dbat.consts import MAX_ACCOUNT_SLOTS, AdminLevel
 from dbat.entities import Character
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.util.log import mud_log
-from dbat.util.stringutils import CAP
-lazy from dbat.storage.players import read_account, read_customs, write_account
+lazy from dbat.systems.player_index import remove_player
 
-__all__ = ["Account", "finger_account", "reward_offline_user"]
+__all__ = [
+    "CUSTOMS_HEADING",
+    "Account",
+    "AccountStore",
+    "customs_shown",
+    "delete_account",
+    "finger_account",
+    "reward_offline_user",
+]
+
+CUSTOMS_HEADING = "@D--@RUser @GC@gustom@Gs@D--@n"
 
 
 @dataclass(slots=True, eq=False)
@@ -28,7 +39,7 @@ class Account:
     rpp: int = 0
     slots: list[str] = field(default_factory=lambda: [""] * 5)
     level: int = 0
-    customfile: bool = False
+    customfile: bool = False  # whether its customs file has been made: the file store's own
     rbank: int = 0
 
     def set_empty(self) -> None:
@@ -38,79 +49,71 @@ class Account:
         self.email = "Empty"
         self.slots = ["Empty"] * len(self.slots)
 
-    def load(self, name: str) -> bool:
-        """name's account file read over this one; False if there's none, or it can't be read (which is logged)."""
-        from dbat.storage.players import account_path, read_account
-
-        got = read_account(name, self)
-        if got is None:
-            return False
-        if not got:
-            mud_log(f"ERROR: could not load user, {name}, from filename, {account_path(name) or ''}.")
-            return False
-        return True
-
-    def save(self) -> None:
-        """Writes the account (none without a name), its name capitalised and its empty slots "Empty"; the name is
-        capitalised here too once it's written."""
-        from dbat.storage.players import write_account
-
-        if not self.user:
-            return
-        saved = copy.copy(self)
-        saved.slots = [slot or "Empty" for slot in self.slots]
-        saved.user = CAP(saved.user)
-        if write_account(self.user, saved):
-            self.user = saved.user
-
-    def create(self) -> bool:
-        """Writes a new account's file, with three slots, all empty, and no RPP, and takes those; False if it
-        couldn't be written."""
-        from dbat.storage.players import write_account
-
-        made = Account(user=CAP(self.user), email=self.email, password=self.password, total=3, rpp=0,
-                       slots=["Empty"] * 5, level=0, customfile=False, rbank=0)  # fmt: skip
-        if not write_account(self.user, made):
-            return False
-        # (no customs file yet: entering the game first makes one)
-        self.user = made.user
-        self.total = made.total
-        self.rpp = made.rpp
-        self.rbank = made.rbank
-        self.slots = list(made.slots)
-        self.level = made.level
-        self.customfile = made.customfile
-        return True
-
-    def delete(self, g: GameWorld) -> bool:
-        """Removes the account's file and its characters from the player index; False if it has no file."""
-        from dbat.storage.players import account_path, delete_account
-        from dbat.systems.player_index import remove_player
-
-        if account_path(self.user) is None:
-            return False
-        for slot in self.slots:
-            if slot.lower() != "empty":
-                player_i = g.player_index(slot)
-                if player_i >= 0:
-                    remove_player(g, player_i)
-        delete_account(self.user)
-        return True
-
     def empty_slots_named(self, name: str) -> None:
         """Empties every slot holding name (a character deleted or missing)."""
         self.slots = ["Empty" if name.lower() == slot.lower() else slot for slot in self.slots]
 
 
+class AccountStore(Protocol):
+    """Where the accounts are kept. A name is an account's in any case."""
+
+    def exists(self, name: str) -> bool: ...
+
+    def find(self, name: str) -> Account | None:
+        """A copy of the account called name."""
+        ...
+
+    def create(self, name: str, email: str, password: str) -> Account | None:
+        """A new account, with three slots, all empty, and no RPP; None, logged, if it couldn't be made."""
+        ...
+
+    def save(self, account: Account) -> None:
+        """What the game changes of an account (none without a name): its slots, how many it has, its RPP, its level
+        and its RP bank. Its name is capitalised here too."""
+        ...
+
+    def set_email(self, account: Account, email: str) -> None: ...
+
+    def set_password(self, account: Account, password: str) -> None: ...
+
+    def delete(self, name: str) -> bool:
+        """False if there can't be one by that name."""
+        ...
+
+    def prepare_customs(self, account: Account) -> None:
+        """Whatever the store needs made before an account's first custom, as its player enters the game."""
+        ...
+
+    def customs(self, name: str) -> list[str] | None:
+        """The custom equipment the account called name has bought, oldest first; None, logged, if it can't be read."""
+        ...
+
+    def add_custom(self, name: str, short_description: str) -> None: ...
+
+
+def customs_shown(g: GameWorld, name: str) -> str | None:
+    """The customs of the account called name, under their heading, a line each; None if they can't be read."""
+    customs = g.accounts.customs(name)
+    return None if customs is None else "".join(f"{line}\n" for line in (CUSTOMS_HEADING, *customs))
+
+
+def delete_account(g: GameWorld, account: Account) -> bool:
+    """Deletes an account, and its characters from the player index; False if it can't be there to delete."""
+    if not account.user:
+        return False
+    for slot in account.slots:
+        if slot.lower() != "empty":
+            player_i = g.player_index(slot)
+            if player_i >= 0:
+                remove_player(g, player_i)
+    return g.accounts.delete(account.user)
+
+
 def finger_account(ch: Character, name: str) -> None:
     """What finger shows of a user account."""
-    a = Account()
-    got = read_account(name, a)
-    if got is None:
+    a = ch.world.accounts.find(name)
+    if a is None:
         ch.send("That user doesn't exist.\r\n")
-        return
-    if not got:
-        ch.send("That user's account file can't be read.\r\n")
         return
 
     ch.send(f"@D[@gUsername   @D: @w{a.user:<30}@D]@n\r\n")
@@ -125,17 +128,17 @@ def finger_account(ch: Character, name: str) -> None:
         for n in range(1, MAX_ACCOUNT_SLOTS + 1):
             ch.send(f"@D[@gCh. Slot {n} @D: @w{a.slots[n - 1]:<30}@D]@n\r\n")
         ch.send("\n")
-        if (customs := read_customs(name, True)) is not None:
+        if (customs := customs_shown(ch.world, name)) is not None:
             nn(nn(ch.desc).character).send(customs)
 
 
 def reward_offline_user(g: GameWorld, name: str, amt: int) -> None:
-    """Adds amt RPP to the file of an account no one is logged in to, unless it would go below 0."""
-    a = Account()
-    if not a.load(name):
+    """Adds amt RPP to an account no one is logged in to, unless it would go below 0."""
+    a = g.accounts.find(name)
+    if a is None:
         return
-    canceled = amt != 0 and a.rpp + amt < 0
-    if not canceled:
-        a.rpp += amt
-    if write_account(name, a) and canceled:
+    if amt != 0 and a.rpp + amt < 0:
         g.send_to_imm("RPP would be below 0, reward canceled.")
+        return
+    a.rpp += amt
+    g.accounts.save(a)

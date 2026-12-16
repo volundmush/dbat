@@ -73,15 +73,15 @@ def customs_with(reader: TextReader | None, short_description: str) -> str:
     return "".join(out)
 
 
-def customs(reader: TextReader, for_another: bool) -> str:
-    """The customs, as shown: without the lines that repeat the one before."""
+def customs(reader: TextReader) -> list[str]:
+    """The customs file's lines, the heading among them, without those that repeat the one before."""
     out: list[str] = []
     prev = ""
     for line in reader.lines():
         if prev.lower() != line.lower():
-            out.append(f"{line}\n")
+            out.append(line)
         prev = line
-    return "".join(out)
+    return out
 
 
 def intro_name(text: str, called: str) -> str:

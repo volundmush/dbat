@@ -162,6 +162,10 @@ class GameSession:
         if found is not None and found.prompt is not None:
             found.prompt(self)
 
+    def save_account(self) -> None:
+        """Keeps what the game has changed of its account."""
+        self.world.accounts.save(self.account)
+
     def close(self, reason: LeaveReason = "quit") -> None:
         """Closes the session: its link, its queues, and its character's place (net/connection.py)."""
         from dbat.net.connection import close_session

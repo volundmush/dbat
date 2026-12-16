@@ -31,7 +31,7 @@ from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name, room_get_zone
 from dbat.net.accounts import finger_account
 from dbat.storage.etc import read_toplist_names
-from dbat.storage.players import account_exists, load_player
+from dbat.storage.players import load_player
 from dbat.systems.search import isname
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
@@ -59,7 +59,7 @@ class CmdFinger(Command):
         if not arg:
             ch.send("What user are you wanting to look at?\r\n")
             return
-        if not account_exists(arg):
+        if not ch.world.accounts.exists(arg):
             ch.send("That user does not exist\r\n")
             return
         finger_account(ch, arg)

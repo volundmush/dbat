@@ -27,6 +27,7 @@ from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
+from dbat.harness.file_accounts import FileAccounts
 from dbat.harness.legacy_api import player_path
 from dbat.loop.game_loop import GameLoop
 from dbat.net.link import Link
@@ -153,6 +154,7 @@ def _boot_here(when: int, log_mode: str) -> GameWorld:
     _logfile = log
     set_logfile(log)
     g = game_world_create()
+    g.accounts = FileAccounts()
     g.pinned_time = when
     g.config_info.CONFFILE = CONFIG_FILE
     load_config(g)

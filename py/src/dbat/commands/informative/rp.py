@@ -31,7 +31,7 @@ from dbat.net.accounts import reward_offline_user
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.storage.players import account_exists, intro_known, save_player, write_intro
+from dbat.storage.players import intro_known, save_player, write_intro
 from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -575,7 +575,7 @@ class CmdExchange(Command):
         if amt > ch.rp:
             ch.send(f"@WYou only have @C{ch.rp}@W RPP!@n\r\n")
             return
-        if not account_exists(arg):
+        if not g.accounts.exists(arg):
             ch.send("That is not a recognised user file.\r\n")
             return
 
@@ -593,13 +593,13 @@ class CmdExchange(Command):
         else:
             vict.rp += amt
             nn(vict.desc).account.rpp += amt
-            nn(vict.desc).account.save()
+            nn(vict.desc).save_account()
             vict.trp += amt
             save_player(vict)
             vict.send(f"@W{ch.display_name()} gives @C{amt}@W of their RPP to you. How nice!\r\n")
         ch.rp -= amt
         nn(ch.desc).account.rpp -= amt
-        nn(ch.desc).account.save()
+        nn(ch.desc).save_account()
         arg = CAP(arg)
         ch.send(f"@WYou exchange @C{amt}@W RPP to user @c{arg}@W for a warm fuzzy feeling.\r\n")
         mudlog(
