@@ -15,9 +15,33 @@
             "pythonArgs": ["-Xfrozen_modules=off"],
             "debugAdapterPython": "${workspaceFolder}/py/.venv/bin/python",
             "debugAdapterPath": "${workspaceFolder}/py/.venv/lib/python3.15/site-packages/debugpy/adapter",
+            // What the Portal needs of the server. These win over dbat.toml.
+            "env": {
+                "DBAT_WEB_PORT": "4080",
+                "DBAT_TRUSTED_PROXIES": "127.0.0.1"
+            },
             "console": "integratedTerminal",
             "justMyCode": true,
             "subProcess": true
+        },
+        {
+            // The Portal: telnet on port 4001, for the server above. It waits for the server, so either can be
+            // started, stopped or restarted while the other runs.
+            "name": "Debug the Portal (Python)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "dbat.portal",
+            "cwd": "${workspaceFolder}",
+            "python": "${workspaceFolder}/py/.venv/bin/python",
+            "pythonArgs": ["-Xfrozen_modules=off"],
+            "debugAdapterPython": "${workspaceFolder}/py/.venv/bin/python",
+            "debugAdapterPath": "${workspaceFolder}/py/.venv/lib/python3.15/site-packages/debugpy/adapter",
+            "env": {
+                "DBAT_PORTAL_PORT": "4001",
+                "DBAT_PORTAL_SERVER_URL": "http://127.0.0.1:4080"
+            },
+            "console": "integratedTerminal",
+            "justMyCode": true
         },
         {
             "name": "Debug dbat (LLDB)",
@@ -28,6 +52,12 @@
             "cwd": "${workspaceFolder}",
             "terminal": "integrated",
             "breakpointMode": "file"
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Debug the server and the Portal",
+            "configurations": ["Debug dbat server (Python)", "Debug the Portal (Python)"]
         }
     ]
 }

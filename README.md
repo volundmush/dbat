@@ -122,6 +122,8 @@ up, with any commands they typed meanwhile. The server's own telnet port still w
    `portal.sh` starts the Portal again if it crashes. Its log is `log/portal`, which says at the start whether it
    found the game server, and whether the server believes it.
 
+In VS Code, "Debug the server and the Portal" starts both under the debugger, with these settings already made.
+
 Connect to port 4001 and log in as usual. To try it for real, use `shutdown reboot` in the game: you should be back in
 your room in about 25 seconds, still connected.
 
