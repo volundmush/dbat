@@ -84,4 +84,6 @@ coredumps
 __pycache__
 *.pyc
 .env
+/dbat.toml
+/portal.toml
 compile_commands.json

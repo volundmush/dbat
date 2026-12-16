@@ -26,6 +26,7 @@ from dbat.util.log import add_json_log, mud_log, route_standard_logging
 
 __all__ = ["Portal", "main"]
 
+BAD_SETTINGS = 2  # the exit code for settings it can't start with, which portal.sh doesn't try again
 RETRY = 5.0  # the seconds between tries at a game server that isn't there at the start
 
 
@@ -132,7 +133,7 @@ def main() -> int:
         _set_up_log(settings)
     except (SettingsError, OSError) as e:
         print(f"The Portal can't start: {e}", file=sys.stderr)
-        return 1
+        return BAD_SETTINGS
     with contextlib.suppress(KeyboardInterrupt):
         return asyncio.run(_run(settings), loop_factory=uvloop.new_event_loop)
     return 0

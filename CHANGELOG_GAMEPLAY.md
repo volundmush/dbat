@@ -1,5 +1,8 @@
 # 2.9.4 (latest)
 - ???
+- Connected through the Portal, you stay connected when the game restarts or crashes: once it's back you are where you were, and up to 20 commands you typed meanwhile are carried out. After a crash, you are as you were last saved. [Volund]
+- Through the Portal, your MUD client hides a password as you type it, if it can, and the game learns your window's size and your terminal's type. [Volund]
+- Through the Portal, blank lines in something you paste are kept. [Volund]
 - Passwords are no longer kept in plain text. The one you have still works in any case, but a new one is case-sensitive. [Volund]
 - No one sees your password any more: finger doesn't show it to the staff, and neither does snooping. [Volund]
 - Two people registering the same username at once no longer end up sharing the account: the second is asked for another name. [Volund]

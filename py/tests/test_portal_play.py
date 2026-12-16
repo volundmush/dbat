@@ -455,4 +455,4 @@ def test_it_wont_start_on_bad_settings(tmp_path: Path) -> None:
         [sys.executable, "-P", "-m", "dbat.portal"], env=os.environ | {"DBAT_PORTAL_PORT": "none"}, cwd=tmp_path,
         capture_output=True, text=True, check=False,
     )  # fmt: skip
-    assert bad.returncode == 1 and "The Portal can't start" in bad.stderr
+    assert bad.returncode == 2 and "The Portal can't start" in bad.stderr

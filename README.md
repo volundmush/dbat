@@ -74,12 +74,14 @@ world.
 | `-o FILE` | Log to FILE instead of stderr |
 
 The server stops cleanly on `SIGTERM`, `SIGINT` or `SIGHUP`, saving everyone first. `copyover` (in the game)
-restarts it without dropping any telnet player's connection.
+restarts it without dropping any telnet player's connection. With [the Portal](#the-portal) in front, players stay
+connected through a reboot or a crash too.
 
 Settings of the server's own (ports, addresses, the log) can go in a `dbat.toml` in the folder it starts in:
 [`py/dbat.toml.example`](py/dbat.toml.example) lists them. One of them, `web_port`, opens a WebSocket for clients that
 speak the `dbat.v1` protocol (`PYTHON_PORT.md` §8.24). With `web_port = 4080` set, and from `py/`,
-`.venv/bin/python -m dbat.harness.play` plays over it. A copyover closes these clients, which then log in again.
+`.venv/bin/python -m dbat.harness.play` plays over it. A restart closes these clients; one that came in with a play
+ticket, as below, can take its session up again once the server is back.
 
 ### The REST API
 
@@ -92,6 +94,53 @@ and `PYTHON_PORT.md` §8.25 explains it. To log in that way and go straight into
 ```
 
 Passwords travel over the web port, so give it TLS, or a proxy that has it, before opening it beyond this machine.
+
+### The Portal
+
+The Portal is a second process that holds the telnet players' connections. When the game server restarts, or crashes,
+its players stay connected: they're told that the world shimmers, and are put back where they were once the server is
+up, with any commands they typed meanwhile. The server's own telnet port still works beside it.
+
+1. **The game server** needs a web port, and to take the Portal's word for where players connect from. In `dbat.toml`:
+
+   ```toml
+   web_port = 4080
+   trusted_proxies = "127.0.0.1"
+   ```
+
+   Name only the Portal's address there: whatever is named can claim to be anyone's address, which bans go by.
+2. **The Portal** needs no settings to run on the same machine, on port 4001. To change its port, add TLS, or reach a
+   server elsewhere, copy [`py/portal.toml.example`](py/portal.toml.example) to `portal.toml` in the root of the
+   repository.
+3. **Run both**, from the root of the repository:
+
+   ```sh
+   ./autorun.sh &
+   ./portal.sh &
+   ```
+
+   `portal.sh` starts the Portal again if it crashes. Its log is `log/portal`, which says at the start whether it
+   found the game server, and whether the server believes it.
+
+Connect to port 4001 and log in as usual. To try it for real, use `shutdown reboot` in the game: you should be back in
+your room in about 25 seconds, still connected.
+
+**Moving your players to it.** To have the Portal answer at the address players already use, shut the game down, stop
+`autorun.sh`, then:
+
+- in `.env`, give the server another port (`PORT=1281`);
+- in `dbat.toml`, set `bind_ip = "127.0.0.1"`, so that only this machine can use that port;
+- in `portal.toml`, set `port = 1280`;
+- start both again. To go back, undo the three and leave out `portal.sh`.
+
+**Good to know**
+
+- `shutdown die` and `shutdown pause` tell the Portal's players that the game has closed, and disconnect them. After
+  any other end they're kept for 10 minutes (`hold_time`).
+- After a crash, `autorun.sh` waits a minute before it starts the server again.
+- Restarting the Portal itself (`./portal.sh restart`, for an update) does disconnect its players. Their characters stay
+  in the game a while, and they log in again.
+- To stop the Portal for good, send `portal.sh` a `SIGTERM`.
 
 ### Backing up
 
@@ -155,7 +204,7 @@ uv run python -m dbat.harness.bot               # the bot journals, with a save-
 uv run python -m dbat.harness.scripts fixture   # every trigger (also: synthetic)
 uv run python -m dbat.harness.reference         # loading and saving the world
 uv run python -m dbat.harness.both              # the login journeys, over telnet and dbat.v1 at once
-uv run python -m dbat.harness.live              # a real server: login, copyover, shutdown
+uv run python -m dbat.harness.live              # a real server and Portal: login, copyover, crash, shutdown
 ```
 
 ### When a change is meant to change the output
@@ -203,7 +252,8 @@ uv run pyright
 | `libs/dbat/tests/scenes/`, `libs/dbat/tests/fixtures/world/` | The test cases and the small test world, shared by both |
 | `tools/` | Development scripts (see [tools/README.md](tools/README.md)) |
 | `doc/` | The CircleMUD documentation and the old READMEs |
-| `autorun.sh` | Runs the server in a restart loop |
+| `py/src/dbat/portal/` | The Portal |
+| `autorun.sh`, `portal.sh` | Run the server, and the Portal, in a restart loop |
 
 ## Building the C++ server
 
