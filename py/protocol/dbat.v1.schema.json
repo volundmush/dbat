@@ -151,6 +151,7 @@
       "type": "object"
     },
     "ClientInfoData": {
+      "description": "(What's left out hasn't changed.)",
       "properties": {
         "width": {
           "anyOf": [
@@ -161,7 +162,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "In characters"
         },
         "height": {
           "anyOf": [
@@ -172,7 +174,37 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "In lines"
+        },
+        "ttype": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The terminal's type, as telnet's TTYPE has it",
+          "title": "Ttype"
+        },
+        "mtts": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What it can do, as the bits of MTTS",
+          "title": "Mtts"
         }
       },
       "title": "ClientInfoData",
@@ -295,6 +327,19 @@
           "description": "Whether the player wants colour; if not, the codes are only taken out",
           "title": "Colour",
           "type": "boolean"
+        },
+        "compact": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether the prompt goes right after the text, with no blank line between them: at first it does, and it is left out while that hasn't changed",
+          "title": "Compact"
         }
       },
       "required": [
@@ -398,10 +443,13 @@
         "d": {
           "$ref": "#/$defs/HelloData",
           "default": {
-            "client": null,
-            "version": null,
             "width": null,
             "height": null,
+            "ttype": null,
+            "mtts": null,
+            "client": null,
+            "version": null,
+            "every_prompt": null,
             "ticket": null,
             "resume": null
           }
@@ -415,6 +463,59 @@
     },
     "HelloData": {
       "properties": {
+        "width": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "In characters"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "In lines"
+        },
+        "ttype": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The terminal's type, as telnet's TTYPE has it",
+          "title": "Ttype"
+        },
+        "mtts": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What it can do, as the bits of MTTS",
+          "title": "Mtts"
+        },
         "client": {
           "anyOf": [
             {
@@ -442,29 +543,18 @@
           "default": null,
           "title": "Version"
         },
-        "width": {
+        "every_prompt": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Size"
+              "type": "boolean"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "In characters"
-        },
-        "height": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Size"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "In lines"
+          "description": "Send the prompt after each burst of text, changed or not: it marks the burst's end",
+          "title": "Every Prompt"
         },
         "ticket": {
           "anyOf": [

@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from typing import Annotated, Any
 
 import jwt
-from fastapi import APIRouter, Depends, FastAPI, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -34,20 +34,35 @@ from pydantic import BaseModel, Field, SecretStr
 from dbat.net import account_service
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
+from dbat.net.connection import greeting
 from dbat.net.passwords import Passwords
+from dbat.net.protocol import GameText
 from dbat.net.tickets import TICKET_TIME
 from dbat.net.web_port import GameClosed, GameSide
 from dbat.structs import GameWorld
 
-__all__ = ["ACCESS_TIME", "GUESSES", "GUESS_TIME", "OPENAPI", "REFRESH_TIME", "Attempts", "RestApi", "plain_address"]
+__all__ = [
+    "ACCESS_TIME",
+    "ACCOUNT_GUESSES",
+    "GUESSES",
+    "GUESS_TIME",
+    "NAMES",
+    "OPENAPI",
+    "REFRESH_TIME",
+    "Attempts",
+    "RestApi",
+    "plain_address",
+]
 
 API = "/api/v1"
 OPENAPI = f"{API}/openapi.json"
 ACCESS_TIME = 15 * 60  # seconds
 REFRESH_TIME = 30 * 24 * 3600
-GUESSES = 10  # the wrong passwords an address may give in GUESS_TIME, and that may be given for an account
+GUESSES = 10  # the wrong passwords an address may give in GUESS_TIME
+ACCOUNT_GUESSES = 100  # ... and that may be given for an account: many, or anyone could keep its player out
 GUESS_TIME = 15 * 60
 REGISTRATIONS = 10  # the accounts an address may make in GUESS_TIME
+NAMES = 100  # the names it may ask about
 
 
 def plain_address(host: str) -> str:
@@ -87,6 +102,15 @@ class NewAccount(BaseModel):
     name: str = Field(max_length=100, description="3 to 10 letters")
     email: str = Field(max_length=100)
     password: SecretStr = Field(max_length=200, description="At most 30 characters, with no spaces")
+
+
+class GreetingBody(BaseModel):
+    text: GameText = Field(description="What a new client is shown, with colour codes")
+    address: str = Field(description="Where the server takes the client to be")
+
+
+class NameBody(BaseModel):
+    available: bool = Field(description="Whether a new account may have it: if not, there is one")
 
 
 class Login(BaseModel):
@@ -247,7 +271,9 @@ class RestApi:
     game: GameSide
     clock: Callable[[], float] = time.time
     guesses: Attempts = field(default_factory=lambda: Attempts(GUESSES))
+    account_guesses: Attempts = field(default_factory=lambda: Attempts(ACCOUNT_GUESSES))
     registrations: Attempts = field(default_factory=lambda: Attempts(REGISTRATIONS))
+    names: Attempts = field(default_factory=lambda: Attempts(NAMES))
     _key: bytes = field(default_factory=lambda: secrets.token_bytes(32), repr=False)
     _hashing: asyncio.Semaphore = field(default_factory=lambda: asyncio.Semaphore(1))  # leaves telnet a thread
     _decoy: str = field(default="", repr=False)  # a kept password, to compare with when there's no such account
@@ -264,6 +290,8 @@ class RestApi:
         routes.add_api_route(
             "/accounts", self.register, methods=["POST"], status_code=201, responses={409: said, 429: said}
         )
+        routes.add_api_route("/greeting", self.greeting, methods=["GET"])
+        routes.add_api_route("/accounts/available", self.available, methods=["GET"], responses={429: said})
         routes.add_api_route("/accounts/me", self.me, methods=["GET"], responses=signed_in)
         routes.add_api_route("/accounts/me/characters", self.characters, methods=["GET"], responses=signed_in)
         routes.add_api_route("/auth/login", self.log_in, methods=["POST"], responses=guessing)
@@ -296,6 +324,23 @@ class RestApi:
             self.registrations.forget(keys, now)
             raise
         return _account_body(made)
+
+    async def greeting(self, request: Request, response: Response) -> GreetingBody:
+        """The welcome screen, for a client that has the menus before the game to itself."""
+        host = _address(request)
+
+        def greet(g: GameWorld) -> str:
+            account_service.check_site(g, host)
+            return "".join(greeting(g))
+
+        response.headers["Cache-Control"] = "no-store"
+        return GreetingBody(text=await self.game.ask(greet), address=host)
+
+    async def available(self, request: Request, name: Annotated[str, Query(max_length=100)]) -> NameBody:
+        """Whether an account's name is free."""
+        host = _address(request)
+        self.names.begin((_network(host),), self.clock())
+        return NameBody(available=await self.game.ask(lambda g: account_service.name_free(g, host, name)))
 
     async def me(self, request: Request, bearer: _Bearer) -> AccountBody:
         """The account logged in to."""
@@ -331,10 +376,11 @@ class RestApi:
     async def log_in(self, request: Request, response: Response, login: Login) -> TokenPair:
         """An access token and a refresh token, for an account's name and password."""
         host, password = _address(request), login.password.get_secret_value()
-        now, keys = self.clock(), (_network(host), f"account {login.name.lower()}")
-        self.guesses.begin(keys, now)
+        now, address, named = self.clock(), (_network(host),), (login.name.lower(),)
+        self.guesses.begin(address, now)
         wrong = False
         try:
+            self.account_guesses.begin(named, now)
             passwords, account = await self.game.ask(lambda g: (g.accounts.passwords, g.accounts.find(login.name)))
             if not self._decoy:
                 self._decoy = await self._hashed(lambda: passwords.kept(secrets.token_urlsafe()))
@@ -354,7 +400,8 @@ class RestApi:
             wrong = tokens is None
         finally:
             if not wrong:
-                self.guesses.forget(keys, now)
+                self.guesses.forget(address, now)
+                self.account_guesses.forget(named, now)
         if tokens is None:
             raise Refused("wrong_password", "The username or the password is wrong.")
         response.headers["Cache-Control"] = "no-store"

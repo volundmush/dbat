@@ -42,6 +42,7 @@ __all__ = [
     "Display",
     "Error",
     "ErrorCode",
+    "GameText",
     "Hello",
     "Input",
     "InputMode",
@@ -146,6 +147,11 @@ class Clear(_FromServer):
 
 class DisplayData(_Data):
     colour: bool = Field(description="Whether the player wants colour; if not, the codes are only taken out")
+    compact: bool | None = Field(
+        default=None,
+        description="Whether the prompt goes right after the text, with no blank line between them: at first it does, "
+        "and it is left out while that hasn't changed",
+    )
 
 
 class Display(_FromServer):
@@ -197,11 +203,21 @@ class ResumeData(_Data):
     last: int = Field(ge=0, description="The id of the last message the client had from the server")
 
 
-class HelloData(_Data):
-    client: str | None = Field(default=None, max_length=64, description="The client's name")
-    version: str | None = Field(default=None, max_length=64)
+class _AboutTerminal(_Data):
+    """What a client in front of another, telnet's say, has been told of it"""
+
     width: Size | None = Field(default=None, description="In characters")
     height: Size | None = Field(default=None, description="In lines")
+    ttype: str | None = Field(default=None, max_length=64, description="The terminal's type, as telnet's TTYPE has it")
+    mtts: int | None = Field(default=None, ge=0, le=0xFFFF, description="What it can do, as the bits of MTTS")
+
+
+class HelloData(_AboutTerminal):
+    client: str | None = Field(default=None, max_length=64, description="The client's name")
+    version: str | None = Field(default=None, max_length=64)
+    every_prompt: bool | None = Field(
+        default=None, description="Send the prompt after each burst of text, changed or not: it marks the burst's end"
+    )
     ticket: str | None = Field(default=None, max_length=256, description="A play ticket: whom to play, without menus")
     resume: ResumeData | None = Field(default=None, description="The session to take up again")
 
@@ -224,9 +240,8 @@ class Command(_FromClient):
     d: CommandData
 
 
-class ClientInfoData(_Data):
-    width: Size | None = None
-    height: Size | None = None
+class ClientInfoData(_AboutTerminal):
+    """(What's left out hasn't changed.)"""
 
 
 class ClientInfo(_FromClient):

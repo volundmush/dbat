@@ -16,7 +16,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
-from dbat.consts import LARGE_BUFSIZE, MAX_QUEUED_INPUT, AdminLevel, ConnectionState, LogLevel
+from dbat.consts import LARGE_BUFSIZE, MAX_QUEUED_INPUT, AdminLevel, ConnectionState, LogLevel, PrefFlag
+from dbat.entities.flags import has_flag
 from dbat.net.colour import resolve_choices
 from dbat.net.input import clean_line, take_line, typing_password
 from dbat.net.link import FlushResult, LeaveReason, ReadResult, colours_of, copy_to_snooper
@@ -26,6 +27,7 @@ from dbat.net.protocol import (
     ByeData,
     Clear,
     ClientInfo,
+    ClientInfoData,
     Command,
     Display,
     DisplayData,
@@ -33,6 +35,7 @@ from dbat.net.protocol import (
     ErrorCode,
     ErrorData,
     Hello,
+    HelloData,
     Input,
     InputData,
     Prompt,
@@ -43,6 +46,7 @@ from dbat.net.protocol import (
     WelcomeData,
     decode_client,
 )
+from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 lazy from dbat.net.account_service import Refused
 lazy from dbat.net.login import enter_by_ticket
@@ -74,6 +78,14 @@ def _input_for(t: GameSession) -> InputData:
     return InputData(mode="menu", secret=typing_password(t))
 
 
+def _compact(t: GameSession) -> bool:
+    """Whether t's prompt goes right after the text: for all but a player in the game who isn't in compact mode (as
+    net/telnet_link.py has it)."""
+    ch = t.character
+    playing = t.state == ConnectionState.PLAYING and ch is not None and not ch.is_npc()
+    return not playing or has_flag(nn(ch), PrefFlag.COMPACT)
+
+
 @dataclass(slots=True, eq=False)
 class MessageLink:
     # what its hello and client.info said of the client
@@ -81,6 +93,9 @@ class MessageLink:
     version: str = ""
     width: int | None = None
     height: int | None = None
+    ttype: str = ""
+    mtts: int | None = None
+    every_prompt: bool = False  # it wants the prompt after each flush, changed or not
     opened: bool = False  # it has said hello, and been welcomed
     on_outbox: Callable[[], None] | None = None  # told when there is something to drain
     closed: bool = False  # its bye is in the outbox: nothing comes after
@@ -93,6 +108,7 @@ class MessageLink:
     _size: int = 0  # the characters queued
     # what the client was last told
     _colour: bool | None = None
+    _compact: bool = True
     _input: InputData | None = None
     _prompt: str = ""
 
@@ -204,7 +220,8 @@ class MessageLink:
         return "".join(said)
 
     def flush(self, t: GameSession) -> FlushResult:
-        """What's queued, then what has changed of what the next line is for and the prompt."""
+        """What's queued, then what has changed of how it's shown, what the next line is for and the prompt (which a
+        client may want each time)."""
         if self._hung_up:
             t.close()
             return FlushResult.LOST
@@ -219,12 +236,16 @@ class MessageLink:
         self._see_colour(t)
         said = self._put_queued()
         if t.state not in _LEAVING:
+            compact = _compact(t)
+            if compact is not self._compact:
+                self._compact = compact
+                self._put(Display(id=self._next_id(), d=DisplayData(colour=bool(self._colour), compact=compact)))
             wanted = _input_for(t)
             if wanted != self._input:
                 self._input = wanted
                 self._put(Input(id=self._next_id(), d=wanted))
             prompt = resolve_choices(make_prompt(t), colours_of(t)[1])
-            if prompt != self._prompt:
+            if prompt != self._prompt or self.every_prompt:
                 self._prompt = prompt
                 self._put(Prompt(id=self._next_id(), text=prompt))
         if said:
@@ -250,10 +271,16 @@ class MessageLink:
             if hello.d.ticket is not None and not self._use_ticket(t, hello.d.ticket):
                 return False
             self.client, self.version = hello.d.client or "", hello.d.version or ""
-            self.width, self.height = hello.d.width, hello.d.height
+            self.every_prompt = bool(hello.d.every_prompt)
+            self._about(hello.d)
             self.opened = True
             self._put(Welcome(id=self._next_id(), re=hello.id, d=WelcomeData(session=t.number)))
         return True
+
+    def _about(self, d: HelloData | ClientInfoData) -> None:
+        self.width, self.height = d.width or self.width, d.height or self.height
+        self.ttype = d.ttype or self.ttype
+        self.mtts = d.mtts if d.mtts is not None else self.mtts
 
     def _use_ticket(self, t: GameSession, ticket: str) -> bool:
         self._queued.clear()  # the greeting
@@ -280,8 +307,7 @@ class MessageLink:
         elif not self.opened:
             self._refuse_message("invalid", "hello comes first", message.id)
         elif isinstance(message, ClientInfo):
-            self.width = message.d.width or self.width
-            self.height = message.d.height or self.height
+            self._about(message.d)
         else:
             return self._command(t, message)
         return True

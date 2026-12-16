@@ -3,6 +3,7 @@ and a client over real sockets."""
 
 from __future__ import annotations
 
+import secrets
 import sqlite3
 import threading
 import time
@@ -20,7 +21,7 @@ from dbat.database.accounts import SqlAccounts
 from dbat.database.engine import open_database
 from dbat.net import rest, web
 from dbat.net.accounts import Account
-from dbat.net.rest import ACCESS_TIME, GUESS_TIME, GUESSES, REFRESH_TIME, Attempts, RestApi
+from dbat.net.rest import ACCESS_TIME, ACCOUNT_GUESSES, GUESS_TIME, GUESSES, REFRESH_TIME, Attempts, RestApi
 from dbat.net.web import WebServer
 from dbat.net.web_port import GameSide, WebOptions
 from dbat.structs import BanEntry
@@ -228,6 +229,59 @@ def test_guessing_is_limited(site: Site) -> None:
     assert "Probe BAD PASSWORD from [127.0.0.1]" in log and "Whoever" not in log
 
 
+def test_an_accounts_guesses_are_counted_apart_from_an_addresss(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    """So that nobody can keep a player out with a few wrong passwords, nor many addresses go on guessing."""
+
+    def somewhere_else(address: str) -> str:
+        return secrets.token_hex(4)
+
+    monkeypatch.setattr(rest, "_network", somewhere_else)
+
+    def client(c: httpx.Client) -> None:
+        assert ACCOUNT_GUESSES > 2 * GUESSES
+        for n in range(ACCOUNT_GUESSES - 1):
+            is_refused(log_in(c, "Probe", "guess"), 401, "wrong_password")
+            if n == 2 * GUESSES:
+                assert log_in(c).status_code == 200
+        is_refused(log_in(c, "PROBE", "guess"), 401, "wrong_password")
+        is_refused(log_in(c), 429, "too_many_attempts")
+
+    site.serve(client)
+
+
+def test_the_greeting(site: Site) -> None:
+    def client(c: httpx.Client) -> None:
+        shown = c.get("/greeting").json()
+        assert "Welcome to Dragonball Advent Truth" in shown["text"] and "\r" not in shown["text"]
+        assert shown["text"].endswith("@CEnter Username:@n\n")
+        assert shown["address"] == "127.0.0.1"  # it trusts no one to say otherwise
+        ban = BanEntry()
+        ban.site, ban.type = "127.0.0.1", Ban.ALL
+        site.served.g.ban_list.append(ban)
+        is_refused(c.get("/greeting"), 403, "banned")
+        is_refused(c.get("/accounts/available?name=Newone"), 403, "banned")
+
+    site.serve(client)
+
+
+def test_whether_a_name_is_free(site: Site) -> None:
+    def ask(c: httpx.Client, name: str) -> httpx.Response:
+        return c.get("/accounts/available", params={"name": name})
+
+    def client(c: httpx.Client) -> None:
+        assert ask(c, "newone").json() == {"available": True}
+        assert ask(c, "pROBE").json() == {"available": False}
+        for name in ("", "ab", "two words", "index", "x1x1"):
+            is_refused(ask(c, name), 422, "bad_name")
+        site.served.g.circle_restrict = 101
+        is_refused(ask(c, "Newone"), 403, "locked")
+        assert ask(c, "Probe").json() == {"available": False}  # (staff may log in still)
+        asked = [ask(c, "Newone") for _ in range(rest.NAMES)]
+        is_refused(asked[-1], 429, "too_many_attempts")
+
+    site.serve(client)
+
+
 def test_many_guesses_at_once_are_counted_too(site: Site) -> None:
     def client(c: httpx.Client) -> None:
         got: list[int] = []
@@ -299,7 +353,8 @@ def test_the_description(site: Site) -> None:
         api = c.get("/openapi.json").json()
         assert {p for p in api["paths"] if p.startswith("/api")} == {
             f"/api/v1{p}"
-            for p in ("/accounts", "/accounts/me", "/accounts/me/characters", "/sessions", "/auth/login",
+            for p in ("/greeting", "/accounts", "/accounts/available", "/accounts/me",
+                      "/accounts/me/characters", "/sessions", "/auth/login",
                       "/auth/refresh", "/auth/logout")
         }  # fmt: skip
         assert "HTTPBearer" in api["components"]["securitySchemes"]

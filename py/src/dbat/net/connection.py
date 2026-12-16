@@ -41,6 +41,7 @@ __all__ = [
     "close_all",
     "close_session",
     "get_max_players",
+    "greeting",
     "log_usage",
     "time_out_menus",
     "time_out_passwords",
@@ -63,6 +64,19 @@ def get_max_players(g: GameWorld) -> int:
     return max_descs
 
 
+def greeting(g: GameWorld) -> tuple[str, ...]:
+    """What a new client is shown, a text at a time: the welcome screen, how many have been on, and the question of
+    its username."""
+    return (
+        g.GREETANSI,
+        "\r\n@w                  Welcome to Dragonball Advent Truth\r\n",
+        f"@D                 ---(@CPeak Logon Count Today@W: @w{g.PCOUNT:>4}@D)---@n\r\n",
+        f"@D                 ---(@CHighest Logon Count   @W: @w{g.HIGHPCOUNT:>4}@D)---@n\r\n",
+        f"@D                 ---(@CTotal Era {CURRENT_ERA} Characters@W: @w{add_commas(g.ERAPLAYERS):>4}@D)---@n\r\n",
+        "\r\n@cEnter your desired username or the username you have already made.\n@CEnter Username:@n\r\n",
+    )
+
+
 def _greet(d: GameSession) -> None:
     """A new session's greeting, in colour (a character is made to carry the preference), and an empty account."""
     g = d.world
@@ -73,14 +87,8 @@ def _greet(d: GameSession) -> None:
         d.character = ch
         ch.desc = d
     set_flag(d.character, PrefFlag.COLOR, True)
-    d.send(g.GREETANSI)
-    d.send("\r\n@w                  Welcome to Dragonball Advent Truth\r\n")
-    d.send(f"@D                 ---(@CPeak Logon Count Today@W: @w{g.PCOUNT:>4}@D)---@n\r\n")
-    d.send(f"@D                 ---(@CHighest Logon Count   @W: @w{g.HIGHPCOUNT:>4}@D)---@n\r\n")
-    d.send(
-        f"@D                 ---(@CTotal Era {CURRENT_ERA} Characters@W: @w{add_commas(g.ERAPLAYERS):>4}@D)---@n\r\n"
-    )
-    d.send("\r\n@cEnter your desired username or the username you have already made.\n@CEnter Username:@n\r\n")
+    for text in greeting(g):
+        d.send(text)
     d.account.set_empty()
 
 

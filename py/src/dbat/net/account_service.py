@@ -20,9 +20,11 @@ __all__ = [
     "account_allowed",
     "character_slots",
     "check_new_account",
+    "check_site",
     "email_problem",
     "log_in",
     "make_account",
+    "name_free",
     "name_problem",
     "password_problem",
     "password_wrong",
@@ -84,26 +86,45 @@ def password_problem(password: str) -> str | None:
 # ---- registering and logging in, for a client that isn't a session ----
 
 
-def _check_site(g: GameWorld, host: str) -> None:
+def check_site(g: GameWorld, host: str) -> None:
+    """Refused if host is banned outright."""
     if isbanned(g, host) is Ban.ALL:
         raise Refused("banned", "You have been banned.")
 
 
 def account_allowed(g: GameWorld, host: str, account: Account) -> None:
     """Refused if account may not be used from host, or not now."""
-    _check_site(g, host)
-    if g.circle_restrict == _WIZLOCK and account.level == 0:
+    check_site(g, host)
+    if account.level == 0:
+        _check_open(g)
+
+
+def name_free(g: GameWorld, host: str, name: str) -> bool:
+    """Whether a new account may have that name; False if there is one that has. Refused if none may, or not now."""
+    check_site(g, host)
+    _check_name(g, name)
+    if g.accounts.exists(name):
+        return False
+    _check_open(g)
+    return True
+
+
+def _check_open(g: GameWorld) -> None:
+    if g.circle_restrict == _WIZLOCK:
         raise Refused("locked", "The mud is locked for mortals at this time.")
+
+
+def _check_name(g: GameWorld, name: str) -> None:
+    problem = "Invalid name." if name.lower() == "index" else name_problem(g, name, None)
+    if problem is not None:
+        raise Refused("bad_name", problem.removesuffix(".") + ".")
 
 
 def check_new_account(g: GameWorld, host: str, name: str, email: str, password: str) -> None:
     """Refused unless an account may be made as asked."""
-    _check_site(g, host)
-    if g.circle_restrict == _WIZLOCK:
-        raise Refused("locked", "The mud is locked for mortals at this time.")
-    problem = "Invalid name." if name.lower() == "index" else name_problem(g, name, None)
-    if problem is not None:
-        raise Refused("bad_name", problem.removesuffix(".") + ".")
+    check_site(g, host)
+    _check_open(g)
+    _check_name(g, name)
     if (problem := email_problem(email)) is not None:
         raise Refused("bad_email", problem)
     if (problem := password_problem(password) if password else "The password is empty.") is not None:

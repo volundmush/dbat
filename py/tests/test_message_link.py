@@ -137,6 +137,9 @@ def test_hello_is_welcomed_before_anything_is_said(g: GameWorld) -> None:
     c.put(p.ClientInfo(d=p.ClientInfoData(width=120)))
     c.run()
     assert (c.link.width, c.link.height) == (120, 40)
+    c.put(p.ClientInfo(d=p.ClientInfoData(ttype="XTERM", mtts=0)))
+    c.run()
+    assert (c.link.width, c.link.ttype, c.link.mtts) == (120, "XTERM", 0)
 
 
 def test_hello_is_first_and_only_first(g: GameWorld) -> None:
@@ -205,6 +208,34 @@ def test_display_and_clear_go_in_turn(world: GameWorld) -> None:
         ("clear", None),
         ("text", "after"),
     ]
+
+
+def test_compact_is_said_when_it_changes(world: GameWorld) -> None:
+    c = play(world)
+    ch = c.d.character
+    assert ch is not None
+    set_flag(ch, PrefFlag.COMPACT, False)
+    c.d.flush()
+    had = [m.d.compact for m in c.had if isinstance(m, p.Display)]
+    assert had[0] is None and had[-1] is False  # at first it is; a player in the game has the blank line
+    for on in (True, False):
+        set_flag(ch, PrefFlag.COMPACT, on)
+        shown = c.type("score")
+        assert [m.d.compact for m in shown if isinstance(m, p.Display)] == [on]
+        assert isinstance(shown[0], p.Text)
+        assert not any(isinstance(m, p.Display) for m in c.type("score"))
+
+
+def test_every_prompt(world: GameWorld) -> None:
+    c = connect(world)
+    c.put(p.Hello(d=p.HelloData(every_prompt=True)))
+    got = c.run()
+    assert [m.text for m in got if isinstance(m, p.Prompt)] == [""]  # a menu's, at the burst's end
+    for line in ("Probe", "Pa55word1", "1", "", "1", "say one", "say two"):
+        got = c.type(line)
+        assert isinstance(got[-1], p.Prompt), line
+        assert sum(isinstance(m, p.Text) for m in got) == sum(isinstance(m, p.Prompt) for m in got), line
+    assert "PL" in got[-1].text
 
 
 def play(g: GameWorld) -> Client:
