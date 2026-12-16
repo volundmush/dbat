@@ -38,7 +38,7 @@ from dbat.entities.relocate import char_to_room
 from dbat.net.accounts import customs_shown, delete_account
 from dbat.net.menus import find_menu, menu
 from dbat.net.messages import act
-from dbat.net.session import ChargenDraft
+from dbat.net.session import ChargenDraft, History
 from dbat.olc.improved_edit import send_editor_help
 from dbat.races import Race
 from dbat.skills import Skill
@@ -675,6 +675,7 @@ def _account_name(d: GameSession, typed: str) -> None:
     if len(arg) > 10:
         d.send("Name must be at most 10 characters long, username?\r\n")
         return
+    d.new_account = False
     found = g.accounts.find(arg)
     if found is None:
         if g.circle_restrict == 101:
@@ -684,6 +685,7 @@ def _account_name(d: GameSession, typed: str) -> None:
             d.state = ConnectionState.CLOSE
         else:
             d.account.user = arg
+            d.new_account = True
             _ask_account_name_confirmed(d)
             d.state = ConnectionState.USER_CONF
     elif g.circle_restrict == 101:
@@ -731,10 +733,22 @@ def _fits_user_file(value: str, max_length: int) -> bool:
     return not value.startswith("*") and len(value) <= max_length and " " not in value and "\t" not in value
 
 
+def _name_just_taken(d: GameSession) -> bool:
+    """Whether someone else has made the account d is making since it gave the name: then it's asked for another."""
+    if not d.new_account or not d.world.accounts.exists(d.account.user):
+        return False
+    d.account.set_empty()
+    d.send("That username has just been taken. Username?\r\n")
+    d.state = ConnectionState.GET_USER
+    return True
+
+
 @menu(ConnectionState.GET_EMAIL)
 def _email(d: GameSession, arg: str) -> None:
     """A new account's email, or a new email for this one (or M for the menu)."""
-    existing = d.world.accounts.exists(d.account.user)
+    if _name_just_taken(d):
+        return
+    existing = not d.new_account
     if not arg:
         d.send("Email, or M for menu?\r\n" if existing else "Email?\r\n")
     elif existing and arg.lower() == "m":
@@ -760,7 +774,9 @@ def _email(d: GameSession, arg: str) -> None:
 @menu(ConnectionState.NEW_PASSWORD)
 def _new_password(d: GameSession, arg: str) -> None:
     """A new account's password, or a new password for this one (or M for the menu)."""
-    existing = d.world.accounts.exists(d.account.user)
+    if _name_just_taken(d):
+        return
+    existing = not d.new_account
     or_menu = ", or M for menu" if existing else ""
     if not arg:
         d.send(f"Password{or_menu}?\r\n")
@@ -771,18 +787,38 @@ def _new_password(d: GameSession, arg: str) -> None:
     elif not _fits_user_file(arg, MAX_PWD_LENGTH):
         d.send(f"Passwords can't contain spaces or start with '*'. Password{or_menu}?\r\n")
     else:
-        d.send("Your password and user account have been fully saved.\r\n")
-        if existing:
-            d.world.accounts.set_password(d.account, arg)
-        else:
-            d.account = d.world.accounts.create(d.account.user, d.account.email, arg) or d.account
-        d.enter(ConnectionState.UMENU)
+        passwords = d.world.accounts.passwords
+        typed = _as_typed(arg)
+        d.wait_for(lambda: passwords.kept(typed), lambda kept: _password_chosen(d, kept))
+
+
+def _as_typed(arg: str) -> str:
+    """A password without the second $ that each $ typed is given on its way in (net/input.py)."""
+    return arg.replace("$$", "$")
+
+
+def _password_chosen(d: GameSession, kept: str) -> None:
+    """The new password, ready to be kept: the account made, if it's new."""
+    if _name_just_taken(d):
+        return
+    accounts = d.world.accounts
+    if not d.new_account:
+        accounts.set_password(d.account, kept)
+    elif (made := accounts.create(d.account.user, d.account.email, kept)) is not None:
+        d.account = made
+        d.new_account = False
+    else:
+        d.send("Your account couldn't be saved. Please try again later.\r\n")
+        d.state = ConnectionState.CLOSE
+        return
+    d.history = History()  # (a password typed ahead of its prompt is in it)
+    d.send("Your password and user account have been fully saved.\r\n")
+    d.enter(ConnectionState.UMENU)
 
 
 @menu(ConnectionState.PASSWORD)
 def _password(d: GameSession, arg: str) -> None:
     """The account's password, or Return for another account."""
-    g = d.world
     if not arg:
         d.send("Enter Password or Return:\r\n")
         d.send("(Return will ask for a different username)\r\n")
@@ -792,15 +828,35 @@ def _password(d: GameSession, arg: str) -> None:
         d.send("Username?\r\n")
         d.state = ConnectionState.GET_USER
         return
-    if d.account.password.lower() == arg.lower():
-        for k in g.each_connection():
-            if k is d or not k.account.user or not d.account.user:
-                continue
-            if k.account.user.lower() == d.account.user.lower():
-                k.state = ConnectionState.DISCONNECT if k.state == ConnectionState.PLAYING else ConnectionState.CLOSE
-                k.send("Your account has been usurped by someone who knows its password!@n\r\n")
-        d.enter(ConnectionState.UMENU)
+    passwords = d.world.accounts.passwords
+    typed, kept, any_case = _as_typed(arg), d.account.password, d.account.password_any_case
+    d.wait_for(
+        lambda: passwords.match(kept, typed, any_case), lambda right: _logged_in(d) if right else _password_wrong(d)
+    )
+
+
+def _logged_in(d: GameSession) -> None:
+    """The password was right: the account's other sessions are closed, and it's on to the menu."""
+    g = d.world
+    d.history = History()  # (a password typed ahead of its prompt is in it)
+    account = g.accounts.find(d.account.user)  # as it is now, not when its name was given
+    if account is None:
+        d.account.set_empty()
+        d.send("That account has just been deleted. Username?\r\n")
+        d.state = ConnectionState.GET_USER
         return
+    d.account = account
+    for k in g.each_connection():
+        if k is d or not k.account.user or not d.account.user:
+            continue
+        if k.account.user.lower() == d.account.user.lower():
+            k.state = ConnectionState.DISCONNECT if k.state == ConnectionState.PLAYING else ConnectionState.CLOSE
+            k.send("Your account has been usurped by someone who knows its password!@n\r\n")
+    d.enter(ConnectionState.UMENU)
+
+
+def _password_wrong(d: GameSession) -> None:
+    g = d.world
     g.send_to_imm(f"Username, {CAP(d.account.user)}, password failure!")
     mud_log(f"{CAP(d.account.user)} BAD PASSWORD from [{d.host}]")
     d.bad_passwords += 1

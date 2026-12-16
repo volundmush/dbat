@@ -25,8 +25,11 @@ __all__ = ["GameLoop"]
 
 
 def _next_command(d: GameSession) -> QueuedLine | None:
-    """The line d is to run this pass, if any: none while its character waits out a command (each pass takes a pulse
-    off the wait). A character who runs one is pulled back from the void, if it idled there, and waits a pulse."""
+    """The line d is to run this pass, if any: none while the session waits for work of its own, or its character waits
+    out a command (each pass takes a pulse off the wait). A character who runs one is pulled back from the void, if it
+    idled there, and waits a pulse."""
+    if d.busy:
+        return None
     ch = d.character
     if ch is not None:
         # Not combined to retain --(d->wait) behavior. -gg 2/20/98. If no wait state, no subtraction. If there is a
@@ -93,7 +96,7 @@ class GameLoop:
         g = self.g
         # Print prompts for other descriptors who had no other output
         for d in g.each_connection():
-            if not d.has_prompt:
+            if not d.has_prompt and not d.busy:
                 d.send("@n")
                 d.has_prompt = True
         # Kick out folks in the CON_CLOSE or CON_DISCONNECT state

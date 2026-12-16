@@ -11,6 +11,7 @@ from typing import Protocol
 
 from dbat.consts import MAX_ACCOUNT_SLOTS, AdminLevel
 from dbat.entities import Character
+from dbat.net.passwords import Passwords
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 lazy from dbat.systems.player_index import remove_player
@@ -34,7 +35,8 @@ class Account:
 
     user: str = ""
     email: str = ""
-    password: str = ""
+    password: str = ""  # as its store keeps it (passwords.kept())
+    password_any_case: bool = False  # one from before they were hashed: its case doesn't count
     total: int = 0
     rpp: int = 0
     slots: list[str] = field(default_factory=lambda: [""] * 5)
@@ -57,6 +59,9 @@ class Account:
 class AccountStore(Protocol):
     """Where the accounts are kept. A name is an account's in any case."""
 
+    @property
+    def passwords(self) -> Passwords: ...
+
     def exists(self, name: str) -> bool: ...
 
     def find(self, name: str) -> Account | None:
@@ -64,7 +69,8 @@ class AccountStore(Protocol):
         ...
 
     def create(self, name: str, email: str, password: str) -> Account | None:
-        """A new account, with three slots, all empty, and no RPP; None, logged, if it couldn't be made."""
+        """A new account, with three slots, all empty, and no RPP, its password as passwords.kept() gives it; None,
+        logged, if it couldn't be made."""
         ...
 
     def save(self, account: Account) -> None:
@@ -74,7 +80,9 @@ class AccountStore(Protocol):
 
     def set_email(self, account: Account, email: str) -> None: ...
 
-    def set_password(self, account: Account, password: str) -> None: ...
+    def set_password(self, account: Account, password: str) -> None:
+        """(As passwords.kept() gives it.)"""
+        ...
 
     def delete(self, name: str) -> bool:
         """False if there can't be one by that name."""
@@ -118,10 +126,6 @@ def finger_account(ch: Character, name: str) -> None:
 
     ch.send(f"@D[@gUsername   @D: @w{a.user:<30}@D]@n\r\n")
     ch.send(f"@D[@gEmail      @D: @w{a.email:<30}@D]@n\r\n")
-    if ch.admlevel >= AdminLevel.GREATER_GOD:
-        ch.send(f"@D[@gPass       @D: @w{a.password:<30}@D]@n\r\n")
-    elif ch.admlevel >= AdminLevel.IMMORTAL:
-        ch.send(f"@D[@gPass       @D: @w{'??????????':<30}@D]@n\r\n")
     ch.send(f"@D[@gTotal Slots@D: @w{a.total:<30}@D]@n\r\n")
     ch.send(f"@D[@gRP Points  @D: @w{a.rpp:<30}@D]@n\r\n")
     if ch.admlevel >= AdminLevel.IMMORTAL:

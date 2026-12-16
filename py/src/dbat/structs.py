@@ -35,6 +35,7 @@ from dbat.consts import (
     Sun,
 )
 from dbat.entities.world_edits import WorldEdits
+from dbat.loop.jobs import Jobs, JobsAtOnce
 from dbat.registry import IdList, IdTable, VnumTable
 from dbat.skills import Skill
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, vnum, zone_vnum
@@ -524,6 +525,7 @@ class GameWorld(WorldEdits):
     warned_obj_lookup: bool = False
     scheduler: Scheduler = field(default_factory=lambda: Scheduler())  # timed events: the scripts' waits
     accounts: AccountStore = field(init=False)  # (set by what makes the world: the server, or the harness)
+    jobs: Jobs = field(default_factory=JobsAtOnce)  # (the driver's, while one runs)
     player_table: list[PlayerIndexEntry] = field(default_factory=lambda: [])
     top_of_p_table: int = 0
     top_of_p_file: int = 0

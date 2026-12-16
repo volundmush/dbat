@@ -16,13 +16,27 @@ from dbat.storage.paths import PlayerFile, player_file
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP
 
-__all__ = ["FileAccounts"]
+__all__ = ["FileAccounts", "PlainPasswords"]
+
+
+class PlainPasswords:
+    """Passwords kept as they were typed, in any case, as the C++ has them."""
+
+    __slots__ = ()
+
+    def kept(self, password: str) -> str:
+        return password
+
+    def match(self, kept: str, typed: str, any_case: bool) -> bool:
+        return kept.lower() == typed.lower()
 
 
 class FileAccounts:
     """dbat.net.accounts.AccountStore, in the current directory's files."""
 
     __slots__ = ()
+
+    passwords = PlainPasswords()
 
     def _read(self, name: str) -> str | None:
         path = player_file(PlayerFile.ACCOUNT, name)

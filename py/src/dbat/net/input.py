@@ -3,12 +3,28 @@ input line's length, the history's shortcuts worked out, and queued to be run.""
 
 from __future__ import annotations
 
-from dbat.consts import MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, AdminLevel, LogLevel
+from dbat.consts import MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, AdminLevel, ConnectionState, LogLevel
 from dbat.util.args import skip_spaces
 from dbat.util.log import mudlog
 lazy from dbat.net.session import GameSession
 
-__all__ = ["clean_line", "substitute", "take_line"]
+__all__ = ["clean_line", "substitute", "take_line", "typing_password"]
+
+_PASSWORD_STATES = frozenset(
+    {
+        ConnectionState.PASSWORD,
+        ConnectionState.NEW_PASSWORD,
+        ConnectionState.CONFIRM_PASSWORD,
+        ConnectionState.CHANGE_PASSWORD_OLD,
+        ConnectionState.CHANGE_PASSWORD_NEW,
+        ConnectionState.CHANGE_PASSWORD_VERIFY,
+    }
+)
+
+
+def typing_password(t: GameSession) -> bool:
+    """Whether the next line t types is a password, which no one is to see."""
+    return t.state in _PASSWORD_STATES and t.text_editor is None
 
 
 def clean_line(raw: str) -> tuple[str, bool]:
@@ -51,7 +67,11 @@ def substitute(orig: str, typed: str) -> str | None:
 def take_line(t: GameSession, line: str, cut: bool) -> bool:
     """What a typed line does before it is queued: '!' repeats the last command, '!text' the latest that starts with
     text, '^old^new' the last with old changed to new, and '--' cancels what is queued. False if the session is to be
-    closed."""
+    closed. A password is only queued: it has no shortcuts, and isn't kept in the history or shown to a snooper."""
+    if typing_password(t):
+        if t.snoop_by is not None:
+            t.snoop_by.send("% (a password)\r\n")
+        return _queue(t, line)
     if cut:
         shown = line.replace("@", "@@")  # as it was typed, not as colour codes
         if not t.send_now(f"Line too long.  Truncated to:\r\n{shown}\r\n"):
@@ -79,8 +99,11 @@ def take_line(t: GameSession, line: str, cut: bool) -> bool:
         t.send("All queued commands cancelled.\r\n")
         t.commands.clear()  # only the commands: what's to be sent stays
         queue = False
-    if not queue:
-        return True
+    return _queue(t, line) if queue else True
+
+
+def _queue(t: GameSession, line: str) -> bool:
+    """False if t has too many lines waiting."""
     # commands run at most one a pulse; a client sending far faster is flooding
     if t.commands.typed >= MAX_QUEUED_INPUT:
         t.send_now("\r\nToo many commands waiting to run; disconnecting.\r\n")

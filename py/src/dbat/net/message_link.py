@@ -17,7 +17,7 @@ from enum import Enum, auto
 
 from dbat.consts import LARGE_BUFSIZE, MAX_QUEUED_INPUT, AdminLevel, ConnectionState, LogLevel
 from dbat.net.colour import resolve_choices
-from dbat.net.input import clean_line, take_line
+from dbat.net.input import clean_line, take_line, typing_password
 from dbat.net.link import FlushResult, LeaveReason, ReadResult, colours_of, copy_to_snooper
 from dbat.net.prompt import make_prompt
 from dbat.net.protocol import (
@@ -51,16 +51,6 @@ OVERFLOW = "**OVERFLOW**\n"
 MAX_INBOX = 2 * MAX_QUEUED_INPUT  # the messages a client may send between two passes: more is a flood
 MAX_OUTBOX = 1024  # the messages a client may leave untaken: more, and it's too slow to keep
 
-_SECRET = frozenset(
-    {
-        ConnectionState.PASSWORD,
-        ConnectionState.NEW_PASSWORD,
-        ConnectionState.CONFIRM_PASSWORD,
-        ConnectionState.CHANGE_PASSWORD_OLD,
-        ConnectionState.CHANGE_PASSWORD_NEW,
-        ConnectionState.CHANGE_PASSWORD_VERIFY,
-    }
-)
 _LEAVING = (ConnectionState.CLOSE, ConnectionState.DISCONNECT)
 
 
@@ -78,7 +68,7 @@ def _input_for(t: GameSession) -> InputData:
         return InputData(mode="editor")
     if t.state == ConnectionState.PLAYING:
         return InputData(mode="command")
-    return InputData(mode="menu", secret=t.state in _SECRET)
+    return InputData(mode="menu", secret=typing_password(t))
 
 
 @dataclass(slots=True, eq=False)

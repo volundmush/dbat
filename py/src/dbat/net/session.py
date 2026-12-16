@@ -5,6 +5,7 @@ with what it's doing (its state), what it has typed and not yet run, and the acc
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from dbat.consts import HISTORY_SIZE, MAX_INPUT_LENGTH, ConnectionState
@@ -118,6 +119,8 @@ class GameSession:
     draft: str = ""  # the letter being written
     has_prompt: bool = False
     history: History = field(default_factory=lambda: History())
+    busy: bool = False  # waiting for work of its own (wait_for()): it runs nothing it has typed until that's done
+    new_account: bool = False  # the account it is at the menus for hasn't been made yet
     commands: CommandQueue = field(default_factory=lambda: CommandQueue())
     character: Character | None = None
     original: Character | None = None  # an immortal's own body, while switched into another
@@ -161,6 +164,27 @@ class GameSession:
         found = find_menu(state)
         if found is not None and found.prompt is not None:
             found.prompt(self)
+
+    def wait_for[T](self, work: Callable[[], T], done: Callable[[T], None]) -> None:
+        """Has work, which is slow, done off the tick, and then done with its result, unless by then the session is
+        closed or leaving. Until then it runs no more lines. If work fails, the session is closed."""
+        state = self.state
+
+        def still_here() -> bool:
+            self.busy = False
+            return self.world.descriptors.find(self.number) is self and self.state == state
+
+        def finished(result: T) -> None:
+            if still_here():
+                done(result)
+
+        def failed() -> None:
+            if still_here():
+                self.send("Something went wrong. Please try again later.\r\n")
+                self.state = ConnectionState.CLOSE
+
+        self.busy = True
+        self.world.jobs.run(work, finished, failed)
 
     def save_account(self) -> None:
         """Keeps what the game has changed of its account."""

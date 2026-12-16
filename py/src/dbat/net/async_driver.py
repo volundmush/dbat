@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from dbat.loop.clock import PulseClock
+from dbat.loop.jobs import JobsAtOnce, ThreadJobs
 from dbat.net import platform
 from dbat.net.connection import accept_waiting, admit
 from dbat.net.link import FlushResult, Link, ReadResult
@@ -51,6 +52,7 @@ class AsyncDriver:
     web: WebPort | None = None
     clock: PulseClock = field(default_factory=lambda: PulseClock(time.monotonic()))
     _events: asyncio.AbstractEventLoop | None = None
+    _jobs: ThreadJobs | None = None
     _wake: asyncio.Event | None = None  # set when a sleeping driver has something to wake for
     _turning_away: str = ""  # why a client that arrives now is refused, if it is
     _accept: bool = False  # the listener is ready (its reader paused until the next accept)
@@ -148,6 +150,7 @@ class AsyncDriver:
         g = loop.g
         self._events = asyncio.get_running_loop()
         self._wake = asyncio.Event()
+        self._jobs = g.jobs = ThreadJobs(lambda: None)
         for sig in (*_SHUTDOWN_SIGNALS, signal.SIGUSR1, signal.SIGUSR2):
             self._loop.add_signal_handler(sig, self._signal, sig)
         self._arm_listener()
@@ -177,6 +180,8 @@ class AsyncDriver:
                     await self._copyover()
             await self._say_goodbye()
         finally:
+            self._jobs.close()
+            g.jobs = JobsAtOnce()
             self._stop_watching()
 
     def _turn_away(self, why: str) -> None:
@@ -233,6 +238,8 @@ class AsyncDriver:
         loop = self.loop
         g = loop.g
         self._adopt()
+        if self._jobs is not None:
+            self._jobs.finish()
 
         # A new client waiting is accepted (and read from the next pulse on)
         if self._accept:
