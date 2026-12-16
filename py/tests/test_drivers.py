@@ -25,3 +25,11 @@ SLOW = ["commands", "techniques", "combat", "bot"]
 def test_no_case_differs(driver: str) -> None:
     tally = run_parallel(REFERENCE / driver, f"dbat.harness.{driver}", None)
     assert tally.ok(pending_allowed=False), "\n".join(tally.summary())
+
+
+def test_the_login_journeys_over_messages_too() -> None:
+    """harness/both.py: each journey that isn't about telnet's bytes, over telnet and dbat.v1 at once, against the same
+    reference"""
+    tally = run_parallel(REFERENCE / "login", "dbat.harness.both", None)
+    assert tally.ok(pending_allowed=False), "\n".join(tally.summary())
+    assert tally.same > 200

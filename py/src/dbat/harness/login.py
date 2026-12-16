@@ -18,6 +18,7 @@ import re
 import shutil
 import sys
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -27,6 +28,9 @@ from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
 from dbat.harness.scene_run import Frame, run_setup
 from dbat.harness.scenes import Statement, load_entries
 from dbat.harness.techniques import entry_args
+from dbat.net.link import Link
+from dbat.net.telnet_link import TelnetLink
+from dbat.net.transport import Transport
 from dbat.structs import GameWorld
 lazy from dbat.net.session import GameSession
 
@@ -119,7 +123,8 @@ class _client:
 class _journey_run:
     """A journey played: its record, as the C++ driver prints it."""
 
-    def __init__(self, g: GameWorld, out: list[str], j: journey) -> None:
+    def __init__(self, g: GameWorld, out: list[str], j: journey, link: Callable[[Transport], Link]) -> None:
+        self.link = link
         self.g = g
         self.out = out
         self.j = j
@@ -155,7 +160,7 @@ class _journey_run:
         return self.c.d is not None and any(d is self.c.d for _, d in self.g.descriptors.visit())
 
     def connect(self) -> None:
-        self.c.d, self.c.peer = th.th_connect(self.g)
+        self.c.d, self.c.peer = th.th_connect(self.g, self.link)
         self.print(f"@connect\n{self.received()}\n")
 
     def leave(self) -> None:
@@ -378,7 +383,9 @@ def _list_files(out: list[str], directory: str) -> None:
         out.append(f"== file {path}: {len(data):d} bytes, hash {_hash_of(data):x}\n")
 
 
-def _play(g: GameWorld, gr: login_grid, j: journey, own: str, out: list[str]) -> None:
+def _play(
+    g: GameWorld, gr: login_grid, j: journey, own: str, out: list[str], link: Callable[[Transport], Link]
+) -> None:
     from dbat.entities.world_audit import world_audit
     from dbat.util.rng import circle_srandom
 
@@ -389,7 +396,7 @@ def _play(g: GameWorld, gr: login_grid, j: journey, own: str, out: list[str]) ->
     circle_srandom(g, seed_for(j.name))
     if j.setup is not None:
         run_setup(j.setup, Frame(g, None, None, "login", {}, "login.grid"))
-    run = _journey_run(g, out, j)
+    run = _journey_run(g, out, j, link)
     run.connect()
     run.lines(j.lines)
     if j.drive:
@@ -402,8 +409,17 @@ def _play(g: GameWorld, gr: login_grid, j: journey, own: str, out: list[str]) ->
         raise CaseExit(3)
 
 
-def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tally:
-    """Shard `shard` of `shards`, as the C++ ran it, compared with that part's transcript."""
+def run_shard(
+    transcript: str,
+    shard: int,
+    shards: int,
+    only: str | None,
+    *,
+    link: Callable[[Transport], Link] = TelnetLink,
+    leave_out: Callable[[journey], bool] = lambda _: False,
+) -> Tally:
+    """Shard `shard` of `shards`, as the C++ ran it, compared with that part's transcript. (For harness/both.py: the
+    link each client has, and the journeys it can't play.)"""
     theirs = read_transcripts([transcript])
     gr = load_grid()
     tally = Tally()
@@ -413,8 +429,11 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
         for i, j in enumerate(gr.journeys):
             if i % shards != shard or (only and not j.name.startswith(only)):
                 continue
+            if leave_out(j):
+                theirs.pop(j.name, None)
+                continue
             own = os.path.join(tempfile.gettempdir(), f"dbat-login-{os.getpid()}-{i}")
-            outcome = fork_case(lambda out, j=j, own=own: _play(g, gr, j, own, out))
+            outcome = fork_case(lambda out, j=j, own=own: _play(g, gr, j, own, out, link))
             shutil.rmtree(own, ignore_errors=True)
             tally.add(j.name, outcome, theirs.pop(j.name, None))
     finally:

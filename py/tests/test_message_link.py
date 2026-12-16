@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Container, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 import pytest
@@ -14,17 +14,18 @@ from dbat.consts import LARGE_BUFSIZE, MAX_QUEUED_INPUT, AdminLevel, ConnectionS
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_world_create
 from dbat.harness import th
+from dbat.harness.both import Both
 from dbat.harness.live import ACCOUNT
 from dbat.harness.login import load_grid
 from dbat.loop.game_loop import GameLoop
 from dbat.net import protocol as p
-from dbat.net.colour import CLEAR_SCREEN, colourize, finish_codes, resolve_choices
+from dbat.net.colour import colourize, finish_codes, resolve_choices
 from dbat.net.connection import admit, close_all
 from dbat.net.link import FlushResult, LeaveReason, Link, ReadResult
 from dbat.net.message_link import MAX_INBOX, MAX_OUTBOX, MessageLink
 from dbat.net.platform import IoResult, IoStatus
 from dbat.net.session import GameSession
-from dbat.net.telnet_link import TelnetLink
+from dbat.net.transport import NoTransport
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.structs import GameWorld
@@ -392,95 +393,25 @@ def test_snooping_between_the_two(g: GameWorld) -> None:
     os.close(peer)
 
 
-class Wire:
-    """A transport that takes everything, and keeps it"""
+class Nowhere(NoTransport):
+    """A transport that takes everything, and has nothing to say"""
 
-    handle = None
-
-    def __init__(self) -> None:
-        self.sent = b""
+    __slots__ = ()
 
     def send(self, data: bytes) -> IoResult:
-        self.sent += data
         return IoResult(IoStatus.done, bytes=len(data))
 
     def receive(self, most: int) -> IoResult:
-        raise AssertionError
-
-    def close(self) -> None: ...
-
-
-class Both(MessageLink):
-    """One session's game over both kinds of link. At each flush, what the messages say, shown as a terminal would,
-    is what telnet's client was sent, with the blank line and the prompt telnet puts after each."""
-
-    __slots__ = ("colour", "compared", "prompt", "telnet", "wire")
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.wire = Wire()
-        self.telnet = TelnetLink(self.wire)
-        self.colour = True
-        self.prompt = ""
-        self.compared: list[p.ServerMessage] = []
-
-    def send(self, t: GameSession, text: str) -> int:
-        assert "@x" not in text  # telnet's picks with the game's generator, a client with its own
-        left, telnets = super().send(t, text), self.telnet.send(t, text)
-        assert (left == 0) == (telnets == 0)
-        return left
-
-    def clear_screen(self, t: GameSession) -> None:
-        super().clear_screen(t)
-        self.telnet.clear_screen(t)
-
-    def send_now(self, t: GameSession, text: str) -> bool:
-        raise AssertionError
-
-    def flush(self, t: GameSession) -> FlushResult:
-        interrupts = t.has_prompt
-        self.wire.sent = b""
-        assert self.telnet.flush(t) is FlushResult.SENT
-        result = super().flush(t)
-        assert result is FlushResult.SENT
-
-        def show(text: str) -> str:
-            return colourize(t.world, text, self.colour, {}, 1 << 20).text
-
-        shown = "\r\n" if interrupts else ""
-        for m in self.drain():
-            self.compared.append(m)
-            match m:
-                case p.Text():
-                    shown += show(m.text)
-                case p.Clear():
-                    shown += CLEAR_SCREEN
-                case p.Display():
-                    self.colour = m.d.colour
-                case p.Prompt():
-                    self.prompt = m.text
-                case _:
-                    assert isinstance(m, p.Input | p.Welcome)
-        ch = t.character
-        if t.state is ConnectionState.PLAYING and ch is not None and PrefFlag.COMPACT not in prefs(t):
-            shown += "\n"
-        shown += show(self.prompt)
-        assert shown.replace("\r", "") == self.wire.sent.decode().replace("\r", "")
-        return result
-
-
-def prefs(t: GameSession) -> Container[PrefFlag]:
-    assert t.character is not None and t.character.player_specials is not None
-    return t.character.player_specials.pref
+        return IoResult(IoStatus.would_block)
 
 
 def test_the_same_game_over_both(world: GameWorld) -> None:
-    """Character creation, answered as the login reference's first journey answers it, then playing"""
+    """Character creation, answered as the login reference's first journey answers it, then playing: what the journeys
+    (harness/both.py, which plays them all this way) don't type"""
     grid = load_grid()
     j = grid.journeys[0]
-    link = Both()
+    link = Both(Nowhere())
     c = connect(world, link)
-    c.put(p.Hello())
     c.run()
     for line in ("Newbie", *j.lines[1:]):
         c.type(line)

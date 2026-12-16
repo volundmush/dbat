@@ -29,8 +29,10 @@ from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness.legacy_api import player_path
 from dbat.loop.game_loop import GameLoop
+from dbat.net.link import Link
 from dbat.net.login import enter_player_game
 from dbat.net.telnet_link import OutputBuffer, TelnetLink
+from dbat.net.transport import Transport
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.storage.etc import load_config, load_toplist
@@ -235,9 +237,10 @@ def th_type(ch: Character, line: str) -> None:
     GameLoop(g).run_commands()
 
 
-def th_connect(g: GameWorld) -> tuple[GameSession | None, int]:
-    """A new connection over a socket pair: the game's end is a connection like any other (from 127.0.0.1), and the
-    client's end is returned with it. A connection the game refuses is (None, -1), its end closed."""
+def th_connect(g: GameWorld, link: Callable[[Transport], Link] = TelnetLink) -> tuple[GameSession | None, int]:
+    """A new connection over a socket pair: the game's end is a connection like any other (from 127.0.0.1), with the
+    link that link makes of its transport, and the client's end is returned with it. A connection the game refuses is
+    (None, -1), its end closed."""
     import socket
 
     from dbat.net.connection import admit
@@ -247,7 +250,7 @@ def th_connect(g: GameWorld) -> tuple[GameSession | None, int]:
     ours.setblocking(False)
     theirs.setblocking(False)
     game_fd, peer = ours.detach(), theirs.detach()
-    admit(g, TelnetLink(SocketTransport(game_fd)), "127.0.0.1")
+    admit(g, link(SocketTransport(game_fd)), "127.0.0.1")
     # a new connection goes on the front, and a refused one is closed
     newest = g.descriptors.newest()
     if newest is not None and newest.link.handle == game_fd:
