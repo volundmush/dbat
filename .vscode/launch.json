@@ -21,7 +21,7 @@
             "subProcess": true
         },
         {
-            // The Portal: telnet on port 4001, for the server above. It waits for the server, so either can be
+            // The Portal: telnet on port 1280, for the server above. It waits for the server, so either can be
             // started, stopped or restarted while the other runs.
             "name": "Debug the Portal (Python)",
             "type": "debugpy",
@@ -33,7 +33,7 @@
             "debugAdapterPython": "${workspaceFolder}/py/.venv/bin/python",
             "debugAdapterPath": "${workspaceFolder}/py/.venv/lib/python3.15/site-packages/debugpy/adapter",
             "env": {
-                "DBAT_PORTAL_PORT": "4001",
+                "DBAT_PORTAL_PORT": "1280",
                 "DBAT_PORTAL_SERVER_URL": "http://127.0.0.1:4080"
             },
             "console": "integratedTerminal",

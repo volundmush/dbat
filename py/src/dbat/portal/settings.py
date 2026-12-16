@@ -22,7 +22,7 @@ class PortalSettings(FileSettings):
     default_file = "portal.toml"
     file_variable = "DBAT_PORTAL_SETTINGS"
 
-    port: Port = 4001  # telnet's
+    port: Port = 1280  # telnet's
     bind_ip: str = ""  # the address both ports listen on (empty: every address)
     tls_port: Port | None = None  # telnet over TLS; none: no such port
     tls_cert: str | None = None  # its certificate and key, PEM files

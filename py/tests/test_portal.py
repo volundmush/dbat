@@ -99,7 +99,7 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def test_settings(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     s = PortalSettings.load()
-    assert (s.port, s.bind_ip, s.tls_port, s.server_url, s.hold_time) == (4001, "", None, "http://127.0.0.1:4080", 600)
+    assert (s.port, s.bind_ip, s.tls_port, s.server_url, s.hold_time) == (1280, "", None, "http://127.0.0.1:4080", 600)
     (folder / "portal.toml").write_text('port = 4100\nserver_url = "https://game.example:4443/"\n')
     monkeypatch.setenv("DBAT_PORTAL_HOLD_TIME", "30")
     s = PortalSettings.load()
@@ -114,7 +114,7 @@ def test_settings(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     ("text", "why"),
     [
-        ("prot = 4001", "prot"),
+        ("prot = 1280", "prot"),
         ("port = 0", "port"),
         ("tls_port = 4002", "go together"),
         ('tls_cert = "a"\ntls_key = "b"', "go together"),

@@ -61,7 +61,7 @@ py/.venv/bin/python -m dbat -q
 py/.venv/bin/python -m dbat.portal
 ```
 
-Then connect to port 4001 with any MUD client, or `telnet localhost 4001`. The server boots the world in `data/`, which
+Then connect to port 1280 with any MUD client, or `telnet localhost 1280`. The server boots the world in `data/`, which
 takes about 20 seconds on a large world. Either can be started first. In VS Code, "Debug the server and the Portal"
 starts both under the debugger. To keep them running, see [below](#running-it-for-real-autorunsh-and-portalsh).
 
@@ -104,7 +104,7 @@ The Portal holds the telnet players' connections. When the game server restarts,
 connected: they're told that the world shimmers, and are put back where they were once the server is up, with any
 commands they typed meanwhile.
 
-**Settings.** It needs none to run beside the server. To change its port (4001), add TLS, or reach a server elsewhere,
+**Settings.** It needs none to run beside the server. To change its port (1280), add TLS, or reach a server elsewhere,
 copy [`py/portal.toml.example`](py/portal.toml.example) to `portal.toml` in the root of the repository. To have players
 connect to port 1280, as they did before the Portal, put `port = 1280` there.
 
