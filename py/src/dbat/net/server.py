@@ -1,9 +1,9 @@
 """The server: the command line (apps/server/src/main.cpp), and booting the game and running its loop (init_game(),
 libs/dbat/src/net/game_loop.cpp), with the signals (net/signals.cpp). The loop is loop/game_loop.py's GameLoop, driven
-by net/async_driver.py's AsyncDriver on asyncio (PYTHON_PORT.md §8.21), PASSES_PER_SEC passes a second. A web port
-(net/web.py) is open beside the telnet one if the settings name one.
+by net/async_driver.py's AsyncDriver on asyncio (PYTHON_PORT.md §8.21), PASSES_PER_SEC passes a second. Its clients come
+over the web port (net/web.py), telnet's through the Portal (python -m dbat.portal).
 
-    python -m dbat [-c] [-m] [-q] [-r] [-s] [-d dir] [-f config] [-o logfile] [port]
+    python -m dbat [-c] [-m] [-q] [-r] [-s] [-d dir] [-f config] [-o logfile]
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from pathlib import Path
+from typing import NoReturn
 
 from dbat.boot import boot_db, boot_world
 from dbat.consts import (
@@ -28,9 +29,8 @@ from dbat.loop.game_loop import GameLoop
 from dbat.net import platform
 from dbat.net.async_driver import AsyncDriver
 from dbat.net.connection import close_all, get_max_players
-from dbat.net.copyover import copyover_recover
 from dbat.net.resume import start_resume_clock
-from dbat.net.web_port import WebOptions
+from dbat.net.web_port import WebOptions, WebPort, WebPortError
 from dbat.storage.etc import load_config, load_toplist, save_time
 from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
@@ -44,7 +44,7 @@ from dbat.util.stringutils import parse_int
 lazy from dbat.database.accounts import SqlAccounts
 lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database
 
-# lazy: it brings FastAPI and Weft, which only a server with a web port needs
+# lazy: it brings FastAPI and Weft, which only a server that boots needs
 lazy from dbat.net.web import WebServer
 
 # lazy: pydantic takes a tenth of a second to import, and only main() needs the settings
@@ -92,33 +92,40 @@ def _load_surface_map(g: GameWorld) -> None:
 
 @dataclass(slots=True, eq=False)
 class GameServer:
-    """The game served on a port (game_loop.cpp's init_game()): booted, run by its driver until it shuts down, then
-    everyone and everything saved. heard is what the signal handlers were told, for the loop to act on."""
+    """The game served on its web port (game_loop.cpp's init_game()): booted, run by its driver until it shuts down,
+    then everyone and everything saved. heard is what the signal handlers were told, for the loop to act on."""
 
     g: GameWorld
     heard: platform.SignalFlags = field(default_factory=lambda: platform.SignalFlags())
     loop: GameLoop | None = None
-    bind_ip: str | None = None  # the address to listen on, from the settings; None: etc/config's DFLT_IP
-    web: WebOptions | None = None  # the web port, if there is one
+    web: WebOptions = field(default_factory=lambda: WebOptions())
+    _port: WebPort | None = None  # bound by boot()
 
-    def serve(self, port: int) -> None:
-        self.boot(port)
+    def serve(self) -> None:
+        self.boot()
         self.run()
         self.shut_down()
 
-    def boot(self, port: int) -> None:
-        """The world, the listener (unless a copyover brought it), the signals and the deadlock timer, the space map
-        and the top lists; and, after a copyover, the players brought back."""
+    def _cant_listen(self, why: WebPortError) -> NoReturn:
+        """The server ends, and autorun.sh with it: nobody could reach the game, and trying again won't mend it."""
+        touch(KILLSCRIPT_FILE)
+        mud_log(f"SYSERR: {why}")
+        sys.exit(1)
+
+    def boot(self) -> None:
+        """The port taken (it isn't open until run()), the world, the signals and the deadlock timer, the space map and
+        the top lists."""
         g = self.g
         # We don't want to restart if we crash before we get up.
         touch(KILLSCRIPT_FILE)
         circle_srandom(g, g.now())
         mud_log("Finding player limit.")
         g.max_players = get_max_players(g)
-        if not g.fCopyOver:  # After a copyover, the listener came across with the -C option
-            mud_log("Opening mother connection.")
-            ip = self.bind_ip if self.bind_ip is not None else g.config_info.operation.DFLT_IP
-            g.listener = platform.listen_on(ip, port)
+        self._port = WebServer(self.web)
+        try:
+            self._port.bind()  # first, as it may fail
+        except WebPortError as e:
+            self._cant_listen(e)
         g.scheduler.clear()
         boot_db(g)
         self.loop = loop = GameLoop(g)
@@ -136,14 +143,17 @@ class GameServer:
         # If we made it this far, we will be able to restart without problem.
         remove_file(KILLSCRIPT_FILE)
         start_resume_clock(g)
-        if g.fCopyOver:  # reload players
-            copyover_recover(g)
+        if g.fCopyOver:
+            mud_log("Back after a copyover.")
+            g.PCOUNTDAY = g.now() + 60
 
     def run(self) -> None:
         mud_log("Entering game loop.")
-        assert self.loop is not None
-        web = WebServer(self.web) if self.web is not None else None
-        AsyncDriver(self.loop, self.heard, web=web).run()
+        assert self.loop is not None and self._port is not None
+        try:
+            AsyncDriver(self.loop, self.heard, web=self._port).run()
+        except WebPortError as e:
+            self._cant_listen(e)
 
     def shut_down(self) -> None:
         """Everyone saved and every connection closed; the world saved (unless it's a reboot without saving) and the
@@ -152,8 +162,6 @@ class GameServer:
         save_changed_players(g)
         mud_log("Closing all sockets.")
         close_all(g)
-        if isinstance(g.listener, int):
-            platform.close(g.listener)
         if g.circle_reboot != 2:
             g.save_all()
         mud_log("Saving current MUD time.")
@@ -175,6 +183,9 @@ class LaunchOptions:
     program: str  # as it was run, for -h
     dir: str  # the data directory
     poll_asked: bool = False  # -P, which does nothing now: the log says so
+    port_given: str = ""  # a telnet port, which does nothing now either
+    older_copyover: bool = False  # -C: a server from before telnet was the Portal's has handed its sockets across
+    restrict: int | None = None  # -R: the wizlock before a copyover, which stays
     log_file: str = ""  # -o; empty: stderr
 
 
@@ -183,7 +194,6 @@ def launch_options(g: GameWorld, program: str, settings: ServerSettings) -> Laun
     the command line comes after, over both. None of it is written into the configuration, which a cedit save would
     copy into etc/config."""
     op = g.config_info.operation
-    g.port = settings.port if settings.port is not None else op.DFLT_PORT
     return LaunchOptions(
         g,
         program,
@@ -195,7 +205,7 @@ def launch_options(g: GameWorld, program: str, settings: ServerSettings) -> Laun
 def _print_usage(program: str) -> None:
     # From: Anil Mahajan <amahajan@proxicom.com>
     print(
-        f"Usage: {program} [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n"
+        f"Usage: {program} [-c] [-m] [-q] [-r] [-s] [-d pathname]\n"
         "  -c             Enable syntax check mode.\n"
         "  -d <directory> Specify library directory (defaults to 'lib').\n"
         "  -f<file>       Use <file> for configuration.\n"
@@ -215,9 +225,14 @@ def _set_logname(launch: LaunchOptions, value: str) -> None:
 
 
 def _copyover(launch: LaunchOptions, value: str) -> None:
-    """recover from copyover: this is the control socket"""
+    """-R: back from a copyover, with the wizlock as it was"""
     launch.g.fCopyOver = True
-    launch.g.listener = int(parse_int(value))
+    launch.restrict = parse_int(value)
+
+
+def _older_copyover(launch: LaunchOptions, value: str) -> None:
+    """-C: a copyover by a server that still had a telnet port, whose sockets nobody can take over now"""
+    launch.g.fCopyOver = launch.older_copyover = True
 
 
 def _asyncio(launch: LaunchOptions, value: str) -> None:
@@ -274,7 +289,7 @@ class Takes(Enum):
 
     NOTHING = auto()
     VALUE = auto()  # "-dlib" or "-d lib"
-    ATTACHED = auto()  # only "-C5"
+    ATTACHED = auto()  # only "-R5"
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,7 +304,8 @@ _OPTIONS: dict[str, Option] = {
     "P": Option(Takes.NOTHING, "", _poll),
     "f": Option(Takes.VALUE, "", _read_later),
     "o": Option(Takes.VALUE, "SYSERR: File name to log to expected after option -o.", _set_logname),
-    "C": Option(Takes.ATTACHED, "", _copyover),
+    "R": Option(Takes.ATTACHED, "", _copyover),
+    "C": Option(Takes.ATTACHED, "", _older_copyover),
     "d": Option(Takes.VALUE, "SYSERR: Directory arg expected after option -d.", _set_dir),
     "m": Option(Takes.NOTHING, "", _mini),
     "c": Option(Takes.NOTHING, "", _scheck),
@@ -301,7 +317,7 @@ _OPTIONS: dict[str, Option] = {
 
 
 def read_config_option(g: GameWorld, args: list[str]) -> None:
-    """-f is read first, from the options before the port (the others' values passed over, as read_options() takes
+    """-f is read first, from the options before anything else (the others' values passed over, as read_options() takes
     them)."""
     pos = 1
     while pos < len(args) and args[pos].startswith("-"):
@@ -324,7 +340,7 @@ def read_config_option(g: GameWorld, args: list[str]) -> None:
 
 
 def read_options(args: list[str], launch: LaunchOptions) -> None:
-    """The options, then the port if there is one"""
+    """The options, then a telnet port if there is one, as autorun.sh still gives"""
     pos = 1
     while pos < len(args) and args[pos].startswith("-"):
         arg = args[pos]
@@ -349,12 +365,11 @@ def read_options(args: list[str], launch: LaunchOptions) -> None:
     if pos < len(args):
         port = args[pos]
         if not port or not port[0].isdigit():
-            print(f"Usage: {args[0]} [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]")
+            print(f"Usage: {args[0]} [-c] [-m] [-q] [-r] [-s] [-d pathname]")
             sys.exit(1)
-        launch.g.port = parse_int(port)
-        if launch.g.port <= 1024:
-            print(f"SYSERR: Illegal port number {launch.g.port:d}.")
-            sys.exit(1)
+        launch.port_given = port
+    if launch.restrict is not None:
+        launch.g.circle_restrict = launch.restrict
 
 
 def open_accounts(g: GameWorld, database: str | None) -> SqlAccounts:
@@ -379,8 +394,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"SYSERR: {e}", file=sys.stderr)
         sys.exit(1)
     g = game_world_create()
-    # Until the server's boot starts it again. The deadlock timer outlives a copyover's exec, and an older server won't
-    # have stopped it, so this process could otherwise die part way through booting.
+    # Until the server's boot starts it again (it outlives a copyover's exec)
     platform.stop_deadlock_timer()
     g.launch_args = args
     g.launch_dir = os.getcwd()
@@ -399,6 +413,10 @@ def main(argv: list[str] | None = None) -> int:
     setup_log(launch.log_file, g.fCopyOver)
     if launch.poll_asked:
         mud_log("-P does nothing now: the poll driver is gone, and the game loop runs on asyncio.")
+    if launch.port_given:
+        mud_log(f"Port {launch.port_given} isn't opened: telnet players connect to the Portal (python -m dbat.portal).")
+    if launch.older_copyover:
+        mud_log(f"The last server's telnet connections closed: {platform.close_inherited_sockets()}.")
     route_standard_logging()  # asyncio's messages, and any library's, into the same log
     if settings.log_json:
         add_json_log(settings.log_json)
@@ -420,9 +438,8 @@ def main(argv: list[str] | None = None) -> int:
             mud_log(f"SYSERR: {e}")
             print(f"SYSERR: {e}", file=sys.stderr)
             sys.exit(1)
-        mud_log(f"Running game on port {g.port}.")
         try:
-            GameServer(g, bind_ip=settings.bind_ip, web=web).serve(g.port)
+            GameServer(g, web=web).serve()
         finally:
             accounts.close()
     # game_world_free_contents() frees the world here, which the collector does for Python; only its log lines are

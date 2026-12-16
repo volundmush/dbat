@@ -16,8 +16,8 @@
 # tls_cert = "tls/fullchain.pem"
 # tls_key = "tls/privkey.pem"
 
-# The game server's web port (web_port in dbat.toml). The server's trusted_proxies must name the Portal's address
-# (127.0.0.1 on the same machine), or every player seems to it to come from there.
+# The game server's web port (web_port in dbat.toml). If the Portal runs on another machine, the
+# server's trusted_proxies must name its address, or every player seems to the server to come from there.
 # server_url = "http://127.0.0.1:4080"
 
 # The Portal's log. stderr by default. Not the game's: each process has its own.

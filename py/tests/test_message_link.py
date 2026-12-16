@@ -18,15 +18,14 @@ from dbat.harness.both import Both
 from dbat.harness.file_accounts import FileAccounts
 from dbat.harness.live import ACCOUNT
 from dbat.harness.login import load_grid
+from dbat.harness.transport import IoResult, IoStatus, NoTransport
 from dbat.loop.game_loop import GameLoop
 from dbat.net import protocol as p
 from dbat.net.colour import colourize, finish_codes, resolve_choices
 from dbat.net.connection import admit, close_all
 from dbat.net.link import FlushResult, LeaveReason, Link, ReadResult
 from dbat.net.message_link import MAX_INBOX, MAX_OUTBOX, MessageLink
-from dbat.net.platform import IoResult, IoStatus
 from dbat.net.session import GameSession
-from dbat.net.transport import NoTransport
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.structs import GameWorld

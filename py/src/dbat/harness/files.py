@@ -30,6 +30,7 @@ from typing import Any
 from dbat.entities.zone import ResetCommand
 from dbat.harness import th
 from dbat.harness.cases import Tally, fork_case, read_transcripts
+from dbat.harness.telnet_link import TelnetLink
 
 __all__ = ["main", "run_shard"]
 
@@ -663,7 +664,7 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
 
             register_character(c.ch)
             char_to_room(c.ch, next(iter(g.rooms.vnums())))
-    c.d = GameSession(g)
+    c.d = GameSession(g, TelnetLink())
     before = snapshot(k.roots(c))
     result: object = None
     try:

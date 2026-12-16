@@ -1,6 +1,7 @@
-"""A telnet client's link (PYTHON_PORT.md §8.23): the game's text with its colour codes made ANSI, or taken out, as
-it is queued; the prompt put after it as it is sent; and the bytes that come cut into lines. Over a Transport, which
-may take only part of what it's given: the rest goes first next time.
+"""A telnet client's link, from when the game had a telnet port of its own (PYTHON_PORT.md §8.23, §8.26): the references
+are what it sends. The game's text has its colour codes made ANSI, or taken out, as it is queued; the prompt is put
+after it as it is sent; and the bytes that come are cut into lines. It is over a Transport, which may take only part of
+what it's given: the rest goes first next time.
 
 Buffer sizes count characters (PYTHON_PORT.md §0, "Characters, not bytes"); a socket takes the text as UTF-8, and what
 it took is counted back in characters. What comes is kept a character for each byte (as Latin-1 reads it), so the C++'s
@@ -12,12 +13,11 @@ from dataclasses import dataclass, field
 
 from dbat.consts import LARGE_BUFSIZE, MAX_RAW_INPUT_LENGTH, MAX_SOCK_BUF, SMALL_BUFSIZE, ConnectionState, PrefFlag
 from dbat.entities.flags import has_flag
+from dbat.harness.transport import NO_TRANSPORT, IoStatus, Transport, report_error
 from dbat.net.colour import CLEAR_SCREEN, Colourized, colourize
 from dbat.net.input import clean_line, take_line
 from dbat.net.link import FlushResult, LeaveReason, ReadResult, colours_of, copy_to_snooper
-from dbat.net.platform import IoStatus, report_error
 from dbat.net.prompt import make_prompt
-from dbat.net.transport import NO_TRANSPORT, Transport
 from dbat.util.encoding import encode
 from dbat.util.log import mud_log
 lazy from dbat.net.session import GameSession

@@ -1,16 +1,10 @@
 # The server process's own settings (PYTHON_PORT.md §8.22). Copy this file to dbat.toml in the folder the server
 # starts in, or name another file with DBAT_SETTINGS=path. Every key is optional: one left out falls back as its
-# comment says. Each key can also be set by an environment variable, DBAT_ and the key in capitals (DBAT_PORT=4000),
+# comment says. Each key can also be set by an environment variable, DBAT_ and the key in capitals (DBAT_WEB_PORT=4081),
 # which wins over this file; the command line wins over both. Paths are relative to the folder the server starts in.
 # A misspelt key or a bad value stops the server before it boots, saying which.
 #
 # These are never written into etc/config: a cedit save keeps etc/config's own values.
-
-# The port to listen on, 1025 to 65535. Falls back to etc/config's DFLT_PORT. The command line's port # wins.
-# port = 4000
-
-# The address to listen on. Falls back to etc/config's DFLT_IP; empty means every address.
-# bind_ip = "127.0.0.1"
 
 # The data folder. Falls back to etc/config's DFLT_DIR. The command line's -d wins.
 # data_dir = "data"
@@ -25,8 +19,8 @@
 # if it's missing; accounts kept in files are brought into it by python -m dbat.import_accounts.
 # database = "data/dbat.sqlite3"
 
-# The web port, 1 to 65535, where clients that speak dbat.v1 play over a WebSocket (ws://address:port/play). None by
-# default: no web server runs. If it can't be opened, the log says so and the game runs on with telnet alone.
+# The web port, 1 to 65535, where clients that speak dbat.v1 play over a WebSocket (ws://address:port/play), the
+# Portal (telnet's) among them, and the REST API is. If it can't be opened, the server says why and stops.
 # web_port = 4080
 
 # The address the web port listens on. Defaults to "127.0.0.1", this machine only, because passwords travel in the
@@ -38,5 +32,6 @@
 # tls_key = "tls/privkey.pem"
 
 # The proxies in front of the web port whose word (X-Forwarded-For) is taken for where a client is, which bans and the
-# limit on one address go by: addresses or networks, with commas between. None by default.
-# trusted_proxies = "127.0.0.1, 10.0.0.0/8"
+# limit on one address go by: addresses or networks, with commas between. "127.0.0.1" by default, which is a Portal on
+# this machine. Name the Portal's address here if it runs on another. Empty means none.
+# trusted_proxies = "127.0.0.1, 10.0.0.5"

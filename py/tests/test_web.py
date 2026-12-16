@@ -25,11 +25,13 @@ from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 from websockets.typing import Subprotocol
 
-from dbat.consts import COPYOVER_FILE, MAX_CONNECTIONS_PER_IP, Ban
+from dbat.consts import KILLSCRIPT_FILE, MAX_CONNECTIONS_PER_IP, Ban
 from dbat.harness.web_client import WebClient
+from dbat.loop.game_loop import GameLoop
 from dbat.net import async_driver, copyover, web
 from dbat.net import protocol as p
 from dbat.net.rest import plain_address
+from dbat.net.server import GameServer
 from dbat.net.web import WebServer
 from dbat.net.web_port import WebOptions
 from dbat.structs import BanEntry, GameWorld
@@ -248,34 +250,31 @@ def test_tls(served: Served, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("why", ["taken", "no certificate"])
-def test_a_web_port_that_cant_be_opened_leaves_telnet(served: Served, why: str, tmp_path: Path) -> None:
+def test_a_web_port_that_cant_be_opened_ends_the_server(served: Served, why: str, tmp_path: Path) -> None:
     missing = str(tmp_path / "none.pem")
     bad = WebOptions(served.port) if why == "taken" else WebOptions(0, tls_cert=missing, tls_key=missing)
-    served.driver.web = WebServer(bad)
+    server = GameServer(served.g, web=bad)
+    with pytest.raises(SystemExit) as stopped:
+        if why == "taken":
+            server.boot()  # it says so before it loads the world
+        else:
+            server.loop = GameLoop(served.g)
+            server._port = WebServer(bad)  # pyright: ignore[reportPrivateUsage]
+            server.run()
+    assert stopped.value.code == 1
+    assert "can't be opened" in served.log()
+    assert Path(KILLSCRIPT_FILE).exists()  # autorun.sh isn't to try again
 
-    def client() -> None:
-        c = TelnetClient(served.port)
-        assert "Enter Username" in c.read(3, "Enter Username")
-        c.close()
 
-    served.run(client)
-    assert "can't be opened, so there's only telnet" in served.log()
-
-
-def test_without_a_web_port_neither_weft_nor_fastapi_is_imported() -> None:
-    """The server's own run(), with the driver's main loop ending at once"""
-    script = """
-import sys
-from dbat.entities.game_world import game_world_create
-from dbat.loop.game_loop import GameLoop
-from dbat.net.server import GameServer
-g = game_world_create()
-g.circle_shutdown = 1
-GameServer(g, loop=GameLoop(g)).run()
-print([m for m in ("fastapi", "weft", "dbat.net.web") if m in sys.modules])
-"""
-    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
-    assert done.stdout.strip().endswith("[]"), done.stdout
+def test_a_port_is_taken_before_it_is_open() -> None:
+    """While the world loads, a client is refused at once, and tries again"""
+    server = WebServer(WebOptions(0))
+    server.bind()
+    assert server._listener is not None  # pyright: ignore[reportPrivateUsage]
+    port = server._listener.getsockname()[1]  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(ConnectionRefusedError):
+        socket.create_connection(("127.0.0.1", port), 2)
+    server._listener.close()  # pyright: ignore[reportPrivateUsage]
 
 
 def test_a_signal_ends_it_asleep(served: Served) -> None:
@@ -284,12 +283,13 @@ def test_a_signal_ends_it_asleep(served: Served) -> None:
 
 
 def test_a_copyover_sends_web_clients_away_first(served: Served, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Typed by one of them: each has its bye before the exec, and only telnet's player is handed across"""
+    """Typed by one of them: each has its bye before the exec, and everyone is saved; the wizlock goes with it"""
     byes: list[p.Bye] = []
-    handed: list[tuple[list[str], list[int], list[str]]] = []
+    started: list[list[str]] = []
+    served.g.launch_args = ["dbat", "-R0", "-q", "-C7"]
 
-    def replace(exe: str, args: list[str], keep: list[int]) -> None:
-        handed.append((args, keep, Path(COPYOVER_FILE).read_text().splitlines()))
+    def replace(exe: str, args: list[str]) -> None:
+        started.append(args)
 
     monkeypatch.setattr(copyover.platform, "replace_process", replace)
 
@@ -297,6 +297,7 @@ def test_a_copyover_sends_web_clients_away_first(served: Served, monkeypatch: py
         c, menu = WebClient(port), WebClient(port)
         c.log_in()
         menu.text("Enter Username")
+        served.g.circle_restrict = 5
         c.put(p.Command(d=p.CommandData(line="copyover")))
         for one in (c, menu):
             byes.append(one.bye())
@@ -308,10 +309,8 @@ def test_a_copyover_sends_web_clients_away_first(served: Served, monkeypatch: py
         _serve(served, client)
     assert stopped.value.code == 52
     assert [b.d.reason for b in byes] == ["restart", "restart"]
-    [(args, keep, lines)] = handed
-    assert args[3] == f"-C{served.g.listener}"
-    assert keep == [served.g.listener]
-    assert not any("Builder" in line for line in lines)
+    [args] = started
+    assert args[1:] == ["-m", "dbat", "-R5", "-q"]
     assert "Closing link to: Builder." in served.log()
 
 

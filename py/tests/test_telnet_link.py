@@ -1,4 +1,4 @@
-"""A telnet client's link (net/telnet_link.py, PYTHON_PORT.md §8.23), where the login driver's journeys don't reach:
+"""A telnet client's link (harness/telnet_link.py, PYTHON_PORT.md §8.23), where the login driver's journeys don't reach:
 what goes past the queue, and a client refused. The rest of it is the references'."""
 
 from __future__ import annotations
@@ -14,11 +14,11 @@ from dbat.consts import MAX_INPUT_LENGTH, AdminLevel, PrefFlag
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_world_create
 from dbat.harness import th
+from dbat.harness.telnet_link import TelnetLink
+from dbat.harness.transport import SocketTransport
 from dbat.net.connection import admit
 from dbat.net.link import ReadResult
 from dbat.net.session import GameSession
-from dbat.net.telnet_link import TelnetLink
-from dbat.net.transport import SocketTransport
 from dbat.util.log import set_logfile
 
 
@@ -69,7 +69,7 @@ def test_refuse_says_why_and_closes() -> None:
         handle = None
 
         def send(self, data: bytes):
-            from dbat.net.platform import IoResult, IoStatus
+            from dbat.harness.transport import IoResult, IoStatus
 
             self.sent += data
             return IoResult(IoStatus.done, bytes=len(data))

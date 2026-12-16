@@ -1,5 +1,5 @@
 """What the server and its driver know of the web port: how it's to be served, and what the driver asks of it. They
-are apart from net/web.py, which brings FastAPI and Weft and is imported only for a server that has a web port."""
+are apart from net/web.py, which brings FastAPI and Weft and is imported only as the server boots."""
 
 from __future__ import annotations
 
@@ -11,11 +11,15 @@ from typing import Protocol
 from dbat.net.link import Link
 lazy from dbat.structs import GameWorld
 
-__all__ = ["GameClosed", "GameSide", "WebOptions", "WebPort"]
+__all__ = ["GameClosed", "GameSide", "WebOptions", "WebPort", "WebPortError"]
 
 
 class GameClosed(Exception):
     """The game is restarting or shutting down, and answers nothing."""
+
+
+class WebPortError(Exception):
+    """The web port can't be opened, and why."""
 
 
 class GameSide(Protocol):
@@ -40,11 +44,11 @@ class GameSide(Protocol):
 class WebOptions:
     """The settings' word on the web port (dbat/settings.py)."""
 
-    port: int
+    port: int = 4080
     ip: str = "127.0.0.1"  # the address it listens on (empty: every IPv4 address)
     tls_cert: str | None = None  # with tls_key: served as wss://
     tls_key: str | None = None
-    trusted_proxies: str | None = None  # addresses or networks, with commas between
+    trusted_proxies: str | None = "127.0.0.1"  # addresses or networks, with commas between (this machine: the Portal)
 
 
 class WebPort(Protocol):
@@ -55,8 +59,12 @@ class WebPort(Protocol):
         """The event loop it needs."""
         ...
 
-    def open(self, game: GameSide) -> bool:
-        """Starts listening, for game. Called on the running event loop."""
+    def bind(self) -> None:
+        """Takes the port, which refuses clients until open(); WebPortError if it can't be had."""
+        ...
+
+    def open(self, game: GameSide) -> None:
+        """Starts listening, for game; WebPortError if it can't. Called on the running event loop."""
         ...
 
     async def wait_sent(self) -> None:

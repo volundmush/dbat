@@ -1,6 +1,5 @@
-"""Sessions coming and going, as libs/dbat/src/net/connection.cpp: the player limit, accepting (GameWorld.accept()
-makes the session), closing (GameSession.close()), idle time-outs. A session's transport carries its bytes: a socket,
-or none for the harness's sessions (net/transport.py)."""
+"""Sessions coming and going, as libs/dbat/src/net/connection.cpp: the player limit, admitting (GameWorld.accept()
+makes the session), closing (GameSession.close()), idle time-outs."""
 
 from __future__ import annotations
 
@@ -26,8 +25,6 @@ from dbat.net import platform
 from dbat.net.link import LeaveReason, Link
 from dbat.net.messages import act
 from dbat.net.resume import session_ending
-from dbat.net.telnet_link import TelnetLink
-from dbat.net.transport import SocketTransport
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld
 from dbat.systems.bans import isbanned
@@ -37,7 +34,6 @@ lazy from dbat.net.session import GameSession
 lazy from dbat.olc.editor import Editor
 
 __all__ = [
-    "accept_waiting",
     "admit",
     "close_all",
     "close_session",
@@ -91,13 +87,6 @@ def _greet(d: GameSession) -> None:
     for text in greeting(g):
         d.send(text)
     d.account.set_empty()
-
-
-def accept_waiting(g: GameWorld) -> None:
-    """Accepts a client waiting at the listener, if there is one."""
-    peer = platform.accept_from(g.listener if isinstance(g.listener, int) else platform.no_handle)
-    if peer is not None:
-        admit(g, TelnetLink(SocketTransport(peer.sock)), peer.host)
 
 
 def admit(g: GameWorld, link: Link, host: str) -> GameSession | None:

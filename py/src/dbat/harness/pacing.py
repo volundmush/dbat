@@ -32,6 +32,7 @@ from pathlib import Path
 
 from dbat.consts import AdminLevel
 from dbat.harness import th
+from dbat.harness.telnet_port import TelnetPort
 from dbat.loop.clock import PULSE_TIME
 from dbat.loop.game_loop import GameLoop
 from dbat.net import platform
@@ -219,9 +220,8 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
             f.write(_account(letter))
     th.th_stop(g)
     g = th.th_start_again(1_800_000_000)
-    g.listener = platform.listen_on("127.0.0.1", 0)
-    with socket.socket(fileno=os.dup(g.listener)) as s:
-        port = s.getsockname()[1]
+    telnet = TelnetPort()
+    port = telnet.port
     if driver == "rest" or through_portal:
         from dbat.database.accounts import SqlAccounts
         from dbat.database.engine import DATABASE_FILE, open_database
@@ -245,7 +245,7 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
         kind(c, to, load == "busy", until, f"127.0.1.{n + 1}" if through_portal else "127.0.0.1")
         for n, c in enumerate(letters)
     ]
-    if driver == "resume":  # one stays, on the game's own telnet, or with no one there it would sleep
+    if driver == "resume":  # one stays, on the harness's own telnet port, or with no one there it would sleep
         there[-1] = _Player(letters[-1], port, load == "busy", until)
     clients = [threading.Thread(target=player.play, daemon=True) for player in there]
     askers = [_RestClient(c, web_port, until) for c in letters[:REST_CLIENTS]] if driver == "rest" else []
@@ -281,7 +281,9 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
         case "async":
             from dbat.net.async_driver import AsyncDriver
 
-            AsyncDriver(loop, heard).run()
+            game = AsyncDriver(loop, heard)
+            telnet.serve(game)
+            game.run()
         case "weft" | "web" | "rest" | "portal" | "resume":
             from dbat.net.async_driver import AsyncDriver
             from dbat.net.web import WebServer
@@ -297,13 +299,16 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
                     events.call_soon_threadsafe(client.cancel)
 
             cut_off.append(cut)
+            telnet.serve(game)
             game.run()
         case _:
             import uvloop
 
             from dbat.net.async_driver import AsyncDriver
 
-            AsyncDriver(loop, heard, loop_factory=uvloop.new_event_loop).run()
+            game = AsyncDriver(loop, heard, loop_factory=uvloop.new_event_loop)
+            telnet.serve(game)
+            game.run()
     th.th_shutdown(g)
     set_logfile(sys.stderr)
 

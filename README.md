@@ -51,17 +51,21 @@ Everyone's password still works.
 - **The old `.usr` files still hold everyone's password in plain text.** The server no longer uses them: archive them
   somewhere safe, or delete them, once you're happy with the import.
 
-### Starting the server
+### Starting the game
 
-From the root of the repository:
+The game is two processes: the **server**, which is the game itself, and the **Portal**, which telnet players connect
+to. From the root of the repository, each in a terminal of its own:
 
 ```sh
-py/.venv/bin/python -m dbat -q 1280
+py/.venv/bin/python -m dbat -q
+py/.venv/bin/python -m dbat.portal
 ```
 
-That boots the world in `data/` and listens for telnet connections on port 1280 (with no port given, the world's
-config decides). Connect with any MUD client or `telnet localhost 1280`. The boot takes about 20 seconds on a large
-world.
+Then connect to port 4001 with any MUD client, or `telnet localhost 4001`. The server boots the world in `data/`, which
+takes about 20 seconds on a large world. Either can be started first. In VS Code, "Debug the server and the Portal"
+starts both under the debugger. To keep them running, see [below](#running-it-for-real-autorunsh-and-portalsh).
+
+The server's options:
 
 | Option | Meaning |
 |---|---|
@@ -73,15 +77,14 @@ world.
 | `-c` | Syntax check: boot the world, check it, and exit |
 | `-o FILE` | Log to FILE instead of stderr |
 
-The server stops cleanly on `SIGTERM`, `SIGINT` or `SIGHUP`, saving everyone first. `copyover` (in the game)
-restarts it without dropping any telnet player's connection. With [the Portal](#the-portal) in front, players stay
-connected through a reboot or a crash too.
+The server stops cleanly on `SIGTERM`, `SIGINT` or `SIGHUP`, saving everyone first. In the game, `copyover` restarts it
+in place, and `shutdown reboot` ends it for `autorun.sh` to start again. Players stay connected to the Portal through
+both.
 
-Settings of the server's own (ports, addresses, the log) can go in a `dbat.toml` in the folder it starts in:
-[`py/dbat.toml.example`](py/dbat.toml.example) lists them. One of them, `web_port`, opens a WebSocket for clients that
-speak the `dbat.v1` protocol (`PYTHON_PORT.md` §8.24). With `web_port = 4080` set, and from `py/`,
-`.venv/bin/python -m dbat.harness.play` plays over it. A restart closes these clients; one that came in with a play
-ticket, as below, can take its session up again once the server is back.
+Settings of the server's own (its port, its data folder, the log) can go in a `dbat.toml` in the folder it starts in:
+[`py/dbat.toml.example`](py/dbat.toml.example) lists them. None are needed. Its clients, the Portal among them, reach it
+on its web port, 4080 unless `web_port` says otherwise, over a WebSocket that speaks the `dbat.v1` protocol
+(`PYTHON_PORT.md` §8.24). Only this machine can reach that port unless `web_ip` opens it.
 
 ### The REST API
 
@@ -97,52 +100,25 @@ Passwords travel over the web port, so give it TLS, or a proxy that has it, befo
 
 ### The Portal
 
-The Portal is a second process that holds the telnet players' connections. When the game server restarts, or crashes,
-its players stay connected: they're told that the world shimmers, and are put back where they were once the server is
-up, with any commands they typed meanwhile. The server's own telnet port still works beside it.
+The Portal holds the telnet players' connections. When the game server restarts, or crashes, its players stay
+connected: they're told that the world shimmers, and are put back where they were once the server is up, with any
+commands they typed meanwhile.
 
-1. **The game server** needs a web port, and to take the Portal's word for where players connect from. In `dbat.toml`:
+**Settings.** It needs none to run beside the server. To change its port (4001), add TLS, or reach a server elsewhere,
+copy [`py/portal.toml.example`](py/portal.toml.example) to `portal.toml` in the root of the repository. To have players
+connect to port 1280, as they did before the Portal, put `port = 1280` there.
 
-   ```toml
-   web_port = 4080
-   trusted_proxies = "127.0.0.1"
-   ```
-
-   Name only the Portal's address there: whatever is named can claim to be anyone's address, which bans go by.
-2. **The Portal** needs no settings to run on the same machine, on port 4001. To change its port, add TLS, or reach a
-   server elsewhere, copy [`py/portal.toml.example`](py/portal.toml.example) to `portal.toml` in the root of the
-   repository.
-3. **Run both**, from the root of the repository:
-
-   ```sh
-   ./autorun.sh &
-   ./portal.sh &
-   ```
-
-   `portal.sh` starts the Portal again if it crashes. Its log is `log/portal`, which says at the start whether it
-   found the game server, and whether the server believes it.
-
-In VS Code, "Debug the server and the Portal" starts both under the debugger, with these settings already made.
-
-Connect to port 4001 and log in as usual. To try it for real, use `shutdown reboot` in the game: you should be back in
-your room in about 25 seconds, still connected.
-
-**Moving your players to it.** To have the Portal answer at the address players already use, shut the game down, stop
-`autorun.sh`, then:
-
-- in `.env`, give the server another port (`PORT=1281`);
-- in `dbat.toml`, set `bind_ip = "127.0.0.1"`, so that only this machine can use that port;
-- in `portal.toml`, set `port = 1280`;
-- start both again. To go back, undo the three and leave out `portal.sh`.
+**On another machine,** the Portal's address must be named in the server's `trusted_proxies`, or every player seems to
+come from that one address. Name no more than that: whatever is named can claim to be anyone's address, which bans go
+by.
 
 **Good to know**
 
 - `shutdown die` and `shutdown pause` tell the Portal's players that the game has closed, and disconnect them. After
   any other end they're kept for 10 minutes (`hold_time`).
-- After a crash, `autorun.sh` waits a minute before it starts the server again.
-- Restarting the Portal itself (`./portal.sh restart`, for an update) does disconnect its players. Their characters stay
-  in the game a while, and they log in again.
-- To stop the Portal for good, send `portal.sh` a `SIGTERM`.
+- Restarting the Portal itself does disconnect its players. Their characters stay in the game a while, and they log in
+  again.
+- Its log says at the start whether it found the game server, and whether the server believes the addresses it gives.
 
 ### Backing up
 
@@ -156,7 +132,7 @@ sqlite3 data/dbat.sqlite3 ".backup 'accounts-backup.sqlite3'"
 It holds everyone's email address, so keep the copy private. To restore it, shut the game down, put the copy in place of
 `data/dbat.sqlite3`, and delete `dbat.sqlite3-wal` and `dbat.sqlite3-shm` if they are there.
 
-### Running it for real: `autorun.sh`
+### Running it for real: `autorun.sh` and `portal.sh`
 
 `autorun.sh` runs the server in a loop, restarting it after a crash or a reboot and filing its log under `log/`. It
 runs the C++ server unless told otherwise; to run the Python one, put this in `.env` at the root of the repository:
@@ -165,13 +141,25 @@ runs the C++ server unless told otherwise; to run the Python one, put this in `.
 SERVER="py/.venv/bin/python -m dbat"
 ```
 
-`.env` can also set `PORT` (default 1280) and `FLAGS` (default `-q`). Then:
+`portal.sh` does the same for the Portal, whose log is `log/portal`. Run both:
 
 ```sh
 ./autorun.sh &
+./portal.sh &
 ```
 
-In the game, `shutdown reboot` restarts the server after 5 seconds, `shutdown die` stops it for good, and `shutdown
+`.env` can also set `FLAGS`, the server's options (default `-q`), and `PORT`, which only the C++ server uses. To restart
+only the Portal, for an update, use `./portal.sh restart`. To stop it for good, send `portal.sh` a `SIGTERM`.
+
+**Updating from a version whose server had a telnet port of its own:**
+
+- Take `port` and `bind_ip` out of `dbat.toml` if they're there (and `DBAT_PORT` and `DBAT_BIND_IP` out of the
+  environment). The server won't start with them in the file.
+- Tell players the Portal's port, or have it take the old one (`port = 1280` in `portal.toml`).
+- `shutdown reboot` or `copyover` then brings in the new version. Players on the Portal stay connected; anyone still on
+  the old telnet port is disconnected.
+
+In the game, `shutdown reboot` restarts the server after 5 seconds (after a crash, it is a minute), `shutdown die` stops it for good, and `shutdown
 pause` holds it until the `pause` file is removed.
 
 The C++ server can still run the same world, but it only knows the old account files: it won't see an account, a

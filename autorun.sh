@@ -32,7 +32,8 @@
 #
 ulimit -c unlimited
 
-# The port on which to run the MUD
+# The port on which to run the MUD. Only the C++ server opens it: telnet players
+# reach the Python one through the Portal (portal.sh).
 PORT=1280
 
 # Default flags to pass to the MUD server (see admin.txt for a description
@@ -42,7 +43,7 @@ FLAGS='-q'
 # The server to run: the C++ build, unless .env says otherwise. To run the
 # Python port instead, put this line in .env:
 #   SERVER="py/.venv/bin/python -m dbat"
-# Both read and write the same files, so either can take over from the other.
+# and run portal.sh beside this script.
 SERVER='build-release/bin/dbat'
 
 # Load local overrides from .env if present (e.g., PORT=4000).

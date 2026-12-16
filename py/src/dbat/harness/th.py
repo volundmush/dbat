@@ -29,11 +29,11 @@ from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness.file_accounts import FileAccounts
 from dbat.harness.legacy_api import player_path
+from dbat.harness.telnet_link import OutputBuffer, TelnetLink
+from dbat.harness.transport import Transport
 from dbat.loop.game_loop import GameLoop
 from dbat.net.link import Link
 from dbat.net.login import enter_player_game
-from dbat.net.telnet_link import OutputBuffer, TelnetLink
-from dbat.net.transport import Transport
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.storage.etc import load_config, load_toplist
@@ -245,18 +245,16 @@ def th_connect(g: GameWorld, link: Callable[[Transport], Link] = TelnetLink) -> 
     (None, -1), its end closed."""
     import socket
 
+    from dbat.harness.transport import SocketTransport
     from dbat.net.connection import admit
-    from dbat.net.transport import SocketTransport
 
     ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
     ours.setblocking(False)
     theirs.setblocking(False)
     game_fd, peer = ours.detach(), theirs.detach()
-    admit(g, link(SocketTransport(game_fd)), "127.0.0.1")
-    # a new connection goes on the front, and a refused one is closed
-    newest = g.descriptors.newest()
-    if newest is not None and newest.link.handle == game_fd:
-        return newest, peer
+    d = admit(g, link(SocketTransport(game_fd)), "127.0.0.1")
+    if d is not None:
+        return d, peer
     os.close(peer)
     return None, -1
 

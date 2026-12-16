@@ -1,8 +1,5 @@
 """God commands that control the server, as libs/dbat/src/commands/wizard/server.cpp: lag, shutdown, copyover, dc,
-wizlock, saveall and wizupdate.
-
-Running a copyover (which hands the connections to a new process) and saving the world's OLC files raise until the
-networking and OLC parts they need are ported (P6)."""
+wizlock, saveall and wizupdate."""
 
 from __future__ import annotations
 

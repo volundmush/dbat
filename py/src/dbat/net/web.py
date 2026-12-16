@@ -1,7 +1,7 @@
 """The web port (PYTHON_PORT.md §9.2, S4): a WebSocket at /play for clients that speak dbat.v1 (net/protocol.py), the
 REST API under /api/v1 (net/rest.py), and GET /health for whatever watches the server. It is a FastAPI application
-served by Weft inside the game's own event loop, beside telnet, and only if the settings name a web port: nothing else
-imports this module, and so FastAPI or Weft.
+served by Weft inside the game's own event loop, and the only way in: the Portal is a client of it. Nothing but the
+server's boot imports this module, and so FastAPI or Weft.
 
 A client's messages go into its MessageLink as they come, and what the link's outbox has is sent as it fills. Nothing
 here touches the world: the driver admits the client and reads and flushes its link in the pass, like any other's.
@@ -24,7 +24,7 @@ from weft.loop import WeftEventLoop
 from dbat.net.message_link import MessageLink
 from dbat.net.protocol import MAX_MESSAGE, PROTOCOL, Bye, encode
 from dbat.net.rest import OPENAPI, RestApi, plain_address
-from dbat.net.web_port import GameSide, WebOptions
+from dbat.net.web_port import GameSide, WebOptions, WebPortError
 from dbat.util.log import mud_log
 
 __all__ = ["GOODBYE_TIME", "STALL_TIME", "WebServer"]
@@ -77,18 +77,33 @@ class WebServer:
     def loop_factory() -> asyncio.AbstractEventLoop:
         return WeftEventLoop()
 
-    def open(self, game: GameSide) -> bool:
-        """Listens, for game. If it can't, the log says why and the game goes on without it."""
+    def bind(self) -> None:
+        """Takes the port, which refuses clients until open(). WebPortError if it can't be had."""
         options = self.options
+        listener = socket.socket(socket.AF_INET6 if ":" in options.ip else socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if ":" in options.ip:
+                listener.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, options.ip != "::")
+            listener.bind((options.ip, options.port))
+        except OSError as e:
+            listener.close()
+            raise self._unopened(e) from e
+        self._listener = listener
+
+    def _unopened(self, why: Exception) -> WebPortError:
+        return WebPortError(f"The web port {self.options.port} can't be opened: {why}")
+
+    def open(self, game: GameSide) -> None:
+        """Listens, for game. WebPortError if it can't."""
+        if self._listener is None:
+            self.bind()
+        options, listener = self.options, self._listener
+        assert listener is not None
         loop = asyncio.get_running_loop()
         assert isinstance(loop, WeftEventLoop)
-        listener: socket.socket | None = None
         try:
-            v6 = ":" in options.ip
-            family = socket.AF_INET6 if v6 else socket.AF_INET
-            listener = socket.create_server(
-                (options.ip, options.port), family=family, dualstack_ipv6=options.ip == "::"
-            )
+            listener.listen(socket.SOMAXCONN)
             listener.setblocking(False)
             app = self._noting_requests(self._application(game))
             config = Config(
@@ -104,16 +119,13 @@ class WebServer:
             how |= {"protocol": "asgi", "state": None, "report": _report, "exclusive": True}
             loop.worker.serve(listener.fileno(), app, loop, how)
         except (OSError, ValueError, RuntimeError) as e:
-            if listener is not None:
-                listener.close()
-            mud_log(f"SYSERR: The web port {options.port} can't be opened, so there's only telnet: {e}")
-            return False
+            listener.close()
+            self._listener = None
+            raise self._unopened(e) from e
         self._game = game
-        self._listener = listener
         self.port = listener.getsockname()[1]
-        where = f"[{options.ip}]" if v6 else options.ip or "0.0.0.0"
+        where = f"[{options.ip}]" if ":" in options.ip else options.ip or "0.0.0.0"
         mud_log(f"Web clients are served at {'wss' if options.tls_cert else 'ws'}://{where}:{self.port}/play.")
-        return True
 
     async def wait_sent(self) -> None:
         """Waits for the clients there to be sent what their links still have, and go, and for the requests to be

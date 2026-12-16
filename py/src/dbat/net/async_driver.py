@@ -3,13 +3,9 @@ its order, PASSES_PER_SEC a second, on an asyncio event loop, so that what Step 
 clients, a database) can share the loop with the game. The game's side of each pass is loop/game_loop.py's GameLoop,
 and the timing loop/clock.py's PulseClock.
 
-asyncio only says when a socket is ready. Its callback flags the session (or the listener) and pauses that reader;
-the tick then reads, accepts and writes synchronously, and arms the reader again.
-So no byte is read outside a pass, a client with unread input never makes the loop spin, and the sockets stay plain
-descriptors: a copyover's exec hands them across with nothing left in an asyncio buffer.
-
-A client with no socket of the game's (a MessageLink, net/message_link.py) is handed to arrive() by whatever serves it,
-and is read and flushed in the pass like any other."""
+It has no sockets of its own. Whatever serves clients (the web port, net/web.py) hands each one's link to arrive() and
+leaves there what comes; the tick reads it, and flushes what the game says, synchronously. So nothing a client sends is
+heard outside a pass."""
 
 from __future__ import annotations
 
@@ -25,10 +21,8 @@ from typing import cast
 from dbat.loop.clock import PulseClock
 from dbat.loop.jobs import JobsAtOnce, ThreadJobs
 from dbat.net import platform
-from dbat.net.connection import accept_waiting, admit
+from dbat.net.connection import admit
 from dbat.net.link import FlushResult, Link, ReadResult
-from dbat.net.telnet_link import TelnetLink
-from dbat.net.transport import SocketTransport, WatchedSocketTransport
 from dbat.net.web_port import GameClosed, WebPort
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log
@@ -59,14 +53,11 @@ class AsyncDriver:
     _jobs: ThreadJobs | None = None
     _wake: asyncio.Event | None = None  # set when a sleeping driver has something to wake for
     _turning_away: str = ""  # why a client that arrives now is refused, if it is
-    _accept: bool = False  # the listener is ready (its reader paused until the next accept)
     _signalled: bool = False  # a signal came since the driver last went to sleep
     _arrivals: deque[tuple[Link, str]] = field(default_factory=lambda: deque[tuple[Link, str]]())  # yet to be admitted
     _questions: deque[tuple[Callable[[GameWorld], object], asyncio.Future[object]]] = field(
         default_factory=lambda: deque[tuple[Callable[[GameWorld], object], asyncio.Future[object]]]()
     )  # yet to be answered (ask())
-    _watched: set[int] = field(default_factory=lambda: set())  # the sessions' descriptors the loop watches
-    _ready: set[int] = field(default_factory=lambda: set())  # ... those that are readable (their readers paused)
 
     def run(self) -> None:
         try:
@@ -77,8 +68,7 @@ class AsyncDriver:
             platform.install_signals(self.heard)
 
     def arrive(self, link: Link, host: str) -> None:
-        """A client has come by something other than the listener (a WebSocket): the next pass admits it. To be called
-        on the event loop's thread."""
+        """A client has come: the next pass admits it. To be called on the event loop's thread."""
         if self._turning_away:
             link.refuse(self._turning_away)
             return
@@ -123,48 +113,6 @@ class AsyncDriver:
         assert self._events is not None
         return self._events
 
-    def _listener(self) -> int | None:
-        g = self.loop.g
-        return g.listener if isinstance(g.listener, int) and g.listener != platform.no_handle else None
-
-    def _arm_listener(self) -> None:
-        listener = self._listener()
-        if listener is not None:
-            self._loop.add_reader(listener, self._listener_ready)
-
-    def _listener_ready(self) -> None:
-        listener = self._listener()
-        if listener is not None:
-            self._loop.remove_reader(listener)
-        self._accept = True
-        self._wake_up()
-
-    def _arm(self, fd: int) -> None:
-        self._loop.add_reader(fd, self._session_ready, fd)
-
-    def _session_ready(self, fd: int) -> None:
-        self._loop.remove_reader(fd)
-        self._ready.add(fd)
-
-    def _unwatch(self, fd: int) -> None:
-        """A watched session's socket is about to close (after the loop has ended too, at the shutdown)."""
-        self._watched.discard(fd)
-        self._ready.discard(fd)
-        if self._events is not None:
-            self._events.remove_reader(fd)
-
-    def _adopt(self) -> None:
-        """Every session on a plain socket (new, or brought back by a copyover) is watched from now on."""
-        for d in self.loop.g.each_connection():
-            link = d.link
-            if not isinstance(link, TelnetLink):
-                continue
-            t = link.transport
-            if type(t) is SocketTransport:
-                link.transport = WatchedSocketTransport(t.fd, self._unwatch)
-                self._watched.add(t.fd)
-                self._arm(t.fd)
-
     def _signal(self, sig: int) -> None:
         """What install_signals()' handlers do, and a sleeping driver woken."""
         heard = self.heard
@@ -191,11 +139,9 @@ class AsyncDriver:
         self._jobs = g.jobs = ThreadJobs(lambda: None)
         for sig in (*_SHUTDOWN_SIGNALS, signal.SIGUSR1, signal.SIGUSR2):
             self._loop.add_signal_handler(sig, self._signal, sig)
-        self._arm_listener()
-        self._adopt()
-        if self.web is not None:
-            self.web.open(self)
         try:
+            if self.web is not None:
+                self.web.open(self)
             # The Main Loop. The Big Cheese. The Top Dog. The Head Honcho. The..
             while not g.circle_shutdown:
                 # SIGHUP/SIGINT/SIGTERM: leave the loop so the server's shut_down() saves everyone and closes down
@@ -233,8 +179,8 @@ class AsyncDriver:
             self._arrivals.popleft()[0].refuse(why)
 
     async def _copyover(self) -> None:
-        """A copyover is due, and some clients can't come across: they're sent away, then it's done. It doesn't come
-        back, unless a signal to shut down came meanwhile, or it was aborted: then the game goes on."""
+        """A copyover is due: everyone is sent away, to come back in a moment, then it's done. It doesn't come back,
+        unless a signal to shut down came meanwhile, or it was aborted: then the game goes on."""
         g = self.loop.g
         dismiss_for_copyover(g)
         self._turn_away("The game is restarting. Come back in a few seconds.")
@@ -248,14 +194,13 @@ class AsyncDriver:
         self._turning_away = ""
 
     async def _say_goodbye(self) -> None:
-        """The game is shutting down: the clients that only this loop can reach are closed while it still runs, and told
-        why. (Telnet's are closed after it, by the server's shut_down(). Everyone is saved first, as there.)"""
+        """The game is shutting down: everyone is saved, then told why and closed, while the event loop still runs to
+        send it."""
         g = self.loop.g
-        remote = [d for d in g.each_connection() if d.link.handle is None]
-        if remote:
+        if g.descriptors.size():
             save_changed_players(g)
             note_resume_rooms(g)
-        for d in remote:
+        for d in g.each_connection():
             d.close("restart" if g.circle_reboot else "shutdown")
         self._turn_away("The game is shutting down.")
         if self.web is not None:
@@ -270,7 +215,7 @@ class AsyncDriver:
         while True:
             wake.clear()
             self._answer()
-            if self._accept or self._arrivals or self._signalled:
+            if self._arrivals or self._signalled:
                 break
             await wake.wait()
         if self._signalled:
@@ -284,37 +229,22 @@ class AsyncDriver:
         signals."""
         loop = self.loop
         g = loop.g
-        self._adopt()
         if self._jobs is not None:
             self._jobs.finish()
         self._answer()
 
-        # A new client waiting is accepted (and read from the next pulse on)
-        if self._accept:
-            self._accept = False
-            accept_waiting(g)
-            self._adopt()
-            self._arm_listener()
+        # New clients waiting are let in
         while self._arrivals:
             admit(g, *self._arrivals.popleft())
 
-        # Process descriptors with input pending (a hang-up or an error is readable, and its read is LOST). A link
-        # with no descriptor has what came in itself, if anything did.
+        # What has come from each client, if anything has (a hang-up is LOST)
         for d in g.each_connection():
-            fd = d.link.handle
-            if fd is not None:
-                if fd not in self._ready:
-                    continue
-                self._ready.discard(fd)
             if d.read() is ReadResult.LOST:
                 d.close()
-            elif fd is not None and fd in self._watched:
-                self._arm(fd)
 
         loop.run_commands()
 
-        # Send queued output out to the operating system (ultimately to user). A full socket takes nothing (FULL),
-        # and what's left waits for the next pass.
+        # Send each client what's queued for it. One that takes nothing (FULL) has it wait for the next pass.
         for d in g.each_connection():
             if d.link.pending:
                 flushed = d.flush()
@@ -330,13 +260,8 @@ class AsyncDriver:
         loop.finish_pass()  # for deadlock protection
 
     def _stop_watching(self) -> None:
-        """The loop is ending: it watches nothing more (the sockets stay open, for the shutdown to close)."""
+        """The loop is ending, and hears no more signals."""
         events = self._loop
-        listener = self._listener()
-        if listener is not None:
-            events.remove_reader(listener)
-        for fd in list(self._watched):
-            events.remove_reader(fd)
         for sig in (*_SHUTDOWN_SIGNALS, signal.SIGUSR1, signal.SIGUSR2):
             with contextlib.suppress(ValueError, RuntimeError):
                 events.remove_signal_handler(sig)

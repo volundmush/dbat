@@ -28,9 +28,9 @@ from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
 from dbat.harness.scene_run import Frame, run_setup
 from dbat.harness.scenes import Statement, load_entries
 from dbat.harness.techniques import entry_args
+from dbat.harness.telnet_link import TelnetLink
+from dbat.harness.transport import Transport
 from dbat.net.link import Link
-from dbat.net.telnet_link import TelnetLink
-from dbat.net.transport import Transport
 from dbat.structs import GameWorld
 lazy from dbat.net.session import GameSession
 
@@ -286,7 +286,7 @@ class _journey_run:
             self.print(f"> {line}\n" + self.summary(got))
         elif line.startswith("@sndbuf "):
             n = int(line[8:].split()[0])
-            for fd, opt in ((d.link.handle, _socket.SO_SNDBUF), (c.peer, _socket.SO_RCVBUF)):
+            for fd, opt in ((th.th_telnet(d).transport.handle, _socket.SO_SNDBUF), (c.peer, _socket.SO_RCVBUF)):
                 sock = _socket.socket(fileno=fd)
                 sock.setsockopt(_socket.SOL_SOCKET, opt, n)
                 sock.detach()

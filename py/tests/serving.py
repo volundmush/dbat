@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from dbat.consts import AdminLevel
 from dbat.harness import th
 from dbat.harness.live import ACCOUNT
+from dbat.harness.telnet_port import TelnetPort
 from dbat.loop.game_loop import GameLoop
 from dbat.net import platform
 from dbat.net.async_driver import AsyncDriver
@@ -33,7 +34,7 @@ _SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM, signal.SIGUSR1, signal
 class Served:
     g: GameWorld
     driver: AsyncDriver
-    port: int
+    port: int  # telnet's, which the harness has and the game hasn't
 
     def log(self) -> str:
         with open("test.log", encoding="utf-8", errors="replace") as f:
@@ -72,15 +73,15 @@ def serve() -> Iterator[Served]:
         f.write(ACCOUNT)
     th.th_stop(g)
     g = th.th_start_again(1_800_000_000)
-    g.listener = platform.listen_on("127.0.0.1", 0)
-    with socket.socket(fileno=os.dup(g.listener)) as s:
-        port = s.getsockname()[1]
     heard = platform.SignalFlags()
     platform.install_signals(heard)
-    yield Served(g, AsyncDriver(GameLoop(g), heard), port)
+    driver = AsyncDriver(GameLoop(g), heard)
+    telnet = TelnetPort()
+    telnet.serve(driver)
+    yield Served(g, driver, telnet.port)
     for d in list(g.each_connection()):
         d.close()
-    platform.close(g.listener)
+    telnet.close()
     th.th_shutdown(g)
     set_logfile(sys.stderr)  # the log th wrote to is closed
     for sig, handler in handlers.items():

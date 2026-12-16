@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from dbat.consts import HISTORY_SIZE, MAX_INPUT_LENGTH, ConnectionState
 from dbat.net.accounts import Account
 from dbat.net.link import FlushResult, LeaveReason, Link, ReadResult
-from dbat.net.telnet_link import TelnetLink
 lazy from dbat.entities import Character
 lazy from dbat.net.resume import Resumable
 lazy from dbat.olc.obj_edit import EquipmentOrder
@@ -109,7 +108,7 @@ class GameSession:
     functions take no GameWorld beside it."""
 
     world: GameWorld = field(repr=False)
-    link: Link = field(default_factory=lambda: TelnetLink())  # (one with no socket, in the harness)
+    link: Link
     host: str = ""
     bad_passwords: int = 0  # wrong passwords typed at the account's prompt
     idle_ticks: int = 0  # ticks idle in a menu or at a password, for the time-outs

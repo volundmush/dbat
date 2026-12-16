@@ -6,14 +6,12 @@ from __future__ import annotations
 import contextlib
 import os
 import sys
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from dbat.consts import (
     ASSEMBLIES_FILE,
     AUCTION_FILE,
     BAN_FILE,
-    COPYOVER_FILE,
     DISABLED_FILE,
     HCONTROL_FILE,
     MAIL_FILE,
@@ -22,10 +20,7 @@ from dbat.consts import (
 )
 from dbat.consts.config import DFLT_DIR
 from dbat.entities import Object
-from dbat.legacy import assemblies, auction, bans, config, copyover, disabled, hcontrol, mail, time_file, toplist
-from dbat.legacy.copyover import Malformed as CopyoverMalformed
-from dbat.legacy.copyover import Player as CopyoverPlayer
-from dbat.legacy.copyover import Restrict as CopyoverRestrict
+from dbat.legacy import assemblies, auction, bans, config, disabled, hcontrol, mail, time_file, toplist
 from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
@@ -36,11 +31,7 @@ lazy from dbat.commands.table import commands_table
 lazy from dbat.systems.config import load_default_config
 
 __all__ = [
-    "CopyoverMalformed",
-    "CopyoverPlayer",
-    "CopyoverRestrict",
     "HouseFile",
-    "delete_copyover",
     "load_assemblies",
     "load_auction",
     "load_bans",
@@ -50,7 +41,6 @@ __all__ = [
     "load_invalid_names",
     "load_mail",
     "load_toplist",
-    "read_copyover",
     "read_time",
     "read_toplist_names",
     "save_assemblies",
@@ -61,7 +51,6 @@ __all__ = [
     "save_mail",
     "save_time",
     "save_toplist",
-    "write_copyover",
 ]
 
 
@@ -284,20 +273,3 @@ def read_toplist_names() -> list[str] | None:
         return toplist.names(files.open_text(path if path is not None else ""))
     except LoadError:
         return None
-
-
-def read_copyover() -> Iterator[CopyoverPlayer | CopyoverMalformed | CopyoverRestrict]:
-    """Who to bring back after a copyover, read from its file, which is then deleted (in case the recovery crashes);
-    LoadError if it can't be read."""
-    reader = files.open_text(COPYOVER_FILE)
-    delete_copyover()
-    return copyover.loads(reader)
-
-
-def write_copyover(players: list[CopyoverPlayer], restrict: int) -> bool:
-    return files.replace(COPYOVER_FILE, copyover.dumps(players, restrict))
-
-
-def delete_copyover() -> None:
-    with contextlib.suppress(OSError):
-        os.remove(COPYOVER_FILE)

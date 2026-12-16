@@ -82,7 +82,7 @@ def _input_for(t: GameSession) -> InputData:
 
 def _compact(t: GameSession) -> bool:
     """Whether t's prompt goes right after the text: for all but a player in the game who isn't in compact mode (as
-    net/telnet_link.py has it)."""
+    harness/telnet_link.py has it)."""
     ch = t.character
     playing = t.state == ConnectionState.PLAYING and ch is not None and not ch.is_npc()
     return not playing or has_flag(nn(ch), PrefFlag.COMPACT)
@@ -113,10 +113,6 @@ class MessageLink:
     _compact: bool = True
     _input: InputData | None = None
     _prompt: str = ""
-
-    @property
-    def handle(self) -> int | None:
-        return None
 
     @property
     def pending(self) -> bool:

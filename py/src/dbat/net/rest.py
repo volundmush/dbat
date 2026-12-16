@@ -66,7 +66,7 @@ NAMES = 100  # the names it may ask about
 
 
 def plain_address(host: str) -> str:
-    """An address as telnet's listener gives it, so that a ban matches either: IPv4 that came in IPv6 form
+    """An address as bans are written, so that one matches either: IPv4 that came in IPv6 form
     (::ffff:1.2.3.4) is turned back. What isn't an address (a proxy may say anything) is "unknown"."""
     try:
         ip = ipaddress.ip_address(host)

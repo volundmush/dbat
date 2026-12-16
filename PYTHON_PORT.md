@@ -803,10 +803,9 @@ POST   /api/v1/chargen/drafts/{id}/finalize → validate everything and create t
 Step 1's networking was cleaned up (§8.17), and some of it carries over:
 
 - **The link seam.** A `GameSession` speaks through its `Link` (§8.23): a
-  `TelnetLink` over a `Transport` (a socket), or a `MessageLink`, which the
-  web port serves (§8.24), to web clients and the Portal alike. WebTransport
-  would be another server of the same `MessageLink`. A descriptor (`handle`)
-  is only for telnet's sockets and copyover, which S6's last stage drops.
+  `MessageLink`, which the web port serves (§8.24), to web clients and the
+  Portal alike. WebTransport would be another server of the same
+  `MessageLink`. `TelnetLink` is the harness's (§8.26).
 - **Where a `Connection` splits off.** The session keeps the state, menus,
   buffers and prompt; a later `Connection` (one client's link, which a
   portal or a reconnect can swap under a session) takes the transport and
@@ -825,8 +824,7 @@ Step 1's networking was cleaned up (§8.17), and some of it carries over:
   `finish_pass`), the timing arithmetic is `PulseClock`, and `AsyncDriver`
   drives them on asyncio (§8.21). The heartbeat is a table of named beats with
   their periods, which a timer queue could take over.
-- **Not ready:** `act()` and the commands write text, and copyover passes
-  descriptors.
+- **Not ready:** `act()` and the commands write text.
 
 ### 6.3 Session protocol (`[PROPOSED]`)
 
@@ -900,8 +898,8 @@ same message itself.
 ### 6.4 Updates without copyover (`[DECIDED]`, 2026-12-16)
 
 `[DECIDED]` Copyover goes away, but we need an equivalent for deploying
-updates. Built in S6 (§8.26); copyover's passing of sockets stays until S6's
-last stage.
+updates. Built in S6 (§8.26). The `copyover` command is still there, but it
+only restarts the Server in place, by the same steps.
 
 - **Updating the Server.** An admin runs `shutdown reboot` (later, the deploy
   tool may ask the Server over an admin API).
@@ -922,7 +920,7 @@ last stage.
   servers side by side isn't worth it, because there is only one live world.
 - **Updating the Portal.** The portal is small and rarely changes. The plan is
   to restart it, which disconnects the telnet players. A later option on Linux:
-  the old portal passes its sockets to the new one, the way copyover does today.
+  the old portal passes its sockets to the new one, the way copyover once did.
 - `[DECIDED]` **A crash is handled the same way** (2026-12-16). The tokens and
   each character's room are in the database, so players are put back from
   their last save.
@@ -2247,7 +2245,8 @@ calls, `server.py`'s loop, the heartbeat and `act()` are as they were.
   `accounts.py` keeps only `finger_account` and `reward_offline_user`.
   `ConnectionState` is unchanged: the journeys, `who`, scripts and copyover
   read it.
-- **The transport seam** (`net/transport.py`): a `Transport` protocol
+- **The transport seam** (`net/transport.py`; `harness/transport.py` since S6,
+  §8.26, and without the parts for a copyover): a `Transport` protocol
   (`send`, `receive`, `close`, and `handle`, the descriptor for the poll and
   copyover, or None), with `SocketTransport` over `platform`'s calls and
   `NoTransport` (`NO_TRANSPORT`) for the harness's sessions and closed ones.
@@ -2611,7 +2610,8 @@ the same passes in the same order**.
 - **The driver:** `net/async_driver.py`'s `AsyncDriver`. A tick task waits for
   `PulseClock` (`await asyncio.sleep`), then runs one pass in the poll driver's order: accept, read, commands,
   write, `finish_sessions`, the pulses, the signals, `finish_pass`.
-- **Readiness from asyncio; reading and writing in the pass.**
+- **Readiness from asyncio; reading and writing in the pass.** (Until S6, §8.26:
+  the game has no sockets of its own now, so nothing is watched.)
   - `loop.add_reader` watches the listener and each session's socket. Its
     callback only flags the session and pauses that reader.
   - The pass then reads, accepts and writes synchronously, exactly as the poll
@@ -2664,14 +2664,14 @@ it starts from `etc/config` as before.
 
 | Key | Environment | What it sets | If unset |
 |---|---|---|---|
-| `port` | `DBAT_PORT` | the port, 1025–65535 | `etc/config`'s `DFLT_PORT` |
-| `bind_ip` | `DBAT_BIND_IP` | the address to listen on; empty is every address | `DFLT_IP` |
 | `data_dir` | `DBAT_DATA_DIR` | the data folder | `DFLT_DIR` |
 | `log_file` | `DBAT_LOG_FILE` | the game log; empty is stderr | `LOGNAME` |
 | `log_json` | `DBAT_LOG_JSON` | a second log in JSON | no JSON log |
 
 S4 added the web port's keys (§8.24) and took out `driver`, which chose the
-loop's driver.
+loop's driver. S6 took out `port` and `bind_ip`, the telnet port's: a file that
+still has them stops the server, which says why. `etc/config`'s `DFLT_PORT` and
+`DFLT_IP` are kept, for cedit and the C++ server, and do nothing here.
 
 - **The order, strongest first:** the command line, `DBAT_*`, `dbat.toml`,
   `etc/config`, the default. `dbat.toml` is read from the folder the server
@@ -2759,7 +2759,7 @@ own colour setting.
 queue, history and character, and speaks through `d.link`. Game code still
 calls `send()`.
 
-- **`TelnetLink`** (`net/telnet_link.py`) has what was the session's: colour
+- **`TelnetLink`** (`harness/telnet_link.py` since S6, §8.26) has what was the session's: colour
   made ANSI as text is queued, the prompt added at the flush, partial sends,
   and bytes cut into lines, over the `Transport` of §8.17. Colour is worked out
   as text is queued because `@x` draws from the game's random numbers and the
@@ -2794,28 +2794,29 @@ terminal would show from the messages with telnet's output at every flush.
 
 Step 2's fourth phase (§9.2, S4): a client that isn't telnet can log in and
 play on the real server, over a WebSocket speaking `dbat.v1` (§8.23). It runs
-inside the game process, beside the built-in telnet. Login is still today's
-text menus, carried in messages.
+inside the game process, at first beside the built-in telnet. Login is still
+today's text menus, carried in messages.
 
-**It is off unless `web_port` is set.** Without one, the game runs on the
-standard event loop and never imports Weft or FastAPI (a test checks).
+**Since S6's last stage (§8.26) it is the only way in,** so it is always on.
+Until then it was off unless `web_port` was set.
 
 **Settings** (`dbat.toml` or `DBAT_*`, §8.22):
 
 | Key | What it sets | If unset |
 |---|---|---|
-| `web_port` | the web port, 1–65535 | no web server |
+| `web_port` | the web port, 1–65535 | `4080` |
 | `web_ip` | the address it listens on; empty is every IPv4 address | `127.0.0.1` |
 | `tls_cert`, `tls_key` | PEM files, which make it `wss://`; both or neither | plain `ws://` |
-| `trusted_proxies` | addresses or networks, with commas between, whose `X-Forwarded-For` is believed | none |
+| `trusted_proxies` | addresses or networks, with commas between, whose `X-Forwarded-For` is believed; empty is none | `127.0.0.1`, for a Portal on the same machine |
 
 - `web_ip` defaults to this machine only, because passwords travel in the
   messages. Use TLS, or a proxy that has it, before opening it wider.
 - `trusted_proxies` is the authorized list of §6.2, and refuses `*`: anyone
   could then claim any address, and no ban would hold.
-- A bad setting stops the server before it boots. **A web port that can't be
-  opened doesn't:** the log says why and telnet carries on, so a copyover
-  always brings the game back.
+- A bad setting stops the server before it boots. **So does a web
+  port that can't be opened,** and `autorun.sh` stops with it. The port is taken
+  before the world is loaded, so that this is found out at once, and refuses
+  clients until the game is ready.
 
 **The endpoint** (`net/web.py`, a FastAPI application served by Weft):
 
@@ -2834,13 +2835,11 @@ standard event loop and never imports Weft or FastAPI (a test checks).
 
 **The driver** (`net/async_driver.py`):
 
-- **One event loop.** With a web port the game runs on `WeftEventLoop`, a
-  selector loop, so telnet's `add_reader` works as before.
+- **One event loop.** The game runs on `WeftEventLoop`.
 - **`arrive(link, host)`** takes a client from the endpoint. The next pass
   calls `admit()`, so bans, the player limit and the limit on one address are
   telnet's. It also wakes a server asleep with nobody connected.
-- **In the pass,** links with no descriptor are read every time, and any link
-  with something waiting is flushed.
+- **In the pass,** every link is read, and any with something waiting is flushed.
 - **`net/web_port.py`** has what the server and driver know of the web port
   (`WebOptions`, and the `WebPort` protocol), so that they don't import
   `net/web.py`. Python 3.15's dataclasses look up their fields' types, which
@@ -2851,19 +2850,18 @@ standard event loop and never imports Weft or FastAPI (a test checks).
 - **Shutdown or reboot:** while the event loop still runs, changed players are
   saved, and each message client is closed with `bye` (`shutdown`, or `restart`
   for a reboot). Up to 2 seconds are allowed for the messages to go out.
-  Telnet's clients close where they did.
-- **Copyover:** telnet players are carried across as before. A message client
-  can't be, so the copyover waits for the end of the pass. Each one gets what
-  was queued and a `bye` with `restart`, and its character goes link-dead and
-  is saved. Then the copyover runs. Those players come back with their resume
-  tokens (S6, §8.26), or log in again.
+- **Copyover:** it waits for the end of the pass. Each client gets what was
+  queued and a `bye` with `restart`, and its character goes link-dead and is
+  saved. Then the copyover runs. Players come back with their resume tokens
+  (S6, §8.26), or log in again. (Telnet players were carried across until S6's
+  last stage.)
 - **A copyover that can't run** is found out before anyone is sent away. If it
   fails after that, the game and the web port stay up.
 
 **The poll driver is gone,** with `net/poll_driver.py` and the `driver`
 setting (a `dbat.toml` that still has it is refused). `-A` and `-P`: §8.21.
 
-**To try it:** set `web_port = 4080`, start the server, and from `py/` run
+**To try it:** start the server, and from `py/` run
 `.venv/bin/python -m dbat.harness.play ws://127.0.0.1:4080/play`, a small
 terminal client.
 
@@ -2994,7 +2992,7 @@ README).
   password changed since; a ban, a lockout or the wizlock.
 - The account's other sessions close, as at any login.
 
-**To try it:** with `web_port = 4080` set, from `py/`,
+**To try it:** with the server running, from `py/`,
 `.venv/bin/python -m dbat.harness.play --user NAME`.
 
 **Verification:**
@@ -3029,7 +3027,8 @@ it crashes. How to run it is in the README.
 
 - **After the password, the Server's own account menu.** The Portal's own menus
   for characters wait for character creation over REST (§5.4).
-- **The built-in telnet and copyover stay** until the Portal has run live.
+- **The built-in telnet and copyover stay** until the Portal has run live. It
+  has, so they went in the last stage (below).
 - **Players come back after a crash too,** from each character's last save.
 - **No GMCP yet.** It comes with the Server's data packages (§6.5).
 - **No service token.** A forwarded address is believed only from
@@ -3109,10 +3108,25 @@ email is shown as typed, not with `<AT>`.
   92). With 99 players cut off at once, all were back in 2 seconds, and the
   longest gap between passes was 162 ms.
 
-**Still to do, as S6's last stage (P7), once the Portal has run live:** the
-Server's telnet listener and the passing of sockets go. `copyover` stays as a
-command that restarts the Server, with the Portal holding the players, and
-`TelnetLink` moves to the harness, whose references are its output.
+**The last stage (P7): the Server has no telnet of its own.** The user ran the
+Portal on the real game first.
+
+- **Gone from the Server:** the telnet listener, `accept_waiting()`, the
+  sockets' system calls in `platform.py`, the driver's watching of descriptors,
+  `Link.handle`, `copyover.dat` and its recovery.
+- **`copyover` restarts the Server in place,** by `exec`. It sends everyone
+  away with a `bye` that says they may come back, saves everything, and starts
+  the new process with the same options and `-R`, which carries the wizlock
+  over. It needs nothing to start the Server again, where `shutdown reboot`
+  needs `autorun.sh`. The timed one and its warnings are as they were.
+- **A telnet port on the command line** is passed over, and the log says so:
+  `autorun.sh` gives one, for the C++ server.
+- **`-C`,** which an older server's copyover gives, closes the sockets that came
+  with it: nobody can take them over now, and their players would wait for
+  ever.
+- **`TelnetLink` and its `Transport` are in the harness,** unchanged, because the
+  references are what they send. `harness/telnet_port.py` gives a driver in the
+  same process a telnet port, for the tests and the pacing check.
 
 ## 9. Phases
 
@@ -5025,8 +5039,7 @@ phase plugs in.
 
 **Status:** S1 done 2026-12-14 (§8.21); S2 done 2026-12-15 (§8.22);
 S3 done 2026-12-15 (§8.23); S4 done 2026-12-15 (§8.24); S5 done 2026-12-16
-(§8.25); S6 done 2026-12-16 (§8.26), but for its last stage, P7, which waits
-until the Portal has run live.
+(§8.25); S6 done 2026-12-16 (§8.26).
 
 **Moved out of S5** (2026-12-15):
 
@@ -5342,3 +5355,4 @@ Traps met while porting the commands (P5):
 | 2026-12-15 | S4 done (§8.24): a web port, off unless set, serves `dbat.v1` over a WebSocket at `/play`, with FastAPI on Weft in the game's own event loop. Clients are admitted, read and flushed in the pass like telnet's. They are told `bye` at a shutdown and before a copyover, after which they log in again (until S6's resume tokens). The poll driver and the `driver` setting are gone; `-A` and `-P` are accepted and do nothing. |
 | 2026-12-16 | S5 done (§8.25): accounts in SQLite (decided for the live game too, through SQLAlchemy, so PostgreSQL stays possible), passwords hashed with Argon2, and a repeatable import from the old files, after which the C++ server can't take over with current accounts. Old passwords stay right in any case; new ones are case-sensitive. REST for accounts, tokens and characters, and play tickets in `hello`. Character creation over REST and bans in the database moved out of S5. |
 | 2026-12-16 | S6 done (§8.26), but for its last stage: the Portal, a process of its own, holds telnet players through a restart or a crash of the Server. Resume tokens are kept in the database, so they outlive a crash. After the password the Server's own menus carry on; no GMCP yet, and no service token. The built-in telnet and the passing of sockets go once the Portal has run live (P7). |
+| 2026-12-16 | S6's last stage (§8.26), the Portal having run on the real game: the Server has no telnet port, and is reached only over its web port (4080 by default, with a Portal on the same machine trusted). `copyover` stays as a command, restarts the Server in place and passes no sockets. `TelnetLink` is the harness's, whose references are its output. |

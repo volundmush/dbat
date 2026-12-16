@@ -1,6 +1,5 @@
-"""The networking's system calls, as libs/dbat/src/net/platform_posix.cpp (dbat/net/platform.hpp): listening,
-accepting, sending and receiving on raw descriptors, and the process's limits, signals and replacement. A socket is
-its file descriptor, an int, as the C++'s net::native_handle is; no_handle (-1) is none."""
+"""The process's system calls, as libs/dbat/src/net/platform_posix.cpp (dbat/net/platform.hpp) has them: its limits,
+signals, deadlock timer and replacement (a copyover)."""
 
 from __future__ import annotations
 
@@ -8,197 +7,22 @@ import contextlib
 import os
 import resource
 import signal
-import socket as _socket
 import stat
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import Enum
-
-from dbat.consts import MAX_SOCK_BUF
-from dbat.util.log import mud_log
 
 __all__ = [
-    "Accepted",
-    "IoResult",
-    "IoStatus",
     "SignalFlags",
-    "accept_from",
-    "close",
+    "close_inherited_sockets",
     "debugger_attached",
     "executable_path",
     "install_signals",
-    "is_socket",
-    "listen_on",
-    "no_handle",
-    "open_sockets",
     "raise_descriptor_limit",
-    "receive_some",
     "replace_process",
-    "report_error",
-    "send_some",
     "start_deadlock_timer",
     "stop_deadlock_timer",
 ]
-
-no_handle = -1
-
-
-class IoStatus(Enum):
-    done = 0
-    would_block = 1
-    closed = 2
-    failed = 3
-
-
-@dataclass(frozen=True, slots=True)
-class IoResult:
-    status: IoStatus
-    data: bytes = b""  # what was read
-    bytes: int = 0  # how many were sent
-
-
-@dataclass(frozen=True, slots=True)
-class Accepted:
-    sock: int
-    host: str
-
-
-def report_error(what: str) -> None:
-    """perror(): what, and the last error's text."""
-    err = _last_errno
-    print(f"{what}: {os.strerror(err)}", file=sys.stderr)
-
-
-_last_errno = 0
-
-
-def close(handle: int) -> None:
-    if handle != no_handle:
-        with contextlib.suppress(OSError):
-            os.close(handle)
-
-
-def _set_sendbuf(s: _socket.socket) -> bool:
-    """Gives the socket the game's send buffer size."""
-    try:
-        s.setsockopt(_socket.SOL_SOCKET, _socket.SO_SNDBUF, MAX_SOCK_BUF)
-    except OSError as e:
-        print(f"SYSERR: setsockopt SNDBUF: {e.strerror}", file=sys.stderr)
-        return False
-    return True
-
-
-def _bind_address(ip: str) -> str:
-    """The address to listen on: ip, or every interface if it is empty or no address at all (which is logged)."""
-    addr = "0.0.0.0"
-    if ip:
-        try:
-            addr = _socket.inet_ntoa(_socket.inet_aton(ip))
-        except OSError:
-            mud_log(f"SYSERR: DFLT_IP of {ip} appears to be an invalid IP address")
-    if addr == "0.0.0.0":
-        mud_log("Binding to all IP interfaces on this host.")
-    else:
-        mud_log(f"Binding only to IP address {addr}")
-    return addr
-
-
-def listen_on(ip: str, port: int) -> int:
-    try:
-        s = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
-    except OSError as e:
-        print(f"SYSERR: Error creating socket: {e.strerror}", file=sys.stderr)
-        sys.exit(1)
-    try:
-        s.setsockopt(_socket.SOL_SOCKET, _socket.SO_REUSEADDR, 1)
-    except OSError as e:
-        print(f"SYSERR: setsockopt REUSEADDR: {e.strerror}", file=sys.stderr)
-        sys.exit(1)
-    _set_sendbuf(s)
-    try:
-        s.setsockopt(_socket.SOL_SOCKET, _socket.SO_LINGER, b"\0" * 8)
-    except OSError as e:
-        print(f"SYSERR: setsockopt SO_LINGER: {e.strerror}", file=sys.stderr)  # Not fatal I suppose.
-    try:
-        s.bind((_bind_address(ip), port))
-    except OSError as e:
-        print(f"SYSERR: bind: {e.strerror}", file=sys.stderr)
-        s.close()
-        sys.exit(1)
-    s.setblocking(False)
-    try:
-        s.listen(_socket.SOMAXCONN)
-    except OSError as e:
-        print(f"SYSERR: listen: {e.strerror}", file=sys.stderr)
-        s.close()
-        sys.exit(1)
-    return s.detach()
-
-
-def accept_from(listener: int) -> Accepted | None:
-    lsock = _socket.socket(fileno=listener)
-    try:
-        conn, peer = lsock.accept()
-    except OSError as e:
-        print(f"SYSERR: accept: {e.strerror}", file=sys.stderr)
-        return None
-    finally:
-        lsock.detach()  # the listener stays open
-    # keep it from blocking
-    conn.setblocking(False)
-    if not _set_sendbuf(conn):
-        conn.close()
-        return None
-    # notice connections that silently went away (NAT timeouts, crashed clients)
-    try:
-        conn.setsockopt(_socket.SOL_SOCKET, _socket.SO_KEEPALIVE, 1)
-    except OSError as e:
-        print(f"SYSERR: setsockopt SO_KEEPALIVE: {e.strerror}", file=sys.stderr)
-    # The site is the numeric address. No reverse DNS: the lookup blocks the whole game, and the name it returns is
-    # chosen by whoever controls the address, so it is no basis for bans.
-    host = str(peer[0]) if isinstance(peer, tuple) and peer else "unknown"  # pyright: ignore[reportUnknownArgumentType]
-    return Accepted(conn.detach(), host)
-
-
-def send_some(h: int, data: bytes) -> IoResult:
-    global _last_errno
-    while True:
-        try:
-            result = os.write(h, data)
-            break
-        except InterruptedError:
-            continue
-        except BlockingIOError:
-            return IoResult(IoStatus.would_block)
-        except OSError as e:
-            _last_errno = e.errno or 0
-            return IoResult(IoStatus.failed)
-    if result > 0:
-        return IoResult(IoStatus.done, bytes=result)
-    # This should never happen!
-    mud_log("SYSERR: Huh??  write() returned 0???  Please report this!")
-    return IoResult(IoStatus.failed)
-
-
-def receive_some(h: int, size: int) -> IoResult:
-    global _last_errno
-    try:
-        data = os.read(h, size)
-    except InterruptedError, BlockingIOError:
-        return IoResult(IoStatus.would_block)
-    except ConnectionResetError:
-        return IoResult(IoStatus.failed)
-    except OSError as e:
-        # We don't know what happened, cut them off. This qualifies for a SYSERR because we have no idea what happened
-        # at this point.
-        _last_errno = e.errno or 0
-        print(f"SYSERR: perform_socket_read: about to lose connection: {e.strerror}", file=sys.stderr)
-        return IoResult(IoStatus.failed)
-    if not data:
-        mud_log("WARNING: EOF on socket read (connection broken by peer)")
-        return IoResult(IoStatus.closed)
-    return IoResult(IoStatus.done, data=data)
 
 
 def raise_descriptor_limit() -> int | None:
@@ -217,9 +41,6 @@ def raise_descriptor_limit() -> int | None:
     if hard == resource.RLIM_INFINITY:
         return None
     return hard
-
-
-# ---- the process: signals, the deadlock timer, and replacing it (a copyover) ----
 
 
 @dataclass(slots=True)
@@ -281,28 +102,20 @@ def executable_path() -> str | None:
     return exe if exe and os.access(exe, os.X_OK) else None
 
 
-def is_socket(h: int) -> bool:
-    try:
-        return stat.S_ISSOCK(os.fstat(h).st_mode)
-    except OSError:
-        return False
-
-
-def open_sockets() -> list[int]:
-    """The process's open sockets past stderr, in order."""
-    try:
-        fds = sorted(int(n) for n in os.listdir("/proc/self/fd"))
-    except OSError:
-        fds = list(range(3, 1024))
-    return [fd for fd in fds if fd > 2 and is_socket(fd)]
-
-
-def replace_process(exe: str, args: list[str], keep: list[int]) -> None:
-    """exec: the descriptors in keep are inherited (Python makes its own close on exec), anything buffered is
-    written first. Returns only if it fails."""
-    for fd in keep:
+def close_inherited_sockets() -> int:
+    """The sockets that came with the process, handed across by the copyover of a server from before telnet was the
+    Portal's: how many there were. (Python makes its own close on exec, so one that isn't is another's.)"""
+    closed = 0
+    for fd in (int(n) for n in os.listdir("/proc/self/fd")):
         with contextlib.suppress(OSError):
-            os.set_inheritable(fd, True)
+            if fd > 2 and os.get_inheritable(fd) and stat.S_ISSOCK(os.fstat(fd).st_mode):
+                os.close(fd)
+                closed += 1
+    return closed
+
+
+def replace_process(exe: str, args: list[str]) -> None:
+    """exec: anything buffered is written first. Returns only if it fails."""
     sys.stdout.flush()
     sys.stderr.flush()
     with contextlib.suppress(OSError):

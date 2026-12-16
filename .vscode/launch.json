@@ -2,24 +2,20 @@
     "version": "0.2.0",
     "configurations": [
         {
-            // The Python server, as the README starts it: the world in data/, port 1280.
+            // The Python server, as the README starts it: the world in data/. Telnet players come
+            // through the Portal, below.
             // The debugger comes from py/.venv (uv sync), not the extension's bundled copy: debugpy before
             // 1.8.22 can't follow a copyover's exec on Python 3.14 and later ("No module named dbat").
             "name": "Debug dbat server (Python)",
             "type": "debugpy",
             "request": "launch",
             "module": "dbat",
-            "args": ["-q", "1280"],
+            "args": ["-q"],
             "cwd": "${workspaceFolder}",
             "python": "${workspaceFolder}/py/.venv/bin/python",
             "pythonArgs": ["-Xfrozen_modules=off"],
             "debugAdapterPython": "${workspaceFolder}/py/.venv/bin/python",
             "debugAdapterPath": "${workspaceFolder}/py/.venv/lib/python3.15/site-packages/debugpy/adapter",
-            // What the Portal needs of the server. These win over dbat.toml.
-            "env": {
-                "DBAT_WEB_PORT": "4080",
-                "DBAT_TRUSTED_PROXIES": "127.0.0.1"
-            },
             "console": "integratedTerminal",
             "justMyCode": true,
             "subProcess": true

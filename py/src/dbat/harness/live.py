@@ -1,19 +1,18 @@
-"""The live server check: the real server (python -m dbat) on a scratch copy of the fixture world, a client over a
-real socket logging in and playing, a copyover (the server execs itself, keeping the connection), playing on after it,
-a new client after it, then SIGTERM for a clean shutdown. Beside it plays a client of the web port: it is told
-"restart" at the copyover, logs in again after it, and is told "shutdown" at the end. An account made over the REST API
-before the copyover, and its password changed over telnet, is logged in to after it; and the web client comes back then
-with a play ticket, straight into the game. Then the server is booted again
-and stopped by a SIGTERM while nobody is connected; and once more, for a client that loses its connection, then lives
-through a copyover, a reboot and the server killed outright, each time taking its session up again (net/resume.py).
-Beside it a telnet player comes through the Portal (python -m dbat.portal), whose one connection lives through them all,
-as do the commands typed while the server is away.
+"""The live server check: the real server (python -m dbat) on a scratch copy of the fixture world, and the real Portal
+(python -m dbat.portal) beside it. A telnet client logs in through the Portal and plays, lives through a copyover (the
+server execs itself), and plays on after it, with a new client after it; then SIGTERM, for a clean shutdown. Beside it
+plays a client of the web port: it is told "restart" at the copyover, and "shutdown" at the end. An account made over
+the REST API before the copyover, and its password changed over telnet, is logged in to after it; and the web client
+comes back then with a play ticket, straight into the game. Then the server is booted again and stopped by a SIGTERM
+while nobody is connected; and once more, for a client that loses its connection, then lives through a copyover, a
+reboot and the server killed outright, each time taking its session up again (net/resume.py). Beside it a telnet player
+comes through the Portal, whose one connection lives through them all, as do the commands typed meanwhile.
 No test driver reaches these: they are the process's own doings.
 
-    python -m dbat.harness.live [--world DIR] [--telnet-only] [port]
+    python -m dbat.harness.live [--world DIR] [web port]
 
 The web port is named by the environment (DBAT_WEB_PORT, dbat/settings.py), so that it is open again after the copyover
-shows that the settings survive the exec. --telnet-only leaves it out.
+shows that the settings survive the exec. The Portal's is the one after it.
 
 It never touches the live data: the world is the test fixture, or --world's (a copy of the real data, say), copied to
 a temp directory; DIR itself is only read.
@@ -143,9 +142,7 @@ def _stop(server: subprocess.Popen[bytes], log: str, problems: list[str], when: 
 
 def _start(command: list[str], data: str, log: str, web_port: int) -> subprocess.Popen[bytes]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("DBAT_")}
-    if web_port:
-        env["DBAT_WEB_PORT"] = str(web_port)
-        env["DBAT_TRUSTED_PROXIES"] = "127.0.0.1"  # the Portal
+    env["DBAT_WEB_PORT"] = str(web_port)
     with open(log, "a") as out:
         return subprocess.Popen(command, cwd=data, stdout=out, stderr=out, env=env)
 
@@ -209,37 +206,30 @@ def _web_player_by_ticket(web_port: int, account: str = "Probeb") -> WebClient:
     return c
 
 
-def _play(server: subprocess.Popen[bytes], port: int, web_port: int, log: str, problems: list[str]) -> WebClient | None:
-    """Log in, copyover, play on, and a new client after it; the same over the web port, if there is one. That client
-    is still there at the end."""
-    web = _web_player(web_port) if web_port else None
-    api = _Api(web_port) if web_port else None
-    if api is not None:
-        api.before(port)
-    c = _client(port)
-    c.read(1.5)
-    c.say("Probe")
-    c.say("Pa55word1")
-    c.say("1")
-    c.say("")
-    c.say("1")
-    c.say("copyover", 1.0)
-    if web is not None and (reason := web.bye(10).d.reason) != "restart":
+def _play(server: subprocess.Popen[bytes], portal: int, web_port: int, log: str, problems: list[str]) -> WebClient:
+    """Log in, copyover, play on, and a new client after it, all through the Portal; the same over the web port, whose
+    client is still there at the end."""
+    web = _web_player(web_port)
+    api = _Api(web_port)
+    api.before(portal)
+    c = _client(portal)
+    _read_until(c, "Enter Username", 10)
+    for line in ("Probe", "Pa55word1", "1", "", "1"):
+        c.say(line)
+    c.sock.sendall(b"copyover\r\n")
+    if (reason := web.bye(10).d.reason) != "restart":
         problems.append(f"the web client was told {reason} at the copyover")
-    if not _wait_for(log, "Copyover recovery initiated", 60):
-        problems.append("the copyover didn't come back")
-        return None
-    c.read(2.0)
-    if "You say, 'still here'" not in c.say("say still here", 2.0):
-        problems.append("the player can't play on after the copyover")
-    newcomer = _client(port)
-    if "Enter Username" not in newcomer.read(3.0):
-        problems.append("a new client after the copyover isn't greeted")
+    _read_until(c, "The world shimmers", 10)
+    c.sock.sendall(b"say still here\r\n")
+    _read_until(c, "You say, 'still here'", 90)
+    if not _wait_for(log, "Back after a copyover.", 1):
+        problems.append("the log doesn't say that it's back after the copyover")
+    newcomer = _client(portal)
+    _read_until(newcomer, "Enter Username", 10)
     if server.poll() is not None:
         problems.append("the server's process ended at the copyover")
-    if api is not None:
-        api.after()
-    return _web_player_by_ticket(web_port) if web_port else None
+    api.after()
+    return _web_player_by_ticket(web_port)
 
 
 def _read_until(c: _client, text: str, seconds: float) -> str:
@@ -249,6 +239,19 @@ def _read_until(c: _client, text: str, seconds: float) -> str:
         assert time.monotonic() < end, f"through the Portal, no {text!r} in {got!r}"
         got += c.read(0.2)
     return got
+
+
+def _start_portal(top: str, port: int, web_port: int) -> tuple[subprocess.Popen[bytes], str]:
+    """The Portal's process, once it has found the game, and its log"""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("DBAT_")}
+    env |= {"DBAT_PORTAL_PORT": str(port), "DBAT_PORTAL_SERVER_URL": f"http://127.0.0.1:{web_port}"}
+    log = os.path.join(top, "portal.out")
+    with open(log, "w") as out:
+        process = subprocess.Popen([sys.executable, "-m", "dbat.portal"], cwd=top, stdout=out, stderr=out, env=env)
+    if not _wait_for(log, "the game server is there", 20):
+        process.kill()
+        raise AssertionError("the Portal didn't find the game")
+    return process, log
 
 
 @dataclass
@@ -262,13 +265,8 @@ class _Portal:
 
     @classmethod
     def start(cls, top: str, port: int, web_port: int) -> _Portal:
-        env = {k: v for k, v in os.environ.items() if not k.startswith("DBAT_")}
-        env |= {"DBAT_PORTAL_PORT": str(port), "DBAT_PORTAL_SERVER_URL": f"http://127.0.0.1:{web_port}"}
-        log = os.path.join(top, "portal.out")
-        with open(log, "a") as out:
-            process = subprocess.Popen([sys.executable, "-m", "dbat.portal"], cwd=top, stdout=out, stderr=out, env=env)
+        process, log = _start_portal(top, port, web_port)
         try:
-            assert _wait_for(log, "the game server is there", 20), "the Portal didn't find the game"
             it = cls(process, log, _client(port))
             _read_until(it.player, "Enter Username", 10)
             for line in ("Probeb", "Pa55word1", "1", "", "1"):
@@ -375,34 +373,35 @@ def _resuming(start: Callable[[], subprocess.Popen[bytes]], web_port: int, log: 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     world = None
-    telnet_only = False
-    while args[:1] in (["--world"], ["--telnet-only"]):
-        if args.pop(0) == "--world":
-            world = args.pop(0)
-        else:
-            telnet_only = True
-    port = int(args[0]) if args else 4567
-    web_port = 0 if telnet_only else port + 1
+    if args[:1] == ["--world"]:
+        world = args[1]
+        del args[:2]
+    web_port = int(args[0]) if args else 4567
     top = tempfile.mkdtemp(prefix="dbat-live.")
     data = os.path.join(top, "data")
     log = os.path.join(top, "server.out")
     problems: list[str] = []
     web: WebClient | None = None
+    portal: subprocess.Popen[bytes] | None = None
     _prepare(data, world)
-    command = [sys.executable, "-m", "dbat", "-d", ".", str(port)]
+    command = [sys.executable, "-m", "dbat", "-d", "."]
     server = _start(command, data, log, web_port)
     try:
         if not _wait_for(log, "Going to sleep", 60):
             problems.append("the server didn't boot")
         else:
             try:
-                web = _play(server, port, web_port, log, problems)
+                portal, _ = _start_portal(top, web_port + 1, web_port)
+                web = _play(server, web_port + 1, web_port, log, problems)
             except (AssertionError, OSError, httpx.HTTPError) as e:
-                problems.append(f"the web client: {e}")
+                problems.append(f"playing: {e}")
         _stop(server, log, problems, "with players on")
         if web is not None and (reason := web.bye().d.reason) != "shutdown":
             problems.append(f"the web client was told {reason} at the shutdown")
     finally:
+        if portal is not None:
+            portal.kill()
+            portal.wait()
         if server.poll() is None:
             server.kill()
 
@@ -418,17 +417,15 @@ def main(argv: list[str] | None = None) -> int:
         if server.poll() is None:
             server.kill()
 
-    if web_port:
-        resume_log = os.path.join(top, "resume.out")
-        try:
-            _resuming(lambda: _start(command, data, resume_log, web_port), web_port, resume_log, problems)
-        except (AssertionError, OSError, WebSocketException, httpx.HTTPError) as e:
-            problems.append(f"resuming: {e}")
+    resume_log = os.path.join(top, "resume.out")
+    try:
+        _resuming(lambda: _start(command, data, resume_log, web_port), web_port, resume_log, problems)
+    except (AssertionError, OSError, WebSocketException, httpx.HTTPError) as e:
+        problems.append(f"resuming: {e}")
 
     for problem in problems:
         print(f"FAIL: {problem}")
-    clients = "telnet, web and the Portal" if web_port else "telnet"
-    print(f"live server ({clients}): {'ok' if not problems else 'failed'} (log: {log})")
+    print(f"live server (web and the Portal): {'ok' if not problems else 'failed'} (log: {log})")
     if not problems and not os.environ.get("TH_KEEP"):
         shutil.rmtree(top, ignore_errors=True)
     return 1 if problems else 0

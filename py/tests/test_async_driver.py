@@ -31,8 +31,9 @@ def test_a_player_logs_in_and_plays(served: Served) -> None:
     assert "Received signal 15" in log
 
 
-def test_a_hang_up_closes_the_session_and_its_watch(served: Served) -> None:
+def test_a_hang_up_closes_the_session(served: Served) -> None:
     kept: list[TelnetClient] = []
+    there: list[int] = []
 
     def client() -> None:
         stays, goes = TelnetClient(served.port), TelnetClient(served.port)
@@ -41,12 +42,11 @@ def test_a_hang_up_closes_the_session_and_its_watch(served: Served) -> None:
         goes.read(2, "Enter Username")
         goes.close()
         time.sleep(0.5)  # a few passes
+        there.append(served.g.descriptors.size())
 
     served.run(client)
-    open_handles = {d.link.handle for d in served.g.each_connection()}
     kept[0].close()
-    assert len(open_handles) == 1
-    assert served.driver._watched == open_handles  # pyright: ignore[reportPrivateUsage]
+    assert there == [1]
 
 
 def test_a_paste_is_read_a_batch_a_pass(served: Served) -> None:

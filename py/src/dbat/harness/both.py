@@ -16,12 +16,11 @@ import sys
 
 from dbat.harness import login
 from dbat.harness.cases import REFERENCE, Tally
+from dbat.harness.telnet_link import TelnetLink
+from dbat.harness.transport import IoResult, IoStatus, Transport
 from dbat.net import protocol as p
 from dbat.net.link import FlushResult, LeaveReason, ReadResult
 from dbat.net.message_link import MessageLink
-from dbat.net.platform import IoResult, IoStatus
-from dbat.net.telnet_link import TelnetLink
-from dbat.net.transport import Transport
 from dbat.portal.screen import Screen
 lazy from dbat.net.session import GameSession
 

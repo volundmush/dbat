@@ -2,8 +2,9 @@
 (net/session.py) has the game's side, its state, menus, commands and character, and gives its link the game's text with
 the colour codes in it; a link has the client's, how text is shown and how what's typed comes.
 
-TelnetLink (net/telnet_link.py) is a telnet client's: text made ANSI, the prompt put after it, and bytes cut into
-lines, over a Transport (net/transport.py). MessageLink (net/message_link.py) is any other's: dbat.v1's messages."""
+MessageLink (net/message_link.py) is the game's: dbat.v1's messages, over the web port. Telnet players come through the
+Portal (dbat/portal), which is such a client. TelnetLink (harness/telnet_link.py), from when the game had a telnet port
+of its own, is the test harness's: the references are what it sends."""
 
 from __future__ import annotations
 
@@ -35,11 +36,6 @@ class ReadResult(Enum):
 class Link(Protocol):
     """A link is given its session by each call that needs it: one is made, for a client that has come, before there
     is a session (and may be refused one)."""
-
-    @property
-    def handle(self) -> int | None:
-        """The socket's descriptor, for the drivers and copyover; None if it has none of its own."""
-        ...
 
     @property
     def pending(self) -> bool:

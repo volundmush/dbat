@@ -22,9 +22,9 @@ from dbat.entities.object import ObjectAffect, SpellbookSpell
 from dbat.entities.room import Exit
 from dbat.entities.shop import ShopBuyType
 from dbat.entities.zone import ResetCommand
+from dbat.harness.telnet_link import OutputBuffer, TelnetLink
 from dbat.net.accounts import Account
 from dbat.net.session import ChargenDraft, CommandQueue, GameSession, History, QueuedLine
-from dbat.net.telnet_link import OutputBuffer, TelnetLink
 from dbat.registry import IdList, IdTable, VnumTable
 from dbat.storage.etc import HouseFile
 from dbat.systems.aliases import Alias
@@ -51,9 +51,12 @@ def mutable(x: object) -> bool:
 @pytest.mark.parametrize("cls", ALL, ids=lambda c: c.__name__)
 def test_builds_with_nothing_shared(cls: type) -> None:
     world = game_world_create()
-    takes_world = cls.__name__ in entities.__all__ or cls is GameSession
+    takes_world = cls.__name__ in entities.__all__
     make: Any = cls
-    a, b = (make(world), make(world)) if takes_world else (make(), make())
+    if cls is GameSession:
+        a, b = make(world, TelnetLink()), make(world, TelnetLink())
+    else:
+        a, b = (make(world), make(world)) if takes_world else (make(), make())
     for f in (f for f in dataclasses.fields(a) if f.name != "world"):  # one world, shared on purpose
         if f.name == "accounts":  # (unset until what makes the world sets it)
             continue

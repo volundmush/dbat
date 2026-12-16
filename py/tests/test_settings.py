@@ -47,30 +47,28 @@ def _launch(args: list[str] | None = None):
 
 
 def test_etc_config_with_nothing_set() -> None:
-    g, launch = _launch()
-    assert (g.port, launch.dir, launch.log_file) == (1280, "config-dir", "config.log")
+    _, launch = _launch()
+    assert (launch.dir, launch.log_file) == ("config-dir", "config.log")
 
 
 def test_the_toml_over_etc_config(tmp_path: Path) -> None:
-    _toml(tmp_path, 'port = 4100\ndata_dir = "toml-dir"\nlog_file = "toml.log"\n')
-    g, launch = _launch()
-    assert (g.port, launch.dir, launch.log_file) == (4100, "toml-dir", "toml.log")
+    _toml(tmp_path, 'data_dir = "toml-dir"\nlog_file = "toml.log"\n')
+    _, launch = _launch()
+    assert (launch.dir, launch.log_file) == ("toml-dir", "toml.log")
 
 
 def test_the_environment_over_the_toml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _toml(tmp_path, 'port = 4100\ndata_dir = "toml-dir"\nlog_file = "toml.log"\n')
-    monkeypatch.setenv("DBAT_PORT", "4200")
+    _toml(tmp_path, 'data_dir = "toml-dir"\nlog_file = "toml.log"\n')
     monkeypatch.setenv("DBAT_DATA_DIR", "env-dir")
     monkeypatch.setenv("DBAT_LOG_FILE", "env.log")
-    g, launch = _launch()
-    assert (g.port, launch.dir, launch.log_file) == (4200, "env-dir", "env.log")
+    _, launch = _launch()
+    assert (launch.dir, launch.log_file) == ("env-dir", "env.log")
 
 
 def test_the_command_line_over_everything(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _toml(tmp_path, 'port = 4100\ndata_dir = "toml-dir"\nlog_file = "toml.log"\n')
-    monkeypatch.setenv("DBAT_PORT", "4200")
-    g, launch = _launch(["-d", "line-dir", "-o", "line.log", "4300"])
-    assert (g.port, launch.dir, launch.log_file) == (4300, "line-dir", "line.log")
+    _toml(tmp_path, 'data_dir = "toml-dir"\nlog_file = "toml.log"\n')
+    _, launch = _launch(["-d", "line-dir", "-o", "line.log", "4300"])
+    assert (launch.dir, launch.log_file) == ("line-dir", "line.log")
 
 
 def test_an_empty_log_file_is_stderr(tmp_path: Path) -> None:
@@ -80,10 +78,10 @@ def test_an_empty_log_file_is_stderr(tmp_path: Path) -> None:
 
 
 def test_dbat_settings_names_the_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _toml(tmp_path, "port = 4100\n")  # passed over: DBAT_SETTINGS names another
-    _toml(tmp_path, 'port = 4500\nbind_ip = "127.0.0.1"\nlog_json = "log/game.jsonl"\n', monkeypatch)
+    _toml(tmp_path, "web_port = 4100\n")  # passed over: DBAT_SETTINGS names another
+    _toml(tmp_path, 'web_port = 4500\nweb_ip = "127.0.0.2"\nlog_json = "log/game.jsonl"\n', monkeypatch)
     settings = load_settings()
-    assert (settings.port, settings.bind_ip, settings.log_json) == (4500, "127.0.0.1", "log/game.jsonl")
+    assert (settings.web_port, settings.web_ip, settings.log_json) == (4500, "127.0.0.2", "log/game.jsonl")
 
 
 def test_dbat_settings_missing_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -92,14 +90,19 @@ def test_dbat_settings_missing_file(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         load_settings()
 
 
-def test_no_web_port_unless_one_is_set(tmp_path: Path) -> None:
-    _toml(tmp_path, 'web_ip = "0.0.0.0"\n')
-    assert load_settings().web() is None
+def test_the_web_port_with_nothing_set() -> None:
+    """Good for a Portal on this machine"""
+    assert load_settings().web() == WebOptions(4080, "127.0.0.1", None, None, "127.0.0.1")
+
+
+def test_no_proxy_trusted(tmp_path: Path) -> None:
+    _toml(tmp_path, 'trusted_proxies = ""\n')
+    assert load_settings().web().trusted_proxies is None
 
 
 def test_the_web_port(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _toml(tmp_path, "web_port = 4080\n")
-    assert load_settings().web() == WebOptions(4080, "127.0.0.1", None, None, None)
+    _toml(tmp_path, "web_port = 4081\n")
+    assert load_settings().web() == WebOptions(4081)
     _toml(tmp_path, 'web_port = 4080\nweb_ip = ""\ntls_cert = "c.pem"\ntls_key = "/k.pem"\n')
     monkeypatch.setenv("DBAT_TRUSTED_PROXIES", "10.0.0.0/8, ::1")
     expected = WebOptions(4080, "", str(tmp_path / "c.pem"), "/k.pem", "10.0.0.0/8,::1")
@@ -114,14 +117,15 @@ def test_no_file_is_fine() -> None:
     ("text", "said"),
     [
         ("prot = 4000\n", "prot: Extra inputs are not permitted"),
-        ("port = 80\n", "port: Input should be greater than or equal to 1025"),
-        ("port = 70000\n", "port: Input should be less than or equal to 65535"),
+        ("web_port = 70000\n", "web_port: Input should be less than or equal to 65535"),
+        ("port = 1280\n", "port can go: telnet is the Portal's now"),
+        ('port = 1280\nbind_ip = ""\n', "port and bind_ip can go"),
         ('driver = "poll"\n', "driver: Extra inputs are not permitted"),  # (gone since S4)
         ("web_port = 0\n", "web_port: Input should be greater than or equal to 1"),
         ('web_port = 4080\ntls_cert = "c.pem"\n', "tls_cert and tls_key go together"),
         ('tls_key = "k.pem"\n', "tls_cert and tls_key go together"),
         ('trusted_proxies = "10.0.0.1, *"\n', "trusted_proxies: Value error"),
-        ("port = \n", "dbat.toml: "),  # not TOML
+        ("web_port = \n", "dbat.toml: "),  # not TOML
     ],
 )
 def test_bad_settings_stop_the_server(tmp_path: Path, text: str, said: str) -> None:
@@ -131,25 +135,24 @@ def test_bad_settings_stop_the_server(tmp_path: Path, text: str, said: str) -> N
 
 
 def test_a_bad_environment_variable(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DBAT_PORT", "lots")
-    with pytest.raises(SettingsError, match="port: Input should be a valid integer"):
+    monkeypatch.setenv("DBAT_WEB_PORT", "lots")
+    with pytest.raises(SettingsError, match="web_port: Input should be a valid integer"):
         load_settings()
 
 
 def test_main_says_so_and_exits(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _toml(tmp_path, "port = 80\n")
+    _toml(tmp_path, "web_port = 0\n")
     with pytest.raises(SystemExit) as stopped:
         server.main(["dbat"])
     assert stopped.value.code == 1
-    assert capsys.readouterr().err.startswith("SYSERR: dbat.toml or DBAT_*: port: ")
+    assert capsys.readouterr().err.startswith("SYSERR: dbat.toml or DBAT_*: web_port: ")
 
 
 def test_never_into_etc_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A cedit save writes the configuration as it is: what came from the settings or the line isn't in it"""
-    _toml(tmp_path, 'port = 4100\ndata_dir = "toml-dir"\nlog_file = "toml.log"\n')
-    monkeypatch.setenv("DBAT_BIND_IP", "127.0.0.1")
+    _toml(tmp_path, 'data_dir = "toml-dir"\nlog_file = "toml.log"\n')
     g, launch = _launch(["-o", "line.log", "4300"])
-    assert (g.port, launch.log_file) == (4300, "line.log")
+    assert launch.log_file == "line.log"
     g.config_info.CONFFILE = str(tmp_path / "config")
     assert save_config(g)
     saved = (tmp_path / "config").read_text()
