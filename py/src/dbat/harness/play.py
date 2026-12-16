@@ -30,76 +30,40 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidURI
 from websockets.typing import Subprotocol
 
 from dbat.net import protocol as p
-from dbat.net.colour import CLEAR_SCREEN, colourize
+from dbat.portal.screen import Screen
 
-__all__ = ["Screen", "main"]
+__all__ = ["main"]
 
 DEFAULT_URL = "ws://127.0.0.1:4080/play"
-QUIET = 0.05  # the seconds without a message after which the prompt is shown
 PATIENCE = 120  # the seconds to go on trying to take a session up again
-_ROOM = 1 << 30  # no limit on what a text may become
 
 
-@dataclass(slots=True)
-class _Dice:
-    """What picks @x's random colours"""
-
-    rng_seed: int = 1
-
-
-class Screen:
-    """What the messages look like on a terminal."""
+class _Terminal:
+    """What the messages look like on the terminal: as the Portal shows them, with what the client itself says"""
 
     def __init__(self, out: TextIO) -> None:
         self.out = out
-        self.colour = True
-        self.prompt = ""
-        self.prompted = False  # the prompt is the last thing on the screen
-        self._dice = _Dice()
+        self.screen = Screen()
 
     def _write(self, text: str) -> None:
-        self.out.write(colourize(self._dice, text, self.colour, {}, _ROOM).text)
+        self.out.write(text)
         self.out.flush()
 
     def say(self, text: str) -> None:
-        if self.prompted:
-            self.entered()
-            self._write("\n")
-        self._write(text)
-
-    def show_prompt(self) -> None:
-        if self.prompt and not self.prompted:
-            self._write(self.prompt)
-            self.prompted = True
-
-    def entered(self) -> None:
-        """A line was typed after the prompt, so the cursor is on a new one."""
-        self.prompted = False
+        self._write(self.screen.say(text))
 
     def show(self, message: p.ServerMessage) -> None:
         match message:
-            case p.Text():
-                self.say(message.text)
-            case p.Prompt():
-                self.prompt = message.text
-                if self.prompted:  # the new one, on a line of its own
-                    self.say("")
-            case p.Display():
-                self.colour = message.d.colour
-            case p.Clear():
-                self.entered()
-                self.out.write(CLEAR_SCREEN)
-                self.out.flush()
             case p.Error():
                 self.say(f"[The server couldn't use that: {message.text}]\n")
             case p.Bye():
                 self.say(f"@n\n{message.text or ''}\n[Closed by the server: {message.d.reason}]\n")
             case _:
-                pass
+                self._write(self.screen.show(message))
 
 
 @contextlib.contextmanager
-def _terminal() -> Generator[int | None]:
+def _typed_at() -> Generator[int | None]:
     """The terminal typed at (None if it isn't one), put back as it was at the end"""
     if not sys.stdin.isatty():
         yield None
@@ -136,10 +100,10 @@ def _read_lines(loop: asyncio.AbstractEventLoop, lines: asyncio.Queue[str | None
         loop.call_soon_threadsafe(lines.put_nowait, None)
 
 
-async def _type(ws: ClientConnection, screen: Screen, lines: asyncio.Queue[str | None]) -> bool:
+async def _type(ws: ClientConnection, terminal: _Terminal, lines: asyncio.Queue[str | None]) -> bool:
     """Sends what's typed. False: that's the end of it"""
     while (line := await lines.get()) is not None:
-        screen.entered()
+        terminal.screen.entered()
         line = line.replace("\r", "")[: p.MAX_LINE]
         await ws.send(p.encode(p.Command(d=p.CommandData(line=line))))
     return False
@@ -154,18 +118,11 @@ class _Session:
     over: bool = False  # it has had its bye, and can't be taken up again
 
 
-async def _listen(ws: ClientConnection, screen: Screen, fd: int | None, session: _Session) -> bool:
+async def _listen(ws: ClientConnection, terminal: _Terminal, fd: int | None, session: _Session) -> bool:
     """Shows what comes, up to the closing. True"""
     while True:
         try:
-            async with asyncio.timeout(QUIET):
-                data = await ws.recv()
-        except TimeoutError:
-            screen.show_prompt()
-            try:
-                data = await ws.recv()
-            except ConnectionClosed:
-                return True
+            data = await ws.recv()
         except ConnectionClosed:
             return True
         message = p.decode_server(data)
@@ -176,7 +133,7 @@ async def _listen(ws: ClientConnection, screen: Screen, fd: int | None, session:
             session.over = not message.d.resume
         if isinstance(message, p.Input):
             _show_typing(fd, not message.d.secret)
-        screen.show(message)
+        terminal.show(message)
 
 
 class _NoTicket(Exception):
@@ -212,14 +169,14 @@ def _ticket(url: str, user: str) -> str:
         raise _NoTicket(str(e)) from e
 
 
-async def _connected(url: str, hello: p.HelloData, screen: Screen, fd: int | None, session: _Session,
+async def _connected(url: str, hello: p.HelloData, terminal: _Terminal, fd: int | None, session: _Session,
                      lines: asyncio.Queue[str | None]) -> bool:  # fmt: skip
     """One connection, to its end: whether it was the server's or the network's doing"""
     tls = ssl.create_default_context() if url.startswith("wss:") else None
     async with connect(url, subprotocols=[Subprotocol(p.PROTOCOL)], ssl=tls, proxy=None) as ws:
         await ws.send(p.encode(p.Hello(d=hello)))
-        listening = asyncio.create_task(_listen(ws, screen, fd, session))
-        typing = asyncio.create_task(_type(ws, screen, lines))
+        listening = asyncio.create_task(_listen(ws, terminal, fd, session))
+        typing = asyncio.create_task(_type(ws, terminal, lines))
         done, going = await asyncio.wait((listening, typing), return_when=asyncio.FIRST_COMPLETED)
         for way in going:
             way.cancel()
@@ -233,7 +190,7 @@ async def _connected(url: str, hello: p.HelloData, screen: Screen, fd: int | Non
 
 
 async def _play(url: str, fd: int | None, ticket: str | None) -> int:
-    screen, session = Screen(sys.stdout), _Session()
+    terminal, session = _Terminal(sys.stdout), _Session()
     lines: asyncio.Queue[str | None] = asyncio.Queue()
     threading.Thread(target=_read_lines, args=(asyncio.get_running_loop(), lines), daemon=True).start()
     size = shutil.get_terminal_size()
@@ -245,12 +202,13 @@ async def _play(url: str, fd: int | None, ticket: str | None) -> int:
                 client="dbat.harness.play",
                 width=size.columns or None,
                 height=size.lines or None,
+                every_prompt=True,
                 ticket=ticket if resume is None else None,
                 resume=resume,
             )
             before = session.resume
             try:
-                if not await _connected(url, hello, screen, fd, session, lines):
+                if not await _connected(url, hello, terminal, fd, session, lines):
                     return 0
             except (OSError, InvalidHandshake, InvalidURI) as e:
                 if give_up is None or time.monotonic() > give_up:
@@ -260,10 +218,10 @@ async def _play(url: str, fd: int | None, ticket: str | None) -> int:
                 return 0
             if give_up is None or session.resume != before:  # it had been there until now
                 give_up = time.monotonic() + PATIENCE
-                screen.say("@n\n[The connection is lost. Trying to take the session up again...]\n")
+                terminal.say("@n\n[The connection is lost. Trying to take the session up again...]\n")
             await asyncio.sleep(1)
     finally:
-        screen.say("@n")
+        terminal.say("@n")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -276,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         print(__doc__)
         return 2
     url = args[0] if args else DEFAULT_URL
-    with _terminal() as fd, contextlib.suppress(KeyboardInterrupt, EOFError):
+    with _typed_at() as fd, contextlib.suppress(KeyboardInterrupt, EOFError):
         try:
             ticket = _ticket(url, user) if user is not None else None
         except _NoTicket as e:

@@ -4,9 +4,9 @@
     python -m dbat.harness.both [PREFIX]
 
 Each session's link is a Both. What's typed comes as dbat.v1 commands, and what the game says goes to a TelnetLink and
-to a MessageLink. At each flush, the messages, shown as a terminal would show them, must be what telnet's client was
-sent. And the journey's record, which is telnet's side of it, must be the login reference's: so lines that come as
-messages do what typed ones do. (There is no reference of its own, nor anything to record.)
+to a MessageLink. At each flush, the messages, shown as the Portal shows them on a terminal (portal/screen.py), must be
+what telnet's client was sent. And the journey's record, which is telnet's side of it, must be the login reference's:
+so lines that come as messages do what typed ones do. (There is no reference of its own, nor anything to record.)
 
 The journeys left out are those about telnet's bytes (TELNET_ONLY)."""
 
@@ -14,16 +14,15 @@ from __future__ import annotations
 
 import sys
 
-from dbat.consts import ConnectionState, PrefFlag
 from dbat.harness import login
 from dbat.harness.cases import REFERENCE, Tally
 from dbat.net import protocol as p
-from dbat.net.colour import CLEAR_SCREEN, colourize
 from dbat.net.link import FlushResult, LeaveReason, ReadResult
 from dbat.net.message_link import MessageLink
 from dbat.net.platform import IoResult, IoStatus
 from dbat.net.telnet_link import TelnetLink
 from dbat.net.transport import Transport
+from dbat.portal.screen import Screen
 lazy from dbat.net.session import GameSession
 
 __all__ = ["Both", "main", "run_shard"]
@@ -63,17 +62,15 @@ class Both(MessageLink):
     """One session's game over both kinds of link. It is a message client's, with a telnet client's beside it, over
     transport, that is sent what the game says too. What transport receives is the lines typed."""
 
-    __slots__ = ("colour", "compared", "prompt", "telnet", "wire")
+    __slots__ = ("compared", "screen", "telnet", "wire")
 
     def __init__(self, transport: Transport) -> None:
         super().__init__()
         self.wire = _Kept(transport)
         self.telnet = TelnetLink(self.wire)
-        # the message client, as a terminal: what it was last told
-        self.colour = True
-        self.prompt = ""
+        self.screen = Screen()  # the message client's
         self.compared: list[p.ServerMessage] = []  # every message it has had
-        self.receive(p.encode(p.Hello()))
+        self.receive(p.encode(p.Hello(d=p.HelloData(every_prompt=True))))
 
     @property
     def handle(self) -> int | None:
@@ -85,26 +82,16 @@ class Both(MessageLink):
 
     # ---- what's said ----
 
-    def _seen(self, t: GameSession) -> str:
-        """What the messages waiting show on the terminal"""
+    def _seen(self, prompted: bool) -> str:
+        """What the messages waiting show on the terminal, whose cursor is after a prompt or isn't. (The game says: to
+        it a line typed ends the prompt's when it is run, and to the Portal when it comes.)"""
+        self.screen.prompted = prompted
         shown = ""
         for message in self.drain():
+            assert not isinstance(message, p.Error | p.Bye), f"not expected: {message}"
             self.compared.append(message)
-            match message:
-                case p.Text():
-                    shown += self._show(t, message.text)
-                case p.Clear():
-                    shown += CLEAR_SCREEN
-                case p.Display():
-                    self.colour = message.d.colour
-                case p.Prompt():
-                    self.prompt = message.text
-                case _:
-                    assert isinstance(message, p.Input | p.Welcome), f"not expected: {message}"
+            shown += self.screen.show(message)
         return shown
-
-    def _show(self, t: GameSession, text: str) -> str:
-        return colourize(t.world, text, self.colour, {}, 1 << 20).text
 
     def _same(self, shown: str) -> None:
         """What the messages showed is what telnet's client has been sent since the last time."""
@@ -133,7 +120,7 @@ class Both(MessageLink):
         told = self.telnet.send_now(t, text)
         super().send_now(t, text)
         if told:
-            self._same(self._seen(t))
+            self._same(self._seen(False))
         return told
 
     def _open(self, t: GameSession) -> None:
@@ -150,20 +137,13 @@ class Both(MessageLink):
         snooper, t.snoop_by = t.snoop_by, None  # (who has had telnet's copy)
         assert super().flush(t) is FlushResult.SENT
         t.snoop_by = snooper
-        shown = ("\n" if interrupts else "") + self._seen(t)
-        ch = t.character
-        if t.state is ConnectionState.PLAYING and ch is not None and not ch.is_npc():
-            assert ch.player_specials is not None
-            shown += "" if PrefFlag.COMPACT in ch.player_specials.pref else "\n"
-        if t.state not in (ConnectionState.CLOSE, ConnectionState.DISCONNECT):  # (one leaving isn't prompted)
-            shown += self._show(t, self.prompt)
-        self._same(shown)
+        self._same(self._seen(interrupts))
         return result
 
     def send_rest(self, t: GameSession) -> None:
         self.telnet.send_rest(t)
         super().send_rest(t)
-        self._same(self._seen(t))
+        self._same(self._seen(False))
 
     # ---- what's typed ----
 

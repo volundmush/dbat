@@ -1,0 +1,33 @@
+# The Portal's settings (PYTHON_PORT.md §6.2): the process that keeps telnet players connected while the game server
+# restarts. Copy this file to portal.toml in the folder the Portal starts in, or name another file with
+# DBAT_PORTAL_SETTINGS=path. Every key is optional, and shown with its default unless its comment says otherwise. Each
+# can also be set by an environment variable, DBAT_PORTAL_ and the key in capitals (DBAT_PORTAL_PORT=4001), which wins
+# over this file. Paths are relative to the folder the Portal starts in. A misspelt key or a bad value stops it, saying
+# which.
+
+# The port telnet players connect to. It can't be one the game server itself listens on.
+# port = 4001
+
+# The address to listen on. Empty means every address.
+# bind_ip = ""
+
+# A second port, for telnet over TLS, with its certificate and key (PEM files). All three or none; none by default.
+# tls_port = 4002
+# tls_cert = "tls/fullchain.pem"
+# tls_key = "tls/privkey.pem"
+
+# The game server's web port (web_port in dbat.toml). The server's trusted_proxies must name the Portal's address
+# (127.0.0.1 on the same machine), or every player seems to it to come from there.
+# server_url = "http://127.0.0.1:4080"
+
+# The Portal's log. stderr by default. Not the game's: each process has its own.
+# log_file = "log/portal"
+
+# A second log, one JSON object a line, for log tools. None by default.
+# log_json = "log/portal.jsonl"
+
+# The most clients connected at once.
+# max_clients = 300
+
+# How long players are kept connected while the game server is away, in seconds.
+# hold_time = 600

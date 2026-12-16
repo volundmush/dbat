@@ -33,6 +33,8 @@ from dbat.util.encoding import encode as encode_text
 __all__ = [
     "MAX_LINE",
     "MAX_MESSAGE",
+    "MAX_SIZE",
+    "MAX_TTYPE",
     "PROTOCOL",
     "Bye",
     "Clear",
@@ -61,6 +63,8 @@ __all__ = [
 PROTOCOL: Final = "dbat.v1"  # the WebSocket subprotocol, and what welcome says
 MAX_LINE: Final = MAX_INPUT_LENGTH - 2  # the longest line typed, in characters: what clean_line() keeps of one
 MAX_MESSAGE: Final = 128 * 1024  # the longest message from a client, in bytes (a whole line, every character escaped)
+MAX_SIZE: Final = 10_000  # the widest and the highest a terminal may be
+MAX_TTYPE: Final = 64  # the longest terminal type, in characters
 
 # The control characters text may have are the line end, the tab and the bell; "\r" goes as "\r\n" and "\n\r" both do
 _DROPPED: Final = {c: None for c in (*range(0x20), 0x7F) if chr(c) not in "\n\t\a"}
@@ -77,7 +81,7 @@ def _plain(text: object) -> object:
 
 
 type GameText = Annotated[str, BeforeValidator(_plain)]
-type Size = Annotated[int, Field(ge=1, le=10_000)]
+type Size = Annotated[int, Field(ge=1, le=MAX_SIZE)]
 type ErrorCode = Literal["bad_json", "unknown_type", "invalid", "too_long", "unsupported"]
 type InputMode = Literal["command", "menu", "editor"]
 
@@ -216,7 +220,9 @@ class _AboutTerminal(_Data):
 
     width: Size | None = Field(default=None, description="In characters")
     height: Size | None = Field(default=None, description="In lines")
-    ttype: str | None = Field(default=None, max_length=64, description="The terminal's type, as telnet's TTYPE has it")
+    ttype: str | None = Field(
+        default=None, max_length=MAX_TTYPE, description="The terminal's type, as telnet's TTYPE has it"
+    )
     mtts: int | None = Field(default=None, ge=0, le=0xFFFF, description="What it can do, as the bits of MTTS")
 
 

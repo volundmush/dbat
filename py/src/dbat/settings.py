@@ -12,7 +12,7 @@ from __future__ import annotations
 import ipaddress
 import os
 import tomllib
-from typing import Annotated, Self
+from typing import Annotated, ClassVar, Self
 
 from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import (
@@ -24,7 +24,7 @@ from pydantic_settings import (
 
 from dbat.net.web_port import WebOptions
 
-__all__ = ["SETTINGS_FILE", "ServerSettings", "SettingsError", "load_settings"]
+__all__ = ["SETTINGS_FILE", "FileSettings", "ServerSettings", "SettingsError", "load_settings"]
 
 SETTINGS_FILE = "dbat.toml"
 
@@ -33,12 +33,47 @@ class SettingsError(Exception):
     """Settings the server can't start with: what's wrong, to be told before it boots."""
 
 
-def _settings_file() -> str:
-    return os.environ.get("DBAT_SETTINGS") or SETTINGS_FILE
+class FileSettings(BaseSettings):
+    """A process's settings: the environment's, over a TOML file's."""
+
+    default_file: ClassVar[str]  # in the folder the process starts in
+    file_variable: ClassVar[str]  # the environment variable that names another
+
+    @classmethod
+    def file(cls) -> str:
+        return os.environ.get(cls.file_variable) or cls.default_file
+
+    @classmethod
+    def load(cls) -> Self:
+        """The settings; SettingsError if they can't be used."""
+        named = os.environ.get(cls.file_variable)
+        if named and not os.path.isfile(named):
+            raise SettingsError(f"{cls.file_variable} names {named}, which isn't a file")
+        try:
+            return cls()
+        except ValidationError as e:
+            problems = "; ".join(": ".join((*(str(p) for p in err["loc"]), err["msg"])) for err in e.errors())
+            raise SettingsError(f"{cls.file()} or {cls.model_config.get('env_prefix')}*: {problems}") from e
+        except tomllib.TOMLDecodeError as e:
+            raise SettingsError(f"{cls.file()}: {e}") from e
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """The environment over the settings file; no .env file, no secrets directory."""
+        return init_settings, env_settings, TomlConfigSettingsSource(settings_cls, toml_file=cls.file())
 
 
-class ServerSettings(BaseSettings):
+class ServerSettings(FileSettings):
     model_config = SettingsConfigDict(env_prefix="DBAT_", extra="forbid")
+    default_file = SETTINGS_FILE
+    file_variable = "DBAT_SETTINGS"
 
     port: Annotated[int, Field(ge=1025, le=65535)] | None = None  # etc/config's DFLT_PORT
     bind_ip: str | None = None  # the address to listen on; etc/config's DFLT_IP (empty: every address)
@@ -78,28 +113,7 @@ class ServerSettings(BaseSettings):
             ",".join(one.strip() for one in (self.trusted_proxies or "").split(",") if one.strip()) or None,
         )
 
-    @classmethod
-    def settings_customise_sources(
-        cls,
-        settings_cls: type[BaseSettings],
-        init_settings: PydanticBaseSettingsSource,
-        env_settings: PydanticBaseSettingsSource,
-        dotenv_settings: PydanticBaseSettingsSource,
-        file_secret_settings: PydanticBaseSettingsSource,
-    ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """The environment over the settings file; no .env file, no secrets directory."""
-        return init_settings, env_settings, TomlConfigSettingsSource(settings_cls, toml_file=_settings_file())
-
 
 def load_settings() -> ServerSettings:
-    """The settings, from the environment and the settings file; SettingsError if they can't be used."""
-    named = os.environ.get("DBAT_SETTINGS")
-    if named and not os.path.isfile(named):
-        raise SettingsError(f"DBAT_SETTINGS names {named}, which isn't a file")
-    try:
-        return ServerSettings()
-    except ValidationError as e:
-        problems = "; ".join(": ".join((*(str(p) for p in err["loc"]), err["msg"])) for err in e.errors())
-        raise SettingsError(f"{_settings_file()} or DBAT_*: {problems}") from e
-    except tomllib.TOMLDecodeError as e:
-        raise SettingsError(f"{_settings_file()}: {e}") from e
+    """The server's settings, from the environment and the settings file; SettingsError if they can't be used."""
+    return ServerSettings.load()
