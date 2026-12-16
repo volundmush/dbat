@@ -1,5 +1,5 @@
 """The server process's own settings (PYTHON_PORT.md §8.22), apart from the game's configuration that cedit edits
-(etc/config): where it listens, its data folder, its log, its web port; later the database.
+(etc/config): where it listens, its data folder, its log, its database, its web port.
 
 Each comes from, strongest first: the command line (net/server.py's read_options), a DBAT_* environment variable
 (DBAT_PORT, DBAT_DATA_DIR...), then dbat.toml in the folder the server starts in (or the file DBAT_SETTINGS names).
@@ -45,6 +45,7 @@ class ServerSettings(BaseSettings):
     data_dir: str | None = None  # etc/config's DFLT_DIR
     log_file: str | None = None  # etc/config's LOGNAME (empty: stderr)
     log_json: str | None = None  # a second log, one JSON object a line, for log tools; none by default
+    database: str | None = None  # the accounts' SQLite file; dbat.sqlite3 in the data folder by default
     web_port: Annotated[int, Field(ge=1, le=65535)] | None = None  # none: no web port
     web_ip: str | None = None  # the address the web port listens on; this machine only by default
     tls_cert: str | None = None  # a certificate and its key (PEM files) make the web port wss://

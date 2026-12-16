@@ -13,6 +13,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
+from pathlib import Path
 
 from dbat.boot import boot_db, boot_world
 from dbat.consts import (
@@ -23,7 +24,6 @@ from dbat.consts import (
 )
 from dbat.entities.game_world import game_world_create
 from dbat.entities.world_audit import world_audit
-from dbat.harness.file_accounts import FileAccounts
 from dbat.loop.game_loop import GameLoop
 from dbat.net import platform
 from dbat.net.async_driver import AsyncDriver
@@ -38,6 +38,10 @@ from dbat.systems.rent import save_changed_players
 from dbat.util.log import add_json_log, mud_log, route_standard_logging, setup_log
 from dbat.util.rng import circle_srandom
 from dbat.util.stringutils import parse_int
+
+# lazy: they bring SQLAlchemy, which the tests of the options can do without
+lazy from dbat.database.accounts import SqlAccounts
+lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database
 
 # lazy: it brings FastAPI and Weft, which only a server with a web port needs
 lazy from dbat.net.web import WebServer
@@ -351,6 +355,20 @@ def read_options(args: list[str], launch: LaunchOptions) -> None:
             sys.exit(1)
 
 
+def open_accounts(g: GameWorld, database: str | None) -> SqlAccounts:
+    """The accounts, from the database: the file named, or the data folder's own (the current directory).
+    DatabaseError if it can't be used, or has none while there are still account files, which it would go on without."""
+    path = database or DATABASE_FILE
+    accounts = SqlAccounts(open_database(path))
+    if not accounts.count() and next(Path("user").glob("*/*.usr"), None) is not None:
+        raise DatabaseError(
+            f"there are account files in {os.path.abspath('user')}, and none of the accounts are in the database yet. "
+            f"Run: python -m dbat.import_accounts {os.getcwd()}"
+        )
+    g.accounts = accounts
+    return accounts
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv if argv is None else argv)
     try:
@@ -359,13 +377,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"SYSERR: {e}", file=sys.stderr)
         sys.exit(1)
     g = game_world_create()
-    g.accounts = FileAccounts()
     # Until the server's boot starts it again. The deadlock timer outlives a copyover's exec, and an older server won't
     # have stopped it, so this process could otherwise die part way through booting.
     platform.stop_deadlock_timer()
     g.launch_args = args
     g.launch_dir = os.getcwd()
     web = settings.web()  # here, as its paths are from this folder
+    database = os.path.abspath(settings.database) if settings.database else None
 
     read_config_option(g, args)
     if not g.config_info.CONFFILE:
@@ -394,8 +412,17 @@ def main(argv: list[str] | None = None) -> int:
         boot_world(g)
         world_audit(g, lambda problem: mud_log(f"SYSERR: World audit: {problem}"))
     else:
+        try:
+            accounts = open_accounts(g, database)
+        except DatabaseError as e:
+            mud_log(f"SYSERR: {e}")
+            print(f"SYSERR: {e}", file=sys.stderr)
+            sys.exit(1)
         mud_log(f"Running game on port {g.port}.")
-        GameServer(g, bind_ip=settings.bind_ip, web=web).serve(g.port)
+        try:
+            GameServer(g, bind_ip=settings.bind_ip, web=web).serve(g.port)
+        finally:
+            accounts.close()
     # game_world_free_contents() frees the world here, which the collector does for Python; only its log lines are
     # left (destroy_db() sends and writes nothing: every connection is closed by now)
     mud_log("Clearing game world.")

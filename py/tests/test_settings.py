@@ -14,7 +14,7 @@ from dbat.net.web_port import WebOptions
 from dbat.olc.cedit import save_config
 from dbat.settings import ServerSettings, SettingsError, load_settings
 
-_KEYS = ("PORT", "BIND_IP", "DATA_DIR", "LOG_FILE", "LOG_JSON", "SETTINGS", "WEB_PORT", "WEB_IP",
+_KEYS = ("PORT", "BIND_IP", "DATA_DIR", "LOG_FILE", "LOG_JSON", "SETTINGS", "WEB_PORT", "WEB_IP", "DATABASE",
          "TLS_CERT", "TLS_KEY", "TRUSTED_PROXIES")  # fmt: skip
 
 

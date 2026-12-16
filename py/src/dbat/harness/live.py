@@ -24,10 +24,13 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 from dbat.consts import AdminLevel
+from dbat.database.engine import DATABASE_FILE
 from dbat.harness import th
 from dbat.harness.web_client import WebClient
+from dbat.import_accounts import import_accounts
 from dbat.races import Race
 from dbat.senseis import Sensei
 
@@ -55,6 +58,9 @@ def _prepare(dest: str, world: str | None) -> None:
     with open("user/P-T/probeb.usr", "w", encoding="utf-8", newline="") as fl:
         fl.write(ACCOUNT.replace("Probe", "Probeb").replace("Builder", "Builderb"))
     shutil.copytree(os.getcwd(), dest, symlinks=True)
+    for old in Path(dest).glob(f"{DATABASE_FILE}*"):  # (a world that has been imported: do it again, with these two)
+        old.unlink()
+    import_accounts(Path(dest))
     th.th_shutdown(g)
     os.chdir(here)
 

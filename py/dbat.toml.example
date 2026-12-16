@@ -21,6 +21,10 @@
 # A second log, one JSON object a line, for log tools. None by default.
 # log_json = "log/game.jsonl"
 
+# The database, an SQLite file, which has the accounts. Defaults to dbat.sqlite3 in the data folder. The server makes it
+# if it's missing; accounts kept in files are brought into it by python -m dbat.import_accounts.
+# database = "data/dbat.sqlite3"
+
 # The web port, 1 to 65535, where clients that speak dbat.v1 play over a WebSocket (ws://address:port/play). None by
 # default: no web server runs. If it can't be opened, the log says so and the game runs on with telnet alone.
 # web_port = 4080

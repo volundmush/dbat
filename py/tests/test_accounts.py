@@ -1,4 +1,5 @@
-"""The account store (dbat/net/accounts.py), in files (harness/file_accounts.py)."""
+"""The account store (dbat/net/accounts.py), in files (harness/file_accounts.py) and in the database
+(database/accounts.py)."""
 
 from __future__ import annotations
 
@@ -6,14 +7,18 @@ from pathlib import Path
 
 import pytest
 
+from dbat.database.accounts import SqlAccounts
+from dbat.database.engine import open_database
 from dbat.entities.game_world import game_world_create
 from dbat.harness.file_accounts import FileAccounts
 from dbat.net.accounts import CUSTOMS_HEADING, Account, AccountStore, customs_shown, reward_offline_user
 
 
-@pytest.fixture
-def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AccountStore:
+@pytest.fixture(params=["files", "sql"])
+def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> AccountStore:
     monkeypatch.chdir(tmp_path)
+    if request.param == "sql":
+        return SqlAccounts(open_database("dbat.sqlite3"))
     (tmp_path / "user/P-T").mkdir(parents=True)
     return FileAccounts()
 

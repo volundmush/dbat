@@ -31,7 +31,8 @@ _LAST: tuple[str, ...] = ()
 
 # Not looked in: the process's settings and the message protocol define no game function, and import pydantic (a tenth
 # of a second, in each forked case that asks for the index)
-_SKIP: tuple[str, ...] = ("dbat.settings", "dbat.net.protocol", "dbat.net.message_link", "dbat.net.web")
+_SKIP: tuple[str, ...] = ("dbat.settings", "dbat.net.protocol", "dbat.net.message_link", "dbat.net.web",
+                          "dbat.database", "dbat.import_accounts")  # fmt: skip
 
 
 def game_index() -> dict[str, Callable[..., Any]]:
@@ -44,7 +45,7 @@ def game_index() -> dict[str, Callable[..., Any]]:
     found: dict[str, Callable[..., Any]] = {}
     late: dict[str, Callable[..., Any]] = {}
     for m in pkgutil.walk_packages(dbat.__path__, "dbat."):
-        if m.name.startswith("dbat.harness") or m.name in _SKIP:
+        if m.name.startswith(("dbat.harness", "dbat.database.")) or m.name in _SKIP:
             continue
         mod = importlib.import_module(m.name)
         into = late if m.name in _LAST else found
