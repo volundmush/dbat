@@ -107,7 +107,7 @@ def do_unban(ch: Character, argument: str) -> None:
     save_bans(g)
 
 
-def Valid_Name(g: GameWorld, newname: str, asking: GameSession) -> bool:
+def Valid_Name(g: GameWorld, newname: str, asking: GameSession | None) -> bool:
     """Whether newname may be a character's (or an account's): not a new character's being made in another session
     (a player with no idnum yet), with a vowel, and with nothing in the invalid list in it."""
     for dt in g.each_connection():

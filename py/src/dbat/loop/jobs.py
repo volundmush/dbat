@@ -45,7 +45,11 @@ class ThreadJobs:
             self._ended.append(lambda: _finish(future, done, failed))
             self._wake()
 
-        self._pool.submit(work).add_done_callback(ended)
+        self.submit(work).add_done_callback(ended)
+
+    def submit[T](self, work: Callable[[], T]) -> Future[T]:
+        """Does work, for a caller that isn't the game: nothing comes of it in a pass."""
+        return self._pool.submit(work)
 
     def finish(self) -> None:
         """What's to come of the work that has ended: called in a pass."""

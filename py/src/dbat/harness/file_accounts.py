@@ -10,7 +10,7 @@ import os
 
 from dbat.legacy import accounts
 from dbat.load_error import LoadError
-from dbat.net.accounts import CUSTOMS_HEADING, Account
+from dbat.net.accounts import CUSTOMS_HEADING, MAX_REFRESH_TOKENS, Account
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file
 from dbat.util.log import mud_log
@@ -34,9 +34,12 @@ class PlainPasswords:
 class FileAccounts:
     """dbat.net.accounts.AccountStore, in the current directory's files."""
 
-    __slots__ = ()
+    __slots__ = ("_refresh_tokens",)
 
     passwords = PlainPasswords()
+
+    def __init__(self) -> None:
+        self._refresh_tokens: dict[str, tuple[str, int]] = {}  # (the files have no place for them)
 
     def _read(self, name: str) -> str | None:
         path = player_file(PlayerFile.ACCOUNT, name)
@@ -100,6 +103,7 @@ class FileAccounts:
 
     def set_password(self, account: Account, password: str) -> None:
         account.password = password
+        self._end_refresh_tokens(account.user, 0)
         self._write(account.user, account)
 
     def delete(self, name: str) -> bool:
@@ -107,9 +111,29 @@ class FileAccounts:
         path = player_file(PlayerFile.ACCOUNT, name)
         if path is None:
             return False
+        self._end_refresh_tokens(name, 0)
         with contextlib.suppress(OSError):
             os.remove(path)
         return True
+
+    # ---- refresh tokens ----
+
+    def _end_refresh_tokens(self, name: str, keep: int) -> None:
+        """Ends name's, but for the newest, as many as keep."""
+        its = [token for token, (owner, _) in self._refresh_tokens.items() if owner.lower() == name.lower()]
+        for token in its[: max(0, len(its) - keep)]:
+            del self._refresh_tokens[token]
+
+    def add_refresh_token(self, name: str, token_hash: str, expires: int) -> None:
+        self._refresh_tokens[token_hash] = (CAP(name), expires)
+        self._end_refresh_tokens(name, MAX_REFRESH_TOKENS)
+
+    def refresh_token_owner(self, token_hash: str, now: int) -> str | None:
+        owner, expires = self._refresh_tokens.get(token_hash, ("", 0))
+        return owner if expires > now else None
+
+    def end_refresh_token(self, token_hash: str) -> None:
+        self._refresh_tokens.pop(token_hash, None)
 
     # ---- customs ----
 

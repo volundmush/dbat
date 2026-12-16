@@ -11,7 +11,14 @@ from dbat.database.accounts import SqlAccounts
 from dbat.database.engine import open_database
 from dbat.entities.game_world import game_world_create
 from dbat.harness.file_accounts import FileAccounts
-from dbat.net.accounts import CUSTOMS_HEADING, Account, AccountStore, customs_shown, reward_offline_user
+from dbat.net.accounts import (
+    CUSTOMS_HEADING,
+    MAX_REFRESH_TOKENS,
+    Account,
+    AccountStore,
+    customs_shown,
+    reward_offline_user,
+)
 
 
 @pytest.fixture(params=["files", "sql"])
@@ -99,3 +106,21 @@ def test_reward(store: AccountStore) -> None:
     reward_offline_user(g, "probe", -11)  # it would go below 0
     reward_offline_user(g, "nobody", 10)
     assert _found(store).rpp == 10
+
+
+def test_refresh_tokens(store: AccountStore) -> None:
+    a = _made(store)
+    for n in range(MAX_REFRESH_TOKENS + 1):
+        store.add_refresh_token("probe", f"hash{n}", 100)
+    store.add_refresh_token("nobody", "theirs", 100)
+    assert store.refresh_token_owner("hash0", 50) is None  # it has only its newest
+    assert store.refresh_token_owner("hash1", 99) == "Probe"
+    assert store.refresh_token_owner("hash1", 100) is None
+    store.end_refresh_token("hash1")
+    store.end_refresh_token("hash1")
+    assert store.refresh_token_owner("hash1", 50) is None
+    store.set_password(a, "Another1")
+    assert store.refresh_token_owner("hash2", 50) is None
+    store.add_refresh_token("Probe", "last", 100)
+    store.delete("Probe")
+    assert store.refresh_token_owner("last", 50) is None

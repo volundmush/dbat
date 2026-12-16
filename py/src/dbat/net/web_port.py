@@ -9,8 +9,31 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from dbat.net.link import Link
+lazy from dbat.structs import GameWorld
 
-__all__ = ["WebOptions", "WebPort"]
+__all__ = ["GameClosed", "GameSide", "WebOptions", "WebPort"]
+
+
+class GameClosed(Exception):
+    """The game is restarting or shutting down, and answers nothing."""
+
+
+class GameSide(Protocol):
+    """The web port's side of the driver: how what it serves reaches the game, whose world it never touches. All of it
+    is called on the event loop."""
+
+    def arrive(self, link: Link, host: str) -> None:
+        """A client has come, to be admitted by the next pass."""
+        ...
+
+    async def ask[T](self, question: Callable[[GameWorld], T]) -> T:
+        """What question returns, or raises, called in a later pass (or at once, while the game sleeps with no one
+        connected). It is to be quick. GameClosed if the game is going."""
+        ...
+
+    async def work[T](self, work: Callable[[], T]) -> T:
+        """What work returns, done on another thread: something slow that touches nothing of the game's."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -32,12 +55,13 @@ class WebPort(Protocol):
         """The event loop it needs."""
         ...
 
-    def open(self, arrive: Callable[[Link, str], None]) -> bool:
-        """Starts listening, each client handed to arrive, with its address. Called on the running event loop."""
+    def open(self, game: GameSide) -> bool:
+        """Starts listening, for game. Called on the running event loop."""
         ...
 
     async def wait_sent(self) -> None:
-        """Waits, not for long, for the clients whose links are closed to have had their last messages."""
+        """Waits, not for long, for the clients whose links are closed to have had their last messages, and for the
+        requests there to be answered."""
         ...
 
     async def close(self) -> None:

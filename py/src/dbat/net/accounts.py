@@ -18,6 +18,7 @@ lazy from dbat.systems.player_index import remove_player
 
 __all__ = [
     "CUSTOMS_HEADING",
+    "MAX_REFRESH_TOKENS",
     "Account",
     "AccountStore",
     "customs_shown",
@@ -26,6 +27,7 @@ __all__ = [
     "reward_offline_user",
 ]
 
+MAX_REFRESH_TOKENS = 20
 CUSTOMS_HEADING = "@D--@RUser @GC@gustom@Gs@D--@n"
 
 
@@ -87,6 +89,18 @@ class AccountStore(Protocol):
     def delete(self, name: str) -> bool:
         """False if there can't be one by that name."""
         ...
+
+    def add_refresh_token(self, name: str, token_hash: str, expires: int) -> None:
+        """A refresh token (net/rest.py) for the account called name, by its hash, good until expires. An account has
+        its newest MAX_REFRESH_TOKENS, and they end when its password is changed. (These three raise what goes
+        wrong.)"""
+        ...
+
+    def refresh_token_owner(self, token_hash: str, now: int) -> str | None:
+        """The name of the account whose token it is, if it is still good."""
+        ...
+
+    def end_refresh_token(self, token_hash: str) -> None: ...
 
     def prepare_customs(self, account: Account) -> None:
         """Whatever the store needs made before an account's first custom, as its player enters the game."""

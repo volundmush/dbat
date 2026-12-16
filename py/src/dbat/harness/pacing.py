@@ -1,6 +1,7 @@
 """The pacing check (PYTHON_PORT.md §9.2, S1): how steadily the driver runs the game's passes, on the fixture world,
 with real clients over TCP. The runs are of the asyncio driver: on the standard event loop (async), on uvloop, on Weft
-with a web port (weft), and that last with the players on WebSockets instead of telnet (web). Each serves the world
+with a web port (weft), that last with the players on WebSockets instead of telnet (web), and with the accounts in a
+database and clients logging in over the REST API all the time (rest). Each serves the world
 twice, with players idle and with every player typing all the time; the report has the pulses a second, the gaps
 between passes (one pass is due every 100 ms) and the process time used.
 
@@ -24,6 +25,7 @@ import sys
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 from dbat.consts import AdminLevel
 from dbat.harness import th
@@ -36,7 +38,8 @@ from dbat.util.log import set_logfile
 
 __all__ = ["main"]
 
-DRIVERS = ("async", "uvloop", "weft", "web")
+DRIVERS = ("async", "uvloop", "weft", "web", "rest")
+REST_CLIENTS = 4  # each logging in over and over, to an account of its own
 LOADS = ("idle", "busy")
 WARM_UP = 6.0  # seconds for every player to log in before the passes are timed
 BUSY_EVERY = 0.25  # seconds between a busy player's commands: well within one a pass, the most the game runs, so the
@@ -132,6 +135,29 @@ class _WebPlayer(_Player):
                 n += 1
 
 
+@dataclass(slots=True)
+class _RestClient:
+    """One logging in, and asking for its characters, over and over"""
+
+    letter: str
+    port: int
+    until: float
+    logins: int = 0
+
+    def play(self) -> None:
+        import httpx
+
+        with httpx.Client(base_url=f"http://127.0.0.1:{self.port}/api/v1", trust_env=False) as c:
+            while time.monotonic() < self.until:
+                try:
+                    tokens = c.post("/auth/login", json={"name": f"Probe{self.letter}", "password": "Pa55word1"}).json()
+                    bearer = {"Authorization": f"Bearer {tokens['access_token']}"}
+                    c.get("/accounts/me/characters", headers=bearer).raise_for_status()
+                    self.logins += 1
+                except httpx.ConnectError:  # the port isn't open yet
+                    time.sleep(0.05)
+
+
 def _free_port() -> int:
     with socket.create_server(("127.0.0.1", 0)) as s:
         return s.getsockname()[1]
@@ -151,6 +177,13 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
     g.listener = platform.listen_on("127.0.0.1", 0)
     with socket.socket(fileno=os.dup(g.listener)) as s:
         port = s.getsockname()[1]
+    if driver == "rest":
+        from dbat.database.accounts import SqlAccounts
+        from dbat.database.engine import DATABASE_FILE, open_database
+        from dbat.import_accounts import import_accounts
+
+        import_accounts(Path.cwd())
+        g.accounts = SqlAccounts(open_database(DATABASE_FILE))
     heard = platform.SignalFlags()
     platform.install_signals(heard)
     loop = _TimedLoop(g)
@@ -160,6 +193,8 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
     web_port = _free_port()
     kind, to = (_WebPlayer, web_port) if driver == "web" else (_Player, port)
     clients = [threading.Thread(target=kind(c, to, load == "busy", until).play, daemon=True) for c in letters]
+    askers = [_RestClient(c, web_port, until) for c in letters[:REST_CLIENTS]] if driver == "rest" else []
+    clients += [threading.Thread(target=asker.play, daemon=True) for asker in askers]
     for c in clients:
         c.start()
 
@@ -180,7 +215,7 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
             from dbat.net.async_driver import AsyncDriver
 
             AsyncDriver(loop, heard).run()
-        case "weft" | "web":
+        case "weft" | "web" | "rest":
             from dbat.net.async_driver import AsyncDriver
             from dbat.net.web import WebServer
             from dbat.net.web_port import WebOptions
@@ -203,6 +238,7 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
     return {
         "players": max(counts),
         "fewest": min(counts),
+        "logins": sum(asker.logins for asker in askers),
         "passes": len(timed),
         "pulses_per_second": (timed[-1][1] - timed[0][1]) / span if span else 0.0,
         "gap_mean_ms": statistics.fmean(gaps_ms),
@@ -246,7 +282,8 @@ def main(argv: list[str] | None = None) -> int:
             r = json.loads(done.stdout.strip().splitlines()[-1])
             print(f"{driver:8} {load:5} {r['players']:>7} {r['fewest']:>6} {r['passes']:>6} "
                   f"{r['pulses_per_second']:>8.2f} {r['gap_mean_ms']:>8.1f} {r['gap_p99_ms']:>7.1f} "
-                  f"{r['gap_max_ms']:>7.1f} {r['late_passes']:>5} {r['cpu_percent']:>6.1f}")  # fmt: skip
+                  f"{r['gap_max_ms']:>7.1f} {r['late_passes']:>5} {r['cpu_percent']:>6.1f}"
+                  + (f"  ({r['logins']} REST logins)" if r["logins"] else ""))  # fmt: skip
     return 0
 
 

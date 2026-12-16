@@ -29,7 +29,8 @@ from dbat.consts import COPYOVER_FILE, MAX_CONNECTIONS_PER_IP, Ban
 from dbat.harness.web_client import WebClient
 from dbat.net import async_driver, copyover, web
 from dbat.net import protocol as p
-from dbat.net.web import WebServer, plain_address
+from dbat.net.rest import plain_address
+from dbat.net.web import WebServer
 from dbat.net.web_port import WebOptions
 from dbat.structs import BanEntry, GameWorld
 

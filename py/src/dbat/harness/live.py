@@ -1,7 +1,8 @@
 """The live server check: the real server (python -m dbat) on a scratch copy of the fixture world, a client over a
 real socket logging in and playing, a copyover (the server execs itself, keeping the connection), playing on after it,
 a new client after it, then SIGTERM for a clean shutdown. Beside it plays a client of the web port: it is told
-"restart" at the copyover, logs in again after it, and is told "shutdown" at the end. Then the server is booted again
+"restart" at the copyover, logs in again after it, and is told "shutdown" at the end. An account made over the REST API
+before the copyover, and its password changed over telnet, is logged in to after it. Then the server is booted again
 and stopped by a SIGTERM while nobody is connected. No test driver reaches these: they are the process's own doings.
 
     python -m dbat.harness.live [--world DIR] [--telnet-only] [port]
@@ -24,7 +25,11 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
+
+import httpx
 
 from dbat.consts import AdminLevel
 from dbat.database.engine import DATABASE_FILE
@@ -129,10 +134,55 @@ def _web_player(web_port: int) -> WebClient:
     return c
 
 
+@dataclass
+class _Api:
+    """The REST API's client, with an account of its own, Newone"""
+
+    port: int
+    tokens: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())
+
+    def ask(self, what: str, path: str, expected: int, body: dict[str, str] | None = None) -> Any:
+        """The answer's body. AssertionError if its status isn't expected."""
+        token = self.tokens.get("access_token", "none")
+        answer = httpx.request(
+            "GET" if body is None else "POST",
+            f"http://127.0.0.1:{self.port}/api/v1{path}",
+            json=body,
+            headers={"Authorization": f"Bearer {token}"},
+            trust_env=False,
+        )
+        assert answer.status_code == expected, f"{what} over REST was answered {answer.status_code}: {answer.text}"
+        return answer.json()
+
+    def before(self, port: int) -> None:
+        """Registers, has the password changed over telnet, and logs in with the new one."""
+        account = {"name": "Newone", "email": "new@example.com", "password": "First1"}
+        self.ask("registering", "/accounts", 201, account)
+        c = _client(port)
+        c.read(1.5)
+        for line in ("Newone", "First1", "P", "Second2", "Q"):
+            c.say(line)
+        c.sock.close()
+        self.ask("the old password", "/auth/login", 401, {"name": "Newone", "password": "First1"})
+        self.tokens = self.ask("logging in", "/auth/login", 200, {"name": "Newone", "password": "Second2"})
+        assert self.ask("the account", "/accounts/me", 200)["name"] == "Newone"
+
+    def after(self) -> None:
+        """The restart ended the access token, not the refresh token, and the password is the new one still."""
+        self.ask("the access token after the copyover", "/accounts/me", 401)
+        old = {"refresh_token": self.tokens["refresh_token"]}
+        self.tokens = self.ask("the refresh token after the copyover", "/auth/refresh", 200, old)
+        assert len(self.ask("the characters", "/accounts/me/characters", 200)) == 3
+        self.ask("the password after the copyover", "/auth/login", 200, {"name": "Newone", "password": "Second2"})
+
+
 def _play(server: subprocess.Popen[bytes], port: int, web_port: int, log: str, problems: list[str]) -> WebClient | None:
     """Log in, copyover, play on, and a new client after it; the same over the web port, if there is one. That client
     is still there at the end."""
     web = _web_player(web_port) if web_port else None
+    api = _Api(web_port) if web_port else None
+    if api is not None:
+        api.before(port)
     c = _client(port)
     c.read(1.5)
     c.say("Probe")
@@ -154,6 +204,8 @@ def _play(server: subprocess.Popen[bytes], port: int, web_port: int, log: str, p
         problems.append("a new client after the copyover isn't greeted")
     if server.poll() is not None:
         problems.append("the server's process ended at the copyover")
+    if api is not None:
+        api.after()
     return _web_player(web_port) if web_port else None
 
 
@@ -182,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             try:
                 web = _play(server, port, web_port, log, problems)
-            except (AssertionError, OSError) as e:
+            except (AssertionError, OSError, httpx.HTTPError) as e:
                 problems.append(f"the web client: {e}")
         _stop(server, log, problems, "with players on")
         if web is not None and (reason := web.bye().d.reason) != "shutdown":

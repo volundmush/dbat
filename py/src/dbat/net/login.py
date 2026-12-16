@@ -12,7 +12,6 @@ from dbat.consts import (
     MAX_ACCOUNT_SLOTS,
     MAX_INPUT_LENGTH,
     MAX_NAME_LENGTH,
-    MAX_PWD_LENGTH,
     AdminLevel,
     AffFlag,
     Ban,
@@ -35,6 +34,7 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
+from dbat.net.account_service import email_problem, name_problem, password_problem
 from dbat.net.accounts import customs_shown, delete_account
 from dbat.net.menus import find_menu, menu
 from dbat.net.messages import act
@@ -214,9 +214,6 @@ def enter_player_game(d: GameSession) -> int:
     apply_race(ch)
     ch.combo = None
     return load_result
-
-
-MAX_EMAIL_LENGTH = 64  # as typed; stored with each @ as <AT>, read back into 100 bytes
 
 
 def _first_char(s: str) -> str:
@@ -663,17 +660,8 @@ def _account_name(d: GameSession, typed: str) -> None:
         d.send("Try again, username?\r\n")
         return
     arg = CAP(typed)
-    if not Valid_Name(g, arg, d):
-        d.send("Invalid name. Username?\r\n")
-        return
-    if not all(("a" <= c <= "z") or ("A" <= c <= "Z") for c in arg):
-        d.send("Letters only: no spaces, numbers or punctuation. Username?\r\n")
-        return
-    if len(arg) < 3:
-        d.send("Name must at least be 3 characters long, username?\r\n")
-        return
-    if len(arg) > 10:
-        d.send("Name must be at most 10 characters long, username?\r\n")
+    if (problem := name_problem(g, arg, d)) is not None:
+        d.send(f"{problem} Username?\r\n" if problem.endswith(".") else f"{problem}, username?\r\n")
         return
     d.new_account = False
     found = g.accounts.find(arg)
@@ -728,11 +716,6 @@ def _ask_account_name_confirmed(d: GameSession) -> None:
     d.send("Yes or no: \n")
 
 
-def _fits_user_file(value: str, max_length: int) -> bool:
-    """Whether value can go in the account file as it is: not a comment line, short enough, and one word."""
-    return not value.startswith("*") and len(value) <= max_length and " " not in value and "\t" not in value
-
-
 def _name_just_taken(d: GameSession) -> bool:
     """Whether someone else has made the account d is making since it gave the name: then it's asked for another."""
     if not d.new_account or not d.world.accounts.exists(d.account.user):
@@ -753,12 +736,8 @@ def _email(d: GameSession, arg: str) -> None:
         d.send("Email, or M for menu?\r\n" if existing else "Email?\r\n")
     elif existing and arg.lower() == "m":
         d.enter(ConnectionState.UMENU)
-    elif ".com" not in arg and ".net" not in arg and ".org" not in arg:
-        d.send("Improper email format missing '.com' or '.net' or '.org'. Email?\r\n")
-    elif not _fits_user_file(arg, MAX_EMAIL_LENGTH):
-        d.send(
-            f"Emails can be at most {MAX_EMAIL_LENGTH} characters, with no spaces, and can't start with '*'. Email?\r\n"
-        )
+    elif (problem := email_problem(arg)) is not None:
+        d.send(f"{problem} Email?\r\n")
     else:
         email = search_replace(arg, "@", "<AT>")
         if existing:
@@ -782,10 +761,8 @@ def _new_password(d: GameSession, arg: str) -> None:
         d.send(f"Password{or_menu}?\r\n")
     elif existing and arg.lower() == "m":
         d.enter(ConnectionState.UMENU)
-    elif len(arg) > MAX_PWD_LENGTH:
-        d.send(f"Password is too long. Password{or_menu}?\r\n")
-    elif not _fits_user_file(arg, MAX_PWD_LENGTH):
-        d.send(f"Passwords can't contain spaces or start with '*'. Password{or_menu}?\r\n")
+    elif (problem := password_problem(arg)) is not None:
+        d.send(f"{problem} Password{or_menu}?\r\n")
     else:
         passwords = d.world.accounts.passwords
         typed = _as_typed(arg)

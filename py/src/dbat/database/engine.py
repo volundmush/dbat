@@ -61,12 +61,16 @@ class _Checkpoints:
             return
         try:
             with closing(sqlite3.connect(self._path)) as connection:
+                done = -1
                 for _ in range(_CHECKPOINT_TRIES):
                     # (passive: it makes no one wait)
                     _, written, brought_in = connection.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
-                    if brought_in == written:
+                    if brought_in != written:
+                        time.sleep(0.05)
+                    elif done == written:
                         return
-                    time.sleep(0.05)
+                    else:  # all there was when it began: looked at again, in case of a save since
+                        done = written
         except sqlite3.Error as e:
             mud_log(f"SYSERR: a checkpoint of the database failed: {e}")
         finally:

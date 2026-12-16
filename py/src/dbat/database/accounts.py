@@ -6,7 +6,7 @@ from sqlalchemy import Connection, Engine, delete, exists, func, insert, select,
 from sqlalchemy.exc import SQLAlchemyError
 
 from dbat.database.tables import account_customs, account_slots, accounts, refresh_tokens
-from dbat.net.accounts import Account
+from dbat.net.accounts import MAX_REFRESH_TOKENS, Account
 from dbat.net.passwords import Argon2Passwords
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP
@@ -160,6 +160,28 @@ class SqlAccounts:
         except SQLAlchemyError as e:
             _log_failure("delete", name, e)
         return True
+
+    # ---- refresh tokens ----
+
+    def add_refresh_token(self, name: str, token_hash: str, expires: int) -> None:
+        t = refresh_tokens.c
+        with self._engine.begin() as connection:
+            id_ = connection.execute(select(accounts.c.id).where(accounts.c.key == name.lower())).scalar()
+            if id_ is None:
+                return
+            connection.execute(insert(refresh_tokens).values(account_id=id_, token_hash=token_hash, expires=expires))
+            newest = select(t.id).where(t.account_id == id_).order_by(t.id.desc()).limit(MAX_REFRESH_TOKENS)
+            connection.execute(delete(refresh_tokens).where(t.account_id == id_, t.id.not_in(newest)))
+
+    def refresh_token_owner(self, token_hash: str, now: int) -> str | None:
+        t = refresh_tokens.c
+        with self._engine.begin() as connection:
+            wanted = select(accounts.c.name).join(refresh_tokens).where(t.token_hash == token_hash, t.expires > now)
+            return connection.execute(wanted).scalar()
+
+    def end_refresh_token(self, token_hash: str) -> None:
+        with self._engine.begin() as connection:
+            connection.execute(delete(refresh_tokens).where(refresh_tokens.c.token_hash == token_hash))
 
     # ---- customs ----
 

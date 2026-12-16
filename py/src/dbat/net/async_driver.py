@@ -20,6 +20,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import cast
 
 from dbat.loop.clock import PulseClock
 from dbat.loop.jobs import JobsAtOnce, ThreadJobs
@@ -28,7 +29,8 @@ from dbat.net.connection import accept_waiting, admit
 from dbat.net.link import FlushResult, Link, ReadResult
 from dbat.net.telnet_link import TelnetLink
 from dbat.net.transport import SocketTransport, WatchedSocketTransport
-from dbat.net.web_port import WebPort
+from dbat.net.web_port import GameClosed, WebPort
+from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 lazy from dbat.loop.game_loop import GameLoop
 lazy from dbat.net.copyover import dismiss_for_copyover, finish_copyover
@@ -38,6 +40,7 @@ __all__ = ["AsyncDriver", "LoopFactory"]
 
 type LoopFactory = Callable[[], asyncio.AbstractEventLoop]
 
+_ANSWER_TIME = 0.01  # the seconds of a pass questions may take (the first is answered however long it takes)
 _SHUTDOWN_SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 
 
@@ -58,6 +61,9 @@ class AsyncDriver:
     _accept: bool = False  # the listener is ready (its reader paused until the next accept)
     _signalled: bool = False  # a signal came since the driver last went to sleep
     _arrivals: deque[tuple[Link, str]] = field(default_factory=lambda: deque[tuple[Link, str]]())  # yet to be admitted
+    _questions: deque[tuple[Callable[[GameWorld], object], asyncio.Future[object]]] = field(
+        default_factory=lambda: deque[tuple[Callable[[GameWorld], object], asyncio.Future[object]]]()
+    )  # yet to be answered (ask())
     _watched: set[int] = field(default_factory=lambda: set())  # the sessions' descriptors the loop watches
     _ready: set[int] = field(default_factory=lambda: set())  # ... those that are readable (their readers paused)
 
@@ -77,6 +83,37 @@ class AsyncDriver:
             return
         self._arrivals.append((link, host))
         self._wake_up()
+
+    async def ask[T](self, question: Callable[[GameWorld], T]) -> T:
+        """(net/web_port.py's GameSide, as arrive() and work() are.)"""
+        if self._turning_away:
+            raise GameClosed(self._turning_away)
+        answer: asyncio.Future[object] = self._loop.create_future()
+        self._questions.append((question, answer))
+        self._wake_up()
+        return cast("T", await answer)
+
+    async def work[T](self, work: Callable[[], T]) -> T:
+        assert self._jobs is not None
+        return await asyncio.wrap_future(self._jobs.submit(work))
+
+    def _answer(self) -> None:
+        """Answers the questions asked, for as long as a pass has for them."""
+        until = time.monotonic() + _ANSWER_TIME
+        for _ in range(len(self._questions)):
+            question, answer = self._questions.popleft()
+            if answer.done():  # whoever asked has gone
+                continue
+            try:
+                result = question(self.loop.g)
+            except Exception as problem:  # the asker's to deal with
+                answer.set_exception(problem)
+            else:
+                answer.set_result(result)
+            if time.monotonic() >= until:
+                break
+        if self._questions:
+            self._wake_up()
 
     # ---- what the event loop is told ----
 
@@ -156,7 +193,7 @@ class AsyncDriver:
         self._arm_listener()
         self._adopt()
         if self.web is not None:
-            self.web.open(self.arrive)
+            self.web.open(self)
         try:
             # The Main Loop. The Big Cheese. The Top Dog. The Head Honcho. The..
             while not g.circle_shutdown:
@@ -185,8 +222,12 @@ class AsyncDriver:
             self._stop_watching()
 
     def _turn_away(self, why: str) -> None:
-        """Refuses the clients not admitted yet, and those that come from now on."""
+        """Refuses the clients not admitted yet and the questions not answered, and those that come from now on."""
         self._turning_away = why
+        while self._questions:
+            answer = self._questions.popleft()[1]
+            if not answer.done():
+                answer.set_exception(GameClosed(why))
         while self._arrivals:
             self._arrivals.popleft()[0].refuse(why)
 
@@ -218,13 +259,16 @@ class AsyncDriver:
             await self.web.close()
 
     async def _sleep_alone(self) -> None:
-        """Nobody is connected: sleep until a client or a signal comes."""
+        """Nobody is connected: sleep until a client or a signal comes. (Questions are answered in its sleep.)"""
         wake = self._wake
         assert wake is not None
         mud_log("No connections.  Going to sleep.")
-        wake.clear()
         self._signalled = False
-        if not self._accept and not self._arrivals:
+        while True:
+            wake.clear()
+            self._answer()
+            if self._accept or self._arrivals or self._signalled:
+                break
             await wake.wait()
         if self._signalled:
             mud_log("Waking up to process signal.")
@@ -240,6 +284,7 @@ class AsyncDriver:
         self._adopt()
         if self._jobs is not None:
             self._jobs.finish()
+        self._answer()
 
         # A new client waiting is accepted (and read from the next pulse on)
         if self._accept:
