@@ -4,6 +4,7 @@ creation's menus are chargen's.)"""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import Enum, auto
 
 from dbat.commands.informative.look import look_at_room
@@ -34,7 +35,7 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
-from dbat.net.account_service import email_problem, name_problem, password_problem
+from dbat.net.account_service import Refused, email_problem, name_problem, password_problem, ticket_holder
 from dbat.net.accounts import customs_shown, delete_account
 from dbat.net.menus import find_menu, menu
 from dbat.net.messages import act
@@ -77,7 +78,7 @@ lazy from dbat.olc.context_help import context_help
 lazy from dbat.olc.editor import Editor
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
-__all__ = ["enter_player_game", "parse_line", "show_account_menu"]
+__all__ = ["enter_by_ticket", "enter_player_game", "parse_line", "show_account_menu"]
 
 
 def start_room(ch: Character) -> room_vnum:
@@ -571,33 +572,49 @@ def _remake_deleted_character(d: GameSession, name: str) -> None:
     d.enter(ConnectionState.QRACE)
 
 
+@dataclass(frozen=True, slots=True)
+class _Refusal:
+    """Why a character may not be played now, and whether whoever asked is sent away for it."""
+
+    text: str
+    leaves: bool
+
+
+def _character_refused(d: GameSession) -> _Refusal | None:
+    """Whether the character loaded may not come in, for the site or the wizlock (the staff are told)."""
+    g = d.world
+    ch = nn(d.character)
+    if isbanned(g, d.host) == Ban.SELECT and not has_flag(ch, PlayerFlag.SITEOK):
+        refusal = _Refusal("Sorry, this char has not been cleared for login from your site!", True)
+        text = f"Connection attempt for {ch.display_name()} denied from {d.host}"
+    elif ch.total_level() < g.circle_restrict < 101:
+        refusal = _Refusal(f"The game is temporarily restricted to at least {g.circle_restrict} level.", False)
+        text = f"Request for character load denied for {ch.display_name()} [{d.host}] (wizlock)"
+    else:
+        return None
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, text)
+    return refusal
+
+
+def _end_last_session(ch: Character) -> None:
+    """What a player file may say its character was doing is over. (Just in case they are set.)"""
+    for flag in (PlayerFlag.WRITING, PlayerFlag.MAILING, PlayerFlag.CRYO, AffFlag.GROUP):
+        set_flag(ch, flag, False)
+
+
 def _log_in_character(d: GameSession) -> None:
     """An existing character loaded: refused for the site or the wizlock, put into its body if that's in the game, or
     on to the menu."""
     g = d.world
     ch = nn(d.character)
-    # undo it just in case they are set
-    set_flag(ch, PlayerFlag.WRITING, False)
-    set_flag(ch, PlayerFlag.MAILING, False)
-    set_flag(ch, PlayerFlag.CRYO, False)
-    set_flag(ch, AffFlag.GROUP, False)
-    if isbanned(g, d.host) == Ban.SELECT and not has_flag(ch, PlayerFlag.SITEOK):
-        d.send("Sorry, this char has not been cleared for login from your site!\r\n")
-        mudlog(
-            g, LogLevel.NORMAL, AdminLevel.GOD, True, f"Connection attempt for {ch.display_name()} denied from {d.host}"
-        )
-        d.state = ConnectionState.CLOSE
-        return
-    if ch.total_level() < g.circle_restrict < 101:
-        d.send(f"The game is temporarily restricted to at least {g.circle_restrict} level.\r\n")
-        d.enter(ConnectionState.UMENU)
-        mudlog(
-            g,
-            LogLevel.NORMAL,
-            AdminLevel.GOD,
-            True,
-            f"Request for character load denied for {ch.display_name()} [{d.host}] (wizlock)",
-        )
+    _end_last_session(ch)
+    refusal = _character_refused(d)
+    if refusal is not None:
+        d.send(f"{refusal.text}\r\n")
+        if refusal.leaves:
+            d.state = ConnectionState.CLOSE
+        else:
+            d.enter(ConnectionState.UMENU)
         return
     # check and make sure no other copies of this player are logged in
     if _perform_dupe_check(d):
@@ -823,13 +840,46 @@ def _logged_in(d: GameSession) -> None:
         d.state = ConnectionState.GET_USER
         return
     d.account = account
-    for k in g.each_connection():
+    _usurp_account(d)
+    d.enter(ConnectionState.UMENU)
+
+
+def _usurp_account(d: GameSession) -> None:
+    """Closes the other sessions of the account d has just logged in to."""
+    for k in d.world.each_connection():
         if k is d or not k.account.user or not d.account.user:
             continue
         if k.account.user.lower() == d.account.user.lower():
+            k.account = d.account  # (it is saved as it goes: as it is now, not as it was)
             k.state = ConnectionState.DISCONNECT if k.state == ConnectionState.PLAYING else ConnectionState.CLOSE
             k.send("Your account has been usurped by someone who knows its password!@n\r\n")
-    d.enter(ConnectionState.UMENU)
+
+
+def enter_by_ticket(d: GameSession, token: str) -> None:
+    """In by a play ticket (net/tickets.py), given before anything else: at the account's menu, or straight into the
+    game as the character it's for, with no message of the day or menus. Refused, nothing changed, if it can't be."""
+    g = d.world
+    account, name = ticket_holder(g, d.host, token)
+    if name is None:
+        d.account = account
+        _usurp_account(d)
+        d.enter(ConnectionState.UMENU)
+        return
+    nn(d.character).free()
+    ch = _new_character(d)
+    set_flag(ch, PrefFlag.COLOR, True)
+    ch.pfilepos = load_player(name, ch)
+    if ch.pfilepos < 0 or has_flag(ch, PlayerFlag.DELETED):
+        raise Refused("no_such_character", "That character is missing.")
+    _end_last_session(ch)
+    if (refusal := _character_refused(d)) is not None:
+        raise Refused("locked", refusal.text)
+    d.account = account
+    ch.rp = account.rpp
+    in_body = _perform_dupe_check(d)  # (first, so that a body in use is taken over as it plays)
+    _usurp_account(d)
+    if not in_body:
+        _enter_game(d)
 
 
 def _password_wrong(d: GameSession) -> None:

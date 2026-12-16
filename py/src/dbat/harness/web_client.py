@@ -16,7 +16,7 @@ __all__ = ["WebClient"]
 
 
 class WebClient:
-    def __init__(self, port: int, *, forwarded: str = "") -> None:
+    def __init__(self, port: int, *, forwarded: str = "", ticket: str | None = None) -> None:
         self.ws: ClientConnection = connect(
             f"ws://127.0.0.1:{port}/play",
             subprotocols=[Subprotocol("dbat.v2"), Subprotocol(p.PROTOCOL)],  # (a later one, which it passes over)
@@ -26,7 +26,7 @@ class WebClient:
         )
         self.had: list[p.ServerMessage] = []
         self.code: int | None = None  # what it was closed with
-        self.put(p.Hello())
+        self.put(p.Hello(d=p.HelloData(ticket=ticket)))
 
     def put(self, message: p.ClientMessage) -> None:
         self.ws.send(p.encode(message))

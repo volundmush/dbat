@@ -6,7 +6,8 @@ It has no socket. What serves it (S4's WebSocket) hands it each message as it co
 what the outbox has (drain(), when on_outbox says so). The game's side is the pass's, as telnet's is: read() and
 flush().
 
-The client opens with hello. Nothing is sent before that, so the greeting waits for the welcome."""
+The client opens with hello. Nothing is sent before that, so the greeting waits for the welcome. A hello with a play
+ticket (net/tickets.py) has no greeting: it is in the game, or at its account's menu, or refused."""
 
 from __future__ import annotations
 
@@ -43,6 +44,8 @@ from dbat.net.protocol import (
     decode_client,
 )
 from dbat.util.log import mudlog
+lazy from dbat.net.account_service import Refused
+lazy from dbat.net.login import enter_by_ticket
 lazy from dbat.net.session import GameSession
 
 __all__ = ["MAX_INBOX", "MAX_OUTBOX", "MessageLink"]
@@ -237,18 +240,33 @@ class MessageLink:
     def _refuse_message(self, code: ErrorCode, why: str, re: int | None) -> None:
         self._put(Error(id=self._next_id(), re=re, d=ErrorData(code=code), text=why.replace("@", "@@")))
 
-    def _hello(self, t: GameSession, hello: Hello) -> None:
+    def _hello(self, t: GameSession, hello: Hello) -> bool:
+        """(False if its ticket is refused: it has had its bye.)"""
         if self.opened:
             self._refuse_message("invalid", "hello is only the first message", hello.id)
-        elif hello.d.ticket is not None:
-            self._refuse_message("unsupported", "There are no play tickets yet: say hello without one", hello.id)
         elif hello.d.resume is not None:
             self._refuse_message("unsupported", "Sessions can't be resumed yet: say hello without it", hello.id)
         else:
+            if hello.d.ticket is not None and not self._use_ticket(t, hello.d.ticket):
+                return False
             self.client, self.version = hello.d.client or "", hello.d.version or ""
             self.width, self.height = hello.d.width, hello.d.height
             self.opened = True
             self._put(Welcome(id=self._next_id(), re=hello.id, d=WelcomeData(session=t.number)))
+        return True
+
+    def _use_ticket(self, t: GameSession, ticket: str) -> bool:
+        self._queued.clear()  # the greeting
+        self._size = 0
+        self._colour = None
+        try:
+            enter_by_ticket(t, ticket)
+        except Refused as e:
+            text = f"Play ticket from [{t.host}] refused: {e.text}"
+            mudlog(t.world, LogLevel.COMPLETE, AdminLevel.GOD, True, text)
+            self.refuse(e.text)
+            return False
+        return True
 
     def _take(self, t: GameSession, data: str | bytes) -> bool:
         """Does what a message asks: False if the session is to be closed."""
@@ -258,7 +276,7 @@ class MessageLink:
             self._refuse_message(e.code, str(e), e.re)
             return True
         if isinstance(message, Hello):
-            self._hello(t, message)
+            return self._hello(t, message)
         elif not self.opened:
             self._refuse_message("invalid", "hello comes first", message.id)
         elif isinstance(message, ClientInfo):

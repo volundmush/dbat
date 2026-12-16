@@ -75,11 +75,11 @@ def site(served: Served, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
     accounts.close()
 
 
-def _log_in(c: httpx.Client, name: str = "Probe", password: str = PASSWORD) -> httpx.Response:
+def log_in(c: httpx.Client, name: str = "Probe", password: str = PASSWORD) -> httpx.Response:
     return c.post("/auth/login", json={"name": name, "password": password})
 
 
-def _bearer(tokens: dict[str, Any]) -> dict[str, str]:
+def bearer(tokens: dict[str, Any]) -> dict[str, str]:
     return {"Authorization": f"Bearer {tokens['access_token']}"}
 
 
@@ -87,7 +87,7 @@ def _refresh(c: httpx.Client, tokens: dict[str, Any]) -> httpx.Response:
     return c.post("/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
 
 
-def _is(answer: httpx.Response, status: int, error: str) -> None:
+def is_refused(answer: httpx.Response, status: int, error: str) -> None:
     assert (answer.status_code, answer.json()["error"]) == (status, error), answer.text
 
 
@@ -97,17 +97,17 @@ def test_registering_logging_in_and_the_characters(site: Site) -> None:
         made = c.post("/accounts", json=new)
         assert made.status_code == 201
         assert made.json() == {"name": "Newone", "email": "new@example.com", "slots": 3, "rpp": 0}
-        _is(c.post("/accounts", json=new | {"name": "NEWONE"}), 409, "name_taken")
-        _is(_log_in(c, "newone", "se$cret1"), 401, "wrong_password")
-        assert _log_in(c, "newone", "Se$cret1").status_code == 200
+        is_refused(c.post("/accounts", json=new | {"name": "NEWONE"}), 409, "name_taken")
+        is_refused(log_in(c, "newone", "se$cret1"), 401, "wrong_password")
+        assert log_in(c, "newone", "Se$cret1").status_code == 200
 
-        answer = _log_in(c, "PROBE")
+        answer = log_in(c, "PROBE")
         assert answer.headers["cache-control"] == "no-store"
         tokens = answer.json()
         assert (tokens["token_type"], tokens["expires_in"]) == ("Bearer", ACCESS_TIME)
-        me = c.get("/accounts/me", headers=_bearer(tokens))
+        me = c.get("/accounts/me", headers=bearer(tokens))
         assert me.json() == {"name": "Probe", "email": "tester@example.com", "slots": 4, "rpp": 7}
-        slots = c.get("/accounts/me/characters", headers=_bearer(tokens)).json()
+        slots = c.get("/accounts/me/characters", headers=bearer(tokens)).json()
         assert [s["slot"] for s in slots] == [1, 2, 3, 4]
         builder = slots[0]
         assert builder["name"] == "Builder" and builder["id"] > 0 and builder["level"] >= 1
@@ -134,8 +134,8 @@ def test_an_account_made_over_rest_is_good_over_telnet(site: Site) -> None:
         player.read(3, "Enter Username")
         for line in ("Probe", PASSWORD, "1", "", "1"):
             player.say(line, 0.6)
-        tokens = _log_in(c).json()
-        assert c.get("/accounts/me/characters", headers=_bearer(tokens)).json()[0]["in_game"]
+        tokens = log_in(c).json()
+        assert c.get("/accounts/me/characters", headers=bearer(tokens)).json()[0]["in_game"]
         player.close()
 
     site.serve(client)
@@ -153,11 +153,11 @@ def test_what_is_refused(site: Site) -> None:
                               ({"password": "päss"}, "bad_password"), ({"password": "x" * 31}, "bad_password"),
                               ({"password": ["hush"]}, "malformed"), ({"name": "x" * 200}, "malformed")):  # fmt: skip
             answer = c.post("/accounts", json=good | change)
-            _is(answer, 422, error)
+            is_refused(answer, 422, error)
             assert "hush" not in answer.text
         assert c.post("/accounts", content=b"x" * 20_000).status_code == 413
-        _is(c.get("/accounts/me"), 401, "unauthorized")
-        _is(c.get("/accounts/me", headers={"Authorization": "Bearer nonsense"}), 401, "unauthorized")
+        is_refused(c.get("/accounts/me"), 401, "unauthorized")
+        is_refused(c.get("/accounts/me", headers={"Authorization": "Bearer nonsense"}), 401, "unauthorized")
         assert c.get("/accounts/me").headers["www-authenticate"] == "Bearer"
         assert not site.served.g.accounts.exists("Newone")
 
@@ -168,60 +168,60 @@ def test_tokens_end(site: Site) -> None:
     accounts = site.served.g.accounts
 
     def client(c: httpx.Client) -> None:
-        first = _log_in(c).json()
+        first = log_in(c).json()
         kept = site.rows("refresh_tokens")
         assert len(kept) == 1 and first["refresh_token"] not in kept[0]
         second = _refresh(c, first).json()
-        _is(_refresh(c, first), 401, "unauthorized")  # good for one exchange
-        assert c.get("/accounts/me", headers=_bearer(second)).status_code == 200
+        is_refused(_refresh(c, first), 401, "unauthorized")  # good for one exchange
+        assert c.get("/accounts/me", headers=bearer(second)).status_code == 200
 
         site.late = ACCESS_TIME + 1
-        _is(c.get("/accounts/me", headers=_bearer(second)), 401, "unauthorized")
+        is_refused(c.get("/accounts/me", headers=bearer(second)), 401, "unauthorized")
         third = _refresh(c, second).json()
-        assert c.get("/accounts/me", headers=_bearer(third)).status_code == 200
+        assert c.get("/accounts/me", headers=bearer(third)).status_code == 200
         site.late += REFRESH_TIME + 1
-        _is(_refresh(c, third), 401, "unauthorized")
+        is_refused(_refresh(c, third), 401, "unauthorized")
 
-        out = _log_in(c).json()
+        out = log_in(c).json()
         ended = c.post("/auth/logout", json={"refresh_token": out["refresh_token"]})
         assert ended.status_code == 204 and not ended.content
-        _is(_refresh(c, out), 401, "unauthorized")
+        is_refused(_refresh(c, out), 401, "unauthorized")
 
         # a new password ends them both
-        last = _log_in(c).json()
+        last = log_in(c).json()
         probe = accounts.find("Probe")
         assert probe is not None
         accounts.set_password(probe, accounts.passwords.kept("Another1"))
-        _is(c.get("/accounts/me", headers=_bearer(last)), 401, "unauthorized")
-        _is(_refresh(c, last), 401, "unauthorized")
+        is_refused(c.get("/accounts/me", headers=bearer(last)), 401, "unauthorized")
+        is_refused(_refresh(c, last), 401, "unauthorized")
 
     site.serve(client)
 
 
 def test_a_token_is_not_the_next_accounts_of_that_name(site: Site) -> None:
     def client(c: httpx.Client) -> None:
-        old = _log_in(c).json()
+        old = log_in(c).json()
         accounts = site.served.g.accounts
         accounts.delete("Probe")
         accounts.create("Probe", "other<AT>example.com", accounts.passwords.kept(PASSWORD))
-        _is(c.get("/accounts/me", headers=_bearer(old)), 401, "unauthorized")
-        _is(_refresh(c, old), 401, "unauthorized")
+        is_refused(c.get("/accounts/me", headers=bearer(old)), 401, "unauthorized")
+        is_refused(_refresh(c, old), 401, "unauthorized")
 
     site.serve(client)
 
 
 def test_guessing_is_limited(site: Site) -> None:
     def client(c: httpx.Client) -> None:
-        unknown, wrong = _log_in(c, "Whoever", "guess"), _log_in(c, "Probe", "guess")
+        unknown, wrong = log_in(c, "Whoever", "guess"), log_in(c, "Probe", "guess")
         assert (unknown.status_code, unknown.content) == (wrong.status_code, wrong.content)
-        assert _log_in(c).status_code == 200  # a right one doesn't count
+        assert log_in(c).status_code == 200  # a right one doesn't count
         for _ in range(GUESSES - 2):
-            _is(_log_in(c, "Probe", "guess"), 401, "wrong_password")
-        refused = _log_in(c)
-        _is(refused, 429, "too_many_attempts")
+            is_refused(log_in(c, "Probe", "guess"), 401, "wrong_password")
+        refused = log_in(c)
+        is_refused(refused, 429, "too_many_attempts")
         assert 0 < int(refused.headers["retry-after"]) <= GUESS_TIME
         site.late = GUESS_TIME + 1
-        assert _log_in(c).status_code == 200
+        assert log_in(c).status_code == 200
 
     site.serve(client)
     log = site.served.log()
@@ -231,7 +231,7 @@ def test_guessing_is_limited(site: Site) -> None:
 def test_many_guesses_at_once_are_counted_too(site: Site) -> None:
     def client(c: httpx.Client) -> None:
         got: list[int] = []
-        threads = [threading.Thread(target=lambda: got.append(_log_in(c, "Probe", "guess").status_code))
+        threads = [threading.Thread(target=lambda: got.append(log_in(c, "Probe", "guess").status_code))
                    for _ in range(GUESSES * 2)]  # fmt: skip
         for t in threads:
             t.start()
@@ -263,16 +263,16 @@ def test_bans_and_the_wizlock(site: Site) -> None:
     new = {"name": "Newone", "email": "new@example.com", "password": "Secret1"}
 
     def client(c: httpx.Client) -> None:
-        tokens = _log_in(c).json()
+        tokens = log_in(c).json()
         for shut, undo, error in ((lambda: g.ban_list.append(ban), lambda: g.ban_list.remove(ban), "banned"),
                                   (lambda: setattr(g, "circle_restrict", 101),
                                    lambda: setattr(g, "circle_restrict", 0), "locked")):  # fmt: skip
             shut()
-            _is(c.post("/accounts", json=new), 403, error)
-            _is(_log_in(c), 403, error)
-            _is(_log_in(c, "Probe", "guess"), 401, "wrong_password")  # it tells no one the password was right
-            _is(c.get("/accounts/me", headers=_bearer(tokens)), 403, error)
-            _is(_refresh(c, tokens), 403, error)
+            is_refused(c.post("/accounts", json=new), 403, error)
+            is_refused(log_in(c), 403, error)
+            is_refused(log_in(c, "Probe", "guess"), 401, "wrong_password")  # it tells no one the password was right
+            is_refused(c.get("/accounts/me", headers=bearer(tokens)), 403, error)
+            is_refused(_refresh(c, tokens), 403, error)
             undo()
         assert _refresh(c, tokens).status_code == 200  # none of that used it up
         g.circle_restrict = 101
@@ -280,7 +280,7 @@ def test_bans_and_the_wizlock(site: Site) -> None:
         assert probe is not None
         probe.level = 1
         g.accounts.save(probe)
-        assert _log_in(c).status_code == 200  # staff
+        assert log_in(c).status_code == 200  # staff
 
     site.serve(client)
 
@@ -299,8 +299,8 @@ def test_the_description(site: Site) -> None:
         api = c.get("/openapi.json").json()
         assert {p for p in api["paths"] if p.startswith("/api")} == {
             f"/api/v1{p}"
-            for p in ("/accounts", "/accounts/me", "/accounts/me/characters", "/auth/login", "/auth/refresh",
-                      "/auth/logout")
+            for p in ("/accounts", "/accounts/me", "/accounts/me/characters", "/sessions", "/auth/login",
+                      "/auth/refresh", "/auth/logout")
         }  # fmt: skip
         assert "HTTPBearer" in api["components"]["securitySchemes"]
 
@@ -309,17 +309,17 @@ def test_the_description(site: Site) -> None:
 
 def test_a_question_that_fails_and_a_game_that_is_going(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
     def client(c: httpx.Client) -> None:
-        tokens = _log_in(c).json()
+        tokens = log_in(c).json()
 
         def broken(name: str) -> Account | None:
             raise ValueError("broken")
 
         with monkeypatch.context() as m:
             m.setattr(SqlAccounts, "find", lambda self, name: broken(name))  # pyright: ignore
-            assert c.get("/accounts/me", headers=_bearer(tokens)).status_code == 500
-        assert c.get("/accounts/me", headers=_bearer(tokens)).status_code == 200  # the game goes on
+            assert c.get("/accounts/me", headers=bearer(tokens)).status_code == 500
+        assert c.get("/accounts/me", headers=bearer(tokens)).status_code == 200  # the game goes on
         site.served.driver._turning_away = "The game is restarting."  # pyright: ignore[reportPrivateUsage]
-        _is(c.get("/accounts/me", headers=_bearer(tokens)), 503, "closed")
+        is_refused(c.get("/accounts/me", headers=bearer(tokens)), 503, "closed")
         site.served.driver._turning_away = ""  # pyright: ignore[reportPrivateUsage]
 
     site.serve(client)

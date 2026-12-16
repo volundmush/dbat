@@ -1,6 +1,8 @@
 """A small terminal client for the web port, to try it by hand:
 
-    python -m dbat.harness.play [ws://127.0.0.1:4080/play]
+    python -m dbat.harness.play [--user NAME] [ws://127.0.0.1:4080/play]
+
+With --user it logs in over the REST API, asks whom to play, and comes in with a play ticket, past the menus.
 
 It shows colour as the player's preference has it, keeps the prompt at the end, and doesn't show a password as it is
 typed. Ctrl-D (or Ctrl-C) hangs up."""
@@ -9,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import getpass
 import os
 import shutil
 import ssl
@@ -17,8 +20,9 @@ import termios
 import threading
 from collections.abc import Generator
 from dataclasses import dataclass
-from typing import TextIO
+from typing import Any, TextIO
 
+import httpx
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidURI
 from websockets.typing import Subprotocol
@@ -153,13 +157,48 @@ async def _listen(ws: ClientConnection, screen: Screen, fd: int | None) -> None:
         screen.show(message)
 
 
-async def _play(url: str, fd: int | None) -> int:
+class _NoTicket(Exception):
+    """Why there is none to be had"""
+
+
+def _ticket(url: str, user: str) -> str:
+    """A play ticket from the API beside url's WebSocket, for the account user and whichever character is chosen."""
+
+    def ask(method: str, path: str, body: dict[str, Any] | None = None, token: str = "none") -> Any:
+        answer = api.request(method, path, json=body, headers={"Authorization": f"Bearer {token}"})
+        if answer.is_error:
+            try:
+                why = str(answer.json()["message"])
+            except ValueError, KeyError, TypeError:
+                why = f"{answer.status_code} {answer.reason_phrase}"
+            raise _NoTicket(why)
+        return answer.json()
+
+    base = httpx.URL(url).copy_with(scheme="https" if url.startswith("wss:") else "http", path="/api/v1")
+    try:
+        with httpx.Client(base_url=base, trust_env=False) as api:
+            login = {"name": user, "password": getpass.getpass("Password: ")}
+            token = ask("POST", "/auth/login", login)["access_token"]
+            characters = {str(c["slot"]): c for c in ask("GET", "/accounts/me/characters", token=token) if c["id"]}
+            for slot, c in characters.items():
+                about = ", locked out" if c["locked_out"] else ", in the game" if c["in_game"] else ""
+                print(f"{slot}) {c['name']}, level {c['level']}{about}")
+            chosen = characters.get(input("Play which (Return for the account's menu)? ").strip())
+            ticket = ask("POST", "/sessions", {"character": chosen["id"] if chosen else None}, token)
+            return str(ticket["ticket"])
+    except httpx.HTTPError as e:
+        raise _NoTicket(str(e)) from e
+
+
+async def _play(url: str, fd: int | None, ticket: str | None) -> int:
     screen = Screen(sys.stdout)
     tls = ssl.create_default_context() if url.startswith("wss:") else None
     size = shutil.get_terminal_size()
     try:
         async with connect(url, subprotocols=[Subprotocol(p.PROTOCOL)], ssl=tls, proxy=None) as ws:
-            about = p.HelloData(client="dbat.harness.play", width=size.columns or None, height=size.lines or None)
+            about = p.HelloData(
+                client="dbat.harness.play", width=size.columns or None, height=size.lines or None, ticket=ticket
+            )
             await ws.send(p.encode(p.Hello(d=about)))
             ways = [asyncio.create_task(_type(ws, screen)), asyncio.create_task(_listen(ws, screen, fd))]
             done, going = await asyncio.wait(ways, return_when=asyncio.FIRST_COMPLETED)
@@ -178,11 +217,21 @@ async def _play(url: str, fd: int | None) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if len(args) > 1 or args[:1] in (["-h"], ["--help"]):
+    user = None
+    if args[:1] == ["--user"] and len(args) > 1:
+        user = args[1]
+        del args[:2]
+    if len(args) > 1 or (args[:1] and args[0].startswith("-")):
         print(__doc__)
         return 2
-    with _terminal() as fd, contextlib.suppress(KeyboardInterrupt):
-        return asyncio.run(_play(args[0] if args else DEFAULT_URL, fd))
+    url = args[0] if args else DEFAULT_URL
+    with _terminal() as fd, contextlib.suppress(KeyboardInterrupt, EOFError):
+        try:
+            ticket = _ticket(url, user) if user is not None else None
+        except _NoTicket as e:
+            print(f"Can't log in: {e}", file=sys.stderr)
+            return 1
+        return asyncio.run(_play(url, fd, ticket))
     return 0
 
 

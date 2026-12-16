@@ -2,7 +2,8 @@
 real socket logging in and playing, a copyover (the server execs itself, keeping the connection), playing on after it,
 a new client after it, then SIGTERM for a clean shutdown. Beside it plays a client of the web port: it is told
 "restart" at the copyover, logs in again after it, and is told "shutdown" at the end. An account made over the REST API
-before the copyover, and its password changed over telnet, is logged in to after it. Then the server is booted again
+before the copyover, and its password changed over telnet, is logged in to after it; and the web client comes back then
+with a play ticket, straight into the game. Then the server is booted again
 and stopped by a SIGTERM while nobody is connected. No test driver reaches these: they are the process's own doings.
 
     python -m dbat.harness.live [--world DIR] [--telnet-only] [port]
@@ -141,7 +142,7 @@ class _Api:
     port: int
     tokens: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())
 
-    def ask(self, what: str, path: str, expected: int, body: dict[str, str] | None = None) -> Any:
+    def ask(self, what: str, path: str, expected: int, body: dict[str, Any] | None = None) -> Any:
         """The answer's body. AssertionError if its status isn't expected."""
         token = self.tokens.get("access_token", "none")
         answer = httpx.request(
@@ -176,6 +177,16 @@ class _Api:
         self.ask("the password after the copyover", "/auth/login", 200, {"name": "Newone", "password": "Second2"})
 
 
+def _web_player_by_ticket(web_port: int) -> WebClient:
+    """Probeb's character again, by a play ticket"""
+    api = _Api(web_port)
+    api.tokens = api.ask("logging in", "/auth/login", 200, {"name": "Probeb", "password": "Pa55word1"})
+    characters = api.ask("the characters", "/accounts/me/characters", 200)
+    c = WebClient(web_port, ticket=api.ask("a ticket", "/sessions", 201, {"character": characters[0]["id"]})["ticket"])
+    c.say("say by ticket", "by ticket")
+    return c
+
+
 def _play(server: subprocess.Popen[bytes], port: int, web_port: int, log: str, problems: list[str]) -> WebClient | None:
     """Log in, copyover, play on, and a new client after it; the same over the web port, if there is one. That client
     is still there at the end."""
@@ -206,7 +217,7 @@ def _play(server: subprocess.Popen[bytes], port: int, web_port: int, log: str, p
         problems.append("the server's process ended at the copyover")
     if api is not None:
         api.after()
-    return _web_player(web_port) if web_port else None
+    return _web_player_by_ticket(web_port) if web_port else None
 
 
 def main(argv: list[str] | None = None) -> int:

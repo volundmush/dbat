@@ -1,5 +1,5 @@
-"""The REST API, /api/v1 on the web port (PYTHON_PORT.md §6.3, §9.2 S5): registering, logging in, and what an account
-has. Its description, for programs, is at /api/v1/openapi.json.
+"""The REST API, /api/v1 on the web port (PYTHON_PORT.md §6.3, §9.2 S5): registering, logging in, what an account has,
+and play tickets. Its description, for programs, is at /api/v1/openapi.json.
 
 Nothing here touches the game. A request is checked, then what it needs of the game is asked of it
 (net/web_port.py's GameSide) and answered by a pass, by the rules the menus have (net/account_service.py). Passwords are
@@ -35,6 +35,7 @@ from dbat.net import account_service
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.net.passwords import Passwords
+from dbat.net.tickets import TICKET_TIME
 from dbat.net.web_port import GameClosed, GameSide
 from dbat.structs import GameWorld
 
@@ -97,6 +98,15 @@ class RefreshToken(BaseModel):
     refresh_token: SecretStr = Field(max_length=200)
 
 
+class NewSession(BaseModel):
+    character: int | None = Field(description="Whom to play, by id; null for the account's menu")
+
+
+class Ticket(BaseModel):
+    ticket: str = Field(description="For the hello of a WebSocket at /play, once")
+    expires_in: int = Field(description="The seconds it is good for")
+
+
 class TokenPair(BaseModel):
     access_token: str
     token_type: str = "Bearer"
@@ -135,6 +145,8 @@ _STATUS = {
     "wrong_password": 401,
     "banned": 403,
     "locked": 403,
+    "locked_out": 403,
+    "no_such_character": 404,
     "name_taken": 409,
     "bad_name": 422,
     "bad_email": 422,
@@ -257,6 +269,9 @@ class RestApi:
         routes.add_api_route("/auth/login", self.log_in, methods=["POST"], responses=guessing)
         routes.add_api_route("/auth/refresh", self.refresh, methods=["POST"], responses=signed_in)
         routes.add_api_route("/auth/logout", self.log_out, methods=["POST"], status_code=204)
+        routes.add_api_route(
+            "/sessions", self.session, methods=["POST"], status_code=201, responses=signed_in | {404: said}
+        )
         app.include_router(routes)
 
     # ---- accounts ----
@@ -303,6 +318,13 @@ class RestApi:
             )
             for s in slots
         ]
+
+    async def session(self, request: Request, response: Response, bearer: _Bearer, new: NewSession) -> Ticket:
+        """A play ticket: whoever says hello with it plays the character, or is at the account's menu."""
+        signed_in = self._signed_in(request, bearer)
+        ticket = await self.game.ask(lambda g: account_service.play_ticket(g, signed_in(g), new.character))
+        response.headers["Cache-Control"] = "no-store"
+        return Ticket(ticket=ticket, expires_in=TICKET_TIME)
 
     # ---- logging in ----
 

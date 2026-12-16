@@ -64,6 +64,7 @@ lazy from dbat.net.accounts import AccountStore
 lazy from dbat.net.link import Link
 lazy from dbat.net.messages import arena_watch
 lazy from dbat.net.session import GameSession
+lazy from dbat.net.tickets import PlayTickets
 lazy from dbat.storage.files import append as append_file
 lazy from dbat.storage.paths import file_size
 lazy from dbat.systems.search import isname
@@ -526,6 +527,7 @@ class GameWorld(WorldEdits):
     scheduler: Scheduler = field(default_factory=lambda: Scheduler())  # timed events: the scripts' waits
     accounts: AccountStore = field(init=False)  # (set by what makes the world: the server, or the harness)
     jobs: Jobs = field(default_factory=JobsAtOnce)  # (the driver's, while one runs)
+    tickets: PlayTickets = field(default_factory=lambda: PlayTickets())  # (what web clients come in with)
     player_table: list[PlayerIndexEntry] = field(default_factory=lambda: [])
     top_of_p_table: int = 0
     top_of_p_file: int = 0
