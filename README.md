@@ -3,9 +3,9 @@
 Dragon Ball Advent Truth (DBAT) is a MUD: a text-based multiplayer game played over telnet. It grew out of
 [CircleMUD](https://www.circlemud.org/) 3.1, with DG Scripts, Oasis OLC and much more added over the years.
 
-The game server is written in **Python**. It is a faithful port of the original C++ server: it reads and writes the
-same files, and plays the same game, down to the dice rolls. The C++ server is still in the repository, frozen, as a
-fallback and as the reference the port was checked against.
+The game server is written in **Python**. It is a faithful port of the original C++ server: it plays the same game,
+down to the dice rolls, and reads and writes the same files, except that accounts are now in a database. The C++
+server is still in the repository, frozen, as a fallback and as the reference the port was checked against.
 
 - [Running the game](#running-the-game)
 - [Running the tests](#running-the-tests)
@@ -17,8 +17,7 @@ fallback and as the reference the port was checked against.
 
 ### Requirements
 
-- [uv](https://docs.astral.sh/uv/), which installs Python 3.15 and everything else the game needs. The game itself has
-  no third-party dependencies.
+- [uv](https://docs.astral.sh/uv/), which installs Python 3.15 and everything else the game needs.
 - A game world: a `data/` directory at the root of the repository. It holds the areas, the players and their saves,
   so it isn't in the repository (`.gitignore` leaves it out). Get a copy from whoever runs the game.
 
@@ -32,6 +31,25 @@ uv sync              # the game plus the development tools: pytest, ruff, pyrigh
 
 This creates `py/.venv`, downloading Python 3.15 first if the machine doesn't have it. If uv says it can't find
 3.15, update uv (`uv self update`) and run it again.
+
+### Importing the accounts (once)
+
+Accounts are kept in an SQLite database, `dbat.sqlite3` in the data folder. A world from before that has them in text
+files (`user/*/*.usr`), and the server won't start on it until they are imported. With the game shut down, from the
+folder the server starts in:
+
+```sh
+py/.venv/bin/python -m dbat.import_accounts data
+```
+
+It says how many accounts came in, and lists any customs files it couldn't use. All the accounts go in, or none.
+Everyone's password still works.
+
+- **The old files aren't changed.** To do it again, delete `data/dbat.sqlite3` (and `dbat.sqlite3-wal` and
+  `dbat.sqlite3-shm` beside it, if they are there) and run it again. That also deletes every account made or changed
+  since the first import.
+- **The old `.usr` files still hold everyone's password in plain text.** The server no longer uses them: archive them
+  somewhere safe, or delete them, once you're happy with the import.
 
 ### Starting the server
 
@@ -63,6 +81,30 @@ Settings of the server's own (ports, addresses, the log) can go in a `dbat.toml`
 speak the `dbat.v1` protocol (`PYTHON_PORT.md` §8.24). With `web_port = 4080` set, and from `py/`,
 `.venv/bin/python -m dbat.harness.play` plays over it. A copyover closes these clients, which then log in again.
 
+### The REST API
+
+The web port also has a REST API, under `/api/v1`, for registering, logging in, listing an account's characters and
+getting a ticket to play one. `http://127.0.0.1:4080/api/v1/openapi.json` describes it, for a tool that reads OpenAPI,
+and `PYTHON_PORT.md` §8.25 explains it. To log in that way and go straight into the game, from `py/`:
+
+```sh
+.venv/bin/python -m dbat.harness.play --user NAME
+```
+
+Passwords travel over the web port, so give it TLS, or a proxy that has it, before opening it beyond this machine.
+
+### Backing up
+
+Back up the whole `data/` folder. The database in it can't safely be copied as a file while the game runs; make a copy
+of it with SQLite's own command, and keep that with the rest:
+
+```sh
+sqlite3 data/dbat.sqlite3 ".backup 'accounts-backup.sqlite3'"
+```
+
+It holds everyone's email address, so keep the copy private. To restore it, shut the game down, put the copy in place of
+`data/dbat.sqlite3`, and delete `dbat.sqlite3-wal` and `dbat.sqlite3-shm` if they are there.
+
 ### Running it for real: `autorun.sh`
 
 `autorun.sh` runs the server in a loop, restarting it after a crash or a reboot and filing its log under `log/`. It
@@ -79,8 +121,10 @@ SERVER="py/.venv/bin/python -m dbat"
 ```
 
 In the game, `shutdown reboot` restarts the server after 5 seconds, `shutdown die` stops it for good, and `shutdown
-pause` holds it until the `pause` file is removed. Both servers read and write the same files, so either can take
-over from the other.
+pause` holds it until the `pause` file is removed.
+
+The C++ server can still run the same world, but it only knows the old account files: it won't see an account, a
+password or a character slot added or changed since the import.
 
 ## Running the tests
 

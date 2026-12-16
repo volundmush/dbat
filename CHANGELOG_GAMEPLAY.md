@@ -1,5 +1,9 @@
 # 2.9.4 (latest)
 - ???
+- Passwords are no longer kept in plain text. The one you have still works in any case, but a new one is case-sensitive. [Volund]
+- No one sees your password any more: finger doesn't show it to the staff, and neither does snooping. [Volund]
+- Two people registering the same username at once no longer end up sharing the account: the second is asked for another name. [Volund]
+- Changing your password or email is no longer undone by another connection to the account. [Volund]
 - An @ you type shows as an @: "say one@" no longer loses it or the colour after it, and "@@R" shows as "@R" rather than as a color. [Volund]
 - Emptying a drink container takes only the liquid's own word from its name, so a "waterskin" emptied of water keeps its name. [Volund]
 - Watering a plant says it's full once it reaches full, whether watered carefully or carelessly. [Volund]

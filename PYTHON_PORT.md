@@ -469,7 +469,8 @@ use it as a framework, since this port has its own data model and protocol.
     "everything persists" means they'd change all the time.
     `[DECIDED]` Use **sqlite3 now**: it's in the standard library, it's a
     single file, it has transactions, and it handles JSON well. The same writer
-    interface moves to PostgreSQL later (§3).
+    interface moves to PostgreSQL later (§3). Accounts are in it since S5,
+    through SQLAlchemy (§8.25).
 - **Booting** loads the saved state. It no longer builds a fresh world from the
   zone files. Only the very first boot (migration) builds the world from them.
 - **Zone resets on a world that persists.** Resets no longer recreate the
@@ -874,7 +875,8 @@ same message itself.
   The Server, the portal, the docs and the JSON Schema for web clients are all
   generated from those models.
 
-**Authentication** (JWT, as you suggested, with a few additions)
+**Authentication** (JWT, as you suggested, with a few additions; built in S5,
+§8.25, but for the active-character cap and the portal)
 - `POST /api/v1/auth/login` returns a short-lived **access JWT** (about 15
   minutes) plus a **refresh token**. The refresh token is an opaque value
   stored on the Server, so it can be revoked. JWTs alone can't be revoked
@@ -2815,8 +2817,8 @@ standard event loop and never imports Weft or FastAPI (a test checks).
 
 - **`/play`** is the WebSocket. A client that doesn't offer the subprotocol
   `dbat.v1` gets a 403. Messages over 128 KB close it with code 1009.
-- **`GET /health`** answers 200, for a supervisor or a proxy. REST and the
-  OpenAPI pages come with S5.
+- **`GET /health`** answers 200, for a supervisor or a proxy. The REST
+  API came with S5 (§8.25).
 - **Two tasks a client.** One hands each message to `link.receive()`. The
   other sends what the link's outbox has, woken by `on_outbox`. Neither touches
   the world.
@@ -2888,6 +2890,128 @@ client had no failures in 1,500.
 **Left for later:** a client closed for idling at the login is told `quit`;
 an `idle` reason could be added to `dbat.v1` without breaking clients. HTTP/3
 and WebTransport, which Weft has, are off.
+
+### 8.25 Accounts in SQL (`[DECIDED]`, 2026-12-16)
+
+Step 2's fifth phase (§9.2, S5): accounts moved from text files, with their
+passwords in plain text, to an SQLite database, with the passwords hashed. A
+REST API on the web port registers, logs in, lists an account's characters and
+gives play tickets. The menus look and work as before.
+
+**One store, two kinds.** `g.accounts` is an `AccountStore`
+(`net/accounts.py`):
+
+- **`SqlAccounts`** (`database/accounts.py`) is the server's.
+- **`FileAccounts`** (`harness/file_accounts.py`) is the harness's: the old
+  `.usr` and `.cus` files, so the references stay comparable byte for byte. The
+  harness never imports SQLAlchemy or Alembic (a test checks).
+- **`save()` writes only what the game changes:** the slots, how many there
+  are, RPP, the level and the RP bank. The email and the password have calls
+  of their own, so a session's old copy can't undo them.
+
+**The database** (`database/`):
+
+- **`dbat.sqlite3` in the data folder,** or where the `database` setting says
+  (§8.22); readable by its owner only. WAL mode.
+- **Tables:** `accounts`, `account_slots`, `account_customs` (once the `.cus`
+  files) and `refresh_tokens`. Deleting an account deletes its rows in all of
+  them.
+- **Migrations** are Alembic's, in `database/migrations/versions`. The server
+  brings the database up to date as it boots, since nobody is there to run a
+  command at a copyover. A new migration also changes `HEAD` in `tables.py`.
+- **Reads and writes are synchronous, in the tick:** an exception to §9.2's
+  rule. They are tiny (about 0.2 ms to find an account, 0.3 ms to save one; 3 ms
+  the worst of 36,000), and nothing can be lost or reordered at a copyover.
+  SQLite's checkpoints, which wait for the disk, run on a thread of their own.
+  PostgreSQL would need the writes moved off the tick too.
+
+**Passwords** (`net/passwords.py`, `loop/jobs.py`):
+
+- Argon2id. A hash or a check takes about 43 ms, so it runs on a thread.
+  `GameSession.wait_for(work, done)` holds the session's lines until `done`
+  runs, in a later pass.
+- **Imported passwords are right in any case,** as they always were. One set
+  from now on is case-sensitive.
+- `finger` no longer shows a password. One that is typed stays out of the `!`
+  history, and a snooper sees only that one was typed.
+
+**The import:** `python -m dbat.import_accounts DATA_DIR` (the steps are in the
+README).
+
+- All the accounts go in, or none, and each is read back and compared with its
+  file. The files aren't changed, so it can be repeated: delete the database
+  and run it again. It refuses a database that already has accounts.
+- **The server won't start** on a data folder with `.usr` files and no accounts
+  in the database.
+- **There's no way back.** A hash can't be turned into a password, so the C++
+  server sees no account made or changed since the import.
+- The old `.usr` files still hold the plain passwords, until someone archives
+  or deletes them.
+
+**The REST API** (`net/rest.py`), under `/api/v1`, described at
+`/api/v1/openapi.json`:
+
+| Endpoint | Does |
+|---|---|
+| `POST /accounts` | registers |
+| `POST /auth/login` | gives an access token and a refresh token |
+| `POST /auth/refresh` | exchanges a refresh token for a new pair; the old one ends |
+| `POST /auth/logout` | ends a refresh token |
+| `GET /accounts/me` | name, email, how many slots, RPP |
+| `GET /accounts/me/characters` | each slot: name, id, level, whether missing, locked out or in the game |
+| `POST /sessions` | a play ticket, for a character's id, or `null` for the account menu |
+
+- **Handlers never touch the game.** They `ask()` the driver a question, which
+  a later pass answers (10 ms of a pass at most), or at once while the server
+  sleeps with nobody connected. `net/account_service.py` has the rules, which
+  the menus share.
+- **An error** is `{"error": code, "message": text}`, and never repeats what
+  was sent.
+- **Access tokens** are JWTs, good for 15 minutes, signed with a key made at
+  each start and kept nowhere. After a restart a client uses its refresh token.
+- **Refresh tokens** last 30 days, and are in the database by their SHA-256. An
+  account has its newest 20. A new password ends every token of both kinds.
+- **Limits:** 10 wrong passwords in 15 minutes, for an address and for an
+  account, then 429; and 10 new accounts in 15 minutes for an address. An IPv6
+  address counts as its /64. The counts are in memory, so a restart clears
+  them, and telnet's own limits are apart from them.
+- An unknown name gets a wrong password's answer, after the same work. Full
+  site bans and the wizlock apply.
+
+**Play tickets** (`net/tickets.py`): `hello` with a `ticket` (§6.3).
+
+- Good once, for 30 seconds, and in memory only.
+- **For a character:** straight into the game, with no greeting, message of the
+  day or menus. A body already in the game is taken over, as from the menus.
+- **For `null`:** the account menu, where a web client can still make a
+  character.
+- **Refused** (a `bye` with `refused`, and why): used, late or unknown; the
+  password changed since; a ban, a lockout or the wizlock.
+- The account's other sessions close, as at any login.
+
+**To try it:** with `web_port = 4080` set, from `py/`,
+`.venv/bin/python -m dbat.harness.play --user NAME`.
+
+**Verification:**
+
+- **References:** byte-identical, but for what was meant to change. `finger`
+  lost its password line. Five bot runs changed: four where an old copy of an
+  account had overwritten a new password, and one where two clients were
+  registering the same name, which let the second in to the first's account.
+- **The same tests on both stores** (`tests/test_accounts.py`).
+- **The import, on a copy of the real data:** 583 accounts and 33 customs,
+  every field compared, and each password checked as typed and in capitals.
+- **REST and tickets** over real sockets (`tests/test_rest.py`,
+  `tests/test_tickets.py`).
+- **Live** (`harness/live.py`): an account made over REST, its password changed
+  over telnet, a copyover, then its refresh token and new password used, and a
+  web client coming back with a ticket.
+- **Pacing** (`harness/pacing.py`): 10.00 pulses a second and no late pass,
+  with 10 players on and about 17 REST logins a second.
+
+**Left for later:** making a character over REST, which comes with the
+character creation redesign (§5.2); bans in the database; the cap on active
+characters (§5.2).
 
 ## 9. Phases
 
@@ -4790,6 +4914,8 @@ phase plugs in.
   - Loading: an async task fetches before entering the game, and the tick
     adds the result to the world.
   - CPU-heavy work (Argon2 hashing, about 50 ms) runs in a thread executor.
+  - **Except accounts** (S5), whose reads and writes are tiny and stay in the
+    tick (§8.25).
 - **The old path keeps working until the new one matches it,** behind a
   switch or on a second port, and is removed in a later stage.
 - **The references stay the safety net.** The drivers call `GameLoop`
@@ -4797,7 +4923,14 @@ phase plugs in.
   byte-identical.
 
 **Status:** S1 done 2026-12-14 (§8.21); S2 done 2026-12-15 (§8.22);
-S3 done 2026-12-15 (§8.23); S4 done 2026-12-15 (§8.24).
+S3 done 2026-12-15 (§8.23); S4 done 2026-12-15 (§8.24); S5 done 2026-12-16
+(§8.25).
+
+**Moved out of S5** (2026-12-15):
+
+- **Character creation over REST** (§5.4) gets a phase of its own, with the
+  redesign of §5.2. It has no place in the order yet.
+- **Bans** stay in their file until something needs them in the database.
 
 **The phases**
 
@@ -4807,8 +4940,8 @@ S3 done 2026-12-15 (§8.23); S4 done 2026-12-15 (§8.24).
 | S2 | Settings and logging | pydantic-settings for each process's settings (ports, TLS, paths, the database URL), apart from the game's cedit config. loguru everywhere, with the standard library's `logging` and `mudlog` routed into it | Small and low-risk, and every later phase needs both | Existing tests; logs compared by eye |
 | S3 | The message protocol | The Pydantic models of §6.3 for both directions (a typed line, text with colour codes, the prompt, hello and resume, sequence numbers). A `GameSession`'s output becomes messages, and turning them into telnet bytes moves into the transport | The contract between every later part: designed once, here | Telnet output byte-identical, since the bytes are made later |
 | S4 | Weft and FastAPI in the game process | A WebSocket endpoint speaking S3's messages, beside the built-in telnet. At first, login runs as today's text menus carried in messages | Proves the protocol end to end before there's a second process | A Python websockets client that logs in and plays; the login journeys over both telnet and messages |
-| S5 | Accounts in SQL | SQLAlchemy and Alembic (SQLite for tests, PostgreSQL live). A migration tool from `user/*.usr` that hashes the plaintext passwords with Argon2. REST for auth (JWT and play tickets, §6.3), listing characters, chargen options and creation (§5), and bans (`inet`/`cidr`). The menus call the same service functions as REST | The Portal needs REST, and accounts are the easy, relational part | Migration round trips; the login driver unchanged |
-| S6 | The Portal | Its own process: uvloop and telnetlib3; the login and chargen menus over REST (httpx); then a WebSocket to the Server with a service token and the client's IP; colour codes to ANSI. Resume tokens (§6.4) carry players through a Server restart. Runs on a new port beside the old telnet | Everything it needs exists by now | Login and play through the Portal; a Server restart with players on; then copyover and the built-in telnet retire |
+| S5 | Accounts in SQL | SQLite, through SQLAlchemy and Alembic. An import from `user/*/*.usr` that hashes the plaintext passwords with Argon2. REST for registering, logging in (JWT and play tickets, §6.3) and listing characters. The menus follow the same rules as REST | The Portal needs REST, and accounts are the easy, relational part | Every imported account compared with its file; the login driver unchanged |
+| S6 | The Portal | Its own process: uvloop and telnetlib3; login over REST (httpx), and character creation as the text menus a `null` play ticket leads to, until it has its REST endpoints; then a WebSocket to the Server with a service token and the client's IP; colour codes to ANSI. Resume tokens (§6.4) carry players through a Server restart. Runs on a new port beside the old telnet | Everything it needs exists by now | Login and play through the Portal; a Server restart with players on; then copyover and the built-in telnet retire |
 | S7 | Stable ids | Persistent ids for rooms, objects and mobs, with vnums kept as aliases (the DG UID idea of 2026-12-13, or its successor) | S8–S10 store entities by id, and rooms that move between zones need ids not tied to vnums | References re-recorded once, every change accounted for |
 | S8 | Characters in the database | Player saves (the player file, inventory, equipment) as entity documents (cattrs and orjson) behind the storage seam. Dirty tracking through the setter hooks, flushed periodically. A migration tool from the legacy files | Accounts are there; items get their one owner | Round trips against the legacy loaders; killing the process mid-flush |
 | S9 | Content as files in git | Prototypes (zones, rooms, mobs, objects, shops, triggers) as JSON, migrated from the flat files; the OLC writes JSON. The room and zone rework (rooms own their resets; zones can relink rooms) happens here | Needs stable ids; a large but separate piece | Legacy loaded, saved as JSON, loaded again: the same world; the statedump reference |
@@ -5105,3 +5238,4 @@ Traps met while porting the commands (P5):
 | 2026-12-15 | S2 done (§8.22): process settings come from the command line, `DBAT_*` or `dbat.toml`, with `etc/config` as the fallback, and are never written into it. The game log runs on loguru with the same lines, and the standard library's `logging` goes into it; a JSON log is optional. |
 | 2026-12-15 | S3 done (§8.23): `dbat.v1`, one Pydantic model per message with a generated JSON Schema, and a `Link` under each `GameSession`, telnet's or a message client's. Raw ANSI only where colour codes are converted (`net/colour.py`). A play ticket goes in `hello`, not a separate `auth` message. No endpoint until S4. |
 | 2026-12-15 | S4 done (§8.24): a web port, off unless set, serves `dbat.v1` over a WebSocket at `/play`, with FastAPI on Weft in the game's own event loop. Clients are admitted, read and flushed in the pass like telnet's. They are told `bye` at a shutdown and before a copyover, after which they log in again (until S6's resume tokens). The poll driver and the `driver` setting are gone; `-A` and `-P` are accepted and do nothing. |
+| 2026-12-16 | S5 done (§8.25): accounts in SQLite (decided for the live game too, through SQLAlchemy, so PostgreSQL stays possible), passwords hashed with Argon2, and a repeatable import from the old files, after which the C++ server can't take over with current accounts. Old passwords stay right in any case; new ones are case-sensitive. REST for accounts, tokens and characters, and play tickets in `hello`. Character creation over REST and bans in the database moved out of S5. |
