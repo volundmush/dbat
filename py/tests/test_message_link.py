@@ -146,7 +146,7 @@ def test_hello_is_first_and_only_first(g: GameWorld) -> None:
     c = connect(g)
     for sent, code in (
         (p.Command(id=1, d=p.CommandData(line="Probe")), "invalid"),
-        (p.Hello(id=3, d=p.HelloData(resume=p.ResumeData(token="t", last=9))), "unsupported"),
+        (p.Hello(id=3, d=p.HelloData(ticket="t", resume=p.ResumeData(token="t", last=9))), "invalid"),
     ):
         c.put(sent)
         (error,) = c.run()

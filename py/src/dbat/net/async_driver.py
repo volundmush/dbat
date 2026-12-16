@@ -34,6 +34,7 @@ from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 lazy from dbat.loop.game_loop import GameLoop
 lazy from dbat.net.copyover import dismiss_for_copyover, finish_copyover
+lazy from dbat.net.resume import note_resume_rooms, start_resume_clock
 lazy from dbat.systems.rent import save_changed_players
 
 __all__ = ["AsyncDriver", "LoopFactory"]
@@ -243,6 +244,7 @@ class AsyncDriver:
             g.copyover_due = False
         else:
             finish_copyover(g)
+        start_resume_clock(g)  # it didn't happen: those sent away may come back
         self._turning_away = ""
 
     async def _say_goodbye(self) -> None:
@@ -252,6 +254,7 @@ class AsyncDriver:
         remote = [d for d in g.each_connection() if d.link.handle is None]
         if remote:
             save_changed_players(g)
+            note_resume_rooms(g)
         for d in remote:
             d.close("restart" if g.circle_reboot else "shutdown")
         self._turn_away("The game is shutting down.")

@@ -2,7 +2,8 @@
 
     python -m dbat.harness.play [--user NAME] [ws://127.0.0.1:4080/play]
 
-With --user it logs in over the REST API, asks whom to play, and comes in with a play ticket, past the menus.
+With --user it logs in over the REST API, asks whom to play, and comes in with a play ticket, past the menus. If the
+connection is lost then, or the server restarts, it takes the session up again once it can.
 
 It shows colour as the player's preference has it, keeps the prompt at the end, and doesn't show a password as it is
 typed. Ctrl-D (or Ctrl-C) hangs up."""
@@ -18,6 +19,7 @@ import ssl
 import sys
 import termios
 import threading
+import time
 from collections.abc import Generator
 from dataclasses import dataclass
 from typing import Any, TextIO
@@ -34,6 +36,7 @@ __all__ = ["Screen", "main"]
 
 DEFAULT_URL = "ws://127.0.0.1:4080/play"
 QUIET = 0.05  # the seconds without a message after which the prompt is shown
+PATIENCE = 120  # the seconds to go on trying to take a session up again
 _ROOM = 1 << 30  # no limit on what a text may become
 
 
@@ -133,25 +136,44 @@ def _read_lines(loop: asyncio.AbstractEventLoop, lines: asyncio.Queue[str | None
         loop.call_soon_threadsafe(lines.put_nowait, None)
 
 
-async def _type(ws: ClientConnection, screen: Screen) -> None:
-    lines: asyncio.Queue[str | None] = asyncio.Queue()
-    threading.Thread(target=_read_lines, args=(asyncio.get_running_loop(), lines), daemon=True).start()
+async def _type(ws: ClientConnection, screen: Screen, lines: asyncio.Queue[str | None]) -> bool:
+    """Sends what's typed. False: that's the end of it"""
     while (line := await lines.get()) is not None:
         screen.entered()
         line = line.replace("\r", "")[: p.MAX_LINE]
         await ws.send(p.encode(p.Command(d=p.CommandData(line=line))))
+    return False
 
 
-async def _listen(ws: ClientConnection, screen: Screen, fd: int | None) -> None:
-    """Shows what comes, up to the closing"""
+@dataclass(slots=True)
+class _Session:
+    """What the server has said of the session"""
+
+    resume: str | None = None
+    last: int = 0  # the id of its last message
+    over: bool = False  # it has had its bye, and can't be taken up again
+
+
+async def _listen(ws: ClientConnection, screen: Screen, fd: int | None, session: _Session) -> bool:
+    """Shows what comes, up to the closing. True"""
     while True:
         try:
             async with asyncio.timeout(QUIET):
                 data = await ws.recv()
         except TimeoutError:
             screen.show_prompt()
-            data = await ws.recv()
+            try:
+                data = await ws.recv()
+            except ConnectionClosed:
+                return True
+        except ConnectionClosed:
+            return True
         message = p.decode_server(data)
+        session.last = message.id
+        if isinstance(message, p.Welcome):
+            session.resume = message.d.resume
+        elif isinstance(message, p.Bye):
+            session.over = not message.d.resume
         if isinstance(message, p.Input):
             _show_typing(fd, not message.d.secret)
         screen.show(message)
@@ -190,29 +212,58 @@ def _ticket(url: str, user: str) -> str:
         raise _NoTicket(str(e)) from e
 
 
-async def _play(url: str, fd: int | None, ticket: str | None) -> int:
-    screen = Screen(sys.stdout)
+async def _connected(url: str, hello: p.HelloData, screen: Screen, fd: int | None, session: _Session,
+                     lines: asyncio.Queue[str | None]) -> bool:  # fmt: skip
+    """One connection, to its end: whether it was the server's or the network's doing"""
     tls = ssl.create_default_context() if url.startswith("wss:") else None
+    async with connect(url, subprotocols=[Subprotocol(p.PROTOCOL)], ssl=tls, proxy=None) as ws:
+        await ws.send(p.encode(p.Hello(d=hello)))
+        listening = asyncio.create_task(_listen(ws, screen, fd, session))
+        typing = asyncio.create_task(_type(ws, screen, lines))
+        done, going = await asyncio.wait((listening, typing), return_when=asyncio.FIRST_COMPLETED)
+        for way in going:
+            way.cancel()
+        await asyncio.gather(*going, return_exceptions=True)
+        if listening in done:
+            return listening.result()
+        try:
+            return typing.result()
+        except ConnectionClosed:
+            return True
+
+
+async def _play(url: str, fd: int | None, ticket: str | None) -> int:
+    screen, session = Screen(sys.stdout), _Session()
+    lines: asyncio.Queue[str | None] = asyncio.Queue()
+    threading.Thread(target=_read_lines, args=(asyncio.get_running_loop(), lines), daemon=True).start()
     size = shutil.get_terminal_size()
+    give_up = None
     try:
-        async with connect(url, subprotocols=[Subprotocol(p.PROTOCOL)], ssl=tls, proxy=None) as ws:
-            about = p.HelloData(
-                client="dbat.harness.play", width=size.columns or None, height=size.lines or None, ticket=ticket
+        while True:
+            resume = p.ResumeData(token=session.resume, last=session.last) if session.resume is not None else None
+            hello = p.HelloData(
+                client="dbat.harness.play",
+                width=size.columns or None,
+                height=size.lines or None,
+                ticket=ticket if resume is None else None,
+                resume=resume,
             )
-            await ws.send(p.encode(p.Hello(d=about)))
-            ways = [asyncio.create_task(_type(ws, screen)), asyncio.create_task(_listen(ws, screen, fd))]
-            done, going = await asyncio.wait(ways, return_when=asyncio.FIRST_COMPLETED)
-            for way in going:
-                way.cancel()
-            for way in done:
-                with contextlib.suppress(ConnectionClosed):
-                    way.result()
-    except (OSError, InvalidHandshake, InvalidURI) as e:
-        print(f"Can't connect to {url}: {e}", file=sys.stderr)
-        return 1
+            before = session.resume
+            try:
+                if not await _connected(url, hello, screen, fd, session, lines):
+                    return 0
+            except (OSError, InvalidHandshake, InvalidURI) as e:
+                if give_up is None or time.monotonic() > give_up:
+                    print(f"Can't connect to {url}: {e}", file=sys.stderr)
+                    return 1
+            if session.over or session.resume is None:
+                return 0
+            if give_up is None or session.resume != before:  # it had been there until now
+                give_up = time.monotonic() + PATIENCE
+                screen.say("@n\n[The connection is lost. Trying to take the session up again...]\n")
+            await asyncio.sleep(1)
     finally:
         screen.say("@n")
-    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

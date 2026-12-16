@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, MetaData, String, Table, Text
 
-__all__ = ["HEAD", "account_customs", "account_slots", "accounts", "metadata", "refresh_tokens"]
+__all__ = ["HEAD", "account_customs", "account_slots", "accounts", "metadata", "refresh_tokens",
+           "resume_tokens"]  # fmt: skip
 
-HEAD = "0001"  # the newest migration
+HEAD = "0002"  # the newest migration
 
 metadata = MetaData()
 
@@ -60,4 +61,16 @@ refresh_tokens = Table(
     _account_id(index=True),
     Column("token_hash", String(64), nullable=False, unique=True),  # SHA-256, in hexadecimal
     Column("expires", Integer, nullable=False),  # the time, in seconds
+)
+
+resume_tokens = Table(
+    "resume_tokens",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    _account_id(index=True),
+    Column("token_hash", String(64), nullable=False, unique=True),  # SHA-256, in hexadecimal
+    Column("character", Integer),  # who was being played, by id; none: the account was at its menus
+    Column("room", Integer),  # where they were, by vnum
+    Column("editing", Boolean, nullable=False),
+    Column("expires", Integer),  # the time, in seconds; none while its session is there, or the server is away
 )

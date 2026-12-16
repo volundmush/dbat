@@ -4,29 +4,29 @@ process, and bringing the players back after it.
 The copyover file has a line per player, "socket name host loadroom user", then "-1 restrict N". The sockets come across
 as open descriptors: Python makes its own close on exec, so they're made inheritable just before the exec.
 
-A client of the web port can't come across: it is told so (its bye says restart), and logs in again."""
+A client of the web port can't come across: it is told so (its bye says restart), and takes its session up again
+(net/resume.py), or logs in."""
 
 from __future__ import annotations
 
 import os
 import sys
 
-from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
     COPYOVER_FILE,
     AdminLevel,
-    AffFlag,
     ConnectionState,
     LogLevel,
     PlayerFlag,
 )
 from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
-from dbat.entities.characters import clear_char, desc_is_playing
+from dbat.entities.characters import clear_char
 from dbat.entities.flags import has_flag, set_flag
 from dbat.load_error import LoadError
 from dbat.net import platform
-from dbat.net.login import enter_player_game
+from dbat.net.login import bring_back
+from dbat.net.resume import note_resume_rooms, player_of, room_to_return_to
 from dbat.net.telnet_link import TelnetLink, send_now
 from dbat.net.transport import SocketTransport
 from dbat.storage.etc import (
@@ -43,7 +43,6 @@ from dbat.structs import GameWorld, room_vnum
 from dbat.systems.rent import rent_out, save_belongings
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
-lazy from dbat.net.session import GameSession
 
 __all__ = [
     "copyover_check",
@@ -136,14 +135,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         d.close()
         return
     d.send_now("\n\rFolding complete.\n\r")
-    set_loadroom = ch.load_room
-    ch.load_room = loadroom
-    enter_player_game(d)
-    ch.load_room = set_loadroom
-    d.state = ConnectionState.PLAYING
-    look_at_room(ch.in_room, ch, 0)
-    if has_flag(ch, AffFlag.HAYASA):
-        ch.speedboost = int(ch.situational_speed() * 0.5)
+    bring_back(d, loadroom)
 
 
 def copyover_recover(g: GameWorld) -> None:
@@ -168,25 +160,14 @@ def copyover_recover(g: GameWorld) -> None:
     _close_orphaned_sockets(g)
 
 
-def _copyover_player(d: GameSession) -> Character | None:
-    """Whoever a connection's player really is: someone switched into a mob is still themselves."""
-    player = d.original if d.original is not None else d.character
-    return player if player is not None and not player.is_npc() and desc_is_playing(d) else None
-
-
 def _write_copyover_file(g: GameWorld) -> bool:
     """Who to bring back, and how. Returns False, having changed nothing, if it can't all be written down."""
     players: list[CopyoverPlayer] = []
     for d in g.each_connection():
-        player = _copyover_player(d)
+        player = player_of(d)
         if player is None:
             continue
-        room = room_vnum(300)
-        here, was = player.in_room, player.was_in_room
-        if here is not None and here > room_vnum(1):
-            room = here
-        elif was is not None and was > room_vnum(1):
-            room = was
+        room = room_to_return_to(player)
         handle = d.link.handle
         sock = handle if handle is not None else -1
         user = d.account.user or "Empty"
@@ -232,6 +213,7 @@ def execute_copyover(g: GameWorld) -> None:
 def dismiss_for_copyover(g: GameWorld) -> None:
     """Sends away the clients that can't come across: what they haven't been sent yet, and that they may come back. A
     character left without its player is saved with the other link-dead ones."""
+    note_resume_rooms(g)
     for d in g.each_connection():
         if d.link.handle is None:
             d.link.send_rest(d)
@@ -259,7 +241,7 @@ def _copyover(g: GameWorld) -> None:
 
     kept: list[int] = []
     for d in list(g.each_connection()):
-        player = _copyover_player(d)
+        player = player_of(d)
         handle = d.link.handle
         sock = handle if handle is not None else platform.no_handle
         if player is None:

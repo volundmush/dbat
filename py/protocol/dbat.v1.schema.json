@@ -69,7 +69,7 @@
         },
         "resume": {
           "default": false,
-          "description": "Whether the session can be taken up again, with welcome's token",
+          "description": "Whether the session can be taken up again, with welcome's token, once the server is back",
           "title": "Resume",
           "type": "boolean"
         }
@@ -580,7 +580,7 @@
             }
           ],
           "default": null,
-          "description": "The session to take up again"
+          "description": "The session to take up again, its connection lost or the server restarted"
         }
       },
       "title": "HelloData",
@@ -713,7 +713,7 @@
           "type": "string"
         },
         "last": {
-          "description": "The id of the last message the client had from the server",
+          "description": "The id of the last message it had from the server (which doesn't send again what came after)",
           "minimum": 0,
           "title": "Last",
           "type": "integer"
@@ -874,7 +874,7 @@
             }
           ],
           "default": null,
-          "description": "The token that takes the session up again, if it can be",
+          "description": "The token that takes the session up again, once, if it can be",
           "title": "Resume"
         }
       },

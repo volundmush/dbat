@@ -96,6 +96,7 @@ class CmdShutdown(Command):
         g.send_to_all(announced)
         if touched:
             touch(touched)
+        g.staying_down = touched in (KILLSCRIPT_FILE, PAUSE_FILE)  # (autorun.sh starts it again after the others)
         g.circle_shutdown = 1
         if reboot:
             g.circle_reboot = reboot

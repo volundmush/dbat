@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Connection, Engine, delete, exists, func, insert, select, update
+from sqlalchemy import Connection, Engine, Executable, delete, exists, func, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
-from dbat.database.tables import account_customs, account_slots, accounts, refresh_tokens
-from dbat.net.accounts import MAX_REFRESH_TOKENS, Account
+from dbat.database.tables import account_customs, account_slots, accounts, refresh_tokens, resume_tokens
+from dbat.net.accounts import MAX_REFRESH_TOKENS, Account, ResumePoint
 from dbat.net.passwords import Argon2Passwords
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP
+from dbat.vnum import room_vnum
 
 __all__ = ["SqlAccounts", "add_account", "find_account"]
 
@@ -135,7 +136,7 @@ class SqlAccounts:
         self._set(account, email=email.replace(_AT, "@"))
 
     def set_password(self, account: Account, password: str) -> None:
-        """(Its refresh tokens end: whoever has one must log in again, with the new password.)"""
+        """(Its tokens end: whoever has one must log in again, with the new password.)"""
         account.password, account.password_any_case = password, False
         self._set(account, password_hash=password, password_any_case=False)
 
@@ -146,12 +147,13 @@ class SqlAccounts:
                 connection.execute(update(accounts).where(its).values(values))
                 if "password_hash" in values:
                     owner = select(accounts.c.id).where(its).scalar_subquery()
-                    connection.execute(delete(refresh_tokens).where(refresh_tokens.c.account_id == owner))
+                    for tokens in (refresh_tokens, resume_tokens):
+                        connection.execute(delete(tokens).where(tokens.c.account_id == owner))
         except SQLAlchemyError as e:
             _log_failure("save", account.user, e)
 
     def delete(self, name: str) -> bool:
-        """(With its slots, customs and refresh tokens.)"""
+        """(With its slots, customs and tokens.)"""
         if not name:
             return False
         try:
@@ -183,6 +185,51 @@ class SqlAccounts:
         with self._engine.begin() as connection:
             connection.execute(delete(refresh_tokens).where(refresh_tokens.c.token_hash == token_hash))
 
+    # ---- resume tokens ----
+
+    def _resumes(self, statement: Executable) -> None:
+        """(A failure only means a login that could have been spared.)"""
+        try:
+            with self._engine.begin() as connection:
+                connection.execute(statement)
+        except SQLAlchemyError as e:
+            mud_log(f"SYSERR: could not save a resume token: {e.__cause__ or e}")
+
+    def add_resume_token(self, token_hash: str, point: ResumePoint) -> None:
+        owner = select(accounts.c.id).where(accounts.c.key == point.account.lower()).scalar_subquery()
+        self._resumes(insert(resume_tokens).values(account_id=owner, token_hash=token_hash, **_place(point)))
+
+    def move_resume_token(self, token_hash: str, point: ResumePoint) -> None:
+        self._resumes(update(resume_tokens).where(resume_tokens.c.token_hash == token_hash).values(_place(point)))
+
+    def expire_resume_token(self, token_hash: str, expires: int) -> None:
+        self._resumes(update(resume_tokens).where(resume_tokens.c.token_hash == token_hash).values(expires=expires))
+
+    def end_resume_token(self, token_hash: str) -> None:
+        self._resumes(delete(resume_tokens).where(resume_tokens.c.token_hash == token_hash))
+
+    def end_resume_tokens(self, name: str) -> None:
+        owner = select(accounts.c.id).where(accounts.c.key == name.lower()).scalar_subquery()
+        self._resumes(delete(resume_tokens).where(resume_tokens.c.account_id == owner))
+
+    def start_resume_clock(self, now: int, expires: int, here: set[str]) -> None:
+        t = resume_tokens.c
+        self._resumes(delete(resume_tokens).where(t.expires <= now))
+        self._resumes(
+            update(resume_tokens).where(t.expires.is_(None), t.token_hash.not_in(here)).values(expires=expires)
+        )
+
+    def use_resume_token(self, token_hash: str, now: int) -> ResumePoint | None:
+        t = resume_tokens.c
+        mine = t.token_hash == token_hash
+        wanted = select(accounts.c.name, t.character, t.room, t.editing, t.expires).join(accounts).where(mine)
+        with self._engine.begin() as connection:
+            row = connection.execute(wanted).first()
+            connection.execute(delete(resume_tokens).where(mine))
+        if row is None or (row.expires is not None and row.expires <= now):
+            return None
+        return ResumePoint(row.name, row.character, None if row.room is None else room_vnum(row.room), row.editing)
+
     # ---- customs ----
 
     def prepare_customs(self, account: Account) -> None:
@@ -204,6 +251,12 @@ class SqlAccounts:
                     )
         except SQLAlchemyError as e:
             _log_failure("save a custom of", name, e)
+
+
+def _place(point: ResumePoint) -> dict[str, object]:
+    """A resume token's columns that say where its session was."""
+    room = None if point.room is None else point.room.value
+    return {"character": point.character, "room": room, "editing": point.editing}
 
 
 def _log_failure(doing: str, name: str, problem: SQLAlchemyError) -> None:

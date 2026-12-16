@@ -103,7 +103,9 @@ class _FromServer(_Message):
 class WelcomeData(_Data):
     protocol: str = PROTOCOL
     session: int = Field(description="The session's number, as the game's who and logs have it")
-    resume: str | None = Field(default=None, description="The token that takes the session up again, if it can be")
+    resume: str | None = Field(
+        default=None, description="The token that takes the session up again, once, if it can be"
+    )
 
 
 class Welcome(_FromServer):
@@ -175,7 +177,10 @@ class Error(_FromServer):
 
 class ByeData(_Data):
     reason: LeaveReason
-    resume: bool = Field(default=False, description="Whether the session can be taken up again, with welcome's token")
+    resume: bool = Field(
+        default=False,
+        description="Whether the session can be taken up again, with welcome's token, once the server is back",
+    )
 
 
 class Bye(_FromServer):
@@ -200,7 +205,10 @@ class _FromClient(_Message):
 
 class ResumeData(_Data):
     token: str = Field(max_length=256, description="The last welcome's")
-    last: int = Field(ge=0, description="The id of the last message the client had from the server")
+    last: int = Field(
+        ge=0,
+        description="The id of the last message it had from the server (which doesn't send again what came after)",
+    )
 
 
 class _AboutTerminal(_Data):
@@ -219,7 +227,9 @@ class HelloData(_AboutTerminal):
         default=None, description="Send the prompt after each burst of text, changed or not: it marks the burst's end"
     )
     ticket: str | None = Field(default=None, max_length=256, description="A play ticket: whom to play, without menus")
-    resume: ResumeData | None = Field(default=None, description="The session to take up again")
+    resume: ResumeData | None = Field(
+        default=None, description="The session to take up again, its connection lost or the server restarted"
+    )
 
 
 class Hello(_FromClient):

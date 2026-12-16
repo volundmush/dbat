@@ -10,7 +10,7 @@ import os
 
 from dbat.legacy import accounts
 from dbat.load_error import LoadError
-from dbat.net.accounts import CUSTOMS_HEADING, MAX_REFRESH_TOKENS, Account
+from dbat.net.accounts import CUSTOMS_HEADING, MAX_REFRESH_TOKENS, Account, ResumePoint
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file
 from dbat.util.log import mud_log
@@ -34,12 +34,13 @@ class PlainPasswords:
 class FileAccounts:
     """dbat.net.accounts.AccountStore, in the current directory's files."""
 
-    __slots__ = ("_refresh_tokens",)
+    __slots__ = ("_refresh_tokens", "_resume_tokens")
 
     passwords = PlainPasswords()
 
     def __init__(self) -> None:
         self._refresh_tokens: dict[str, tuple[str, int]] = {}  # (the files have no place for them)
+        self._resume_tokens: dict[str, tuple[ResumePoint, int | None]] = {}
 
     def _read(self, name: str) -> str | None:
         path = player_file(PlayerFile.ACCOUNT, name)
@@ -104,6 +105,7 @@ class FileAccounts:
     def set_password(self, account: Account, password: str) -> None:
         account.password = password
         self._end_refresh_tokens(account.user, 0)
+        self.end_resume_tokens(account.user)
         self._write(account.user, account)
 
     def delete(self, name: str) -> bool:
@@ -112,6 +114,7 @@ class FileAccounts:
         if path is None:
             return False
         self._end_refresh_tokens(name, 0)
+        self.end_resume_tokens(name)
         with contextlib.suppress(OSError):
             os.remove(path)
         return True
@@ -134,6 +137,38 @@ class FileAccounts:
 
     def end_refresh_token(self, token_hash: str) -> None:
         self._refresh_tokens.pop(token_hash, None)
+
+    # ---- resume tokens ----
+
+    def add_resume_token(self, token_hash: str, point: ResumePoint) -> None:
+        self._resume_tokens[token_hash] = (point, None)
+
+    def move_resume_token(self, token_hash: str, point: ResumePoint) -> None:
+        if token_hash in self._resume_tokens:
+            self._resume_tokens[token_hash] = (point, self._resume_tokens[token_hash][1])
+
+    def expire_resume_token(self, token_hash: str, expires: int) -> None:
+        if token_hash in self._resume_tokens:
+            self._resume_tokens[token_hash] = (self._resume_tokens[token_hash][0], expires)
+
+    def end_resume_token(self, token_hash: str) -> None:
+        self._resume_tokens.pop(token_hash, None)
+
+    def end_resume_tokens(self, name: str) -> None:
+        for token, (point, _) in list(self._resume_tokens.items()):
+            if point.account.lower() == name.lower():
+                del self._resume_tokens[token]
+
+    def start_resume_clock(self, now: int, expires: int, here: set[str]) -> None:
+        for token, (point, ends) in list(self._resume_tokens.items()):
+            if ends is not None and ends <= now:
+                del self._resume_tokens[token]
+            elif ends is None and token not in here:
+                self._resume_tokens[token] = (point, expires)
+
+    def use_resume_token(self, token_hash: str, now: int) -> ResumePoint | None:
+        point, ends = self._resume_tokens.pop(token_hash, (None, None))
+        return point if ends is None or ends > now else None
 
     # ---- customs ----
 

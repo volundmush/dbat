@@ -29,6 +29,7 @@ from dbat.net import platform
 from dbat.net.async_driver import AsyncDriver
 from dbat.net.connection import close_all, get_max_players
 from dbat.net.copyover import copyover_recover
+from dbat.net.resume import start_resume_clock
 from dbat.net.web_port import WebOptions
 from dbat.storage.etc import load_config, load_toplist, save_time
 from dbat.storage.files import read as read_text
@@ -134,6 +135,7 @@ class GameServer:
         load_toplist(g)  # Load the toplist
         # If we made it this far, we will be able to restart without problem.
         remove_file(KILLSCRIPT_FILE)
+        start_resume_clock(g)
         if g.fCopyOver:  # reload players
             copyover_recover(g)
 

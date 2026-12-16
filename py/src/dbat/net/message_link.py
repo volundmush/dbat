@@ -7,7 +7,8 @@ what the outbox has (drain(), when on_outbox says so). The game's side is the pa
 flush().
 
 The client opens with hello. Nothing is sent before that, so the greeting waits for the welcome. A hello with a play
-ticket (net/tickets.py) has no greeting: it is in the game, or at its account's menu, or refused."""
+ticket (net/tickets.py) has no greeting: it is in the game, or at its account's menu, or refused. So is one with the
+token of a session to take up again (net/resume.py)."""
 
 from __future__ import annotations
 
@@ -46,10 +47,11 @@ from dbat.net.protocol import (
     WelcomeData,
     decode_client,
 )
+from dbat.net.resume import may_resume_after, new_resume_token, note_resume_point
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 lazy from dbat.net.account_service import Refused
-lazy from dbat.net.login import enter_by_ticket
+lazy from dbat.net.login import enter_again, enter_by_ticket
 lazy from dbat.net.session import GameSession
 
 __all__ = ["MAX_INBOX", "MAX_OUTBOX", "MessageLink"]
@@ -223,6 +225,7 @@ class MessageLink:
         """What's queued, then what has changed of how it's shown, what the next line is for and the prompt (which a
         client may want each time)."""
         if self._hung_up:
+            self._lost(t)
             t.close()
             return FlushResult.LOST
         if len(self._outbox) >= MAX_OUTBOX:
@@ -250,7 +253,12 @@ class MessageLink:
                 self._put(Prompt(id=self._next_id(), text=prompt))
         if said:
             copy_to_snooper(t, said)
+        note_resume_point(t)
         return FlushResult.SENT
+
+    def _lost(self, t: GameSession) -> None:
+        if t.resumable is not None:
+            t.resumable.connection_lost = True
 
     def send_rest(self, t: GameSession) -> None:
         if self.opened:
@@ -265,16 +273,19 @@ class MessageLink:
         """(False if its ticket is refused: it has had its bye.)"""
         if self.opened:
             self._refuse_message("invalid", "hello is only the first message", hello.id)
-        elif hello.d.resume is not None:
-            self._refuse_message("unsupported", "Sessions can't be resumed yet: say hello without it", hello.id)
+        elif hello.d.resume is not None and hello.d.ticket is not None:
+            self._refuse_message("invalid", "A session is new, or taken up again: not both", hello.id)
         else:
-            if hello.d.ticket is not None and not self._use_ticket(t, hello.d.ticket):
-                return False
+            resume = None
+            if hello.d.ticket is not None or hello.d.resume is not None:
+                if not self._let_in(t, hello.d):
+                    return False
+                resume = new_resume_token(t)
             self.client, self.version = hello.d.client or "", hello.d.version or ""
             self.every_prompt = bool(hello.d.every_prompt)
             self._about(hello.d)
             self.opened = True
-            self._put(Welcome(id=self._next_id(), re=hello.id, d=WelcomeData(session=t.number)))
+            self._put(Welcome(id=self._next_id(), re=hello.id, d=WelcomeData(session=t.number, resume=resume)))
         return True
 
     def _about(self, d: HelloData | ClientInfoData) -> None:
@@ -282,14 +293,19 @@ class MessageLink:
         self.ttype = d.ttype or self.ttype
         self.mtts = d.mtts if d.mtts is not None else self.mtts
 
-    def _use_ticket(self, t: GameSession, ticket: str) -> bool:
+    def _let_in(self, t: GameSession, d: HelloData) -> bool:
+        """In by the ticket or the resume token d has: False if it's refused."""
         self._queued.clear()  # the greeting
         self._size = 0
         self._colour = None
         try:
-            enter_by_ticket(t, ticket)
+            if d.resume is not None:
+                enter_again(t, d.resume.token)
+            else:
+                enter_by_ticket(t, nn(d.ticket))
         except Refused as e:
-            text = f"Play ticket from [{t.host}] refused: {e.text}"
+            what = "Play ticket" if d.resume is None else "Resume token"
+            text = f"{what} from [{t.host}] refused: {e.text}"
             mudlog(t.world, LogLevel.COMPLETE, AdminLevel.GOD, True, text)
             self.refuse(e.text)
             return False
@@ -329,12 +345,15 @@ class MessageLink:
             if not self._take(t, self._inbox.popleft()):
                 return ReadResult.LOST
             got = ReadResult.LINES
-        return ReadResult.LOST if self._hung_up else got
+        if not self._hung_up:
+            return got
+        self._lost(t)
+        return ReadResult.LOST
 
     # ---- its end ----
 
-    def _bye(self, reason: LeaveReason, text: str | None) -> None:
-        self._put(Bye(id=self._next_id(), d=ByeData(reason=reason), text=text))
+    def _bye(self, reason: LeaveReason, text: str | None, resume: bool = False) -> None:
+        self._put(Bye(id=self._next_id(), d=ByeData(reason=reason, resume=resume), text=text))
         self.closed = True
         self._inbox.clear()
         self._queued.clear()
@@ -345,4 +364,5 @@ class MessageLink:
 
     def close(self, t: GameSession, reason: LeaveReason) -> None:
         if not self.closed:
-            self._bye(self._leaving or reason, None)
+            why = self._leaving or reason
+            self._bye(why, None, may_resume_after(t, why))

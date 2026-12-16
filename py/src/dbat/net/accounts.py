@@ -14,6 +14,7 @@ from dbat.entities import Character
 from dbat.net.passwords import Passwords
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
+from dbat.vnum import room_vnum
 lazy from dbat.systems.player_index import remove_player
 
 __all__ = [
@@ -21,6 +22,7 @@ __all__ = [
     "MAX_REFRESH_TOKENS",
     "Account",
     "AccountStore",
+    "ResumePoint",
     "customs_shown",
     "delete_account",
     "finger_account",
@@ -56,6 +58,16 @@ class Account:
     def empty_slots_named(self, name: str) -> None:
         """Empties every slot holding name (a character deleted or missing)."""
         self.slots = ["Empty" if name.lower() == slot.lower() else slot for slot in self.slots]
+
+
+@dataclass(frozen=True, slots=True)
+class ResumePoint:
+    """Where a session is, for whoever takes it up again (net/resume.py)."""
+
+    account: str = ""  # its name
+    character: int | None = None  # who is being played, by id; None: the account is at its menus
+    room: room_vnum | None = None  # where they are
+    editing: bool = False  # they are writing or editing something, which will be lost
 
 
 class AccountStore(Protocol):
@@ -101,6 +113,30 @@ class AccountStore(Protocol):
         ...
 
     def end_refresh_token(self, token_hash: str) -> None: ...
+
+    def add_resume_token(self, token_hash: str, point: ResumePoint) -> None:
+        """A token (net/resume.py), by its hash, for a session there is at point. It doesn't expire while the session
+        is there. They end when the account's password is changed. (Only use_resume_token() raises what goes
+        wrong.)"""
+        ...
+
+    def move_resume_token(self, token_hash: str, point: ResumePoint) -> None: ...
+
+    def expire_resume_token(self, token_hash: str, expires: int) -> None: ...
+
+    def end_resume_token(self, token_hash: str) -> None: ...
+
+    def end_resume_tokens(self, name: str) -> None:
+        """All of the account called name's."""
+        ...
+
+    def start_resume_clock(self, now: int, expires: int, here: set[str]) -> None:
+        """Those that had no end have one, but for those here; those past theirs are thrown away."""
+        ...
+
+    def use_resume_token(self, token_hash: str, now: int) -> ResumePoint | None:
+        """What it takes up, if it is still good. It is spent."""
+        ...
 
     def prepare_customs(self, account: Account) -> None:
         """Whatever the store needs made before an account's first custom, as its player enters the game."""

@@ -35,10 +35,19 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
-from dbat.net.account_service import Refused, email_problem, name_problem, password_problem, ticket_holder
-from dbat.net.accounts import customs_shown, delete_account
+from dbat.net.account_service import (
+    Refused,
+    account_allowed,
+    email_problem,
+    name_problem,
+    password_problem,
+    playable,
+    ticket_holder,
+)
+from dbat.net.accounts import Account, customs_shown, delete_account
 from dbat.net.menus import find_menu, menu
 from dbat.net.messages import act
+from dbat.net.resume import end_resume_tokens, resume_hash
 from dbat.net.session import ChargenDraft, History
 from dbat.olc.improved_edit import send_editor_help
 from dbat.races import Race
@@ -78,7 +87,7 @@ lazy from dbat.olc.context_help import context_help
 lazy from dbat.olc.editor import Editor
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
-__all__ = ["enter_by_ticket", "enter_player_game", "parse_line", "show_account_menu"]
+__all__ = ["bring_back", "enter_again", "enter_by_ticket", "enter_player_game", "parse_line", "show_account_menu"]
 
 
 def start_room(ch: Character) -> room_vnum:
@@ -215,6 +224,21 @@ def enter_player_game(d: GameSession) -> int:
     apply_race(ch)
     ch.combo = None
     return load_result
+
+
+def bring_back(d: GameSession, room: room_vnum | None) -> None:
+    """d's character, loaded, back in the game where it was (None: where its file says), as if it had never left: after
+    a copyover, or a lost connection."""
+    ch = nn(d.character)
+    load_room = ch.load_room
+    if room is not None:
+        ch.load_room = room
+    enter_player_game(d)
+    ch.load_room = load_room
+    d.state = ConnectionState.PLAYING
+    look_at_room(ch.in_room, ch, 0)
+    if has_flag(ch, AffFlag.HAYASA):
+        ch.speedboost = int(ch.situational_speed() * 0.5)
 
 
 def _first_char(s: str) -> str:
@@ -845,7 +869,8 @@ def _logged_in(d: GameSession) -> None:
 
 
 def _usurp_account(d: GameSession) -> None:
-    """Closes the other sessions of the account d has just logged in to."""
+    """Closes the other sessions of the account d has just logged in to, and those there were."""
+    end_resume_tokens(d.world, d.account.user)
     for k in d.world.each_connection():
         if k is d or not k.account.user or not d.account.user:
             continue
@@ -865,6 +890,15 @@ def enter_by_ticket(d: GameSession, token: str) -> None:
         _usurp_account(d)
         d.enter(ConnectionState.UMENU)
         return
+    _load_to_play(d, account, name)
+    in_body = _perform_dupe_check(d)  # (first, so that a body in use is taken over as it plays)
+    _usurp_account(d)
+    if not in_body:
+        _enter_game(d)
+
+
+def _load_to_play(d: GameSession, account: Account, name: str) -> None:
+    """The account's character called name loaded for d, which is asked nothing. Refused if it may not come in."""
     nn(d.character).free()
     ch = _new_character(d)
     set_flag(ch, PrefFlag.COLOR, True)
@@ -876,10 +910,34 @@ def enter_by_ticket(d: GameSession, token: str) -> None:
         raise Refused("locked", refusal.text)
     d.account = account
     ch.rp = account.rpp
-    in_body = _perform_dupe_check(d)  # (first, so that a body in use is taken over as it plays)
-    _usurp_account(d)
-    if not in_body:
-        _enter_game(d)
+
+
+def enter_again(d: GameSession, token: str) -> None:
+    """In by a resume token (net/resume.py), given before anything else: where the session it takes up was, its
+    character in its room or its account's menu. Refused, if it can't be."""
+    g = d.world
+    hashed = resume_hash(token)
+    point = g.accounts.use_resume_token(hashed, g.now())
+    account = g.accounts.find(point.account) if point is not None else None
+    if point is None or account is None:
+        raise Refused("bad_resume", "That session can't be taken up again. Please log in.")
+    account_allowed(g, d.host, account)
+    name = playable(g, account, point.character).name if point.character is not None else None
+    for k in g.each_connection():  # the server may not have noticed yet that the connection was lost
+        if k.resumable is not None and k.resumable.token_hash == hashed:
+            k.close()
+    if name is None:
+        d.account = account
+        d.enter(ConnectionState.UMENU)
+        return
+    _load_to_play(d, account, name)
+    if not _perform_dupe_check(d):
+        nn(d.character).time.logon = g.now()
+        bring_back(d, point.room)
+    else:
+        look_at_room(nn(d.character).in_room, nn(d.character), 0)
+    if point.editing:
+        d.send("\r\nWhatever you were editing has been lost.\r\n")
 
 
 def _password_wrong(d: GameSession) -> None:

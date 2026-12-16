@@ -25,6 +25,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.net import platform
 from dbat.net.link import LeaveReason, Link
 from dbat.net.messages import act
+from dbat.net.resume import session_ending
 from dbat.net.telnet_link import TelnetLink
 from dbat.net.transport import SocketTransport
 from dbat.storage.players import save_player
@@ -138,6 +139,7 @@ def close_session(d: GameSession, reason: LeaveReason) -> None:
     g = d.world
     g.descriptors.remove(d.number, d)
     d.link.close(d, reason)
+    session_ending(d, reason)
     d.commands.clear()
 
     # Forget snooping

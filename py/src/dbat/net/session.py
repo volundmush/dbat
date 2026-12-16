@@ -13,6 +13,7 @@ from dbat.net.accounts import Account
 from dbat.net.link import FlushResult, LeaveReason, Link, ReadResult
 from dbat.net.telnet_link import TelnetLink
 lazy from dbat.entities import Character
+lazy from dbat.net.resume import Resumable
 lazy from dbat.olc.obj_edit import EquipmentOrder
 lazy from dbat.olc.text_editor import TextEditor
 lazy from dbat.structs import GameWorld
@@ -134,6 +135,7 @@ class GameSession:
     news_title: str = ""  # tedit's heading for the news entry being written
     order: EquipmentOrder | None = None  # an order at the equipment menus (CON_POBJ)
     title: str = ""
+    resumable: Resumable | None = None  # what takes it up again if its connection is lost (net/resume.py)
 
     def send(self, text: str) -> int:
         """Queues the game's text to be sent, with its colour codes: the room left in the output (nothing is queued

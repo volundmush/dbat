@@ -24,6 +24,7 @@ from dbat.net import account_service, login
 from dbat.net import protocol as p
 from dbat.net.session import GameSession
 from dbat.net.tickets import TICKET_TIME, PlayTickets
+from dbat.net.web import WebServer
 from dbat.structs import BanEntry
 
 __all__ = ["site"]
@@ -213,8 +214,18 @@ def test_the_accounts_other_sessions_close_without_undoing_it(site: Site, monkey
     site.serve(client)
 
 
+def _cut_off(site: Site) -> None:
+    """The WebSockets there lost, with no bye"""
+    driver = site.served.driver
+    web, events = driver.web, driver._events  # pyright: ignore[reportPrivateUsage]
+    assert isinstance(web, WebServer) and events is not None
+    for client in list(web._clients):  # pyright: ignore[reportPrivateUsage]
+        events.call_soon_threadsafe(client.cancel)
+
+
 def test_the_terminal_client_with_a_user(site: Site) -> None:
-    """harness/play.py --user: the password isn't shown, and the character chosen is in the game"""
+    """harness/play.py --user: the password isn't shown, and the character chosen is in the game, and
+    still there after a lost connection"""
     mine, theirs = pty.openpty()
     shown: list[str] = []
 
@@ -236,6 +247,11 @@ def test_the_terminal_client_with_a_user(site: Site) -> None:
             read(until)
             time.sleep(0.3)
             os.write(mine, line.encode() + b"\n")
+        read("You say, '")
+        _cut_off(site)
+        read("Trying to take the session up again")
+        read("TNL: ")
+        os.write(mine, b"say back again\n")
         read("You say, '")
         player.terminate()
         player.wait(10)

@@ -16,9 +16,11 @@ from dbat.net.accounts import (
     MAX_REFRESH_TOKENS,
     Account,
     AccountStore,
+    ResumePoint,
     customs_shown,
     reward_offline_user,
 )
+from dbat.vnum import room_vnum
 
 
 @pytest.fixture(params=["files", "sql"])
@@ -106,6 +108,34 @@ def test_reward(store: AccountStore) -> None:
     reward_offline_user(g, "probe", -11)  # it would go below 0
     reward_offline_user(g, "nobody", 10)
     assert _found(store).rpp == 10
+
+
+def test_resume_tokens(store: AccountStore) -> None:
+    a = _made(store)
+    at_menu, playing = ResumePoint("Probe"), ResumePoint("Probe", 7, room_vnum(300), True)
+    store.add_resume_token("menu", at_menu)
+    assert store.use_resume_token("menu", 10**9) == at_menu  # (it doesn't expire while its session is there)
+    assert store.use_resume_token("menu", 0) is None  # but is good once
+    store.add_resume_token("lost", at_menu)
+    store.move_resume_token("lost", playing)
+    store.expire_resume_token("lost", 100)
+    store.start_resume_clock(50, 350, set())
+    assert store.use_resume_token("lost", 99) == playing
+    for token in ("late", "here", "away", "gone"):
+        store.add_resume_token(token, playing)
+    store.expire_resume_token("late", 100)
+    store.end_resume_token("gone")
+    store.start_resume_clock(100, 400, {"here"})
+    assert store.use_resume_token("late", 50) is None
+    assert store.use_resume_token("here", 400) == playing
+    assert store.use_resume_token("away", 400) is None
+    assert store.use_resume_token("gone", 0) is None
+    endings = (lambda: store.set_password(a, "Another1"), lambda: store.end_resume_tokens("PROBE"),
+               lambda: store.delete("Probe"))  # fmt: skip
+    for end in endings:
+        store.add_resume_token("one", playing)
+        end()
+        assert store.use_resume_token("one", 0) is None
 
 
 def test_refresh_tokens(store: AccountStore) -> None:

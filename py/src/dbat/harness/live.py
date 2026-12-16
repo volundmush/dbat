@@ -4,7 +4,9 @@ a new client after it, then SIGTERM for a clean shutdown. Beside it plays a clie
 "restart" at the copyover, logs in again after it, and is told "shutdown" at the end. An account made over the REST API
 before the copyover, and its password changed over telnet, is logged in to after it; and the web client comes back then
 with a play ticket, straight into the game. Then the server is booted again
-and stopped by a SIGTERM while nobody is connected. No test driver reaches these: they are the process's own doings.
+and stopped by a SIGTERM while nobody is connected; and once more, for a client that loses its connection, then lives
+through a copyover, a reboot and the server killed outright, each time taking its session up again (net/resume.py).
+No test driver reaches these: they are the process's own doings.
 
     python -m dbat.harness.live [--world DIR] [--telnet-only] [port]
 
@@ -26,34 +28,48 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import httpx
+from websockets.exceptions import WebSocketException
 
-from dbat.consts import AdminLevel
+from dbat.consts import AdminLevel, ExtraFlag, WearFlag
 from dbat.database.engine import DATABASE_FILE
+from dbat.entities import ObjectPrototype
+from dbat.entities.flags import has_flag
 from dbat.harness import th
 from dbat.harness.web_client import WebClient
 from dbat.import_accounts import import_accounts
+from dbat.net import protocol as p
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.util.asserts import nn
 
 __all__ = ["main"]
 
 ACCOUNT = "Probe\ntester<AT>example.com\nPa55word1\n3\n40\nBuilder\nEmpty\nEmpty\nEmpty\nEmpty\n1\n1\n0\n"
 
 
+def _kept(proto: ObjectPrototype) -> bool:
+    """Whether its objects can be carried, and are saved with a character's things"""
+    return WearFlag.TAKE in proto.wear_flags and not has_flag(proto, ExtraFlag.NORENT) and proto.cost_per_day >= 0
+
+
 def _prepare(dest: str, world: str | None) -> None:
     """The world (the fixture if None), with the account Probe (no "test": the real data bans names with it) and its
     first character, Builder, an implementor; and Probeb, with Builderb, a player like any other."""
     from dbat.storage.players import save_index, save_player
+    from dbat.systems.rent import save_belongings
 
     here = os.getcwd()
     th.th_use_world(os.path.abspath(world) if world else None)
     g = th.th_boot_at(int(time.time()))  # now, or the server's boot cleans Builder out as too old
     ch = th.th_player_as(g, "Builder", AdminLevel.IMPLEMENTOR, Race.HUMAN, Sensei.ROSHI)
+    ch.inventory.add(next(o for v in g.object_prototypes.vnums() if _kept(o := nn(g.obj_proto(v)))).spawn())
+    save_belongings(ch)
     # saved as an implementor before the copy (the fixture's first player is one anyway; the real data's isn't)
     save_player(ch)
     save_player(th.th_player_as(g, "Builderb", AdminLevel.MORTAL, Race.HUMAN, Sensei.ROSHI))
@@ -124,7 +140,7 @@ def _start(command: list[str], data: str, log: str, web_port: int) -> subprocess
     env = {k: v for k, v in os.environ.items() if not k.startswith("DBAT_")}
     if web_port:
         env["DBAT_WEB_PORT"] = str(web_port)
-    with open(log, "w") as out:
+    with open(log, "a") as out:
         return subprocess.Popen(command, cwd=data, stdout=out, stderr=out, env=env)
 
 
@@ -177,10 +193,10 @@ class _Api:
         self.ask("the password after the copyover", "/auth/login", 200, {"name": "Newone", "password": "Second2"})
 
 
-def _web_player_by_ticket(web_port: int) -> WebClient:
-    """Probeb's character again, by a play ticket"""
+def _web_player_by_ticket(web_port: int, account: str = "Probeb") -> WebClient:
+    """The account's character, by a play ticket"""
     api = _Api(web_port)
-    api.tokens = api.ask("logging in", "/auth/login", 200, {"name": "Probeb", "password": "Pa55word1"})
+    api.tokens = api.ask("logging in", "/auth/login", 200, {"name": account, "password": "Pa55word1"})
     characters = api.ask("the characters", "/accounts/me/characters", 200)
     c = WebClient(web_port, ticket=api.ask("a ticket", "/sessions", 201, {"character": characters[0]["id"]})["ticket"])
     c.say("say by ticket", "by ticket")
@@ -218,6 +234,63 @@ def _play(server: subprocess.Popen[bytes], port: int, web_port: int, log: str, p
     if api is not None:
         api.after()
     return _web_player_by_ticket(web_port) if web_port else None
+
+
+def _whereabouts(c: WebClient) -> tuple[str, list[str]]:
+    """Where c's character is, and what it carries"""
+    c.say("look", "Location:")
+    room = next(line for m in reversed(c.had) if m.t == "text" for line in m.text.split("\n") if "Location:" in line)
+    things = c.say("inventory", "Inventory").split("Inventory")[1].split("\n\n")[0]
+    return room, things.split("\n")[2:]
+
+
+def _taken_up_again(web_port: int, token: str) -> WebClient:
+    """Once the server is back"""
+    end = time.monotonic() + 90
+    while True:
+        try:
+            return WebClient(web_port, resume=token)
+        except OSError, WebSocketException:
+            if time.monotonic() > end:
+                raise
+            time.sleep(0.25)
+
+
+def _resuming(start: Callable[[], subprocess.Popen[bytes]], web_port: int, log: str, problems: list[str]) -> None:
+    """Builder, an implementor, through all that may end a connection"""
+    server = start()
+    try:
+        if not _wait_for(log, "Going to sleep", 60):
+            problems.append("the server didn't boot the third time")
+            return
+        c = _web_player_by_ticket(web_port, "Probe")
+        before = _whereabouts(c)
+        assert before[1], f"Builder has nothing: {before[1]}"
+        for what in ("a lost connection", "a copyover", "a reboot", "a crash"):
+            token = c.token()
+            if what == "a lost connection":
+                c.ws.close()
+            elif what == "a crash":
+                server.kill()
+                server.wait()
+                server = start()
+            else:
+                c.put(p.Command(d=p.CommandData(line="copyover" if what == "a copyover" else "shutdown reboot")))
+                bye = c.bye(15)
+                assert bye.d.reason == "restart" and bye.d.resume, f"at {what}, the client was told {bye.d}"
+                if what == "a reboot":
+                    assert server.wait(30) == 52, f"the server ended with {server.returncode} to reboot"
+                    server = start()
+            c = _taken_up_again(web_port, token)
+            c.say(f"say after {what}", f"after {what}")
+            said = "".join(m.text for m in c.had if m.t == "text")
+            assert "User Menu" not in said and "Enter Username" not in said, f"after {what}, it is at the menus"
+            assert (now := _whereabouts(c)) == before, f"after {what}: {now}, not {before}"
+        _stop(server, log, problems, "after the resuming")
+        assert c.bye().d.resume
+    finally:
+        if server.poll() is None:
+            server.kill()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -266,8 +339,15 @@ def main(argv: list[str] | None = None) -> int:
         if server.poll() is None:
             server.kill()
 
-    for p in problems:
-        print(f"FAIL: {p}")
+    if web_port:
+        resume_log = os.path.join(top, "resume.out")
+        try:
+            _resuming(lambda: _start(command, data, resume_log, web_port), web_port, resume_log, problems)
+        except (AssertionError, OSError, WebSocketException, httpx.HTTPError) as e:
+            problems.append(f"resuming: {e}")
+
+    for problem in problems:
+        print(f"FAIL: {problem}")
     clients = "telnet and web" if web_port else "telnet"
     print(f"live server ({clients}): {'ok' if not problems else 'failed'} (log: {log})")
     if not problems and not os.environ.get("TH_KEEP"):

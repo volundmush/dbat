@@ -16,7 +16,7 @@ __all__ = ["WebClient"]
 
 
 class WebClient:
-    def __init__(self, port: int, *, forwarded: str = "", ticket: str | None = None) -> None:
+    def __init__(self, port: int, *, forwarded: str = "", ticket: str | None = None, resume: str | None = None) -> None:
         self.ws: ClientConnection = connect(
             f"ws://127.0.0.1:{port}/play",
             subprotocols=[Subprotocol("dbat.v2"), Subprotocol(p.PROTOCOL)],  # (a later one, which it passes over)
@@ -26,7 +26,8 @@ class WebClient:
         )
         self.had: list[p.ServerMessage] = []
         self.code: int | None = None  # what it was closed with
-        self.put(p.Hello(d=p.HelloData(ticket=ticket)))
+        taken_up = p.ResumeData(token=resume, last=0) if resume is not None else None
+        self.put(p.Hello(d=p.HelloData(ticket=ticket, resume=taken_up)))
 
     def put(self, message: p.ClientMessage) -> None:
         self.ws.send(p.encode(message))
@@ -65,6 +66,14 @@ class WebClient:
         for line in (account, "Pa55word1", "1", "", "1"):
             self.say(line)
             time.sleep(0.3)
+
+    def token(self) -> str:
+        """What takes its session up again"""
+        if not self.had:
+            self.read(lambda m: isinstance(m, p.Welcome))
+        welcome = self.had[0]
+        assert isinstance(welcome, p.Welcome) and welcome.d.resume is not None
+        return welcome.d.resume
 
     def bye(self, wait: float = 5.0) -> p.Bye:
         """Its bye, after which the WebSocket must close"""
