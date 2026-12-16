@@ -797,14 +797,11 @@ POST   /api/v1/chargen/drafts/{id}/finalize → validate everything and create t
 
 Step 1's networking was cleaned up (§8.17), and some of it carries over:
 
-- **The transport seam.** A `GameSession` holds a `Transport` (`send`,
-  `receive`, `close`, `handle`) and knows nothing else of its socket, so a
-  WebSocket, a portal's HTTP session or WebTransport is one more
-  implementation beside `SocketTransport` and the harness's `NoTransport`.
-  Today's protocol is synchronous and non-blocking (each call says done,
-  would block, closed or failed); an asyncio adapter would feed `receive`
-  from what its reader queued and drain `send` into its writer. `handle`
-  is only for the poll and copyover, which Step 2 drops.
+- **The link seam.** A `GameSession` speaks through its `Link` (§8.23): a
+  `TelnetLink` over a `Transport` (a socket), or a `MessageLink`, which the
+  web port serves (§8.24). A portal's session or WebTransport is another
+  server of the same `MessageLink`. A descriptor (`handle`) is only for
+  telnet's sockets and copyover, which S6 drops.
 - **Where a `Connection` splits off.** The session keeps the state, menus,
   buffers and prompt; a later `Connection` (one client's link, which a
   portal or a reconnect can swap under a session) takes the transport and
@@ -820,13 +817,9 @@ Step 1's networking was cleaned up (§8.17), and some of it carries over:
   of a prompt-and-vitals message (§6.3, §6.5).
 - **The loop seam** (2026-12-07, §8.18). What a pass of the game does is
   `GameLoop` (`run_commands`, `finish_sessions`, `pulses`, `handle_signals`,
-  `finish_pass`), the timing arithmetic is `PulseClock`, and the poll is one
-  driver of them, `PollDriver`. An asyncio driver would be a second: one
-  reader task per connection appending to the session's raw input (taking
-  lines is apart from reading), and a game task that sleeps until
-  `PulseClock.next()` and calls `GameLoop` in the same order. The heartbeat
-  is a table of named beats with their periods, which a timer queue could
-  take over.
+  `finish_pass`), the timing arithmetic is `PulseClock`, and `AsyncDriver`
+  drives them on asyncio (§8.21). The heartbeat is a table of named beats with
+  their periods, which a timer queue could take over.
 - **Not ready:** `act()` and the commands write text, and copyover passes
   descriptors.
 
@@ -2339,6 +2332,7 @@ as they were.
   reading, flushing, then `GameLoop` in the old order. Reading the transport
   is apart from taking lines (`input.receive`, `TelnetLink` since S3), so
   an asyncio reader can push input in and the session doesn't change.
+  (`AsyncDriver` took its place in S1, §8.21; `PollDriver` went in S4.)
 - **The heartbeat** (`loop/heartbeat.py`): `HEARTBEAT` is a `Heartbeat` of
   named `Beat(name, every, run, when)` in the old order (it is part of the
   random sequence), each `every` worked out from the configuration and each
@@ -2603,12 +2597,12 @@ back teaches nothing.
 
 Step 2's first phase (§9.2, S1). Every later phase needs the game on an
 asyncio event loop: Weft and FastAPI (S4), websockets and httpx, asyncpg. The
-loop ran on a synchronous `poll()` once a pass (`net/poll_driver.py`). It now
-runs on asyncio by default, **with the same passes in the same order**.
+loop ran on a synchronous `poll()` once a pass (`net/poll_driver.py`, kept
+beside this one until S4 removed it, §8.24). It now runs on asyncio, **with
+the same passes in the same order**.
 
-- **The driver:** `net/async_driver.py`'s `AsyncDriver`, beside
-  `PollDriver`. A tick task waits for `PulseClock` (`await asyncio.sleep`),
-  then runs one pass in the poll driver's order: accept, read, commands,
+- **The driver:** `net/async_driver.py`'s `AsyncDriver`. A tick task waits for
+  `PulseClock` (`await asyncio.sleep`), then runs one pass in the poll driver's order: accept, read, commands,
   write, `finish_sessions`, the pulses, the signals, `finish_pass`.
 - **Readiness from asyncio; reading and writing in the pass.**
   - `loop.add_reader` watches the listener and each session's socket. Its
@@ -2631,14 +2625,14 @@ runs on asyncio by default, **with the same passes in the same order**.
 - **One small difference:** output is flushed every pass without asking
   whether the socket is writable. A full socket takes nothing (`FULL`), and the
   rest waits, as before; only `has_prompt` isn't set after a `FULL` flush.
-- **The options:** asyncio is the default. `-P` runs the poll driver until S4
-  removes it. `-A` is still accepted, because a server started with it
-  copyovers with it.
+- **The options:** `-A` and `-P` once chose the driver. Both are still
+  accepted, because a server started with one copyovers with it. `-A` does
+  nothing, and `-P` only logs that it does nothing.
 - **The event loop:** the standard one. uvloop showed no gain at this load
-  (below), and S4 moves the game onto Weft's own loop. `AsyncDriver` takes a
-  `loop_factory` for both. Linux is the target; on Windows, `add_reader` needs
-  the selector loop.
-- **Verification:**
+  (below). With a web port the game runs on Weft's own loop (§8.24).
+  `AsyncDriver` takes a `loop_factory`. Linux is the target; on
+  Windows, `add_reader` needs the selector loop.
+- **Verification** (as it was at S1, with both drivers):
   - the quick and slow tiers byte-identical (no driver of the references uses
     a network driver);
   - `tests/test_async_driver.py`: the real driver on the fixture world with
@@ -2667,8 +2661,10 @@ it starts from `etc/config` as before.
 | `bind_ip` | `DBAT_BIND_IP` | the address to listen on; empty is every address | `DFLT_IP` |
 | `data_dir` | `DBAT_DATA_DIR` | the data folder | `DFLT_DIR` |
 | `log_file` | `DBAT_LOG_FILE` | the game log; empty is stderr | `LOGNAME` |
-| `driver` | `DBAT_DRIVER` | `async` or `poll` (§8.21) | `async` |
 | `log_json` | `DBAT_LOG_JSON` | a second log in JSON | no JSON log |
+
+S4 added the web port's keys (§8.24) and took out `driver`, which chose the
+loop's driver.
 
 - **The order, strongest first:** the command line, `DBAT_*`, `dbat.toml`,
   `etc/config`, the default. `dbat.toml` is read from the folder the server
@@ -2701,8 +2697,8 @@ it starts from `etc/config` as before.
 - **Cost:** about 8 µs a line, against 1.4 µs for a plain write.
 
 **Verification:** the quick and slow tiers pass with the references unchanged;
-`tests/test_log.py` and `tests/test_settings.py`; the live check, which passes
-its driver through `DBAT_DRIVER` and checks that the same one runs after the
+`tests/test_log.py` and `tests/test_settings.py`; the live check, which sets
+the web port through `DBAT_WEB_PORT` and checks that it is open again after the
 copyover; and a server booted from a `dbat.toml`, checked for its address, port
 and JSON log.
 
@@ -2710,7 +2706,7 @@ and JSON log.
 
 Step 2's third phase (§9.2, S3): the contract between the game and every client
 that isn't telnet, and the seam that lets a session speak either. A telnet
-player sees what they saw before. There is no network endpoint yet; that is S4.
+player sees what they saw before. The endpoint that serves it is S4's (§8.24).
 
 **No raw ANSI.** Escapes are made in one place, `net/colour.py`. Everywhere
 else the game's text has colour codes (`@R`), and the screen is cleared with
@@ -2774,10 +2770,6 @@ calls `send()`.
 - **pydantic stays out of the telnet path:** only `message_link.py` imports
   `protocol.py`, and the harness's `game_index` skips both.
 
-**Left for S4:** the endpoint; the drivers, which flush only links that have a
-descriptor; and what a copyover does with the others (save the player, and say
-`bye` with `restart`).
-
 **A typed `@`, fixed after S3** (2026-12-15). While a player was playing, telnet
 worked the colour codes out a second time as it sent, so an `@` shown to them
 could be read as a code; each piece of text is now worked out once. And a
@@ -2790,6 +2782,112 @@ snooping, whose every changed byte was accounted for; the live check with both
 drivers; the pacing check, unchanged from S1. `tests/test_message_link.py` plays
 character creation and 18 commands over both links at once, and compares what a
 terminal would show from the messages with telnet's output at every flush.
+
+### 8.24 The web port (`[DECIDED]`, 2026-12-15)
+
+Step 2's fourth phase (§9.2, S4): a client that isn't telnet can log in and
+play on the real server, over a WebSocket speaking `dbat.v1` (§8.23). It runs
+inside the game process, beside the built-in telnet. Login is still today's
+text menus, carried in messages.
+
+**It is off unless `web_port` is set.** Without one, the game runs on the
+standard event loop and never imports Weft or FastAPI (a test checks).
+
+**Settings** (`dbat.toml` or `DBAT_*`, §8.22):
+
+| Key | What it sets | If unset |
+|---|---|---|
+| `web_port` | the web port, 1–65535 | no web server |
+| `web_ip` | the address it listens on; empty is every IPv4 address | `127.0.0.1` |
+| `tls_cert`, `tls_key` | PEM files, which make it `wss://`; both or neither | plain `ws://` |
+| `trusted_proxies` | addresses or networks, with commas between, whose `X-Forwarded-For` is believed | none |
+
+- `web_ip` defaults to this machine only, because passwords travel in the
+  messages. Use TLS, or a proxy that has it, before opening it wider.
+- `trusted_proxies` is the authorized list of §6.2, and refuses `*`: anyone
+  could then claim any address, and no ban would hold. It doesn't check that
+  what's listed is local; that is up to whoever sets it.
+- A bad setting stops the server before it boots. **A web port that can't be
+  opened doesn't:** the log says why and telnet carries on, so a copyover
+  always brings the game back.
+
+**The endpoint** (`net/web.py`, a FastAPI application served by Weft):
+
+- **`/play`** is the WebSocket. A client that doesn't offer the subprotocol
+  `dbat.v1` gets a 403. Messages over 128 KB close it with code 1009.
+- **`GET /health`** answers 200, for a supervisor or a proxy. REST and the
+  OpenAPI pages come with S5.
+- **Two tasks a client.** One hands each message to `link.receive()`. The
+  other sends what the link's outbox has, woken by `on_outbox`. Neither touches
+  the world.
+- **A client that stops reading** is cut off when one message has waited 5
+  seconds. An address like `::ffff:1.2.3.4` is turned back to IPv4, so a ban
+  matches however the client came.
+- **Weft is young** (0.2.0). The application is plain ASGI, and only
+  `WebServer`'s `loop_factory()`, `open()` and `close()` know Weft.
+
+**The driver** (`net/async_driver.py`):
+
+- **One event loop.** With a web port the game runs on `WeftEventLoop`, a
+  selector loop, so telnet's `add_reader` works as before.
+- **`arrive(link, host)`** takes a client from the endpoint. The next pass
+  calls `admit()`, so bans, the player limit and the limit on one address are
+  telnet's. It also wakes a server asleep with nobody connected.
+- **In the pass,** links with no descriptor are read every time, and any link
+  with something waiting is flushed.
+- **`net/web_port.py`** has what the server and driver know of the web port
+  (`WebOptions`, and the `WebPort` protocol), so that they don't import
+  `net/web.py`. Python 3.15's dataclasses look up their fields' types, which
+  would import even a `lazy from` name.
+
+**Going away:**
+
+- **Shutdown or reboot:** while the event loop still runs, changed players are
+  saved, and each message client is closed with `bye` (`shutdown`, or `restart`
+  for a reboot). Up to 2 seconds are allowed for the messages to go out.
+  Telnet's clients close where they did.
+- **Copyover:** telnet players are carried across as before. A message client
+  can't be, so the copyover waits for the end of the pass. Each one gets what
+  was queued and a `bye` with `restart`, and its character goes link-dead and
+  is saved. Then the copyover runs. Those players log in again; keeping their
+  place needs S6's resume tokens.
+- **A copyover that can't run** is found out before anyone is sent away. If it
+  fails after that, the game and the web port stay up.
+
+**The poll driver is gone,** with `net/poll_driver.py` and the `driver`
+setting (a `dbat.toml` that still has it is refused). `-A` and `-P`: §8.21.
+
+**To try it:** set `web_port = 4080`, start the server, and from `py/` run
+`.venv/bin/python -m dbat.harness.play ws://127.0.0.1:4080/play`, a small
+terminal client.
+
+**For client authors using Python:** the threaded client of the `websockets`
+library (17.4, on Python 3.15) sometimes hangs while connecting over TLS 1.3,
+with any server (31 times in 600 against a plain Python one). Its asyncio
+client had no failures in 1,500.
+
+**Verification:**
+
+- **References:** the quick and slow tiers byte-identical throughout.
+- **`tests/test_web.py`,** over real sockets: playing beside a telnet player,
+  who is turned away and why, hang-ups, a client that stops reading,
+  forwarded addresses, TLS, shutdown, reboot and copyover.
+- **Parity** (`harness/both.py`): 241 of the 260 login journeys play over
+  telnet and `dbat.v1` at once. At each flush both clients must have been shown
+  the same, and the journey must match the login reference. The other 19 are
+  about telnet's bytes. This took the place of the planned bot driver over
+  WebSocket: a bot's record is a hash of telnet's bytes, so it couldn't show
+  what differed.
+- **Live** (`harness/live.py`): telnet and web clients together through a
+  copyover and a shutdown, on the fixture and on a copy of the real data.
+- **Pacing** (`harness/pacing.py`, 10 players for 20 s, idle and busy): 10.00
+  pulses a second and no late pass, with telnet on the standard loop, on
+  uvloop and on Weft's, and with all 10 over WebSockets. The worst gap was
+  140 ms, as before.
+
+**Left for later:** a client closed for idling at the login is told `quit`;
+an `idle` reason could be added to `dbat.v1` without breaking clients. HTTP/3
+and WebTransport, which Weft has, are off.
 
 ## 9. Phases
 
@@ -4699,7 +4797,7 @@ phase plugs in.
   byte-identical.
 
 **Status:** S1 done 2026-12-14 (§8.21); S2 done 2026-12-15 (§8.22);
-S3 done 2026-12-15 (§8.23).
+S3 done 2026-12-15 (§8.23); S4 done 2026-12-15 (§8.24).
 
 **The phases**
 
@@ -4708,7 +4806,7 @@ S3 done 2026-12-15 (§8.23).
 | S1 | asyncio driver | An `AsyncDriver` beside `PollDriver`: `asyncio.start_server` for telnet, a reader task per connection filling the session's input queue, and a tick task calling the same `GameLoop` steps at the pulse rate. `PollDriver` stays as a fallback | Weft, websockets and asyncpg all need an asyncio loop; the queue seam is born here | References byte-identical; the live server and copyover test; the pulse benchmark |
 | S2 | Settings and logging | pydantic-settings for each process's settings (ports, TLS, paths, the database URL), apart from the game's cedit config. loguru everywhere, with the standard library's `logging` and `mudlog` routed into it | Small and low-risk, and every later phase needs both | Existing tests; logs compared by eye |
 | S3 | The message protocol | The Pydantic models of §6.3 for both directions (a typed line, text with colour codes, the prompt, hello and resume, sequence numbers). A `GameSession`'s output becomes messages, and turning them into telnet bytes moves into the transport | The contract between every later part: designed once, here | Telnet output byte-identical, since the bytes are made later |
-| S4 | Weft and FastAPI in the game process | A WebSocket endpoint speaking S3's messages, beside the built-in telnet. At first, login runs as today's text menus carried in messages | Proves the protocol end to end before there's a second process | A Python websockets client that logs in and plays; the bot driver over WebSocket |
+| S4 | Weft and FastAPI in the game process | A WebSocket endpoint speaking S3's messages, beside the built-in telnet. At first, login runs as today's text menus carried in messages | Proves the protocol end to end before there's a second process | A Python websockets client that logs in and plays; the login journeys over both telnet and messages |
 | S5 | Accounts in SQL | SQLAlchemy and Alembic (SQLite for tests, PostgreSQL live). A migration tool from `user/*.usr` that hashes the plaintext passwords with Argon2. REST for auth (JWT and play tickets, §6.3), listing characters, chargen options and creation (§5), and bans (`inet`/`cidr`). The menus call the same service functions as REST | The Portal needs REST, and accounts are the easy, relational part | Migration round trips; the login driver unchanged |
 | S6 | The Portal | Its own process: uvloop and telnetlib3; the login and chargen menus over REST (httpx); then a WebSocket to the Server with a service token and the client's IP; colour codes to ANSI. Resume tokens (§6.4) carry players through a Server restart. Runs on a new port beside the old telnet | Everything it needs exists by now | Login and play through the Portal; a Server restart with players on; then copyover and the built-in telnet retire |
 | S7 | Stable ids | Persistent ids for rooms, objects and mobs, with vnums kept as aliases (the DG UID idea of 2026-12-13, or its successor) | S8–S10 store entities by id, and rooms that move between zones need ids not tied to vnums | References re-recorded once, every change accounted for |
@@ -5006,3 +5104,4 @@ Traps met while porting the commands (P5):
 | 2026-12-14 | S1 done (§8.21): the main loop runs on asyncio by default (`AsyncDriver`), with the same passes in the same order; asyncio gives readiness only, and reading and writing stay in the pass, so copyover is unchanged. `-P` keeps the poll driver until S4. The standard event loop, not uvloop: the pacing check showed no difference. |
 | 2026-12-15 | S2 done (§8.22): process settings come from the command line, `DBAT_*` or `dbat.toml`, with `etc/config` as the fallback, and are never written into it. The game log runs on loguru with the same lines, and the standard library's `logging` goes into it; a JSON log is optional. |
 | 2026-12-15 | S3 done (§8.23): `dbat.v1`, one Pydantic model per message with a generated JSON Schema, and a `Link` under each `GameSession`, telnet's or a message client's. Raw ANSI only where colour codes are converted (`net/colour.py`). A play ticket goes in `hello`, not a separate `auth` message. No endpoint until S4. |
+| 2026-12-15 | S4 done (§8.24): a web port, off unless set, serves `dbat.v1` over a WebSocket at `/play`, with FastAPI on Weft in the game's own event loop. Clients are admitted, read and flushed in the pass like telnet's. They are told `bye` at a shutdown and before a copyover, after which they log in again (until S6's resume tokens). The poll driver and the `driver` setting are gone; `-A` and `-P` are accepted and do nothing. |

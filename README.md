@@ -56,7 +56,12 @@ world.
 | `-o FILE` | Log to FILE instead of stderr |
 
 The server stops cleanly on `SIGTERM`, `SIGINT` or `SIGHUP`, saving everyone first. `copyover` (in the game)
-restarts it without dropping anyone's connection.
+restarts it without dropping any telnet player's connection.
+
+Settings of the server's own (ports, addresses, the log) can go in a `dbat.toml` in the folder it starts in:
+[`py/dbat.toml.example`](py/dbat.toml.example) lists them. One of them, `web_port`, opens a WebSocket for clients that
+speak the `dbat.v1` protocol (`PYTHON_PORT.md` §8.24). With `web_port = 4080` set, and from `py/`,
+`.venv/bin/python -m dbat.harness.play` plays over it. A copyover closes these clients, which then log in again.
 
 ### Running it for real: `autorun.sh`
 
@@ -105,6 +110,7 @@ uv run python -m dbat.harness.olc               # the OLC editors
 uv run python -m dbat.harness.bot               # the bot journals, with a save-and-reboot round trip
 uv run python -m dbat.harness.scripts fixture   # every trigger (also: synthetic)
 uv run python -m dbat.harness.reference         # loading and saving the world
+uv run python -m dbat.harness.both              # the login journeys, over telnet and dbat.v1 at once
 uv run python -m dbat.harness.live              # a real server: login, copyover, shutdown
 ```
 
