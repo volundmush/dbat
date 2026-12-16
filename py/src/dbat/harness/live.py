@@ -1,15 +1,13 @@
 """The live server check: the real server (python -m dbat) on a scratch copy of the fixture world, a client over a
-real socket logging in and playing, a copyover (the server execs itself, keeping the connection), playing on after
-it, a new client after it, then SIGTERM for a clean shutdown. Beside it plays a client of the web port (but with the
-poll driver, which can't have one): it is told "restart" at the copyover, logs in again after it, and is told
-"shutdown" at the end. Then the server is booted again and stopped by a SIGTERM while nobody is connected. No driver
-reaches these: they are the process's own doings.
+real socket logging in and playing, a copyover (the server execs itself, keeping the connection), playing on after it,
+a new client after it, then SIGTERM for a clean shutdown. Beside it plays a client of the web port: it is told
+"restart" at the copyover, logs in again after it, and is told "shutdown" at the end. Then the server is booted again
+and stopped by a SIGTERM while nobody is connected. No test driver reaches these: they are the process's own doings.
 
-    python -m dbat.harness.live [--world DIR] [--driver poll|async] [--telnet-only] [port]
+    python -m dbat.harness.live [--world DIR] [--telnet-only] [port]
 
---driver picks the game loop's driver: asyncio's (the server's default, net/async_driver.py), or the poll one. It goes
-through the environment (DBAT_DRIVER, dbat/settings.py), and the log must show it ran before and after the copyover:
-the settings survive the exec.
+The web port is named by the environment (DBAT_WEB_PORT, dbat/settings.py), so that it is open again after the copyover
+shows that the settings survive the exec. --telnet-only leaves it out.
 
 It never touches the live data: the world is the test fixture, or --world's (a copy of the real data, say), copied to
 a temp directory; DIR itself is only read.
@@ -110,20 +108,12 @@ def _stop(server: subprocess.Popen[bytes], log: str, problems: list[str], when: 
         problems.append(f"no normal termination in the log after SIGTERM {when}")
 
 
-def _start(command: list[str], data: str, log: str, driver: str, web_port: int) -> subprocess.Popen[bytes]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("DBAT_")} | {"DBAT_DRIVER": driver}
+def _start(command: list[str], data: str, log: str, web_port: int) -> subprocess.Popen[bytes]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("DBAT_")}
     if web_port:
         env["DBAT_WEB_PORT"] = str(web_port)
     with open(log, "w") as out:
         return subprocess.Popen(command, cwd=data, stdout=out, stderr=out, env=env)
-
-
-def _check_driver(log: str, driver: str, problems: list[str]) -> None:
-    """asyncio's driver says so at each boot: twice with a copyover between, for asyncio; never, for the poll"""
-    with open(log, encoding="latin-1") as f:
-        said = f.read().count("The game loop runs on asyncio.")
-    if said != (2 if driver == "async" else 0):
-        problems.append(f"DBAT_DRIVER={driver}, but asyncio's driver ran {said} times (before and after the copyover)")
 
 
 def _web_player(web_port: int) -> WebClient:
@@ -164,23 +154,14 @@ def _play(server: subprocess.Popen[bytes], port: int, web_port: int, log: str, p
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     world = None
-    driver = "async"
     telnet_only = False
-    while args[:1] in (["--world"], ["--driver"], ["--telnet-only"]):
-        if args[0] == "--telnet-only":
-            telnet_only = True
-            args = args[1:]
-            continue
-        if args[0] == "--world":
-            world = args[1]
+    while args[:1] in (["--world"], ["--telnet-only"]):
+        if args.pop(0) == "--world":
+            world = args.pop(0)
         else:
-            driver = args[1]
-        args = args[2:]
-    if driver not in ("poll", "async"):
-        print(f"--driver is poll or async, not {driver}")
-        return 2
+            telnet_only = True
     port = int(args[0]) if args else 4567
-    web_port = 0 if telnet_only or driver == "poll" else port + 1
+    web_port = 0 if telnet_only else port + 1
     top = tempfile.mkdtemp(prefix="dbat-live.")
     data = os.path.join(top, "data")
     log = os.path.join(top, "server.out")
@@ -188,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     web: WebClient | None = None
     _prepare(data, world)
     command = [sys.executable, "-m", "dbat", "-d", ".", str(port)]
-    server = _start(command, data, log, driver, web_port)
+    server = _start(command, data, log, web_port)
     try:
         if not _wait_for(log, "Going to sleep", 60):
             problems.append("the server didn't boot")
@@ -200,14 +181,13 @@ def main(argv: list[str] | None = None) -> int:
         _stop(server, log, problems, "with players on")
         if web is not None and (reason := web.bye().d.reason) != "shutdown":
             problems.append(f"the web client was told {reason} at the shutdown")
-        _check_driver(log, driver, problems)
     finally:
         if server.poll() is None:
             server.kill()
 
     # booted again, and stopped while asleep, nobody connected
     quiet_log = os.path.join(top, "quiet.out")
-    server = _start(command, data, quiet_log, driver, web_port)
+    server = _start(command, data, quiet_log, web_port)
     try:
         if not _wait_for(quiet_log, "Going to sleep", 60):
             problems.append("the server didn't boot the second time")
@@ -220,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     for p in problems:
         print(f"FAIL: {p}")
     clients = "telnet and web" if web_port else "telnet"
-    print(f"live server ({driver}, {clients}): {'ok' if not problems else 'failed'} (log: {log})")
+    print(f"live server ({clients}): {'ok' if not problems else 'failed'} (log: {log})")
     if not problems and not os.environ.get("TH_KEEP"):
         shutil.rmtree(top, ignore_errors=True)
     return 1 if problems else 0

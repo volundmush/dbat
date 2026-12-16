@@ -1,9 +1,10 @@
-"""The asyncio driver of the main loop (PYTHON_PORT.md §9.2, S1): the same passes as net/poll_driver.py's PollDriver,
-in the same order, on an asyncio event loop, so that what Step 2 adds (a web server, WebSocket clients, a database)
-can share the loop with the game.
+"""The asyncio driver of the main loop (PYTHON_PORT.md §9.2, S1): game_loop.cpp's passes, in
+its order, PASSES_PER_SEC a second, on an asyncio event loop, so that what Step 2 adds (a web server, WebSocket
+clients, a database) can share the loop with the game. The game's side of each pass is loop/game_loop.py's GameLoop,
+and the timing loop/clock.py's PulseClock.
 
 asyncio only says when a socket is ready. Its callback flags the session (or the listener) and pauses that reader;
-the tick then reads, accepts and writes synchronously, exactly as the poll driver does, and arms the reader again.
+the tick then reads, accepts and writes synchronously, and arms the reader again.
 So no byte is read outside a pass, a client with unread input never makes the loop spin, and the sockets stay plain
 descriptors: a copyover's exec hands them across with nothing left in an asyncio buffer.
 
@@ -227,7 +228,7 @@ class AsyncDriver:
         self.clock.restart(time.monotonic())
 
     def _pass(self, missed: int) -> None:
-        """One pass, in the poll driver's order: new clients, input, commands, output, the pass's end, the pulses, the
+        """One pass, in the C++'s order: new clients, input, commands, output, the pass's end, the pulses, the
         signals."""
         loop = self.loop
         g = loop.g

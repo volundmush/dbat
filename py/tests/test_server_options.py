@@ -33,13 +33,12 @@ def test_each_flag(capsys: pytest.CaptureFixture[str]) -> None:
     )
 
 
-def test_the_driver() -> None:
-    _, launch = _read(["dbat", "4000"])
-    assert launch.driver == "async"  # the default
-    _, launch = _read(["dbat", "-P", "4000"])
-    assert launch.driver == "poll"
-    _, launch = _read(["dbat", "-A", "4000"])
-    assert launch.driver == "async"
+def test_a_and_p_are_still_taken(capsys: pytest.CaptureFixture[str]) -> None:
+    """They chose the loop's driver; a server started with one is started again with it by a copyover"""
+    for args, asked in (([], False), (["-A"], False), (["-P"], True)):
+        g, launch = _read(["dbat", *args, "4000"])
+        assert (g.port, launch.poll_asked) == (4000, asked)
+    assert capsys.readouterr().out == ""
 
 
 def test_x_is_gone(capsys: pytest.CaptureFixture[str]) -> None:
@@ -65,7 +64,7 @@ def test_unknown_option_passed_over(capsys: pytest.CaptureFixture[str]) -> None:
     [
         (["dbat", "-d"], "SYSERR: Directory arg expected after option -d.\n", 1),
         (["dbat", "-o"], "SYSERR: File name to log to expected after option -o.\n", 1),
-        (["dbat", "lib"], "Usage: dbat [-A | -P] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n", 1),
+        (["dbat", "lib"], "Usage: dbat [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n", 1),
         (["dbat", "80"], "SYSERR: Illegal port number 80.\n", 1),
     ],
 )
@@ -81,7 +80,7 @@ def test_help(capsys: pytest.CaptureFixture[str]) -> None:
         _read(["dbat", "-h"])
     assert e.value.code == 0
     out = capsys.readouterr().out
-    assert out.startswith("Usage: dbat [-A | -P] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n")
+    assert out.startswith("Usage: dbat [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n")
     assert out.endswith(" Note:         These arguments are 'CaSe SeNsItIvE!!!'\n")
 
 

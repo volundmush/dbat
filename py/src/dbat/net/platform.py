@@ -1,20 +1,18 @@
 """The networking's system calls, as libs/dbat/src/net/platform_posix.cpp (dbat/net/platform.hpp): listening,
-accepting, sending and receiving on raw descriptors, polling them, and the process's limits. A socket is its file
-descriptor, an int, as the C++'s net::native_handle is; no_handle (-1) is none."""
+accepting, sending and receiving on raw descriptors, and the process's limits, signals and replacement. A socket is
+its file descriptor, an int, as the C++'s net::native_handle is; no_handle (-1) is none."""
 
 from __future__ import annotations
 
 import contextlib
-import errno
 import os
 import resource
-import select
 import signal
 import socket as _socket
 import stat
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 
 from dbat.consts import MAX_SOCK_BUF
@@ -24,13 +22,10 @@ __all__ = [
     "Accepted",
     "IoResult",
     "IoStatus",
-    "PollSet",
-    "Readiness",
     "SignalFlags",
     "accept_from",
     "close",
     "debugger_attached",
-    "drain_wakeup",
     "executable_path",
     "install_signals",
     "is_socket",
@@ -44,7 +39,6 @@ __all__ = [
     "send_some",
     "start_deadlock_timer",
     "stop_deadlock_timer",
-    "wakeup_handle",
 ]
 
 no_handle = -1
@@ -68,14 +62,6 @@ class IoResult:
 class Accepted:
     sock: int
     host: str
-
-
-@dataclass(slots=True)
-class Readiness:
-    readable: bool = False
-    writable: bool = False
-    hung_up: bool = False
-    failed: bool = False
 
 
 def report_error(what: str) -> None:
@@ -215,52 +201,6 @@ def receive_some(h: int, size: int) -> IoResult:
     return IoResult(IoStatus.done, data=data)
 
 
-@dataclass(slots=True)
-class PollSet:
-    """Descriptors to poll, in the order added, each with what it wants (reading, and writing if asked)."""
-
-    entries: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
-    revents: list[int] = field(default_factory=list[int])
-
-    def clear(self) -> None:
-        self.entries.clear()
-        self.revents.clear()
-
-    def add(self, h: int, want_write: bool) -> None:
-        self.entries.append((h, select.POLLIN | (select.POLLOUT if want_write else 0)))
-        self.revents.append(0)
-
-    def wait(self, timeout_ms: int) -> str:
-        """ "ready", "interrupted" or "failed", as the C++'s outcome."""
-        global _last_errno
-        p = select.poll()
-        for h, events in self.entries:
-            if h >= 0:
-                p.register(h, events)
-        try:
-            got = p.poll(timeout_ms)
-        except InterruptedError:
-            return "interrupted"
-        except OSError as e:
-            _last_errno = e.errno or errno.EINVAL
-            return "failed"
-        by_handle = dict(got)
-        self.revents = [by_handle.get(h, select.POLLNVAL if h < 0 else 0) for h, _ in self.entries]
-        return "ready"
-
-    def at(self, i: int) -> Readiness:
-        r = self.revents[i]
-        return Readiness(
-            readable=bool(r & select.POLLIN),
-            writable=bool(r & select.POLLOUT),
-            hung_up=bool(r & select.POLLHUP),
-            failed=bool(r & (select.POLLERR | select.POLLNVAL)),
-        )
-
-    def size(self) -> int:
-        return len(self.entries)
-
-
 def raise_descriptor_limit() -> int | None:
     """The most files the process may have open, raised as far as it goes; None for no limit."""
     try:
@@ -317,32 +257,6 @@ def install_signals(to: SignalFlags) -> None:
     signal.signal(signal.SIGTERM, hupsig)
     signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     signal.signal(signal.SIGALRM, signal.SIG_IGN)
-
-    # Python retries a poll() a signal interrupts, so a signal also writes to this pipe, which the game loop's coma
-    # polls to wake up as the C++'s poll() woke with EINTR
-    global _wakeup_read
-    if _wakeup_read == no_handle:
-        r, w = os.pipe()
-        os.set_blocking(r, False)
-        os.set_blocking(w, False)
-        signal.set_wakeup_fd(w, warn_on_full_buffer=False)
-        _wakeup_read = r
-
-
-_wakeup_read = no_handle
-
-
-def wakeup_handle() -> int:
-    """The end of the signal pipe to poll: readable once a signal has come since it was last drained."""
-    return _wakeup_read
-
-
-def drain_wakeup() -> None:
-    if _wakeup_read == no_handle:
-        return
-    with contextlib.suppress(BlockingIOError, InterruptedError):
-        while os.read(_wakeup_read, 512):
-            pass
 
 
 def start_deadlock_timer(seconds: int, expiry: Callable[[], None]) -> None:

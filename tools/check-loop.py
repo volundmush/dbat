@@ -28,7 +28,7 @@ BASELINE = os.path.join(ROOT, 'tools', 'check-loop.baseline')
 SCOPE = (
     'loop/',
     'net/server.py',
-    'net/poll_driver.py',
+    'net/async_driver.py',
     'systems/local_limits.py',
     'systems/mobact.py',
     'systems/weather.py',

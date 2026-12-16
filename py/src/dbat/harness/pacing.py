@@ -1,8 +1,8 @@
-"""The pacing check (PYTHON_PORT.md §9.2, S1): how steadily each driver runs the game's passes, on the fixture world,
-with real clients over TCP. The drivers are poll, asyncio, asyncio on uvloop, asyncio on Weft with a web port (weft),
-and that last with the players on WebSockets instead of telnet (web). Each serves the world twice, with players idle
-and with every player typing all the time; the report has the pulses a second, the gaps between passes (one pass is
-due every 100 ms) and the process time used.
+"""The pacing check (PYTHON_PORT.md §9.2, S1): how steadily the driver runs the game's passes, on the fixture world,
+with real clients over TCP. The runs are of the asyncio driver: on the standard event loop (async), on uvloop, on Weft
+with a web port (weft), and that last with the players on WebSockets instead of telnet (web). Each serves the world
+twice, with players idle and with every player typing all the time; the report has the pulses a second, the gaps
+between passes (one pass is due every 100 ms) and the process time used.
 
     python -m dbat.harness.pacing [--seconds N] [--players N] [--gc-off]
 
@@ -36,7 +36,7 @@ from dbat.util.log import set_logfile
 
 __all__ = ["main"]
 
-DRIVERS = ("poll", "async", "uvloop", "weft", "web")
+DRIVERS = ("async", "uvloop", "weft", "web")
 LOADS = ("idle", "busy")
 WARM_UP = 6.0  # seconds for every player to log in before the passes are timed
 BUSY_EVERY = 0.25  # seconds between a busy player's commands: well within one a pass, the most the game runs, so the
@@ -176,10 +176,6 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
     if gc_off:
         gc.disable()
     match driver:
-        case "poll":
-            from dbat.net.poll_driver import PollDriver
-
-            PollDriver(loop, heard).run()
         case "async":
             from dbat.net.async_driver import AsyncDriver
 

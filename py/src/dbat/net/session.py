@@ -12,7 +12,6 @@ from dbat.net.accounts import Account
 from dbat.net.link import FlushResult, LeaveReason, Link, ReadResult
 from dbat.net.telnet_link import TelnetLink
 lazy from dbat.entities import Character
-lazy from dbat.net.platform import Readiness
 lazy from dbat.olc.obj_edit import EquipmentOrder
 lazy from dbat.olc.text_editor import TextEditor
 lazy from dbat.structs import GameWorld
@@ -118,7 +117,6 @@ class GameSession:
     text_editor: TextEditor | None = None  # while a text is being written
     draft: str = ""  # the letter being written
     has_prompt: bool = False
-    ready: Readiness | None = None  # what the server's poll found of the link's socket
     history: History = field(default_factory=lambda: History())
     commands: CommandQueue = field(default_factory=lambda: CommandQueue())
     character: Character | None = None

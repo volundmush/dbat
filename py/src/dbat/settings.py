@@ -1,5 +1,5 @@
 """The server process's own settings (PYTHON_PORT.md §8.22), apart from the game's configuration that cedit edits
-(etc/config): where it listens, its data folder, its log, its loop driver, its web port; later the database.
+(etc/config): where it listens, its data folder, its log, its web port; later the database.
 
 Each comes from, strongest first: the command line (net/server.py's read_options), a DBAT_* environment variable
 (DBAT_PORT, DBAT_DATA_DIR...), then dbat.toml in the folder the server starts in (or the file DBAT_SETTINGS names).
@@ -12,7 +12,7 @@ from __future__ import annotations
 import ipaddress
 import os
 import tomllib
-from typing import Annotated, Literal, Self
+from typing import Annotated, Self
 
 from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import (
@@ -44,7 +44,6 @@ class ServerSettings(BaseSettings):
     bind_ip: str | None = None  # the address to listen on; etc/config's DFLT_IP (empty: every address)
     data_dir: str | None = None  # etc/config's DFLT_DIR
     log_file: str | None = None  # etc/config's LOGNAME (empty: stderr)
-    driver: Literal["async", "poll"] | None = None  # the loop's driver; asyncio's by default
     log_json: str | None = None  # a second log, one JSON object a line, for log tools; none by default
     web_port: Annotated[int, Field(ge=1, le=65535)] | None = None  # none: no web port
     web_ip: str | None = None  # the address the web port listens on; this machine only by default

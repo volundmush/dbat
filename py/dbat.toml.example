@@ -18,9 +18,6 @@
 # The game log. Falls back to etc/config's LOGNAME; empty means stderr. The command line's -o wins.
 # log_file = "log/syslog"
 
-# The main loop's driver: "async" (asyncio) or "poll" (a synchronous poll). Defaults to "async". -A and -P win.
-# driver = "async"
-
 # A second log, one JSON object a line, for log tools. None by default.
 # log_json = "log/game.jsonl"
 

@@ -64,8 +64,6 @@ class Served:
 def serve() -> Iterator[Served]:
     """(conftest.py's fixture, served)"""
     handlers = {sig: signal.getsignal(sig) for sig in _SIGNALS}
-    wakeup = signal.set_wakeup_fd(-1)
-    signal.set_wakeup_fd(wakeup)
     g = th.th_boot_at(1_800_000_000)
     # an account with a character, saved, as the live check makes them; then the game booted again without them
     th.th_player_as(g, "Builder", AdminLevel.IMPLEMENTOR, Race.HUMAN, Sensei.ROSHI)
@@ -87,7 +85,6 @@ def serve() -> Iterator[Served]:
     set_logfile(sys.stderr)  # the log th wrote to is closed
     for sig, handler in handlers.items():
         signal.signal(sig, handler)
-    signal.set_wakeup_fd(wakeup)
 
 
 class TelnetClient:

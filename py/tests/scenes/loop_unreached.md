@@ -15,8 +15,6 @@ the points listed.
 
 - loop/game_loop.py `GameLoop.handle_signals` (the wizlists reread, the emergency unban) and loop/clock.py
   `PulseClock.next`/`owed` (time going backwards, more than 30 seconds missed): tests/test_loop.py.
-- net/poll_driver.py `PollDriver`: a poll that fails or is interrupted while asleep, a connection in error or hung up,
-  one lost while reading or writing. The live server runs the driver, but none of these happen to it.
 
 ## Ends of the process
 

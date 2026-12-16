@@ -14,7 +14,7 @@ from dbat.net.web_port import WebOptions
 from dbat.olc.cedit import save_config
 from dbat.settings import ServerSettings, SettingsError, load_settings
 
-_KEYS = ("PORT", "BIND_IP", "DATA_DIR", "LOG_FILE", "DRIVER", "LOG_JSON", "SETTINGS", "WEB_PORT", "WEB_IP",
+_KEYS = ("PORT", "BIND_IP", "DATA_DIR", "LOG_FILE", "LOG_JSON", "SETTINGS", "WEB_PORT", "WEB_IP",
          "TLS_CERT", "TLS_KEY", "TRUSTED_PROXIES")  # fmt: skip
 
 
@@ -48,31 +48,29 @@ def _launch(args: list[str] | None = None):
 
 def test_etc_config_with_nothing_set() -> None:
     g, launch = _launch()
-    assert (g.port, launch.dir, launch.log_file, launch.driver) == (1280, "config-dir", "config.log", "async")
+    assert (g.port, launch.dir, launch.log_file) == (1280, "config-dir", "config.log")
 
 
 def test_the_toml_over_etc_config(tmp_path: Path) -> None:
-    _toml(tmp_path, 'port = 4100\ndata_dir = "toml-dir"\nlog_file = "toml.log"\ndriver = "poll"\n')
+    _toml(tmp_path, 'port = 4100\ndata_dir = "toml-dir"\nlog_file = "toml.log"\n')
     g, launch = _launch()
-    assert (g.port, launch.dir, launch.log_file, launch.driver) == (4100, "toml-dir", "toml.log", "poll")
+    assert (g.port, launch.dir, launch.log_file) == (4100, "toml-dir", "toml.log")
 
 
 def test_the_environment_over_the_toml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _toml(tmp_path, 'port = 4100\ndata_dir = "toml-dir"\nlog_file = "toml.log"\ndriver = "poll"\n')
+    _toml(tmp_path, 'port = 4100\ndata_dir = "toml-dir"\nlog_file = "toml.log"\n')
     monkeypatch.setenv("DBAT_PORT", "4200")
     monkeypatch.setenv("DBAT_DATA_DIR", "env-dir")
     monkeypatch.setenv("DBAT_LOG_FILE", "env.log")
-    monkeypatch.setenv("DBAT_DRIVER", "async")
     g, launch = _launch()
-    assert (g.port, launch.dir, launch.log_file, launch.driver) == (4200, "env-dir", "env.log", "async")
+    assert (g.port, launch.dir, launch.log_file) == (4200, "env-dir", "env.log")
 
 
 def test_the_command_line_over_everything(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _toml(tmp_path, 'port = 4100\ndata_dir = "toml-dir"\nlog_file = "toml.log"\n')
     monkeypatch.setenv("DBAT_PORT", "4200")
-    monkeypatch.setenv("DBAT_DRIVER", "async")
-    g, launch = _launch(["-d", "line-dir", "-o", "line.log", "-P", "4300"])
-    assert (g.port, launch.dir, launch.log_file, launch.driver) == (4300, "line-dir", "line.log", "poll")
+    g, launch = _launch(["-d", "line-dir", "-o", "line.log", "4300"])
+    assert (g.port, launch.dir, launch.log_file) == (4300, "line-dir", "line.log")
 
 
 def test_an_empty_log_file_is_stderr(tmp_path: Path) -> None:
@@ -118,7 +116,7 @@ def test_no_file_is_fine() -> None:
         ("prot = 4000\n", "prot: Extra inputs are not permitted"),
         ("port = 80\n", "port: Input should be greater than or equal to 1025"),
         ("port = 70000\n", "port: Input should be less than or equal to 65535"),
-        ('driver = "uvloop"\n', "driver: Input should be 'async' or 'poll'"),
+        ('driver = "poll"\n', "driver: Extra inputs are not permitted"),  # (gone since S4)
         ("web_port = 0\n", "web_port: Input should be greater than or equal to 1"),
         ('web_port = 4080\ntls_cert = "c.pem"\n', "tls_cert and tls_key go together"),
         ('tls_key = "k.pem"\n', "tls_cert and tls_key go together"),

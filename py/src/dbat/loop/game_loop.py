@@ -1,7 +1,7 @@
 """What one pass of the game does (game_loop.cpp's game_loop(), its game parts): each session's next command run, the
 end of the pass (prompts, and those leaving closed), the pulses the heartbeat beats, and the signals heard. The driver
-decides when a pass happens and does the input and output around it: net/poll_driver.py's poll today, the test
-harness's own (harness/th.py), an asyncio one in Step 2 (PYTHON_PORT.md §6.2a)."""
+decides when a pass happens and does the input and output around it: net/async_driver.py's on asyncio, or the
+test harness's own (harness/th.py)."""
 
 from __future__ import annotations
 

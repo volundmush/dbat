@@ -1,5 +1,5 @@
 """The pulse clock (game_loop.cpp's timing): when the next pulse is due, and how many are owed after a pass that ran
-long or a sleep. It knows no sockets and sleeps itself never: the driver (net/poll_driver.py, or an asyncio one) gives
+long or a sleep. It knows no sockets and sleeps itself never: the driver (net/async_driver.py) gives
 it the time and waits as long as it says, so any driver keeps the C++'s rhythm."""
 
 from __future__ import annotations

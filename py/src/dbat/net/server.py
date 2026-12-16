@@ -1,10 +1,9 @@
 """The server: the command line (apps/server/src/main.cpp), and booting the game and running its loop (init_game(),
 libs/dbat/src/net/game_loop.cpp), with the signals (net/signals.cpp). The loop is loop/game_loop.py's GameLoop, driven
-by net/async_driver.py's AsyncDriver on asyncio (PYTHON_PORT.md §8.21), PASSES_PER_SEC passes a second; -P drives it
-with net/poll_driver.py's PollDriver instead, one synchronous poll a pass. A web port (net/web.py) is open beside it if
-the settings name one.
+by net/async_driver.py's AsyncDriver on asyncio (PYTHON_PORT.md §8.21), PASSES_PER_SEC passes a second. A web port
+(net/web.py) is open beside the telnet one if the settings name one.
 
-    python -m dbat [-A | -P] [-c] [-m] [-q] [-r] [-s] [-d dir] [-f config] [-o logfile] [port]
+    python -m dbat [-c] [-m] [-q] [-r] [-s] [-d dir] [-f config] [-o logfile] [port]
 """
 
 from __future__ import annotations
@@ -29,7 +28,6 @@ from dbat.net import platform
 from dbat.net.async_driver import AsyncDriver
 from dbat.net.connection import close_all, get_max_players
 from dbat.net.copyover import copyover_recover
-from dbat.net.poll_driver import PollDriver
 from dbat.net.web_port import WebOptions
 from dbat.storage.etc import load_config, load_toplist, save_time
 from dbat.storage.files import read as read_text
@@ -94,7 +92,6 @@ class GameServer:
     g: GameWorld
     heard: platform.SignalFlags = field(default_factory=lambda: platform.SignalFlags())
     loop: GameLoop | None = None
-    driver: str = "async"  # what runs the loop: "async" (net/async_driver.py) or "poll" (net/poll_driver.py)
     bind_ip: str | None = None  # the address to listen on, from the settings; None: etc/config's DFLT_IP
     web: WebOptions | None = None  # the web port, if there is one
 
@@ -138,14 +135,8 @@ class GameServer:
     def run(self) -> None:
         mud_log("Entering game loop.")
         assert self.loop is not None
-        if self.driver == "async":
-            mud_log("The game loop runs on asyncio.")
-            web = WebServer(self.web) if self.web is not None else None
-            AsyncDriver(self.loop, self.heard, web=web).run()
-        else:
-            if self.web is not None:
-                mud_log("SYSERR: The poll driver can't serve a web port, so there's only telnet.")
-            PollDriver(self.loop, self.heard).run()
+        web = WebServer(self.web) if self.web is not None else None
+        AsyncDriver(self.loop, self.heard, web=web).run()
 
     def shut_down(self) -> None:
         """Everyone saved and every connection closed; the world saved (unless it's a reboot without saving) and the
@@ -176,7 +167,7 @@ class LaunchOptions:
     g: GameWorld
     program: str  # as it was run, for -h
     dir: str  # the data directory
-    driver: str = "async"  # -P: "poll"
+    poll_asked: bool = False  # -P, which does nothing now: the log says so
     log_file: str = ""  # -o; empty: stderr
 
 
@@ -190,7 +181,6 @@ def launch_options(g: GameWorld, program: str, settings: ServerSettings) -> Laun
         g,
         program,
         settings.data_dir if settings.data_dir is not None else op.DFLT_DIR,
-        driver=settings.driver or "async",
         log_file=settings.log_file if settings.log_file is not None else op.LOGNAME,
     )
 
@@ -198,9 +188,7 @@ def launch_options(g: GameWorld, program: str, settings: ServerSettings) -> Laun
 def _print_usage(program: str) -> None:
     # From: Anil Mahajan <amahajan@proxicom.com>
     print(
-        f"Usage: {program} [-A | -P] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n"
-        "  -A             Run the game loop on asyncio (the default).\n"
-        "  -P             Run the game loop with a synchronous poll.\n"
+        f"Usage: {program} [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n"
         "  -c             Enable syntax check mode.\n"
         "  -d <directory> Specify library directory (defaults to 'lib').\n"
         "  -f<file>       Use <file> for configuration.\n"
@@ -226,14 +214,13 @@ def _copyover(launch: LaunchOptions, value: str) -> None:
 
 
 def _asyncio(launch: LaunchOptions, value: str) -> None:
-    """-A: the game loop runs on asyncio (net/async_driver.py), the default; kept for servers started with it, which a
-    copyover starts again with it"""
-    launch.driver = "async"
+    """-A: nothing (the game loop always runs on asyncio). Kept, as -P is, for servers started with it, which a copyover
+    starts again with it"""
 
 
 def _poll(launch: LaunchOptions, value: str) -> None:
-    """-P: the game loop runs with a synchronous poll (net/poll_driver.py), until Step 2's S4 removes it"""
-    launch.driver = "poll"
+    """-P: nothing, but a word in the log. It ran the game loop with a synchronous poll, until Step 2's S4"""
+    launch.poll_asked = True
 
 
 def _mini(launch: LaunchOptions, value: str) -> None:
@@ -355,7 +342,7 @@ def read_options(args: list[str], launch: LaunchOptions) -> None:
     if pos < len(args):
         port = args[pos]
         if not port or not port[0].isdigit():
-            print(f"Usage: {args[0]} [-A | -P] [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]")
+            print(f"Usage: {args[0]} [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]")
             sys.exit(1)
         launch.g.port = parse_int(port)
         if launch.g.port <= 1024:
@@ -388,6 +375,8 @@ def main(argv: list[str] | None = None) -> int:
 
     # All arguments have been parsed, try to open log file.
     setup_log(launch.log_file, g.fCopyOver)
+    if launch.poll_asked:
+        mud_log("-P does nothing now: the poll driver is gone, and the game loop runs on asyncio.")
     route_standard_logging()  # asyncio's messages, and any library's, into the same log
     if settings.log_json:
         add_json_log(settings.log_json)
@@ -404,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
         world_audit(g, lambda problem: mud_log(f"SYSERR: World audit: {problem}"))
     else:
         mud_log(f"Running game on port {g.port}.")
-        GameServer(g, driver=launch.driver, bind_ip=settings.bind_ip, web=web).serve(g.port)
+        GameServer(g, bind_ip=settings.bind_ip, web=web).serve(g.port)
     # game_world_free_contents() frees the world here, which the collector does for Python; only its log lines are
     # left (destroy_db() sends and writes nothing: every connection is closed by now)
     mud_log("Clearing game world.")
