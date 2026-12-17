@@ -25,15 +25,12 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import (
-    room_get_gravity,
-)
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, IdList
+from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import do_teach
 from dbat.systems.search import SearchTarget, get_obj_in_list_vis
@@ -255,7 +252,7 @@ def _stat_cap(ch: Character) -> int:
 
 
 def _in_rooms(ch: Character, lo: int, hi: int) -> bool:
-    return ch.in_room in vnum_range(lo, hi)
+    return ch.location.vnum in vnum_range(lo, hi)
 
 
 class CmdTrain(Command):
@@ -280,13 +277,13 @@ class CmdTrain(Command):
             return
 
         # Figure up the weight bonus
-        gravity = room_get_gravity(g, ch.in_room)
+        gravity = ch.location.gravity
         total = weight * (gravity + 1)
         total += (gravity + 1) ^ 2  # exclusive or with 2, not a square: kept (squaring would make it far dearer)
         if _in_rooms(ch, 6100, 6135):
             total = int(total + total * 0.15)
 
-        sensei = ch.in_room == ch.sensei.location_id()
+        sensei = ch.location == g.at(ch.sensei.location_id())
         if sensei:
             if not (ch.gold >= 8 and ch.practice_points >= 1):
                 ch.send("It costs 8 Zenni and 1 PS to train with your sensei.\r\n")
@@ -345,7 +342,7 @@ class CmdTrain(Command):
         plus = (plus + 75) * 2
         if _in_rooms(ch, 19800, 19899):
             plus *= 4
-        if has_flag(g.room(ch.in_room), RoomFlag.HBTC):
+        if RoomFlag.HBTC in ch.location.room_flags:
             plus *= 3
         if ch.has_bonus(BonusTrait.HARD_WORKER):
             plus = int(plus + plus * 0.25)
@@ -571,19 +568,18 @@ def _challenge(ch: Character, bonus: int, cost: int, most: int, what: str, ellip
 def _place_bonus(ch: Character, bonus: int) -> int:
     """What the place adds: the time chamber, a workout room (better at 19100 to 19199) or 19800 to 19899's magic.
     The least one gains is 1, 15 in the time chamber, and 12 or 6 in a workout room."""
-    g = ch.world
-    room = ch.in_room
-    if has_flag(g.room(room), RoomFlag.HBTC):
+    room = ch.location
+    if RoomFlag.HBTC in room.room_flags:
         ch.send("@rThis place feels like it operates on a different time frame, it feels great...@n\r\n")
         bonus *= 10
-    elif has_flag(g.room(room), RoomFlag.WORKOUT):
+    elif RoomFlag.WORKOUT in room.room_flags:
         bonus *= 10 if _in_rooms(ch, 19100, 19199) else 5
     elif _in_rooms(ch, 19800, 19899):
         ch.send("@rThis place feels like... Magic.@n\r\n")
         bonus *= 20
     if bonus <= 0:
-        bonus = 15 if has_flag(g.room(room), RoomFlag.HBTC) else 1
-    if bonus <= 1 and has_flag(g.room(room), RoomFlag.WORKOUT):
+        bonus = 15 if RoomFlag.HBTC in room.room_flags else 1
+    if bonus <= 1 and RoomFlag.WORKOUT in room.room_flags:
         bonus = 12 if _in_rooms(ch, 19100, 19199) else 6
     return bonus
 
@@ -637,11 +633,11 @@ class CmdSitup(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if ch.is_npc():
             ch.send("You are a mob fool!\r\n")
             return
-        if has_flag(g.room(ch.in_room), RoomFlag.HELL):
+        if RoomFlag.HELL in ch.location.room_flags:
             ch.send("The fire makes it too hot!\r\n")
             return
         if ch.drag:
@@ -654,7 +650,7 @@ class CmdSitup(Command):
             ch.send("You are carrying someone!\r\n")
             return
 
-        gravity = room_get_gravity(g, ch.in_room)
+        gravity = ch.location.gravity
         cost = _exercise_cost(ch, gravity)
         if not _fit_to_exercise(ch, cost, 1, "situp"):
             return
@@ -682,7 +678,7 @@ class CmdPushup(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if ch.is_npc():
             ch.send("You are a mob fool!\r\n")
             return
@@ -696,7 +692,7 @@ class CmdPushup(Command):
             ch.send("You are carrying someone!\r\n")
             return
 
-        gravity = room_get_gravity(g, ch.in_room)
+        gravity = ch.location.gravity
         cost = _exercise_cost(ch, gravity)
         if not _fit_to_exercise(ch, cost, 0, "pushup"):
             return
@@ -789,7 +785,7 @@ class CmdMeditate(Command):
         if ch.is_npc():
             ch.send("You are a mob fool!\r\n")
             return
-        if has_flag(g.room(ch.in_room), RoomFlag.HELL):
+        if RoomFlag.HELL in ch.location.room_flags:
             ch.send("The fire makes it too hot!\r\n")
             return
         if has_flag(ch, PlayerFlag.FISHING):
@@ -825,7 +821,7 @@ class CmdMeditate(Command):
             _break_mind_link(ch)
             return
 
-        obj = get_obj_in_list_vis(ch, SearchTarget(arg), g.room_contents_slot(ch.in_room) or IdList())
+        obj = get_obj_in_list_vis(ch, SearchTarget(arg), ch.location.contents_ids)
         if obj is None:
             ch.send(syntax)
             return
@@ -838,7 +834,7 @@ class CmdMeditate(Command):
         if sitting is not None:
             weight += sitting.weight
 
-        gravity = room_get_gravity(g, ch.in_room)
+        gravity = ch.location.gravity
         cost = _exercise_cost(ch, gravity, weight)
         if ch.current_ki() < cost:
             ch.send("You don't have enough ki!\r\n")

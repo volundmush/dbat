@@ -67,9 +67,8 @@ _NEWS_SYNTAX = "Syntax: news (number | list)\r\n"
 def _named_in(ch: Character, text: str) -> tuple[Character | None, str]:
     """The first other person in the room the text names as "*Name" (or by the name ch knows them by), and that name
     (capitalised: CAP() changes it in place)"""
-    g = ch.world
     name = ""
-    for vict in g.room_people(ch.in_room):
+    for vict in ch.location.people:
         if vict is ch:
             continue
         name = CAP(f"*{vict.display_name()}")

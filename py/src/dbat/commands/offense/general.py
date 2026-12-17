@@ -26,7 +26,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import obj_vnum, room_vnum
+from dbat.structs import obj_vnum
 from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -147,7 +147,7 @@ class CmdCharge(Command):
                 ch.chargeto = int(((ch.maximum_ki() * 0.01) * amt) + 1)
                 ch.charge += 1
                 set_flag(ch, PlayerFlag.CHARGE, True)
-        elif amt < 1 and ch.in_room != room_vnum(1562):
+        elif amt < 1 and ch.location != g.at(1562):
             ch.send("You have set it too low!\r\n")
             return
         else:
@@ -301,7 +301,7 @@ class CmdAssist(Command):
             # Hit the same enemy the person you're helping is.
             opponent = helpee.fighting
             if opponent is None:
-                opponent = next((c for c in g.room_people(ch.in_room) if c.fighting is helpee), None)
+                opponent = next((c for c in ch.location.people if c.fighting is helpee), None)
 
             if opponent is None:
                 act("But nobody is fighting $M!", ch, vict=helpee, to=To.ACTOR)
@@ -376,7 +376,7 @@ class CmdFlee(Command):
 
         if not ch.is_npc():
             fail = False
-            for obj in g.room_contents(ch.in_room):
+            for obj in ch.location.contents:
                 if obj.kicharge > 0 and obj.user is ch:
                     fail = True
             if fail:
@@ -387,12 +387,12 @@ class CmdFlee(Command):
             # a direction named, or a random one
             named = Direction.find(arg) if arg else None
             attempt = named if named is not None else Direction.random(g)
-            if ch.can_go(attempt) and not has_flag(g.room(nn(ch.exit(attempt)).to_room), RoomFlag.DEATH):
+            if ch.can_go(attempt) and RoomFlag.DEATH not in g.at(nn(ch.exit(attempt)).to_room).room_flags:
                 act("$n panics, and attempts to flee!", ch)
-                if ch.is_npc() and has_flag(g.room(nn(ch.exit(attempt)).to_room), RoomFlag.NOMOB):
+                if ch.is_npc() and RoomFlag.NOMOB in g.at(nn(ch.exit(attempt)).to_room).room_flags:
                     return
 
-                for wall in g.room_contents(ch.in_room):
+                for wall in ch.location.contents:
                     if wall.item_number == obj_vnum(79) and wall.cost == attempt.id:
                         ch.send("That direction has a glacial wall blocking it.\r\n")
                         return

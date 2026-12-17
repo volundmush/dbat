@@ -23,10 +23,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.entities.relocate import (
-    obj_to_room,
-)
-from dbat.entities.room_utils import room_sect
 from dbat.net.accounts import reward_offline_user
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
@@ -39,7 +35,7 @@ from dbat.util.log import mudlog
 from dbat.util.match import partial_match
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import AN, CAP, parse_int
-from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_range
+from dbat.vnum import obj_vnum, raw_or_none, vnum_range
 
 __all__ = [
     "CmdDraw",
@@ -254,10 +250,10 @@ class CmdShuffle(Command):
         total = count
         for obj in [o for o in box.inventory if _is_card(o)]:  # out of the case: whatever else it holds stays put
             obj.leave()
-            obj_to_room(obj, room_vnum(48))
+            obj.put_at(g.at(48))
         # Back in the case: each card a quarter of the time, round and round, until only one is left, which goes last.
         while count > 0:
-            for card in g.room_contents(room_vnum(48)):
+            for card in g.at(48).contents:
                 if not _is_card(card):
                     continue
                 if count > 1 and rand_number(g, 1, 4) != 3:
@@ -269,7 +265,7 @@ class CmdShuffle(Command):
                 box.inventory.add(card)
         ch.send("You shuffle the cards carefully.\r\n")
         act("$n shuffles their deck.", ch)
-        g.send_to_room(ch.in_room, f"There were {total} cards in the deck.\r\n")
+        ch.location.send(f"There were {total} cards in the deck.\r\n")
 
 
 class CmdHand(Command):
@@ -318,7 +314,7 @@ class CmdPost(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
@@ -331,18 +327,18 @@ class CmdPost(Command):
         if obj.type_flag != ItemType.NOTE:
             ch.send("You can only post notepaper.\r\n")
             return
-        if has_flag(g.room(ch.in_room), RoomFlag.GARDEN1) or has_flag(g.room(ch.in_room), RoomFlag.GARDEN2):
+        if RoomFlag.GARDEN1 in ch.location.room_flags or RoomFlag.GARDEN2 in ch.location.room_flags:
             ch.send("You can not post on things in a garden.\r\n")
             return
 
         if not arg2:
-            if room_sect(g, ch.in_room) != Sector.INSIDE and room_sect(g, ch.in_room) != Sector.CITY:
+            if ch.location.sector_type != Sector.INSIDE and ch.location.sector_type != Sector.CITY:
                 ch.send("You are not near any general structure you can post it on.\r\n")
                 return
             act("@WYou post $p@W on a nearby structure.@n", ch, obj, to=To.ACTOR)
             act("@C$n@W posts $p@W on a nearby structure.@n", ch, obj)
             obj.leave()
-            obj_to_room(obj, ch.in_room)
+            obj.put_at(ch.location)
             obj.posttype = 1
             return
         obj2 = self.find_in_room(SearchTarget(arg2), "You can't seem to find the thing you want to post it on.\r\n")
@@ -358,7 +354,7 @@ class CmdPost(Command):
         ch.send(f"@WYou post {obj.short_description}@W on {obj2.short_description}@W.@n\r\n")
         act(buf, ch)
         obj.leave()
-        obj_to_room(obj, ch.in_room)
+        obj.put_at(ch.location)
         obj.posttype = 2
         obj.posted_to = obj2
         obj2.posted_to = obj
@@ -369,7 +365,7 @@ class CmdPlay(Command):
     min_position = Position.SITTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         sits = ch.sits
         if ch.position != Position.SITTING or sits is None or sits.item_number not in vnum_range(604, 607):
             ch.send("You need to be sitting at an official table to play.\r\n")
@@ -386,7 +382,7 @@ class CmdPlay(Command):
         # the seat's own table, 4 vnums below it: the last one in the room
         table_vnum = obj_vnum(raw_or_none(sits.item_number) - 4)
         table: Object | None = None
-        for obj in g.room_contents(ch.in_room):
+        for obj in ch.location.contents:
             if obj.item_number == table_vnum:
                 table = obj
         if table is None:
@@ -402,7 +398,7 @@ class CmdPlay(Command):
 def _nickname_ship(ch: Character, nick: str) -> None:
     g = ch.world
     ship = next(
-        (o for o in g.room_contents(ch.in_room) if o.item_number in vnum_range(45000, 45999)),
+        (o for o in ch.location.contents if o.item_number in vnum_range(45000, 45999)),
         None,
     )
     if ship is None:
@@ -418,9 +414,9 @@ def _nickname_ship(ch: Character, nick: str) -> None:
         if k.item_number != interior:
             continue
         k.extract()
-        was_in = ship.in_room
+        was_in = ship.location
         ship.leave()
-        obj_to_room(ship, was_in)
+        ship.put_at(was_in)
 
 
 class CmdNickname(Command):

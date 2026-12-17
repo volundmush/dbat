@@ -34,7 +34,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_get_zone
 from dbat.name_table import NameTable
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.olc.improved_edit import send_editor_help
@@ -202,11 +201,10 @@ def _strip_address(text: list[str], name: str) -> bool:
 
 def _addressed(ch: Character, text: list[str]) -> Character | None:
     """Who in the room, if anyone, ch is talking to. Later ones win."""
-    g = ch.world
     from dbat.storage.players import intro_known
 
     to = None
-    for tch in g.room_people(ch.in_room):
+    for tch in ch.location.people:
         if tch is ch or tch.desc is None:
             continue
         if _strip_address(text, tch.display_name()):
@@ -237,7 +235,7 @@ class CmdSay(Command):
 
         text = [skip_spaces(argument)]
         if ch.has_bonus(BonusTrait.MUTE):
-            if ch.in_room is not None and ch.in_room > room_vnum(160):
+            if ch.location.vnum is not None and ch.location.vnum > room_vnum(160):
                 ch.send("You are mute and unable to talk though.\r\n")
                 return
             ch.send("You are mute and unable to talk though. You will be allowed to just for MUD School.")
@@ -265,7 +263,7 @@ class CmdSay(Command):
 
         # trigger check
         events.speech(ch, text[0])
-        if not g.SHENRON or ch.in_room != g.DRAGONR:
+        if not g.SHENRON or ch.location != g.at(g.DRAGONR):
             mob_talk(ch, text[0])
 
 
@@ -351,7 +349,6 @@ def _perform_tell(ch: Character, vict: Character, arg: str) -> None:
 
 def _is_tell_ok(ch: Character, vict: Character) -> bool:
     """Whether ch may tell vict something, saying why not."""
-    g = ch.world
     mortal, to_mortal, player = ch.admlevel < AdminLevel.IMMORTAL, vict.admlevel < AdminLevel.IMMORTAL, not ch.is_npc()
     if ch is vict:
         ch.send("You try to tell yourself something.\r\n")
@@ -367,7 +364,7 @@ def _is_tell_ok(ch: Character, vict: Character) -> bool:
         ch.send("They need to be level 3 or higher to send or receive tells")
     elif player and has_flag(ch, PrefFlag.NOTELL) and to_mortal:
         ch.send("You can't tell other people while you have notell on.\r\n")
-    elif has_flag(g.room(ch.in_room), RoomFlag.SOUNDPROOF) and to_mortal:
+    elif RoomFlag.SOUNDPROOF in ch.location.room_flags and to_mortal:
         ch.send("The walls seem to absorb your words.\r\n")
     elif vict.is_npc():
         ch.send("You can't send tells to mobs.\r\n")
@@ -375,7 +372,7 @@ def _is_tell_ok(ch: Character, vict: Character) -> bool:
         act("$E's linkless at the moment.", ch, vict=vict, to=To.ACTOR, even_asleep=True)
     elif has_flag(vict, PlayerFlag.WRITING):
         act("$E's writing a message right now; try again later.", ch, vict=vict, to=To.ACTOR, even_asleep=True)
-    elif (mortal and has_flag(vict, PrefFlag.NOTELL)) or has_flag(g.room(vict.in_room), RoomFlag.SOUNDPROOF):
+    elif (mortal and has_flag(vict, PrefFlag.NOTELL)) or RoomFlag.SOUNDPROOF in vict.location.room_flags:
         act("$E can't hear you.", ch, vict=vict, to=To.ACTOR, even_asleep=True)
     else:
         return True
@@ -440,10 +437,10 @@ class CmdReply(Command):
         g, ch, argument = self.g, self.ch, self.args
         if ch.is_npc():
             return
-        if has_flag(g.room(ch.in_room), RoomFlag.HBTC):
+        if RoomFlag.HBTC in ch.location.room_flags:
             ch.send("This is a different dimension!\r\n")
             return
-        if has_flag(g.room(ch.in_room), RoomFlag.PAST):
+        if RoomFlag.PAST in ch.location.room_flags:
             ch.send("This is the past, you can't send tells!\r\n")
             return
         text = skip_spaces(argument)
@@ -491,7 +488,7 @@ _HEARINGS = ((0, "everything"), (10, "a lot of"), (20, "some of"), (30, "little 
 
 def _handle_whisper(whispered: str, ch: Character, vict: Character) -> None:
     g = ch.world
-    for tch in g.room_people(ch.in_room):
+    for tch in ch.location.people:
         if tch.is_npc() or tch is ch or tch is vict or not tch.skill(Skill.LISTEN):
             continue
         skill = tch.skill(Skill.LISTEN)
@@ -570,11 +567,10 @@ class CmdAsk(PrivateSay):
 
 
 def _board_at_hand(ch: Character) -> Object | None:
-    g = ch.world
     board = next((o for o in ch.inventory if o.type_flag == ItemType.BOARD), None)
     if board is not None:
         return board
-    return next((o for o in g.room_contents(ch.in_room) if o.type_flag == ItemType.BOARD), None)
+    return next((o for o in ch.location.contents if o.type_flag == ItemType.BOARD), None)
 
 
 def _writing_things(ch: Character, papername: SearchTarget, penname: SearchTarget) -> tuple[Object, Object] | None:
@@ -738,7 +734,6 @@ _GEMOTE = _Channel(None, None, "You cannot gemote!!\r\n", "gemote", "You aren't 
 
 def _hears(ch: Character, i: GameSession, c: _Channel) -> bool:
     """Whether whoever is at i hears ch on the channel."""
-    g = ch.world
     who = i.character
     if i.state != ConnectionState.PLAYING or i is ch.desc or who is None:
         return False
@@ -746,10 +741,10 @@ def _hears(ch: Character, i: GameSession, c: _Channel) -> bool:
         (c.off_flag is not None and has_flag(who, c.off_flag)) or has_flag(who, PlayerFlag.WRITING)
     ):
         return False
-    if has_flag(g.room(who.in_room), RoomFlag.SOUNDPROOF):
+    if RoomFlag.SOUNDPROOF in who.location.room_flags:
         return False
     # a shout carries through the zone, to those awake
-    return c is not _SHOUT or (room_get_zone(g, ch.in_room) is room_get_zone(g, who.in_room) and who.is_awake())
+    return c is not _SHOUT or (ch.location.zone is who.location.zone and who.is_awake())
 
 
 def _heard_as(ch: Character, who: Character, c: _Channel, text: list[str]) -> str:
@@ -760,7 +755,7 @@ def _heard_as(ch: Character, who: Character, c: _Channel, text: list[str]) -> st
         _garble_text(g, heard, who.language(ch.speaking()), ch.speaking())
         return f"{c.colour}{_public_name(ch)} {c.name}s{_tongue(who, ch)} '{heard[0]}@n'{c.colour}"
     t = text[0]
-    if c is _SHOUT and who.in_room != ch.in_room:
+    if c is _SHOUT and who.location != ch.location:
         return f"{c.colour}@WSomeone nearby {c.name}s@W, '@w{t}@W'@n{c.colour}"
     if c is _SHOUT:
         return f"{c.colour}@W$n@W {c.name}s@W, '@w{t}@W'@n{c.colour}"
@@ -809,7 +804,7 @@ class Channel(Command):
         if has_flag(ch, PlayerFlag.NOSHOUT):
             ch.send(f"{c.cant}")
             return
-        if has_flag(g.room(ch.in_room), RoomFlag.SOUNDPROOF):
+        if RoomFlag.SOUNDPROOF in ch.location.room_flags:
             ch.send("The walls seem to absorb your words.\r\n")
             return
         if c is _SHOUT and ch.has_bonus(BonusTrait.MUTE):

@@ -1205,3 +1205,13 @@ def player_path(mode: int, name: str, quiet: bool = False) -> str | None:
     if not name:
         return player_file(kind or PlayerFile.PLAYER, name, quiet=quiet)  # (logs it, unless quiet)
     return None if kind is None else player_file(kind, name)
+
+
+def handle_teleport(ch: Character, tar: Character | None, location: room_vnum) -> None:
+    """appear_at(): at a room, or (for 0) where tar is."""
+    from dbat.commands.movement import appear_at
+
+    if location == room_vnum(0) and tar is None:
+        mud_log("ERROR: handle_teleport called without a destination.")
+        return
+    appear_at(ch, ch.world.at(location) if tar is None or location != room_vnum(0) else tar.location)

@@ -26,7 +26,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_sect
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
@@ -334,7 +333,7 @@ class CmdTrip(Command):
         vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_ROOM) if arg else None
         if vict is None:
             foe = ch.fighting
-            if foe is None or foe.in_room != ch.in_room:
+            if foe is None or foe.location != ch.location:
                 ch.send("That target isn't here.\r\n")
                 return
             vict = foe
@@ -506,7 +505,7 @@ class CmdDrag(Command):
             refusal = "Who do you want to drag?\r\n"
         elif ch.fighting:
             refusal = "You are a bit busy fighting right now!\r\n"
-        elif room_sect(g, ch.in_room) in (Sector.WATER, Sector.SHALLOWS):
+        elif ch.location.sector_type in (Sector.WATER, Sector.SHALLOWS):
             refusal = "You decide to not be a tugboat instead.\r\n"
         if refusal:
             ch.send(refusal)

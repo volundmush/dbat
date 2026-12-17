@@ -12,7 +12,7 @@ from dbat.combat.death import die
 from dbat.combat.fighting import set_fighting
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.movement import handle_teleport
+from dbat.commands.movement import appear_at
 from dbat.consts import (
     PULSE_1SEC,
     PULSE_2SEC,
@@ -35,12 +35,7 @@ from dbat.dg.messages import send_to_zone
 from dbat.entities import Character, Object
 from dbat.entities.affect import Affect
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import (
-    room_get_gravity,
-    room_get_light,
-    room_get_zone,
-    room_set_light,
-)
+from dbat.entities.location import NOWHERE
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -64,7 +59,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int
-from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_range
+from dbat.vnum import obj_vnum, raw_or_none, vnum_range
 lazy from dbat.commands.offense.general import CmdCharge
 lazy from dbat.storage.players import sensed
 
@@ -276,9 +271,9 @@ class CmdTaisha(Command):
         if ch.is_npc() or not ch.knows_skill(Skill.TAISHA_REIKI):
             return
         refusal = ""
-        if has_flag(g.room(ch.in_room), RoomFlag.AURA):
+        if RoomFlag.AURA in ch.location.room_flags:
             refusal = "This area already has an aura of regeneration around it.\r\n"
-        elif room_get_gravity(g, ch.in_room) > 0:
+        elif ch.location.gravity > 0:
             refusal = "This area's gravity is too hostile to an aura.\r\n"
         elif ch.current_ki() < ch.maximum_ki() // 3:
             refusal = "You don't have enough ki.\r\n"
@@ -309,7 +304,7 @@ class CmdTaisha(Command):
             ch,
         )
         ch.improve_skill(Skill.TAISHA_REIKI, 1)
-        set_flag(g.room(ch.in_room), RoomFlag.AURA, True)
+        set_flag(ch.location.room, RoomFlag.AURA, True)
 
 
 class CmdKuraiiro(Command):
@@ -1017,7 +1012,7 @@ def _bio_swallow(ch: Character, vict: Character) -> None:
     ch.gain_base_ki(ki, True)
     if not vict.is_npc() and not ch.is_npc():
         g.send_to_imm(
-            f"[PK] {ch.display_name()} killed {vict.display_name()} at room [{raw_or_none(vict.in_room)}]\r\n",
+            f"[PK] {ch.display_name()} killed {vict.display_name()} at room [{raw_or_none(vict.location.vnum)}]\r\n",
         )
         set_flag(vict, PlayerFlag.ABSORBED, True)
     ch.send(
@@ -1476,7 +1471,7 @@ class CmdSolarflare(Command):
             ch,
         )
         # everyone else who can see it is blinded
-        for vict in g.room_people(ch.in_room):
+        for vict in ch.location.people:
             if (
                 vict is ch
                 or has_flag(vict, PlayerFlag.EYEC)
@@ -1744,7 +1739,6 @@ _SELF_TRANSMISSION = (
 
 def _unreachable(ch: Character, tar: Character) -> str:
     """Why ch can't reach tar, if they can't"""
-    g = ch.world
     if tar is ch:
         return _SELF_TRANSMISSION
     if ch.grappling and ch.grappling is tar:
@@ -1755,32 +1749,27 @@ def _unreachable(ch: Character, tar: Character) -> str:
         return "That immortal prevents you from reaching them.\r\n"
     if tar.race is Race.ANDROID or tar.current_power_level() < ch.current_power_level() * 0.001 + 1:
         return "You can't sense them well enough.\r\n"
-    if (not has_flag(g.room(ch.in_room), RoomFlag.AL) and has_flag(g.room(tar.in_room), RoomFlag.AL)) or (
-        not has_flag(g.room(ch.in_room), RoomFlag.RHELL) and has_flag(g.room(tar.in_room), RoomFlag.RHELL)
+    if (RoomFlag.AL not in ch.location.room_flags and RoomFlag.AL in tar.location.room_flags) or (
+        RoomFlag.RHELL not in ch.location.room_flags and RoomFlag.RHELL in tar.location.room_flags
     ):
         return "They are dead and can't be reached.\r\n"
-    if has_flag(g.room(tar.in_room), RoomFlag.NOINSTANT):
+    if RoomFlag.NOINSTANT in tar.location.room_flags:
         return "You can not go there as it is a protected area!\r\n"
     return ""
 
 
 def _cannot_transmit(ch: Character) -> str:
     """Why ch can't use instant transmission at all just now, if they can't"""
-    g = ch.world
-    room = ch.in_room
+    room = ch.location
     if not ch.skill(Skill.SENSE) and not has_flag(ch, PlayerFlag.SENSEM):
         return "You can't sense them to go to there!\r\n"
     if has_flag(ch, PlayerFlag.PILOTING):
         return "You are busy piloting a ship!\r\n"
     if has_flag(ch, PlayerFlag.HEALT):
         return "You are inside a healing tank!\r\n"
-    if room in vnum_range(19800, 19899):
+    if room.vnum in vnum_range(19800, 19899):
         return "@rYou are in a pocket dimension!@n\r\n"
-    if (
-        has_flag(g.room(room), RoomFlag.RHELL)
-        or has_flag(g.room(room), RoomFlag.AL)
-        or has_flag(g.room(room), RoomFlag.HELL)
-    ):
+    if RoomFlag.RHELL in room.room_flags or RoomFlag.AL in room.room_flags or RoomFlag.HELL in room.room_flags:
         return "You can not leave where you are at!\r\n"
     return ""
 
@@ -1821,11 +1810,11 @@ class CmdInstant(Command):
             return
         perc = axion_dice(g, 0)
 
-        location = room_vnum(0)
+        to = NOWHERE
         tar: Character | None = None
         planet = next((room for name, room in _PLANETS_BY_KI if arg.lower() == name.lower()), None)
         if planet is not None:
-            location = room_vnum(planet)
+            to = g.at(planet)
         else:
             tar = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
             if tar is None:
@@ -1854,7 +1843,7 @@ class CmdInstant(Command):
                 to=To.ACTOR,
             )
             act("@w$n@w places two fingers on $s forehead and disappears in an instant!@n", ch, to=To.NOT_VICT)
-            handle_teleport(ch, None, location)
+            appear_at(ch, to)
             ch.improve_skill(Skill.INSTANT_TRANSMISSION, 2)
             return
         why = _unreachable(ch, tar)
@@ -1876,7 +1865,7 @@ class CmdInstant(Command):
             tar,
         )
         set_flag(ch, PlayerFlag.TRANSMISSION, True)
-        handle_teleport(ch, tar, room_vnum(0))
+        appear_at(ch, tar.location)
         ch.improve_skill(Skill.INSTANT_TRANSMISSION, 2)
 
 
@@ -1885,7 +1874,7 @@ class CmdTransform(Command):
     min_position = Position.FIGHTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if not ch.race.can_transform:
             ch.send("You do not have a transformation.\r\n")
             return
@@ -1950,7 +1939,7 @@ class CmdTransform(Command):
         race_echo_transform(ch, to_tier)
         ch.reveal_hiding(0)  # No way is this a stealthy process...
         if ch.race.noisy_transformations:
-            zone = room_get_zone(g, ch.in_room)
+            zone = ch.location.zone
             if zone is not None:
                 send_to_zone("An explosion of power ripples through the surrounding area!\r\n", zone)
         send_to_sense(0, "You sense a nearby power grow unbelievably!", ch)
@@ -2158,7 +2147,7 @@ class CmdAura(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         refusal = ""
@@ -2179,13 +2168,14 @@ class CmdAura(Command):
             ch.send("Your aura fades as you stop shining light.\r\n")
             act("$n's aura fades as they stop shining light on the area.", ch)
             set_flag(ch, PlayerFlag.AURALIGHT, False)
-            room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
+            if (r := ch.location.room) is not None:
+                r.light -= 1
             return
         if ch.current_ki() <= ch.maximum_ki() * 0.12:
             ch.send("You don't have enough KI to do that.\r\n")
             return
-        if ch.in_room is not None:
-            room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) + 1)
+        if (r := ch.location.room) is not None:
+            r.light += 1
         ch.reveal_hiding(0)
         ch.lose_ki_percent(0.12, 0)
         ch.send(

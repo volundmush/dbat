@@ -87,7 +87,6 @@ from dbat.entities.objects import (
     vnum_object,
     vnum_weapontype,
 )
-from dbat.entities.relocate import char_to_room
 from dbat.entities.resets import (
     AttachTrigger,
     GiveObject,
@@ -97,11 +96,6 @@ from dbat.entities.resets import (
     RemoveObject,
     WearObject,
     each_reset,
-)
-from dbat.entities.room_utils import (
-    room_get_dir_option,
-    room_get_name,
-    room_get_zone,
 )
 from dbat.entities.world_audit import world_audit
 from dbat.legacy.reset_commands import ResetCommand, to_commands
@@ -205,7 +199,7 @@ class CmdFinddoor(Command):
             buf = f"Doors unlocked by key [{vnum.value}] {obj.short_description} are:\r\n"
             for i in g.rooms.vnums():
                 for d in Direction:
-                    ex = room_get_dir_option(g, i, d)
+                    ex = g.at(i).exit(d)
                     if ex is not None and ex.key != obj_vnum(0) and ex.key == vnum:  # a key of 0 is passed over
                         num += 1
                         buf += f"[{num:>3}] Room {i.value}, {d.label} ({ex.keyword})\r\n"
@@ -304,15 +298,14 @@ def _zone_command_line(g: GameWorld, z: ResetCommand) -> str:
 
 
 def _do_stat_room(ch: Character) -> None:
-    g = ch.world
-    rm = nn(g.room(ch.in_room))
+    rm = nn(ch.location.room)
 
     ch.send(f"Room name: @c{rm.name}@n\r\n")
 
     buf2 = rm.sector_type.label
     ch.send(
         f"Zone: [{nn(rm.zone).number.value:>3}], VNum: [@g{rm.number.value:>5}@n], RNum: "
-        f"[{raw_or_none(ch.in_room):>5}], IDNum: [{rm.number.value + ROOM_ID_BASE:>5}], Type: {buf2}\r\n"
+        f"[{rm.number.value:>5}], IDNum: [{rm.number.value + ROOM_ID_BASE:>5}], Type: {buf2}\r\n"
     )
 
     buf2 = rm.room_flags.label_list() or "None "
@@ -330,7 +323,7 @@ def _do_stat_room(ch: Character) -> None:
     ch.send("Chars present:")
     column = 14  # ^^^ strlen ^^^
     found = 0
-    for k in g.room_people(rm):
+    for k in rm.location.people:
         if not ch.can_see(k):
             continue
 
@@ -352,7 +345,7 @@ def _do_stat_room(ch: Character) -> None:
         column = 9  # ^^^ strlen ^^^
 
         found = 0
-        for j in g.room_contents(rm):
+        for j in rm.location.contents:
             if not ch.can_see_object(j):
                 continue
 
@@ -389,7 +382,6 @@ def _do_stat_room(ch: Character) -> None:
 
 
 def _do_stat_object(ch: Character, j: Object) -> None:
-    g = ch.world
     vnum = raw_or_none(j.item_number)  # printed: -1 for one with no prototype
     if j.lload > 0:
         ch.send(f"LOADED DROPPED: [{asctime_text(j.lload)}]\r\n")
@@ -435,7 +427,7 @@ def _do_stat_object(ch: Character, j: Object) -> None:
         f"Weight: {j.weight}, Value: {j.cost}, Cost/day: {j.cost_per_day}, Timer: {j.timer}, Min Level: {j.level}\r\n"
     )
 
-    ch.send(f"In room: {raw_or_none(j.in_room)} ({'Nowhere' if j.in_room is None else room_get_name(g, j.in_room)}), ")
+    ch.send(f"In room: {raw_or_none(j.location.vnum)} ({j.location.name if j.location else 'Nowhere'}), ")
 
     # NOTE: In order to make it this far, we must already be able to see the character holding the object. Therefore,
     # we do not need CAN_SEE().
@@ -561,7 +553,7 @@ def _do_stat_character(ch: Character, k: Character) -> None:
     buf = k.sex.label
     ch.send(
         f"{buf} {'PC' if not k.is_npc() else ('NPC' if not k.is_mob() else 'MOB')} '{k.display_name()}'  IDNum: "
-        f"[{k.id if k.is_npc() else k.idnum:>5}], In room [{raw_or_none(k.in_room):>5}], Loadroom : "
+        f"[{k.id if k.is_npc() else k.idnum:>5}], In room [{raw_or_none(k.location.vnum):>5}], Loadroom : "
         f"[{raw_or_none(k.hometown) if k.is_npc() else raw_or_none(k.load_room):>5}]\r\n"
     )
 
@@ -861,7 +853,7 @@ def _stat_file(ch: Character, name: str) -> None:
         ch.send("There is no such player.\r\n")
         victim.free()
         return
-    char_to_room(victim, room_vnum(0))
+    victim.put_at(g.at(0))
     if victim.admlevel > ch.admlevel:
         ch.send("Sorry, you can't do that.\r\n")
     else:
@@ -893,7 +885,6 @@ def _stat_room(ch: Character, name: str) -> None:
 
 def _stat_anything(ch: Character, name: str) -> None:
     """Anything by that name: worn, carried, here, then anywhere"""
-    g = ch.world
     t = SearchTarget(name)
     t.number = get_number(t)
 
@@ -903,7 +894,7 @@ def _stat_anything(ch: Character, name: str) -> None:
         _do_stat_object(ch, obj)
     elif (victim := get_char_vis(ch, t, FindFlag.CHAR_ROOM)) is not None:
         _do_stat_character(ch, victim)
-    elif (obj := get_obj_in_list_vis(ch, t, g.room_contents_slot(ch.in_room) or IdList())) is not None:
+    elif (obj := get_obj_in_list_vis(ch, t, ch.location.contents_ids)) is not None:
         _do_stat_object(ch, obj)
     elif (victim := get_char_vis(ch, t, FindFlag.CHAR_WORLD)) is not None:
         _do_stat_character(ch, victim)
@@ -964,7 +955,7 @@ class CmdVstat(Command):
                 ch.send("There is no monster with that number.\r\n")
                 return
             mob = nn(g.read_mobile(mr_num))
-            char_to_room(mob, room_vnum(0))
+            mob.put_at(g.at(0))
             _do_stat_character(ch, mob)
             mob.extract()
         elif is_abbrev(buf, "obj"):
@@ -1060,7 +1051,7 @@ def _show_zones(ch: Character, value: str) -> None:
     g = ch.world
     buf = ""
     if value == ".":
-        buf = _zone_summary(nn(room_get_zone(g, ch.in_room)), True)
+        buf = _zone_summary(nn(ch.location.zone), True)
     elif value and is_number(value):
         zone = g.zone(zone_vnum(parse_int(value)))
         if zone is None:
@@ -1136,10 +1127,10 @@ def _show_errors(ch: Character, value: str) -> None:
     k = 0
     for r in g.rooms.vnums():
         for dir_ in Direction:
-            ex = room_get_dir_option(g, r, dir_)
+            ex = g.at(r).exit(dir_)
             if ex is None:
                 continue
-            name = room_get_name(g, r)
+            name = g.at(r).name
             if ex.to_room == room_vnum(0):
                 k += 1
                 buf += f"{k:>2}: (void   ) [{r.value:>5}] {pad_coloured(name, 40)}@n ({dir_.label})\r\n"
@@ -1155,9 +1146,9 @@ def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[Character, str]
         buf = title
         count = 0
         for r in g.rooms.vnums():
-            if has_flag(g.room(r), flag):
+            if flag in g.at(r).room_flags:
                 count += 1
-                buf += f"{count:>2}: [{r.value:>5}] {room_get_name(g, r)}\r\n"
+                buf += f"{count:>2}: [{r.value:>5}] {g.at(r).name}\r\n"
         ch.send(buf)
 
     return show
@@ -1176,7 +1167,7 @@ def _show_snoop(ch: Character, value: str) -> None:
             continue
         if d.state != ConnectionState.PLAYING or ch.admlevel < d.character.admlevel:
             continue
-        if not ch.can_see(d.character) or d.character.in_room is None:
+        if not ch.can_see(d.character) or not d.character.location:
             continue
         count += 1
         ch.send(f"{nn(d.snooping.character).display_name():<10} - snooped by {d.character.display_name()}.\r\n")
@@ -1505,7 +1496,7 @@ class CmdZcheck(Command):
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         zarg, _ = take_arg(argument)
-        zone = room_get_zone(g, ch.in_room) if not zarg or zarg == "." else g.zone(zone_vnum(parse_int(zarg)))
+        zone = ch.location.zone if not zarg or zarg == "." else g.zone(zone_vnum(parse_int(zarg)))
         if zone is None:
             ch.send("Check what zone ?\r\n")
             return
@@ -1516,8 +1507,8 @@ class CmdZcheck(Command):
         _zcheck_objects(ch, zone, strongest)
         ch.send("\r\nChecking Rooms for limits...\r\n")
         _zcheck_rooms(ch, zone)
-        rooms = [i for i in g.rooms.vnums() if room_get_zone(g, i) is zone]
-        unlinked = sum(1 for i in rooms if all(room_get_dir_option(g, i, d) is None for d in Direction))
+        rooms = [i for i in g.rooms.vnums() if g.at(i).zone is zone]
+        unlinked = sum(1 for i in rooms if all(g.at(i).exit(d) is None for d in Direction))
         if unlinked * 3 > len(rooms):
             ch.send("More than 1/3 of the rooms are not linked.\r\n")
 
@@ -1662,7 +1653,7 @@ def _zcheck_rooms(ch: Character, zone: Zone) -> None:
     """Each of zone's rooms that breaks a limit, with how."""
     g = ch.world
     for i in g.rooms.vnums():
-        if room_get_zone(g, i) is not zone:
+        if g.at(i).zone is not zone:
             continue
         problems = _room_problems(g, i, zone)
         if problems:
@@ -1673,14 +1664,14 @@ def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> list[str]:
     """What's wrong with room i."""
     problems: list[str] = []
     for j in Direction:
-        ex = room_get_dir_option(g, i, j)
+        ex = g.at(i).exit(j)
         if ex is None or ex.to_room is None:
             continue
-        there = room_get_zone(g, ex.to_room)
-        if there is zone or there is room_get_zone(g, i):
+        there = g.at(ex.to_room).zone
+        if there is zone or there is g.at(i).zone:
             continue
         for off_limits in _OFFLIMIT_ZONES:
-            if room_get_zone(g, ex.to_room) is g.zone(zone_vnum(off_limits)):
+            if g.at(ex.to_room).zone is g.zone(zone_vnum(off_limits)):
                 problems.append(f"- Exit {j.label} cannot connect to {ex.to_room} (zone off limits).\r\n")
     rm = nn(g.room(i))
     if any(
@@ -1816,7 +1807,7 @@ def _trg_checkload(ch: Character, tvnum: trig_vnum) -> None:
     for k in g.rooms.vnums():
         for vnum in nn(g.room(k)).proto_script:
             if vnum == tvnum:
-                ch.send(f"room[{k.value:>5}] {room_get_name(g, k)}\r\n")
+                ch.send(f"room[{k.value:>5}] {g.at(k).name}\r\n")
                 found = True
 
     if not found:

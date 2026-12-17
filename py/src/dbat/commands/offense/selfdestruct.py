@@ -98,10 +98,10 @@ class CmdSelfdestruct(Command):
         self.learn()
 
     def explode(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         damage = self.blast(wide=True)
         self.tell(texts.EXPLODES)
-        for vict in g.room_people(ch.in_room):
+        for vict in ch.location.people:
             if vict is ch or not ch.can_kill(vict, None, 3) or has_flag(vict, MobFlag.NOKILL):
                 continue
             act_triple(texts.CAUGHT, ch, None, vict)

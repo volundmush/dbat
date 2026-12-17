@@ -83,8 +83,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import obj_to_room
-from dbat.entities.room_utils import cook_element, room_sect
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -404,7 +402,7 @@ def _weave_silk(ch: Character, what: str, prob: int, perc: int) -> None:
 
     _, vnum, keyword = piece
     weaved = nn(g.read_object(obj_vnum(vnum)))
-    obj_to_room(weaved, ch.in_room)
+    weaved.put_at(ch.location)
     bundle = obj.item_number
     grade = next((s for s in _SILK_GRADES if bundle == obj_vnum(s.bundle)), _PLAIN_SILK)
     weaved.set_affect(0, Apply.ARMOR, 500 * grade.armor_mult)
@@ -437,7 +435,7 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
     )
     if super_chance > superoll:
         obj = nn(g.read_object(obj_vnum(16708)))
-        obj_to_room(obj, ch.in_room)
+        obj.put_at(ch.location)
         act(
             "@YYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave "
             "the silk and in no time at all you have a $p@Y piled at your feet!@n",
@@ -467,7 +465,7 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
         return
     vnum = next(v for least, v in _SILK_BUNDLES if prob >= least)
     obj = nn(g.read_object(obj_vnum(vnum)))
-    obj_to_room(obj, ch.in_room)
+    obj.put_at(ch.location)
     act(
         "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the "
         "silk and in no time at all you have a $p@W piled at your feet!@n",
@@ -609,7 +607,7 @@ class CmdRestring(Command):
         arg, _ = take_arg(argument)
 
         d = ch.desc
-        if d is None or ch.in_room not in vnum_range(178, 184):  # the menu needs someone typing
+        if d is None or ch.location.vnum not in vnum_range(178, 184):  # the menu needs someone typing
             return
         if ch.gold < 5000:
             ch.send("You need at least 5,000 zenni to initiate an equipment restring.\r\n")
@@ -861,7 +859,7 @@ class CmdDig(Command):
     names = ("dig",)
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if not ch.has_arms():
             ch.send("You have no arms!\r\n")
             return
@@ -878,14 +876,14 @@ class CmdDig(Command):
             ch.send("Syntax: dig [bury (item) | uncover]\r\n")
             return
 
-        sect = room_sect(g, ch.in_room)
+        sect = ch.location.sector_type
         if sect not in (Sector.FIELD, Sector.HILLS, Sector.FOREST, Sector.DESERT, Sector.MOUNTAIN):
             ch.send("You are not in a room with enough available dirt or sand to dig.\r\n")
             return
         ground, tint = ("sand", "@Y") if sect == Sector.DESERT else ("dirt", "@y")
 
         fobj: Object | None = None  # the last buried here
-        for buried in g.room_contents(ch.in_room):
+        for buried in ch.location.contents:
             if has_flag(buried, ExtraFlag.BURIED):
                 fobj = buried
 
@@ -913,7 +911,7 @@ class CmdDig(Command):
                 obj,
             )
             obj.leave()
-            obj_to_room(obj, ch.in_room)
+            obj.put_at(ch.location)
             set_flag(obj, ExtraFlag.BURIED, True)
             return
         if arg.lower() != "uncover":
@@ -969,7 +967,7 @@ class CmdCook(Command):
 
         if ch.is_npc():
             return
-        cook_elem = cook_element(g, ch.in_room)
+        cook_elem = ch.location.cooking_fire()
         if not cook_elem:
             ch.send("You need a campfire or Flambus Stove nearby to cook.\r\n")
             return
@@ -1143,7 +1141,6 @@ class CmdDecapitate(Command):
 
         head = g.create_object()
         head.item_number = None
-        head.in_room = None
         part = obj.name
         for word in ("headless", "corpse", "half", "burnt", "chunks", "beaten", "bloody"):
             part = search_replace(part, word, "")
@@ -1164,6 +1161,6 @@ class CmdDecapitate(Command):
         head.weight = rand_number(g, 4, 10)
         head.cost_per_day = 0
         head.add_unique_id()
-        obj_to_room(head, ch.in_room)
+        head.put_at(ch.location)
         head.leave()
         ch.inventory.add(head)

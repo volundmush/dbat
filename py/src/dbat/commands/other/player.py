@@ -99,16 +99,16 @@ class CmdSpar(Command):
 def _cannot_quit(ch: Character) -> str:
     """Why ch can't quit here, if they can't."""
     g = ch.world
-    room = ch.in_room
-    if has_flag(g.room(room), RoomFlag.PAST):
+    room = ch.location
+    if RoomFlag.PAST in room.room_flags:
         return "This is the past, you can't quit here!\r\n"
-    if room in vnum_range(2002, 2011):
+    if room.vnum in vnum_range(2002, 2011):
         return "You can't quit in the arena!\r\n"
-    if room in vnum_range(101, 139):
+    if room.vnum in vnum_range(101, 139):
         return "You can't quit in the mud school!\r\n"
-    if room in vnum_range(19800, 19899):
+    if room.vnum in vnum_range(19800, 19899):
         return "You can't quit in a pocket dimension!\r\n"
-    if room == room_vnum(2069):
+    if room == g.at(2069):
         return "You can't quit here!\r\n"
     return ""
 
@@ -116,8 +116,8 @@ def _cannot_quit(ch: Character) -> str:
 def _remember_load_room(ch: Character) -> None:
     """Where ch loads back in next time, if not where they were: anywhere but the void, the past or a pocket
     dimension."""
-    room = ch.in_room
-    if room is not None and room not in (room_vnum(0), room_vnum(1)) and (room not in vnum_range(19800, 19899)):
+    room = ch.location.vnum
+    if room not in (None, room_vnum(0), room_vnum(1)) and (room not in vnum_range(19800, 19899)):
         ch.load_room = room
 
 
@@ -135,11 +135,11 @@ class CmdQuit(Command):
         mind = ch.mindlink
         if mind is not None and not ch.linker:
             ch.send("@RYou feel like the mind that is linked with yours is preventing you from quiting!@n\r\n")
-            if mind.in_room is not None:
+            if mind.location:
                 look_at_room(mind.location, ch, 0)
                 ch.send("You get an impression of where this interference is originating from.\r\n")
             return
-        if ch.in_room == room_vnum(2070):
+        if ch.location == g.at(2070):
             ch.send("You can't quit here!\r\n")
             return
         if dball_count(ch):
@@ -448,9 +448,9 @@ class CmdSplit(Command):
         k = ch.master or ch
 
         def shares_here(fol: Character) -> bool:
-            return has_flag(fol, AffFlag.GROUP) and not fol.is_npc() and fol is not ch and fol.in_room == ch.in_room
+            return has_flag(fol, AffFlag.GROUP) and not fol.is_npc() and fol is not ch and fol.location == ch.location
 
-        num = (1 if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room else 0) + sum(
+        num = (1 if has_flag(k, AffFlag.GROUP) and k.location == ch.location else 0) + sum(
             1 for fol in k.followers if shares_here(fol)
         )
         if num <= 0 or not has_flag(ch, AffFlag.GROUP):
@@ -466,7 +466,7 @@ class CmdSplit(Command):
                 f"{rest} zenni {'was' if rest == 1 else 'were'} not splitable, so {ch.display_name()} keeps the "
                 "money.\r\n"
             )
-        if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room and not k.is_npc() and k is not ch:
+        if has_flag(k, AffFlag.GROUP) and k.location == ch.location and not k.is_npc() and k is not ch:
             k.gold += share
             k.send(f"{msg}")
         for foll in k.followers:
@@ -550,7 +550,7 @@ class Report(Command):
             return
         entry = (
             f"@D[@WUser: @c{ch.account_name():<10}@D] [@WChar: @C{ch.display_name():<10}@D] [@WRoom: "
-            f"@G{raw_or_none(ch.in_room):<4}@D] [@WDate: @Y{tmp[4:]:>6.6}@D]@b \n-----------@w\n{text}\n"
+            f"@G{raw_or_none(ch.location.vnum):<4}@D] [@WDate: @Y{tmp[4:]:>6.6}@D]@b \n-----------@w\n{text}\n"
             "@D-------------------------------@n\n"
         )
         if not append_file(self.filename, entry):

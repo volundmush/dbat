@@ -20,7 +20,7 @@ from dbat.combat.rewards import kill_gain
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.misc.crafting import valid_silk
-from dbat.commands.movement import do_simple_move, handle_teleport
+from dbat.commands.movement import appear_at, do_simple_move
 from dbat.consts import (
     PULSE_1SEC,
     PULSE_2SEC,
@@ -43,20 +43,12 @@ from dbat.consts import (
 from dbat.entities import Character, Object
 from dbat.entities.affect import Affect
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import char_to_room, obj_to_room
-from dbat.entities.room_utils import (
-    room_get_dir_option,
-    room_get_geffect,
-    room_sect,
-    room_set_geffect,
-    room_sunken,
-)
+from dbat.entities.location import NOWHERE, Location
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp
 from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.systems.songs import grouped_with
@@ -64,7 +56,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum, vnum_range
+from dbat.vnum import mob_vnum, obj_vnum, vnum_range
 
 __all__ = [
     "CmdAdrenaline",
@@ -156,7 +148,7 @@ def _generate_multiform(ch: Character) -> None:
 
     ch.clones += 1
     clone.original = ch
-    char_to_room(clone, ch.in_room)
+    clone.put_at(ch.location)
     clone.follow(ch)
 
 
@@ -363,7 +355,7 @@ def _hydromancy_spike(ch: Character, skill: int, chance: int) -> None:
     else:
         ch.send("You are unable to hold it and so let it go at your feet.\r\n")
         act("@C$n@w drops an ice spike.@n", ch)
-        obj_to_room(obj, ch.in_room)
+        obj.put_at(ch.location)
     ch.improve_skill(Skill.FIGHTING_ARTS, 1)
     ch.con_cooldown = 10
 
@@ -416,10 +408,11 @@ def _hydromancy_flood(ch: Character, where: str, skill: int, chance: int, cost: 
         to=To.ACTOR,
     )
     act(f"@B$n@B uses $s ki to create a rush of water flooding away toward the @C{dir_.label}@B!@n", ch)
-    for vict in g.room_people(ch.in_room):
+    for vict in ch.location.people:
         if vict is not ch:
             _flood_over(ch, vict, dir_, cost)
-    room_set_geffect(g, nn(ch.exit(dir_)).to_room, -3)
+    if (r := g.at(nn(ch.exit(dir_)).to_room).room) is not None:
+        r.geffect = -3
     ch.lastattack, ch.burns = last, burns
     ch.wait = PULSE_2SEC
     ch.con_cooldown = 15
@@ -579,8 +572,10 @@ _SEAS = (
 )
 
 
-def _at_sea(g: GameWorld, r: room_vnum | None) -> bool:
-    return any(r in sea for sea in _SEAS) or (has_flag(g.room(r), RoomFlag.NAMEK) and room_sect(g, r) == Sector.WATER)
+def _at_sea(where: Location) -> bool:
+    return any(where.vnum in sea for sea in _SEAS) or (
+        RoomFlag.NAMEK in where.room_flags and where.sector_type == Sector.WATER
+    )
 
 
 # The directions a glacial wall can block, and the side of the wall seen from the other room
@@ -681,10 +676,10 @@ class CmdMultiform(Command):
         arg, _ = take_arg(argument)
 
         if arg.lower() == "merge":
-            if not any(_is_clone_of(tch, ch) for tch in g.room_people(ch.in_room)):
+            if not any(_is_clone_of(tch, ch) for tch in ch.location.people):
                 ch.send("You have no multiforms present to merge with!\r\n")
                 return
-            for tch in g.room_people(ch.in_room):
+            for tch in ch.location.people:
                 if _is_clone_of(tch, ch):
                     tch.extract()
             return
@@ -802,7 +797,7 @@ class CmdMoondust(Command):
         )
         ch.send(f"@RHeal@Y: @C{add_commas(heal)}@n\r\n")
 
-        for vict in g.room_people(ch.in_room):
+        for vict in ch.location.people:
             if vict is ch or not grouped_with(ch, vict):
                 continue
             vict.gain_health(heal, True)
@@ -1086,10 +1081,10 @@ class CmdScry(Command):
 
 def ash_burn(ch: Character | None) -> None:
     """The burning ash clouds in ch's room choke and blind them (the heartbeat's)."""
-    if ch is None or ch.in_room is None:
+    if ch is None or not ch.location:
         return
     g = ch.world
-    for obj in g.room_contents(ch.in_room):
+    for obj in ch.location.contents:
         if obj.item_number != obj_vnum(1306) or axion_dice(g, 0) <= ch.aff_abils.con:
             continue
         if ch.race is not Race.ANDROID and ch.race is not Race.DEMON and ch.race is not Race.ICER:
@@ -1128,7 +1123,7 @@ class CmdAshcloud(Command):
         for obj in ch.inventory:
             if obj.item_number == obj_vnum(1305):
                 ash = obj
-        if any(obj.item_number == obj_vnum(1306) for obj in g.room_contents(ch.in_room)):
+        if any(obj.item_number == obj_vnum(1306) for obj in ch.location.contents):
             ch.send("You can not pile more ash into the air without causing it to clump together and settle.\r\n")
             return
         if ash is None:
@@ -1144,10 +1139,10 @@ class CmdAshcloud(Command):
         if ch.current_ki() < cost:
             ch.send("You do not have enough ki!\r\n")
             return
-        if room_sunken(g, ch.in_room):
+        if ch.location.is_sunken():
             ch.send("You can not create an ashcloud here, because it is too wet.\r\n")
             return
-        if room_sect(g, ch.in_room) == Sector.SPACE:
+        if ch.location.sector_type == Sector.SPACE:
             ch.send("You can not create an ashcloud in space.\r\n")
             return
         if ch.aff_abils.intel < axion_dice(g, -10):
@@ -1181,9 +1176,9 @@ class CmdAshcloud(Command):
             ch,
         )
         if aftershock:
-            g.send_to_room(ch.in_room, aftershock)
+            ch.location.send(aftershock)
         cloud = nn(g.read_object(obj_vnum(1306)))
-        obj_to_room(cloud, ch.in_room)
+        cloud.put_at(ch.location)
         ash.extract()
         cloud.timer = timer
         cloud.cost = thickness
@@ -1343,7 +1338,7 @@ class CmdShimmer(Command):
         if has_flag(ch, PlayerFlag.HEALT):
             ch.send("You are inside a healing tank!\r\n")
             return
-        if ch.in_room in vnum_range(19800, 19899):
+        if ch.location.vnum in vnum_range(19800, 19899):
             ch.send("@rYou are in a pocket dimension!@n\r\n")
             return
         if not arg:
@@ -1356,11 +1351,11 @@ class CmdShimmer(Command):
             return
 
         perc, skill = axion_dice(g, 0), 100
-        location = room_vnum(0)
+        to = NOWHERE
         tar: Character | None = None
         place = next((room for name, room in _SHIMMER_PLACES if arg.lower() == name.lower()), None)
         if place is not None:
-            location = room_vnum(place)
+            to = g.at(place)
         else:
             tar = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
             if tar is None:
@@ -1395,7 +1390,7 @@ class CmdShimmer(Command):
                 vict=tar,
                 to=To.NOT_VICT,
             )
-            handle_teleport(ch, None, location)
+            appear_at(ch, to)
             return
         if tar is ch:
             ch.send(_SHIMMER_SELF)
@@ -1406,7 +1401,7 @@ class CmdShimmer(Command):
         if tar.admlevel >= AdminLevel.IMMORTAL and ch.admlevel < AdminLevel.IMMORTAL:
             ch.send("That immortal prevents you from reaching them.\r\n")
             return
-        if has_flag(g.room(tar.in_room), RoomFlag.NOINSTANT):
+        if RoomFlag.NOINSTANT in tar.location.room_flags:
             ch.send("You can not go there as it is a protected area!\r\n")
             return
         grappling, drag, grappled = ch.grappling, ch.drag, ch.grappled
@@ -1433,7 +1428,7 @@ class CmdShimmer(Command):
             tar,
         )
         set_flag(ch, PlayerFlag.TRANSMISSION, True)
-        handle_teleport(ch, tar, room_vnum(0))
+        appear_at(ch, tar.location)
 
 
 class CmdChannel(Command):
@@ -1459,7 +1454,7 @@ class CmdChannel(Command):
         if ruby is None:
             ch.send("You do not have any uncharged blood rubies.\r\n")
             return
-        if room_get_geffect(g, ch.in_room) <= 0:
+        if ch.location.geffect <= 0:
             ch.send("There is no lava here!\r\n")
             return
 
@@ -1488,7 +1483,8 @@ class CmdChannel(Command):
                 "ruby glows red hot as $e finishes the process of channeling the heat!@n",
                 ch,
             )
-            room_set_geffect(g, ch.in_room, 0)
+            if (r := ch.location.room) is not None:
+                r.geffect = 0
             set_flag(ruby, ExtraFlag.HOT, True)
         ch.lose_ki(cost, 0)
         ch.wait = PULSE_1SEC
@@ -1507,13 +1503,9 @@ class CmdHydromancy(Command):
         skill, chance = ch.skill_base(Skill.FIGHTING_ARTS), axion_dice(g, 0)
         cost = ch.maximum_ki() // 12 - (ch.aff_abils.intel * ch.total_level())
 
-        here = ch.in_room
-        if (
-            room_get_geffect(g, here) >= 0
-            and room_sect(g, here) != Sector.SHALLOWS
-            and room_sect(g, here) != Sector.WATER
-        ):
-            if room_sect(g, here) != Sector.UNDERWATER:
+        here = ch.location
+        if here.geffect >= 0 and here.sector_type != Sector.SHALLOWS and here.sector_type != Sector.WATER:
+            if here.sector_type != Sector.UNDERWATER:
                 ch.send("There is not sufficient water here.\r\n")
             else:
                 ch.send("There is too much water here to control!\r\n")
@@ -1820,7 +1812,7 @@ class CmdFireshield(Command):
         if has_flag(ch, AffFlag.SANCTUARY):
             ch.send("You are covered in a barrier!\r\n")
             return
-        if room_sunken(g, ch.in_room):
+        if ch.location.is_sunken():
             ch.send("There is way too much water here!\r\n")
             return
         cost = int(ch.maximum_ki() * 0.03)
@@ -1894,7 +1886,7 @@ class CmdWarppool(Command):
         if ch.current_ki() < cost:
             ch.send("You do not have enough ki to perform the technique.\r\n")
             return
-        if not _at_sea(g, ch.in_room):
+        if not _at_sea(ch.location):
             ch.send("You must be on or in a sea or ocean for warp pool to work.\r\n")
             return
 
@@ -1906,7 +1898,7 @@ class CmdWarppool(Command):
             )
             return
         _, flag, already, room = sea
-        if has_flag(g.room(ch.in_room), flag):
+        if flag in ch.location.room_flags:
             ch.send(already)
             return
 
@@ -1943,7 +1935,7 @@ class CmdWarppool(Command):
         )
         ch.improve_skill(Skill.WARP_POOL, 1)
         ch.leave()
-        char_to_room(ch, room_vnum(room))
+        ch.put_at(g.at(room))
         act(
             "@CSuddenly a large whirlpool of flashing water begins to form nearby. After a few seconds @c$n@C pops out "
             "of the center of the pool! The water then return to normal a moment laterr...@n",
@@ -1964,13 +1956,13 @@ class CmdHyoga(Command):
             return
         if not ch.knows_skill(Skill.HYOGA_KABE):
             return
-        if has_flag(g.room(ch.in_room), RoomFlag.PEACEFUL):
+        if RoomFlag.PEACEFUL in ch.location.room_flags:
             ch.send("You can not use this in such a peaceful area.\r\n")
             return
-        if room_sect(g, ch.in_room) == Sector.SPACE or has_flag(g.room(ch.in_room), RoomFlag.SPACE):
+        if ch.location.sector_type == Sector.SPACE or RoomFlag.SPACE in ch.location.room_flags:
             ch.send("You can not wall off the vastness of space.\r\n")
             return
-        if room_sect(g, ch.in_room) == Sector.FLYING:
+        if ch.location.sector_type == Sector.FLYING:
             ch.send("You can not create gravity defying glacial walls.\r\n")
             return
 
@@ -1999,20 +1991,20 @@ class CmdHyoga(Command):
         if skill < prob:
             _hyoga_fails(ch, cost)
             return
-        newroom = nn(room_get_dir_option(g, ch.in_room, dir_)).to_room
-        if has_flag(g.room(newroom), RoomFlag.PEACEFUL):
+        there = g.at(nn(ch.location.exit(dir_)).to_room)
+        if RoomFlag.PEACEFUL in there.room_flags:
             ch.send("You can not block off a peaceful area.\r\n")
             return
 
         # A wall already there, facing this way, is melted instead
         wall = next(
-            (obj for obj in g.room_contents(newroom) if obj.item_number == obj_vnum(79) and obj.cost == dir2.id),
+            (obj for obj in there.contents if obj.item_number == obj_vnum(79) and obj.cost == dir2.id),
             None,
         )
         if wall is not None:
             _melt_wall(ch, wall, cost)
             return
-        _raise_wall(ch, dir_, newroom, skill, cost)
+        _raise_wall(ch, dir_, there, skill, cost)
 
 
 def _hyoga_fails(ch: Character, cost: int) -> None:
@@ -2048,14 +2040,14 @@ def _melt_wall(ch: Character, wall: Object, cost: int) -> None:
     wall.extract()
 
 
-def _raise_wall(ch: Character, dir_: Direction, newroom: room_vnum | None, skill: int, cost: int) -> None:
+def _raise_wall(ch: Character, dir_: Direction, there: Location, skill: int, cost: int) -> None:
     """A glacial wall raised that way, a side in each room, as strong as ch's mind and skill."""
     g = ch.world
     dir2 = dir_.reverse()
     far_side = nn(g.read_object(obj_vnum(79)))
-    obj_to_room(far_side, newroom)
+    far_side.put_at(there)
     near_side = nn(g.read_object(obj_vnum(79)))
-    obj_to_room(near_side, ch.in_room)
+    near_side.put_at(ch.location)
 
     strength = int((((ch.aff_abils.intel * skill) * ch.aff_abils.wis) * 20) + (ch.maximum_ki() * 0.001))
     for times in (20, 15, 10, 5, 2):
@@ -2080,8 +2072,7 @@ def _raise_wall(ch: Character, dir_: Direction, newroom: room_vnum | None, skill
         "directions of this area. As the wall becomes complete it freezes solid by @c$n's@C will!@n",
         ch,
     )
-    g.send_to_room(
-        newroom,
+    there.send(
         f"@cA wall of water forms slowly upward blocking off the {dir2.label} direction. This wall of water then "
         "freezes instantly once it stops growing.@n\r\n",
     )
@@ -2104,9 +2095,9 @@ class CmdDimizu(Command):
 
         skill = ch.skill(Skill.DIMIZU_TORIDE)
         prob = axion_dice(g, 0)
-        here = ch.in_room
+        here = ch.location
 
-        if room_get_geffect(g, here) < 0:
+        if here.geffect < 0:
             act(
                 "@CYou concentrate and distabilie the water, separating the hydrogen and oxygen. The gases dissipate "
                 "quickly.",
@@ -2118,13 +2109,14 @@ class CmdDimizu(Command):
                 "evaporate as the hydrogen and oxygen are separated.",
                 ch,
             )
-            room_set_geffect(g, here, 0)
+            if (r := here.room) is not None:
+                r.geffect = 0
             ch.wait = PULSE_1SEC
             return
-        if room_sect(g, here) == Sector.UNDERWATER:
+        if here.sector_type == Sector.UNDERWATER:
             ch.send("The area is already underwater!\r\n")
             return
-        if room_sect(g, here) == Sector.SPACE or has_flag(g.room(here), RoomFlag.SPACE):
+        if here.sector_type == Sector.SPACE or RoomFlag.SPACE in here.room_flags:
             ch.send("You can't flood space!\r\n")
             return
         if ch.current_ki() < ch.maximum_ki() // 12:
@@ -2159,7 +2151,8 @@ class CmdDimizu(Command):
             ch,
         )
         ch.lose_ki(ch.maximum_ki() // 12, 0)
-        room_set_geffect(g, here, -3)
+        if (r := here.room) is not None:
+            r.geffect = -3
         ch.improve_skill(Skill.DIMIZU_TORIDE, 0)
 
 
@@ -2176,8 +2169,8 @@ class CmdStake(Command):
         if has_flag(ch, AffFlag.SPIRIT):
             ch.send("You are dead. You can not stake out a room to return to upon revival.\r\n")
             return
-        if ch.in_room in vnum_range(0, 14):
+        if ch.location.vnum in vnum_range(0, 14):
             ch.send("You can not stake out an immortal room to be revived in.\r\n")
             return
         ch.send("You stake out the room you are in and will return to it if you die and are revived.\r\n")
-        ch.droom = ch.in_room
+        ch.droom = ch.location.vnum

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from dbat.consts import ExtraFlag
 from dbat.entities import Object
-from dbat.entities.relocate import obj_to_room
 from dbat.legacy import object_records
 from dbat.legacy.object_records import BagRows, RecordKind
 from dbat.legacy.text import LineCursor, TextReader
@@ -70,7 +69,7 @@ def loads(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
     rows = BagRows(g, None, vnum)
 
     def loaded(temp: Object, locate: int) -> None:
-        obj_to_room(temp, vnum)
+        temp.put_at(g.at(vnum))
         rows.place(temp, locate)
 
     object_records.loads(g, in_, RecordKind.house, loaded)

@@ -123,7 +123,6 @@ def mudlog(g: object, type_: LogLevel, level: int, file: bool, text: str) -> Non
 def log_death_trap(ch: Character) -> None:
     """A death trap hit, logged."""
     g = ch.world
-    from dbat.entities.room_utils import room_get_name
     from dbat.vnum import raw_or_none
 
     mudlog(
@@ -131,7 +130,7 @@ def log_death_trap(ch: Character) -> None:
         LogLevel.BRIEF,
         AdminLevel.IMMORTAL,
         True,
-        f"{ch.display_name()} hit death trap #{raw_or_none(ch.in_room)} ({room_get_name(g, ch.in_room)})",
+        f"{ch.display_name()} hit death trap #{raw_or_none(ch.location.vnum)} ({ch.location.name})",
     )
 
 

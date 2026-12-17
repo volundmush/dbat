@@ -15,11 +15,10 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_get_dir_option, room_sect, room_sunken
+from dbat.entities.location import Location
 from dbat.net.messages import ActMessages, To, act
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld
 from dbat.vnum import room_vnum
 
 __all__ = ["CmdMap", "CmdScan", "gen_map", "search_in_direction", "search_room"]
@@ -27,11 +26,10 @@ __all__ = ["CmdMap", "CmdScan", "gen_map", "search_in_direction", "search_room"]
 
 def _terrain_bonus(ch: Character) -> float:
     """The terrain bonus for search_room - Iovan 12/16/2012."""
-    g = ch.world
     from dbat.consts import RoomFlag
 
     bonus = 0.0
-    sect = room_sect(g, ch.in_room)
+    sect = ch.location.sector_type
     if sect == Sector.FOREST:
         bonus += 0.5
     elif sect == Sector.SPACE:
@@ -42,7 +40,7 @@ def _terrain_bonus(ch: Character) -> float:
         bonus += 0.1
     else:
         bonus += 0.0
-    if has_flag(g.room(ch.in_room), RoomFlag.SPACE):
+    if RoomFlag.SPACE in ch.location.room_flags:
         bonus += -0.5
     return bonus
 
@@ -76,7 +74,7 @@ def search_room(ch: Character) -> None:
     act("@y$n@Y begins searching the room carefully.@n", ch)
     ch.wait = c.PULSE_1SEC
 
-    for vict in g.room_people(ch.in_room):
+    for vict in ch.location.people:
         if has_flag(vict, c.AffFlag.HIDE) and vict is not ch:
             if vict.suppression >= 1:
                 perc = int(perc * (vict.suppression * 0.01))
@@ -98,7 +96,7 @@ def search_room(ch: Character) -> None:
                 vict.reveal_hiding(4)
                 found += 1
 
-    for obj in g.room_contents(ch.in_room):
+    for obj in ch.location.contents:
         if c.ExtraFlag.BURIED in obj.extra_flags and perc * bonus > rand_number(g, 50, 200):
             act("@YYou uncover @y$p@Y, which had been burried here.@n", ch, obj, to=To.ACTOR)
             act("@y$n@Y uncovers @y$p@Y, which had burried here.@n", ch, obj)
@@ -142,21 +140,20 @@ _SECTOR_GLYPHS = (
 )
 
 
-def _room_glyph(g: GameWorld, room: room_vnum | None) -> str:
-    if room_sunken(g, room):
+def _room_glyph(where: Location) -> str:
+    if where.is_sunken():
         return "="
-    sect = room_sect(g, room)
+    sect = where.sector_type
     found = next(((glyph, lava) for s, glyph, lava in _SECTOR_GLYPHS if s == sect), None)
     if found is None:
         return "-"
-    r = g.room(room)
-    return found[1] if (r.geffect if r is not None else 0) >= 1 else found[0]
+    return found[1] if where.geffect >= 1 else found[0]
 
 
-def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: room_vnum | None) -> None:
-    """Draws the rooms around rnum, which is at x, y: a closed door ('8'), or the room it opens on."""
+def _map_draw_room(area: list[list[str]], x: int, y: int, where: Location) -> None:
+    """Draws the rooms around a place, which is at x, y: a closed door ('8'), or the room it opens on."""
     for door in Direction:
-        exit_ = room_get_dir_option(g, rnum, door)
+        exit_ = where.exit(door)
         step = _MAP_STEPS[door.id]
         if exit_ is None or exit_.to_room is None or step is None:
             continue
@@ -165,7 +162,7 @@ def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: ro
             if ExitFlag.SECRET not in exit_.exit_info:
                 area[row][column] = "8"
             continue
-        area[row][column] = _room_glyph(g, exit_.to_room)
+        area[row][column] = _room_glyph(where.world.at(exit_.to_room))
 
 
 class CmdMap(Command):
@@ -284,7 +281,7 @@ def gen_map(ch: Character, num: int) -> None:
     # blank the map
     area = [[" "] * 9 for _ in range(9)]
     # the room ch is in, and the rooms its open exits lead to
-    _map_draw_room(g, area, 4, 4, ch.in_room)
+    _map_draw_room(area, 4, 4, ch.location)
     for door in Direction:
         exit_ = ch.exit(door)
         step = _MAP_STEPS[door.id]
@@ -294,7 +291,7 @@ def gen_map(ch: Character, num: int) -> None:
             and ExitFlag.CLOSED not in exit_.exit_info
             and step is not None
         ):
-            _map_draw_room(g, area, 4 + step[0], 4 + step[1], exit_.to_room)
+            _map_draw_room(area, 4 + step[0], 4 + step[1], g.at(exit_.to_room))
     # make it obvious what room they are in
     area[4][4] = "x"
 
@@ -312,21 +309,17 @@ def gen_map(ch: Character, num: int) -> None:
         ch.send("@D                ---------@w\r\n")
 
 
-def _scan_room(ch: Character, room: room_vnum | None, far: str, direction: str) -> None:
+def _scan_room(ch: Character, where: Location, far: str, direction: str) -> None:
     """What ch sees of a room scanned: its name, what's in it, and its lava."""
-    g = ch.world
     from dbat.commands.informative.show import list_char_to_char, list_obj_to_char
-    from dbat.entities.room_utils import room_get_name
-    from dbat.registry import IdList
 
     ch.send("@w-----------------------------------------@n\r\n")
-    name = room_get_name(g, room) or "You don't think you saw what you just saw."
+    name = where.name or "You don't think you saw what you just saw."
     ch.send(f"          @c{far}{direction}: {name} @n\n\r")
     ch.send("@W          -----------------          @n\r\n")
-    r = g.room(room)
-    list_obj_to_char(r.contents if r is not None else IdList(), ch, ObjectDisplay.LONG, False)
-    list_char_to_char(r.people if r is not None else IdList(), ch)
-    geffect = r.geffect if r is not None else 0
+    list_obj_to_char(where.contents_ids, ch, ObjectDisplay.LONG, False)
+    list_char_to_char(where.people_ids, ch)
+    geffect = where.geffect
     if 1 <= geffect <= 5:
         ch.send("@rLava@w is pooling in someplaces here...@n\r\n")
     if geffect >= 6:
@@ -356,7 +349,6 @@ class CmdScan(Command):
     def execute(self) -> None:
         g, ch = self.g, self.ch
         from dbat.consts import AffFlag, PlayerFlag
-        from dbat.entities.room_utils import room_is_dark
 
         if ch.position < Position.SLEEPING:
             ch.send("You can't see anything but stars!\n\r")
@@ -373,26 +365,22 @@ class CmdScan(Command):
         for way in tuple(Direction)[:10]:  # (not inside and outside)
             if ch.exit(way) is None:
                 continue
-            if (
-                room_is_dark(g, ch.in_room)
-                and ch.admlevel < AdminLevel.IMMORTAL
-                and not has_flag(ch, AffFlag.INFRAVISION)
-            ):
+            if ch.location.is_dark() and ch.admlevel < AdminLevel.IMMORTAL and not has_flag(ch, AffFlag.INFRAVISION):
                 ch.send(f"{_DIRNAMES[way.id]}: DARK\n\r")
                 continue
             if not ch.can_go(way):
                 continue
-            exit_ = room_get_dir_option(g, ch.in_room, way)
+            exit_ = ch.location.exit(way)
             assert exit_ is not None
-            _scan_room(ch, exit_.to_room, "", _DIRNAMES[way.id])
+            _scan_room(ch, g.at(exit_.to_room), "", _DIRNAMES[way.id])
             # and the room past it
             far = ch.exit_beyond(way)
             if far is None or far.to_room == room_vnum(0) or far.to_room is None or ExitFlag.CLOSED in far.exit_info:
                 continue
-            if room_is_dark(g, far.to_room):
+            if g.at(far.to_room).is_dark():
                 ch.send(f"@m<-> @cFar {_DIRNAMES[way.id]}: Too dark to tell! @m<->@n\r\n")
             else:
-                _scan_room(ch, far.to_room, "Far ", _DIRNAMES[way.id])
+                _scan_room(ch, g.at(far.to_room), "Far ", _DIRNAMES[way.id])
         ch.send("@w-----------------------------------------@n\r\n")
 
 

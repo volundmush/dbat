@@ -37,7 +37,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill, label_of
@@ -177,7 +176,7 @@ def _make(c: _Creation) -> Callable[[Character, _FormRequest], None]:
         if c.boosted:
             _boost_obj(obj, ch)
         if c.on_floor:
-            obj_to_room(obj, ch.in_room)
+            obj.put_at(ch.location)
         else:
             ch.inventory.add(obj)
         if c.no_rent:
@@ -292,7 +291,7 @@ def _elixir(ch: Character, req: _FormRequest) -> None:
         return
 
     obj = _conjure(g, obj_vnum(86))
-    obj_to_room(obj, ch.in_room)
+    obj.put_at(ch.location)
     obj.size = get_size(ch)
     _created(ch, obj, cost)
     ch.lose_health_percent(1, 1)
@@ -711,7 +710,8 @@ class CmdIngest(Command):
         ch.gain_base_ki(ki, True)
         if not vict.is_npc() and not ch.is_npc():
             g.send_to_imm(
-                f"[PK] {ch.display_name()} killed {vict.display_name()} at room [{raw_or_none(vict.in_room)}]\r\n",
+                f"[PK] {ch.display_name()} killed {vict.display_name()} at room "
+                f"[{raw_or_none(vict.location.vnum)}]\r\n",
             )
             set_flag(vict, PlayerFlag.ABSORBED, True)
         ch.send(
@@ -729,7 +729,7 @@ class CmdPlant(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        if has_flag(g.room(ch.in_room), RoomFlag.PEACEFUL):
+        if RoomFlag.PEACEFUL in ch.location.room_flags:
             ch.send("This room just has such a peaceful, easy feeling...\r\n")
             return
         obj_name, rest = take_arg(argument)

@@ -32,9 +32,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.affect import affect_checked_specific
-from dbat.entities.relocate import (
-    obj_to_room,
-)
 from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.text import LineCursor, ascii_flags, scanf
@@ -224,7 +221,7 @@ class BagRows:
         if self.ch_ is not None:
             self.ch_.inventory.add(obj)
         else:
-            obj_to_room(obj, self.room_)
+            obj.put_at(obj.world.at(self.room_))
 
     def take(self, obj: Object) -> None:
         if self.ch_ is not None:

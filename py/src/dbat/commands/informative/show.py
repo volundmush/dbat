@@ -48,7 +48,6 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_list_from, obj_list_from
-from dbat.entities.room_utils import room_is_dark, room_sect
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.registry import IdList
@@ -182,14 +181,14 @@ def _show_obj_long(obj: Object, ch: Character, spotted: bool) -> bool:
     g = obj.world
     if obj.description.startswith(".") and (ch.is_npc() or not has_flag(ch, PrefFlag.HOLYLIGHT)):
         return False
-    if obj.type_flag == ItemType.VEHICLE and ch.in_room == room_vnum(obj.value[0]):
+    if obj.type_flag == ItemType.VEHICLE and ch.location == g.at(obj.value[0]):
         return False
     if obj.sitting and ch.admlevel < AdminLevel.IMMORTAL:
         return False
     if obj.sitting and ch.admlevel >= AdminLevel.IMMORTAL:
         ch.send("@D(@YBeing Used@D)@w")
     if obj.type_flag == ItemType.PLANT and (
-        has_flag(g.room(obj.in_room), RoomFlag.GARDEN1) or has_flag(g.room(obj.in_room), RoomFlag.GARDEN2)
+        RoomFlag.GARDEN1 in obj.location.room_flags or RoomFlag.GARDEN2 in obj.location.room_flags
     ):
         _see_plant(obj, ch)
         return False
@@ -210,12 +209,11 @@ def _show_obj_long(obj: Object, ch: Character, spotted: bool) -> bool:
 
 def _show_buried(obj: Object, ch: Character, spotted: bool) -> None:
     """A buried object's mound, if ch spotted it."""
-    g = obj.world
     if obj.is_corpse():
         bury = "recent grave covered by"
     else:
         bury = next((mound for under, mound in _MOUNDS if obj.weight < under), "gigantic mound of")
-    if spotted and room_sect(g, obj.in_room) != Sector.DESERT:
+    if spotted and obj.location.sector_type != Sector.DESERT:
         ch.send(f"@yA {bury} soft dirt is here.@n\r\n")
     elif spotted:
         ch.send(f"@YA {bury} soft sand is here.@n\r\n")
@@ -1033,7 +1031,7 @@ def _list_fight(i: Character, ch: Character) -> bool:
     if i.fighting == ch:
         ch.send("@rYOU@w")
         return True
-    if i.in_room == opponent.in_room:
+    if i.location == opponent.location:
         ch.send(f"{_opponent_name(ch, i.fighting)}")
         return True
     ch.send("someone who has already left!")
@@ -1063,7 +1061,7 @@ def _list_position(i: Character, ch: Character, count: bool) -> None:
             ch.send(", is here sparring ")
         if i.fighting == ch:
             ch.send("@rYOU@w!")
-        elif i.in_room == nn(i.fighting).in_room:
+        elif i.location == nn(i.fighting).location:
             ch.send(f"{_opponent_name(ch, i.fighting)}!")
         else:
             ch.send("someone who has already left!")
@@ -1197,5 +1195,5 @@ def list_char_to_char(list_: IdList, ch: Character) -> None:
                 ch.send(f"@D(@Rx@Y{num:>2}@D)@n ")
             _list_one_char(i, ch)
             ch.send("@n")
-        elif room_is_dark(g, ch.in_room) and not ch.can_see_in_dark() and has_flag(i, AffFlag.INFRAVISION):
+        elif ch.location.is_dark() and not ch.can_see_in_dark() and has_flag(i, AffFlag.INFRAVISION):
             ch.send("@wYou see a pair of glowing red eyes looking your way.@n\r\n")

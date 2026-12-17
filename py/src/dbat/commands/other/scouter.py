@@ -32,6 +32,7 @@ from dbat.entities.character_utils import (
     planet_check,
 )
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import Location
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
@@ -76,7 +77,7 @@ def _telepathy_far(ch: Character, target: str) -> None:
         refusal = _ARTIFICIAL
     elif vict.skill(Skill.TELEPATHY) + vict.aff_abils.intel > ch.skill(Skill.TELEPATHY) + ch.aff_abils.intel:
         refusal = "They throw off your attempt with their own telepathic abilities!\r\n"
-    elif ch.in_room == vict.in_room:
+    elif ch.location == vict.location:
         refusal = "They are in the same room as you!\r\n"
     elif has_flag(vict, AffFlag.BLIND):
         refusal = "They are blind!\r\n"
@@ -348,21 +349,20 @@ def _has_scanner(ch: Character) -> bool:
     return any(obj.item_number == obj_vnum(13600) for obj in ch.inventory)
 
 
-def _in_pocket_dimension(room: room_vnum | None) -> bool:
-    return room in vnum_range(19800, 19899)
+def _in_pocket_dimension(where: Location) -> bool:
+    return where.vnum in vnum_range(19800, 19899)
 
 
 def _snet_blocked(ch: Character) -> str:
     """Where a scouter's message can't come from"""
-    g = ch.world
-    room = ch.in_room
-    if has_flag(g.room(room), RoomFlag.HBTC):
+    room = ch.location
+    if RoomFlag.HBTC in room.room_flags:
         return "This is a different dimension!\r\n"
     if ch.in_arena():
         return "Lol, no.\r\n"
-    if has_flag(g.room(room), RoomFlag.PAST):
+    if RoomFlag.PAST in room.room_flags:
         return "This is the past, you can't talk on scouter net!\r\n"
-    if has_flag(g.room(room), RoomFlag.HELL):
+    if RoomFlag.HELL in room.room_flags:
         return "The fire eats your transmission!\r\n"
     if _in_pocket_dimension(room):
         return "Your signal will not be able to escape the walls of the pocket dimension.\r\n"
@@ -371,17 +371,16 @@ def _snet_blocked(ch: Character) -> str:
 
 def _snet_reaches(ch: Character, d: GameSession) -> bool:
     """Whether a mortal with a scouter is where ch's message can reach them"""
-    g = ch.world
     assert d.character is not None
-    from_, there = ch.in_room, d.character.in_room
+    from_, there = ch.location, d.character.location
     if d.state != ConnectionState.PLAYING or there == from_:
         return False
-    if has_flag(g.room(there), RoomFlag.HBTC) or has_flag(g.room(there), RoomFlag.PAST):
+    if RoomFlag.HBTC in there.room_flags or RoomFlag.PAST in there.room_flags:
         return False
     # the afterlife only hears the afterlife, and the living only the living
-    if has_flag(g.room(there), RoomFlag.RHELL) != has_flag(g.room(from_), RoomFlag.RHELL) or has_flag(
-        g.room(there), RoomFlag.AL
-    ) != has_flag(g.room(from_), RoomFlag.AL):
+    if (RoomFlag.RHELL in there.room_flags) != (RoomFlag.RHELL in from_.room_flags) or (
+        RoomFlag.AL in there.room_flags
+    ) != (RoomFlag.AL in from_.room_flags):
         return False
     if d.character.position == Position.SLEEPING:
         return False
@@ -516,7 +515,6 @@ def _transmit(ch: Character, t: _Transmission) -> bool:
 def _snet_echo(ch: Character, t: _Transmission, reached: bool) -> None:
     """What ch hears of their own transmission, and the room of ch saying it; whether a call or the afterlife cut it
     short."""
-    g = ch.world
     ch.reveal_hiding(3)
     if t.kind == _BAND:
         hist = f"@CYou {t.band()} @G{t.said()}@n\r\n"
@@ -530,7 +528,7 @@ def _snet_echo(ch: Character, t: _Transmission, reached: bool) -> None:
     if t.kind == _CALL:
         if not reached:
             ch.send("@mThe transmission didn't reach them.@n\r\n")
-    elif has_flag(g.room(ch.in_room), RoomFlag.RHELL) or has_flag(g.room(ch.in_room), RoomFlag.AL):
+    elif RoomFlag.RHELL in ch.location.room_flags or RoomFlag.AL in ch.location.room_flags:
         ch.send("@mThe transmission only reaches those who are in the afterlife.@n\r\n")
 
 

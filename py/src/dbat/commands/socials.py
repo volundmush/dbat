@@ -9,7 +9,6 @@ from dbat.commands.base import Command, Match, load
 from dbat.commands.table import CommandTable
 from dbat.consts import AdminLevel, Sex
 from dbat.entities import Character
-from dbat.entities.flags import has_flag
 from dbat.structs import GameWorld, SocialMessages
 from dbat.util.args import take_arg
 from dbat.util.ctype import lower
@@ -90,7 +89,7 @@ class Social(Command):
                 t.number = None
                 targ = get_obj_in_list_vis(ch, t, ch.carrying)
                 if targ is None:
-                    room = g.room(ch.in_room)
+                    room = ch.location.room
                     if room is not None:
                         t.number = None
                         targ = get_obj_in_list_vis(ch, t, room.contents)
@@ -194,7 +193,7 @@ def do_gmote(ch: Character, argument: str) -> None:
         )
         act(out, ch, vict=vict, to=To.GMOTE)
         return
-    if has_flag(g.room(ch.in_room), RoomFlag.SOUNDPROOF):
+    if RoomFlag.SOUNDPROOF in ch.location.room_flags:
         ch.send("The walls seem to absorb your actions.\r\n")
         return
     action = g.soc_mess_list[act_nr]

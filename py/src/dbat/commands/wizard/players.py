@@ -39,7 +39,6 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.field_paths import set_path, setter
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.relocate import char_to_room
 from dbat.game_enum import GameEnum
 from dbat.net.accounts import reward_offline_user
 from dbat.net.messages import To, act
@@ -153,8 +152,7 @@ def _lock_write(ch: Character, name: str) -> None:
 
 
 def _perform_immort_invis(ch: Character, level: int) -> None:
-    g = ch.world
-    for tch in g.room_people(ch.in_room):
+    for tch in ch.location.people:
         if tch is ch:
             continue
         if ch.invis_level <= tch.admlevel < level:
@@ -809,12 +807,12 @@ def _set_level(s: _Setting) -> bool:
 
 
 def _set_room(s: _Setting) -> bool:
-    rnum = room_vnum(s.value)
-    if s.g.room(rnum) is None:
+    to = s.g.at(s.value)
+    if to.room is None:
         return s.says("No room exists with that number.\r\n", False)
-    if s.vict.in_room is not None:  # Another Eric Green special.
+    if s.vict.location:  # Another Eric Green special.
         s.vict.leave()
-    char_to_room(s.vict, rnum)
+    s.vict.put_at(to)
     return True
 
 

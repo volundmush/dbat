@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import copy
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from dbat.consts import Direction, MobFlag, RoomFlag, Sector
+from dbat.commands.other.scouter import _snet_reaches  # pyright: ignore[reportPrivateUsage]
+from dbat.consts import ConnectionState, Direction, MobFlag, RoomFlag, Sector
 from dbat.entities import Character, Object, Room
 from dbat.entities.game_world import game_world_create
 from dbat.entities.location import NOWHERE, Location
@@ -14,6 +17,9 @@ from dbat.entities.room import Exit
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import mob_vnum, room_vnum, zone_vnum
+
+if TYPE_CHECKING:
+    from dbat.net.session import GameSession
 
 _MISSING = ["999", "#R999", "9" * 5000, "٣٠٠", "³", "bob", "}R300"]
 
@@ -173,3 +179,18 @@ def test_it_reads_back_what_str_gives() -> None:
 
 def test_a_location_shows_its_number_not_its_world() -> None:
     assert repr(Location(_world(), room_vnum(300))) == "Location(vnum=room_vnum(300))"
+
+
+def test_a_scouter_reaches_the_living_from_the_living_and_the_dead_from_the_dead() -> None:
+    """_snet_reaches() compares two `in`s, which chain without their brackets."""
+    g = _world()
+    ch, other = _someone(g), Character(g, id=3)
+    g.characters.add(other.id, other)
+    ch.put_at(g.at(300))
+    other.put_at(g.at(301))
+    d = cast("GameSession", SimpleNamespace(character=other, state=ConnectionState.PLAYING))
+    here, there = nn(g.at(300).room), nn(g.at(301).room)
+    for flag in (RoomFlag.AL, RoomFlag.RHELL):
+        for mine, theirs in ((False, False), (True, False), (False, True), (True, True)):
+            here.room_flags, there.room_flags = (flag if on else RoomFlag(0) for on in (mine, theirs))
+            assert _snet_reaches(ch, d) is (mine == theirs)

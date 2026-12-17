@@ -28,7 +28,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.stringutils import parse_int
-from dbat.vnum import obj_vnum, room_vnum
+from dbat.vnum import obj_vnum
 
 __all__ = ["CmdArena", "CmdInstill", "CmdPreference", "disp_rpp_store", "handle_rpp_store", "rpp_feature"]
 
@@ -268,7 +268,7 @@ class CmdArena(Command):
             set_flag(ch, PrefFlag.ARENAWATCH, False)
             ch.arenawatch = -1
             return
-        if ch.in_room != room_vnum(17875):
+        if ch.location != g.at(17875):
             ch.send("You are not close enough to the arena floor to see it.\r\n")
             return
 

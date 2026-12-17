@@ -14,7 +14,6 @@ from dbat.commands.offense.texts import areas as texts
 from dbat.consts import AffFlag, FindFlag, MobFlag, Position, RoomFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_dmg, room_set_dmg
 from dbat.skills import Skill
 from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.systems.techniques import tech_impact_scenery
@@ -105,15 +104,15 @@ class CmdKakusanha(AreaAttack):
 
     def after_hit(self) -> None:
         """The beams nobody was there for."""
-        g, here = self.g, self.ch.in_room
+        here = self.ch.location
         missed = 5 - self.count
-        if missed <= 0 or has_flag(g.room(here), RoomFlag.SPACE):
+        if missed <= 0 or RoomFlag.SPACE in here.room_flags:
             return
-        g.send_to_room(here, "The rest of the beams slam into the ground!@n\r\n")
-        g.send_to_room(here, "@wBright explosions erupt from the impacts!\r\n")
-        tech_impact_scenery(self.ch, None, self.ch.world.at(here), 5, True)
-        if room_get_dmg(g, here) <= 100 - missed * 5:
-            room_set_dmg(g, here, room_get_dmg(g, here) + missed * 5)
+        here.send("The rest of the beams slam into the ground!@n\r\n")
+        here.send("@wBright explosions erupt from the impacts!\r\n")
+        tech_impact_scenery(self.ch, None, here, 5, True)
+        if here.dmg <= 100 - missed * 5 and (r := here.room) is not None:
+            r.dmg += missed * 5
 
 
 class CmdNova(AreaAttack):
@@ -166,7 +165,7 @@ class CmdLight(AreaAttack):
     aimed_at: Character
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         self.uses, self.minimum = self.share, self.least
         self.word, self.rest = take_arg(self.args)
         if not self.able() or not self.body_ready() or not self.charged() or not self.at_war():
@@ -182,7 +181,7 @@ class CmdLight(AreaAttack):
             return
         self.tell(self.told.launch)
         self.dmg = attack_damage(ch, self.kind, self.roll, self.uses)
-        for vict in g.room_people(ch.in_room):
+        for vict in ch.location.people:
             if vict != ch and self.catches(vict):
                 self.vict = vict
                 if not self.explodes_at():
@@ -198,7 +197,7 @@ class CmdLight(AreaAttack):
         vict = get_char_vis(ch, SearchTarget(self.word), FindFlag.CHAR_ROOM) if self.word else None
         if vict is None:
             vict = ch.fighting
-            if vict is None or vict.in_room != ch.in_room:
+            if vict is None or vict.location != ch.location:
                 self.send("Nobody around here by that name.\r\n")
                 return False
         self.aimed_at = vict

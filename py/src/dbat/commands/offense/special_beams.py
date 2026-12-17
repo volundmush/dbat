@@ -19,7 +19,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_get_geffect, room_set_geffect
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
@@ -100,14 +99,16 @@ class CmdHonoo(KiAttack):
 
     def evaporate(self) -> None:
         """The water where they are."""
-        g, here = self.g, self.ch.in_room
-        depth = room_get_geffect(g, here)
+        here = self.ch.location
+        depth = here.geffect
         if depth < -1:
-            g.send_to_room(here, "The water surrounding the area evaporates some!\r\n")
-            room_set_geffect(g, here, depth + 1)
+            here.send("The water surrounding the area evaporates some!\r\n")
+            if (r := here.room) is not None:
+                r.geffect = depth + 1
         elif depth == -1:
-            g.send_to_room(here, "The water surrounding the area evaporates completely away!\r\n")
-            room_set_geffect(g, here, 0)
+            here.send("The water surrounding the area evaporates completely away!\r\n")
+            if (r := here.room) is not None:
+                r.geffect = 0
 
     def object_damage(self) -> int:
         return super().object_damage() * (3 if self.obj is not None and self.obj.item_number == GLACIER_WALL else 1)

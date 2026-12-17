@@ -41,7 +41,6 @@ from dbat.systems.spell_parser import skill_name
 from dbat.util.args import take_arg
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, add_commas, parse_int
-from dbat.vnum import room_vnum
 
 if TYPE_CHECKING:
     pass
@@ -710,7 +709,7 @@ def _info_status(ch: Character) -> None:
     ch.send(f"         You have died {ch.dcount} times.\r\n")
     if has_flag(ch, PlayerFlag.NOSHOUT):
         ch.send("         You have been @rmuted@n on public channels.\r\n")
-    if ch.in_room == room_vnum(9):
+    if ch.location == g.at(9):
         ch.send("         You are in punishment hell, so sad....\r\n")
     if not has_flag(ch, PrefFlag.HINTS):
         ch.send("         You have hints turned off.\r\n")

@@ -29,8 +29,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.relocate import obj_to_room
-from dbat.entities.room_utils import room_get_gravity
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
@@ -137,7 +135,7 @@ class CmdThrow(Command):
         vict = get_char_vis(ch, SearchTarget(target), FindFlag.CHAR_ROOM)
         if vict is None:
             vict = ch.fighting
-            if vict is None or vict.in_room != ch.in_room:
+            if vict is None or vict.location != ch.location:
                 self.send("Who do you want to target?\r\n")
                 return
         if vict.current_power_level() <= 1 or not ch.can_kill(vict, None, 1):
@@ -188,7 +186,7 @@ class CmdThrow(Command):
             why = "You do not have enough stamina to do it...\r\n"
         elif has_flag(obj, ExtraFlag.BROKEN):
             why = "That is broken and useless to throw!\r\n"
-        elif obj.weight + room_get_gravity(self.g, ch.in_room) > ch.maximum_carry_weight():
+        elif obj.weight + ch.location.gravity > ch.maximum_carry_weight():
             why = "The gravity has made that too heavy for you to throw!\r\n"
         if why:
             self.send(why)
@@ -197,7 +195,7 @@ class CmdThrow(Command):
     def weigh_up(self) -> None:
         """How hard it will hit, how much it will wear, and how hard it is to throw."""
         g, ch, obj = self.g, self.ch, self.obj
-        gravity = room_get_gravity(g, ch.in_room)
+        gravity = ch.location.gravity
         self.penalty = 0
         chance = axion_dice(g, 0) + axion_dice(g, 0)
         self.multithrow = True
@@ -248,7 +246,7 @@ class CmdThrow(Command):
 
     def falls(self) -> None:
         self.obj.leave()
-        obj_to_room(self.obj, self.vict.in_room)
+        self.obj.put_at(self.vict.location)
 
     def wear_down(self, wear: int) -> None:
         if not has_flag(self.obj, ExtraFlag.UNBREAKABLE):
@@ -356,7 +354,7 @@ class CmdThrow(Command):
         if ch.current_stamina() < ch.effective_maximum_power_level() // 100 + who.pc_weight():
             self.send("You do not have enough stamina to do it...\r\n")
             return
-        gravity = room_get_gravity(g, ch.in_room)
+        gravity = ch.location.gravity
         if who.pc_weight() + gravity > ch.maximum_carry_weight():
             self.send("The gravity has made them too heavy for you to throw!\r\n")
             return

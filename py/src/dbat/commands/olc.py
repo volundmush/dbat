@@ -26,25 +26,17 @@ from dbat.consts import (
     ScriptType,
 )
 from dbat.dg.wizard import type_names
-from dbat.entities import Character, Room, Zone, room_utils
+from dbat.entities import Character, Room, Zone
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy
 from dbat.entities.flags import has_flag
 from dbat.entities.room import Exit
-from dbat.entities.room_utils import (
-    room_get_dir_option,
-    room_get_name,
-    room_get_zone,
-    room_sect,
-    room_set_description,
-    room_set_dir_option,
-)
 from dbat.net.messages import To, act
 from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.editor import text_or_undefined
 from dbat.storage.etc import save_assemblies, save_house_control
 from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import index_boot, save_guilds, save_mobiles, save_objects, save_shops, save_zone
-from dbat.structs import GameWorld, IdList, guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
+from dbat.structs import GameWorld, guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 from dbat.systems.guild import list_guilds
 from dbat.systems.maputils import update_space
 from dbat.systems.search import SearchTarget, get_obj_in_equip_vis, get_obj_in_list_vis, get_obj_vis
@@ -159,7 +151,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         buf1, rest = take_arg(argument)
         buf2, rest = take_arg(rest)
 
-    if not builder and not has_flag(g.room(ch.in_room), RoomFlag.CANREMODEL):
+    if not builder and RoomFlag.CANREMODEL not in ch.location.room_flags:
         ch.send("You can not remodel this room.\r\n")
         return
 
@@ -180,7 +172,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
     chosen: int | None = None  # the number given, or from "save"
     save = False
     if not buf1 or not builder:
-        here = ch.in_room
+        here = ch.location.vnum
         chosen = here.value if here is not None else None
     elif not buf1[0].isdigit():
         if buf1.lower() != "save":
@@ -258,7 +250,6 @@ def do_oasis_oedit(ch: Character, argument: str) -> None:
 
 
 def do_iedit(ch: Character, argument: str) -> None:
-    g = ch.world
     arg, _ = take_arg(argument)
 
     if not arg or not argument:
@@ -269,7 +260,7 @@ def do_iedit(ch: Character, argument: str) -> None:
     if k is None:
         k = get_obj_in_list_vis(ch, SearchTarget(arg), ch.carrying)
     if k is None:
-        k = get_obj_in_list_vis(ch, SearchTarget(arg), g.room_contents_slot(ch.in_room) or IdList())
+        k = get_obj_in_list_vis(ch, SearchTarget(arg), ch.location.contents_ids)
     if k is None:
         k = get_obj_vis(ch, SearchTarget(arg))
     if k is None:
@@ -320,7 +311,7 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
     chosen: int | None = None  # the number given, or from "save"
     save = False
     if not buf1:  # the zone the builder is standing in
-        here = ch.in_room
+        here = ch.location.vnum
         chosen = here.value if here is not None else None
     elif not buf1[0].isdigit():
         if buf1.lower() == "save":
@@ -499,7 +490,7 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
 
     # If there aren't any arguments...grab the number of the current room...
     if not buf1:
-        here = ch.in_room
+        here = ch.location.vnum
         chosen = here.value if here is not None else None
     elif not buf1[0].isdigit():
         if buf1.lower() != "save":
@@ -900,7 +891,7 @@ def do_oasis_list(ch: Character, argument: str, list_: Callable[[Character, _Lis
 
     range_ = _Listing()
     if not smin or smin[0] == ".":
-        range_.zone = room_utils.room_get_zone(g, ch.in_room)
+        range_.zone = ch.location.zone
     elif not smax:
         range_.zone = g.zone(zone_vnum(parse_int(smin)))
         if range_.zone is None:
@@ -924,7 +915,7 @@ def do_oasis_links(ch: Character, argument: str) -> None:
     arg, _ = take_arg(argument)
 
     if arg == "." or not arg:
-        zrnum = room_utils.room_get_zone(g, ch.in_room)
+        zrnum = ch.location.zone
         zvnum = nn(zrnum).number
     else:
         zvnum = zone_vnum(parse_int(arg))
@@ -937,12 +928,12 @@ def do_oasis_links(ch: Character, argument: str) -> None:
     ch.send(f"Zone {zvnum} is linked to the following zones:\r\n")
     for nr in [room.number for room in zrnum.rooms()]:
         for j in Direction:
-            exit_ = room_get_dir_option(g, nr, j)
+            exit_ = g.at(nr).exit(j)
             if exit_ is not None:
-                to_room = exit_.to_room
-                if to_room is not None and zrnum is not room_utils.room_get_zone(g, to_room):
-                    other = nn(room_utils.room_get_zone(g, to_room))
-                    ch.send(f"{other.number:>3} {other.name:<30} at {nr:>5} ({j.label:<5}) ---> {to_room:>5}\r\n")
+                there = g.at(exit_.to_room)
+                if there and zrnum is not there.zone:
+                    other = nn(there.zone)
+                    ch.send(f"{other.number:>3} {other.name:<30} at {nr:>5} ({j.label:<5}) ---> {exit_.to_room:>5}\r\n")
 
 
 def list_rooms(ch: Character, range_: _Listing) -> None:
@@ -959,12 +950,8 @@ def list_rooms(ch: Character, range_: _Listing) -> None:
             f"{counter:>4}) [@g{i:<5}@n] @[1]{pad_coloured(room.name, 44)}@n {'[TRIG] ' if room.proto_script else ''}"
         )
         for j in Direction:  # the exits out of the zone
-            exit_ = room_get_dir_option(g, i, j)
-            if (
-                exit_ is not None
-                and exit_.to_room is not None
-                and room_utils.room_get_zone(g, exit_.to_room) is not room_utils.room_get_zone(g, i)
-            ):
+            exit_ = room.exit(j)
+            if exit_ is not None and exit_.to_room is not None and g.at(exit_.to_room).zone is not room.zone:
                 ch.send(f"(@y{exit_.to_room}@n)")
         ch.send("\r\n")
     if counter == 0:
@@ -1094,7 +1081,7 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
     g = ch.world
 
     if not ch.is_npc() and has_flag(ch, PrefFlag.BUILDWALK) and ch.admlevel >= AdminLevel.IMMORTAL:
-        here_zone = nn(room_get_zone(g, ch.in_room))
+        here_zone = nn(ch.location.zone)
         if not ch.can_edit_zone(here_zone):
             send_cannot_edit(ch, here_zone.number)
         elif (vnum := _redit_find_new_vnum(here_zone)) is None:
@@ -1105,10 +1092,8 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
             room.description = f"This unfinished room was created by {ch.display_name()}.\r\n"
             redit_save_internally(room, vnum, here_zone, [])  # a free one was found
             # Link rooms
-            room_set_dir_option(g, ch.in_room, dir_, Exit())  # char_set_exit()
-            nn(ch.exit(dir_)).to_room = vnum
-            room_set_dir_option(g, vnum, dir_.reverse(), Exit())
-            nn(room_get_dir_option(g, vnum, dir_.reverse())).to_room = ch.in_room
+            nn(ch.location.room).set_exit(dir_, Exit(to_room=vnum))
+            nn(g.room(vnum)).set_exit(dir_.reverse(), Exit(to_room=ch.location.vnum))
             # Report room creation to user
             ch.send(f"@yRoom #{vnum} created by BuildWalk.@n\r\n")
             update_space(g)
@@ -1134,10 +1119,9 @@ def do_dig(ch: Character, argument: str) -> None:
 
     rawvnum = parse_int(sroom)
     rvnum = vnum_or_none(room_vnum, rawvnum)  # -1 removes the exit
-    rrnum = rvnum
     dir_ = Direction.find(sdir)
-    here = ch.in_room
-    zone = room_get_zone(g, here)
+    here = ch.location
+    zone = here.zone
 
     if dir_ is None:
         ch.send(f"Cannot create an exit to the '{sdir}'.\r\n")
@@ -1152,15 +1136,15 @@ def do_dig(ch: Character, argument: str) -> None:
         return
     # target room == -1 removes the exit
     if rvnum is None:
-        if room_get_dir_option(g, here, dir_) is not None:
-            room_set_dir_option(g, here, dir_, None)
-            g.mark_unsaved(nn(room_get_zone(g, here)).number, SaveKind.WLD)
+        if here.exit(dir_) is not None:
+            nn(here.room).set_exit(dir_, None)
+            g.mark_unsaved(nn(here.zone).number, SaveKind.WLD)
             ch.send(f"You remove the exit to the {dir_.label}.\r\n")
             return
         ch.send(f"There is no exit to the {dir_.label}.\r\nNo exit removed.\r\n")
         return
     # Can't dig in a direction, if it's already a door.
-    if room_get_dir_option(g, here, dir_) is not None:
+    if here.exit(dir_) is not None:
         ch.send(f"There already is an exit to the {dir_.label}.\r\n")
         return
 
@@ -1173,39 +1157,31 @@ def do_dig(ch: Character, argument: str) -> None:
         send_cannot_edit(ch, zone.number)
         return
     # Now we know the builder is allowed to make the link. If the room doesn't exist, create it.
-    if g.room(rrnum) is None:
+    there = g.at(rvnum)
+    if there.room is None:
         room = Room(g)
         room.name = new_room_name or "An unfinished room"
         room.description = "You are in an unfinished room.\r\n"
         redit_save_internally(room, nn(rvnum), zone, [])  # a number was given
         ch.send(f"New room ({rvnum}) created.\r\n")
         update_space(g)
-        rrnum = rvnum  # update rrnum to the correct room rnum after adding the room
 
     # Now dig.
-    room_set_dir_option(g, here, dir_, Exit())
-    exit_ = nn(room_get_dir_option(g, here, dir_))
-    exit_.general_description = ""
-    exit_.keyword = ""
-    exit_.to_room = rrnum
-    g.mark_unsaved(nn(room_get_zone(g, here)).number, SaveKind.WLD)
-    save_zone(g, room_get_zone(g, rrnum))
-    ch.send(f"You make an exit {dir_.label} to room {rvnum} ({room_get_name(g, rrnum)}).\r\n")
+    nn(here.room).set_exit(dir_, Exit(to_room=there.vnum))
+    g.mark_unsaved(nn(here.zone).number, SaveKind.WLD)
+    save_zone(g, there.zone)
+    ch.send(f"You make an exit {dir_.label} to room {rvnum} ({there.name}).\r\n")
 
     # check if we can dig from there to here.
-    if room_get_dir_option(g, rrnum, dir_.reverse()) is not None:
+    if there.exit(dir_.reverse()) is not None:
         ch.send(
             f"You cannot dig from {rvnum} to here. The target room already has an exit to the "
             f"{dir_.reverse().label}.\r\n"
         )
     else:
-        room_set_dir_option(g, rrnum, dir_.reverse(), Exit())
-        back = nn(room_get_dir_option(g, rrnum, dir_.reverse()))
-        back.general_description = ""
-        back.keyword = ""
-        back.to_room = ch.in_room
-        g.mark_unsaved(nn(room_get_zone(g, rrnum)).number, SaveKind.WLD)
-        save_zone(g, room_get_zone(g, rrnum))
+        nn(there.room).set_exit(dir_.reverse(), Exit(to_room=here.vnum))
+        g.mark_unsaved(nn(there.zone).number, SaveKind.WLD)
+        save_zone(g, there.zone)
 
 
 def do_rcopy(ch: Character, argument: str) -> None:
@@ -1223,7 +1199,7 @@ def do_rcopy(ch: Character, argument: str) -> None:
 
     if not arg2:
         tvnum = room_vnum(parse_int(arg))
-        rvnum = ch.in_room
+        rvnum = ch.location.vnum
     else:
         rvnum = room_vnum(parse_int(arg2))
         tvnum = room_vnum(parse_int(arg))
@@ -1235,35 +1211,33 @@ def do_rcopy(ch: Character, argument: str) -> None:
         ch.send("Don't copy a room to its self!\r\n")
         return
 
-    trnum = tvnum
-    rrnum = rvnum
-    if g.room(trnum) is None:
+    base = g.room(tvnum)
+    if base is None:
         ch.send(f"Could not find base room: {tvnum}\r\n")
         return
-    target = g.room(rrnum)
+    target = g.room(rvnum)
     if target is None:
         ch.send(f"Could not find target room: {raw_or_none(rvnum)}\r\n")
         return
 
-    zone = room_get_zone(g, rrnum)
+    zone = target.zone
     if zone is None or not ch.can_edit_zone(zone):
         ch.send("\r\n")
         send_cannot_edit(ch, zone.number if zone is not None else None)
         return
 
-    base = nn(g.room(trnum))
     # Free descriptions.
-    target.sector_type = room_sect(g, trnum)
+    target.sector_type = base.sector_type
     # Copy over description name and extra descriptions
-    room_set_description(g, rrnum, text_or_undefined(base.description))
+    target.description = text_or_undefined(base.description)
     target.name = text_or_undefined(base.name)
     # Copy over any existings extra descriptions
     target.ex_description = [copy.copy(e) for e in base.ex_description]
     # Finally copy over room flags
     target.room_flags = base.room_flags
     g.send_to_imm(f"Log: {ch.display_name()} has copied room [{tvnum}] to room [{raw_or_none(rvnum)}].")
-    g.mark_unsaved(nn(room_get_zone(g, rrnum)).number, SaveKind.WLD)
-    save_zone(g, room_get_zone(g, rrnum))
+    g.mark_unsaved(zone.number, SaveKind.WLD)
+    save_zone(g, zone)
     ch.send(f"Room [{tvnum}] copied to room [{raw_or_none(rvnum)}].\r\n")
 
 

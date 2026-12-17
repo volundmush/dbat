@@ -25,7 +25,7 @@ from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_name, room_get_zone
+from dbat.entities.location import Location
 from dbat.net.accounts import finger_account
 from dbat.storage.etc import read_toplist_names
 from dbat.storage.players import load_player
@@ -39,8 +39,7 @@ from dbat.vnum import raw_or_none
 
 if TYPE_CHECKING:
     from dbat.entities import Object
-    from dbat.structs import GameSession, GameWorld
-    from dbat.vnum import room_vnum
+    from dbat.structs import GameSession
 
 __all__ = ["CmdFinger", "CmdToplist", "CmdUsers", "CmdWhere", "CmdWho", "CmdWhois"]
 
@@ -333,11 +332,11 @@ def _perform_mortal_where(ch: Character, arg: str) -> None:
             if d.state != ConnectionState.PLAYING or d.character is ch:
                 continue
             i = d.original if d.original is not None else d.character
-            if i is None or i.in_room is None or not ch.can_see(i):
+            if i is None or not i.location or not ch.can_see(i):
                 continue
-            if room_get_zone(g, ch.in_room) != room_get_zone(g, i.in_room):
+            if ch.location.zone != i.location.zone:
                 continue
-            ch.send(f"{i.display_name():<20} - {room_get_name(g, i.in_room)}\r\n")
+            ch.send(f"{i.display_name():<20} - {i.location.name}\r\n")
         return
 
     # only the first by that name
@@ -345,10 +344,10 @@ def _perform_mortal_where(ch: Character, arg: str) -> None:
         (
             c
             for c in g.each_character()
-            if c.in_room is not None
+            if c.location
             and c is not ch
             and ch.can_see(c)
-            and room_get_zone(g, c.in_room) == room_get_zone(g, ch.in_room)
+            and c.location.zone == ch.location.zone
             and isname(arg, c.name)
         ),
         None,
@@ -356,11 +355,10 @@ def _perform_mortal_where(ch: Character, arg: str) -> None:
     if tch is None:
         ch.send("Nobody around by that name.\r\n")
         return
-    ch.send(f"{tch.display_name():<25} - {room_get_name(g, tch.in_room)}\r\n")
+    ch.send(f"{tch.display_name():<25} - {tch.location.name}\r\n")
 
 
 def _print_object_location(num: int, obj: Object, ch: Character, recur: bool) -> None:
-    g = obj.world
     if num > 0:
         ch.send(f"O{num:>3}. {obj.short_description:<25} - ")
     else:
@@ -372,12 +370,12 @@ def _print_object_location(num: int, obj: Object, ch: Character, recur: bool) ->
     carried_by = obj.carried_by
     worn_by = obj.worn_by
     in_obj = obj.in_obj
-    if obj.in_room is not None:
-        ch.send(f"[{obj.in_room:>5}] {room_get_name(g, obj.in_room)}\r\n")
+    if obj.location:
+        ch.send(f"[{raw_or_none(obj.location.vnum):>5}] {obj.location.name}\r\n")
     elif carried_by is not None:
-        ch.send(f"carried by {carried_by.name_seen_by(ch)} in room [{raw_or_none(carried_by.in_room)}]\r\n")
+        ch.send(f"carried by {carried_by.name_seen_by(ch)} in room [{raw_or_none(carried_by.location.vnum)}]\r\n")
     elif worn_by is not None:
-        ch.send(f"worn by {worn_by.name_seen_by(ch)} in room [{raw_or_none(worn_by.in_room)}]\r\n")
+        ch.send(f"worn by {worn_by.name_seen_by(ch)} in room [{raw_or_none(worn_by.location.vnum)}]\r\n")
     elif in_obj is not None:
         ch.send(f"inside {in_obj.short_description}{', which is' if recur else ' '}\r\n")
         if recur:
@@ -386,12 +384,12 @@ def _print_object_location(num: int, obj: Object, ch: Character, recur: bool) ->
         ch.send("in an unknown location\r\n")
 
 
-def _flagged(flag: RoomFlag) -> Callable[[GameWorld, room_vnum | None], bool]:
-    return lambda g, room: has_flag(g.room(room), flag)
+def _flagged(flag: RoomFlag) -> Callable[[Location], bool]:
+    return lambda where: flag in where.room_flags
 
 
 # The first planet a room is on; failing them all, it's unknown.
-_PLANETS: tuple[tuple[str, Callable[[GameWorld, room_vnum | None], bool]], ...] = (
+_PLANETS: tuple[tuple[str, Callable[[Location], bool]], ...] = (
     ("@GEarth@n", _flagged(RoomFlag.EARTH)),
     ("@CFrigid@n", _flagged(RoomFlag.FRIGID)),
     ("@YVegeta@n", _flagged(RoomFlag.VEGETA)),
@@ -399,14 +397,14 @@ _PLANETS: tuple[tuple[str, Callable[[GameWorld, room_vnum | None], bool]], ...] 
     ("@gNamek@n", _flagged(RoomFlag.NAMEK)),
     ("@mAether@n", _flagged(RoomFlag.AETHER)),
     ("@mArlia@n", _flagged(RoomFlag.ARLIA)),
-    ("@CZenith@n", lambda g, room: g.at(room).on_zenith()),
+    ("@CZenith@n", Location.on_zenith),
     ("@YYardrat@n", _flagged(RoomFlag.YARDRAT)),
     ("@cKanassa@n", _flagged(RoomFlag.KANASSA)),
 )
 
 
-def _planet_name(g: GameWorld, room: room_vnum | None) -> str:
-    return next((name for name, has in _PLANETS if has(g, room)), "@RUNKOWN@n")
+def _planet_name(where: Location) -> str:
+    return next((name for name, has in _PLANETS if has(where)), "@RUNKOWN@n")
 
 
 def _perform_immort_where(ch: Character, arg: str) -> None:
@@ -427,18 +425,18 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
             if not desc_is_playing(d):
                 continue
             i = d.original if d.original is not None else d.character
-            if i is None or not ch.can_see(i) or i.in_room is None:
+            if i is None or not ch.can_see(i) or not i.location:
                 continue
             if d.original is not None:
                 body = nn(d.character)
                 ch.send(
-                    f"{i.display_name():<20} - [{raw_or_none(body.in_room):>5}]   {room_get_name(g, body.in_room)} (in "
+                    f"{i.display_name():<20} - [{raw_or_none(body.location.vnum):>5}]   {body.location.name} (in "
                     f"{body.display_name()})\r\n"
                 )
             else:
                 ch.send(
-                    f"{i.display_name():<20} - [{i.in_room:>5}]   {_planet_name(g, i.in_room):<14} "
-                    f"{room_get_name(g, i.in_room)}\r\n"
+                    f"{i.display_name():<20} - [{raw_or_none(i.location.vnum):>5}]   {_planet_name(i.location):<14} "
+                    f"{i.location.name}\r\n"
                 )
         return
 
@@ -451,10 +449,10 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
     )
     num = 0
     for tch in g.each_character():
-        if not ch.can_see(tch) or tch.in_room is None or not isname(arg, tch.name):
+        if not ch.can_see(tch) or not tch.location or not isname(arg, tch.name):
             continue
         num += 1
-        ch.send(f"M{num:>3}. {tch.display_name():<25} - [{tch.in_room:>5}] {room_get_name(g, tch.in_room):<25}")
+        ch.send(f"M{num:>3}. {tch.display_name():<25} - [{raw_or_none(tch.location.vnum):>5}] {tch.location.name:<25}")
         script = tch.script
         if tch.is_npc() and script is not None:
             first = nn(script.triggers[0] if script.triggers else None)  # (a mob with an empty script: the C++ crashes)

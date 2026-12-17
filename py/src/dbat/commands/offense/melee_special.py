@@ -24,13 +24,6 @@ from dbat.consts import (
     Sector,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import (
-    room_get_dmg,
-    room_get_geffect,
-    room_sect,
-    room_set_dmg,
-    room_set_geffect,
-)
 from dbat.net.messages import To, act
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -148,11 +141,11 @@ class CmdSlam(Strike):
             and not has_flag(vict, AffFlag.KNOCKED)
         ):
             vict.position = Position.SITTING
-        g, here = self.g, vict.in_room
-        if room_get_dmg(g, here) > 95 or has_flag(g.room(here), RoomFlag.SPACE):
+        g, here = self.g, vict.location
+        if here.dmg > 95 or RoomFlag.SPACE in here.room_flags:
             return
         self.tell(texts.SLAM_CRATER)
-        match room_sect(g, here):
+        match here.sector_type:
             case Sector.INSIDE:
                 impact_sound(self.ch, "@wA loud roar is heard nearby!@n\r\n")
                 self.show(_INSIDE[rand_number(g, 1, 8) - 1])
@@ -165,10 +158,12 @@ class CmdSlam(Strike):
                 roll = rand_number(g, 1, 8)
                 if roll != 2:
                     self.show(_OUTDOORS[roll - 1])
-                elif rand_number(g, 1, 4) == 4 and room_get_geffect(g, here) == 0:
-                    room_set_geffect(g, here, 1)
+                elif rand_number(g, 1, 4) == 4 and here.geffect == 0:
+                    if (r := here.room) is not None:
+                        r.geffect = 1
                     self.show(_OUTDOORS[1])
-        room_set_dmg(g, here, room_get_dmg(g, here) + 5)
+        if (r := here.room) is not None:
+            r.dmg += 5
 
     def show(self, scenery: tuple[str, str]) -> None:
         to_char, to_room = scenery

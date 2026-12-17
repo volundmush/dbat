@@ -136,7 +136,9 @@ def shenron_tick(g: GameWorld) -> None:
         num = room_vnum(rand_number(g, 200, 20000))
         save_time(g, g.time_info)
     for field_, vnum in _DRAGONS:
-        nn(g.read_mobile(vnum)).put_at(g.at(getattr(g, field_)))
+        mob = g.read_mobile(vnum)
+        if mob is not None:
+            mob.put_at(g.at(getattr(g, field_)))
     dragon = g.characters.find(g.EDRAGON_uid)
     if dragon is not None:
         dragon.extract()

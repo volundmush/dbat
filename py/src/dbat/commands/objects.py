@@ -70,24 +70,15 @@ from dbat.entities.affect import Affect
 from dbat.entities.assemblies import assemblyCheckComponents, assemblyGetType
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import obj_list_from
+from dbat.entities.location import Location
 from dbat.entities.object_utils import (
     money_desc,
-)
-from dbat.entities.relocate import (
-    obj_to_room,
-)
-from dbat.entities.room_utils import (
-    room_ex_description,
-    room_get_geffect,
-    room_get_gravity,
-    room_sect,
-    room_sunken,
 )
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
 from dbat.storage.etc import save_auction
-from dbat.structs import ExtraDescription, GameWorld, IdList
+from dbat.structs import ExtraDescription, GameWorld
 from dbat.systems.auction import auc_stat, auction_buyer, auction_obj, auction_seller, start_auction, stop_auction
 from dbat.systems.boards import board_vnum_of, remove_board_msg
 from dbat.systems.class_ import invalid_class, level_exp
@@ -193,12 +184,11 @@ SAVE_ROOM_MAX = 150  # the things a house room may hold, counted as check_savero
 
 def check_saveroom_count(ch: Character, cont: Object | None) -> int:
     """How many things ch's house room holds (and cont, if it is to go there too)."""
-    g = ch.world
-    room = ch.in_room
-    if room is None or not has_flag(g.room(room), RoomFlag.HOUSE):
+    room = ch.location
+    if not room or RoomFlag.HOUSE not in room.room_flags:
         return 0
     count = 0
-    for obj in g.room_contents(room):
+    for obj in room.contents:
         count += 1
         if ExtraFlag.CARDCASE not in obj.extra_flags:
             count += check_insidebag(obj, 0.5)
@@ -263,8 +253,8 @@ def _last_carried(ch: Character, pick: Callable[[Object], bool]) -> Object | Non
     return found
 
 
-def _in_garden(g: GameWorld, room: room_vnum | None) -> bool:
-    return has_flag(g.room(room), RoomFlag.GARDEN1) or has_flag(g.room(room), RoomFlag.GARDEN2)
+def _in_garden(where: Location) -> bool:
+    return RoomFlag.GARDEN1 in where.room_flags or RoomFlag.GARDEN2 in where.room_flags
 
 
 def _is_dragon_ball(obj: Object) -> bool:
@@ -473,11 +463,11 @@ def _collect_soil(ch: Character) -> None:
     if _carried(ch, _SHOVEL, True) is None:
         ch.send("You need a shovel in order to collect soil.\r\n")
         return
-    sect = room_sect(g, ch.in_room)
+    sect = ch.location.sector_type
     if sect not in (Sector.FOREST, Sector.FIELD, Sector.MOUNTAIN, Sector.HILLS):
         ch.send("You can not collect soil from this area.\r\n")
         return
-    _, kind, lo, hi = next(row for row in _SOIL_GRADES if row[0] is None or has_flag(g.room(ch.in_room), row[0]))
+    _, kind, lo, hi = next(row for row in _SOIL_GRADES if row[0] is None or row[0] in ch.location.room_flags)
     soil = nn(g.read_object(_SOIL))
     ch.inventory.add(soil)
     act(
@@ -604,9 +594,8 @@ _SOIL_HASTE = (10, 15, 20, 25, 50, 60, 70)
 
 
 def _planters_full(ch: Character) -> bool:
-    g = ch.world
-    return (check_saveroom_count(ch, None) > 7 and has_flag(g.room(ch.in_room), RoomFlag.GARDEN1)) or (
-        check_saveroom_count(ch, None) > 19 and has_flag(g.room(ch.in_room), RoomFlag.GARDEN2)
+    return (check_saveroom_count(ch, None) > 7 and RoomFlag.GARDEN1 in ch.location.room_flags) or (
+        check_saveroom_count(ch, None) > 19 and RoomFlag.GARDEN2 in ch.location.room_flags
     )
 
 
@@ -633,7 +622,7 @@ def _plant(t: _Tending) -> None:
         "@g$n@G digs a proper sized hole in a planter and plants @g$p@G in it.@n",
     )
     t.plant.leave()
-    obj_to_room(t.plant, t.ch.in_room)
+    t.plant.put_at(t.ch.location)
     t.tire()
     t.plant.value[VAL_MAXMATURE] = 6
     t.plant.value[VAL_SOILQ] = soil.value[0]
@@ -696,7 +685,7 @@ class CmdGarden(Command):
         if not arg or not arg2:
             _garden_syntax(ch)
             return
-        if not _in_garden(g, ch.in_room):
+        if not _in_garden(ch.location):
             ch.send("You are not even in a garden!\r\n")
             return
 
@@ -708,7 +697,7 @@ class CmdGarden(Command):
                 ch.send("Syntax: garden (plant in inventory) plant\r\n")
                 return
         else:
-            obj = get_obj_in_list_vis(ch, SearchTarget(arg), g.room_contents_slot(ch.in_room) or IdList())
+            obj = get_obj_in_list_vis(ch, SearchTarget(arg), ch.location.contents_ids)
             if obj is None:
                 ch.send("That plant doesn't seem to be here.\r\n")
                 return
@@ -753,7 +742,7 @@ _HOUSES: tuple[tuple[vnum_range, int], ...] = (
 
 def _pack_furniture(ch: Character, obj: Object) -> None:
     g = ch.world
-    here = ch.in_room
+    here = ch.location
     _tell_both(
         ch,
         obj,
@@ -764,11 +753,12 @@ def _pack_furniture(ch: Character, obj: Object) -> None:
     )
     if obj.item_number == obj_vnum(11):
         obj.extract()
-        obj_to_room(g.read_object(obj_vnum(19085)), here)
-        return
-    packed = g.read_object(obj_vnum(raw_or_none(obj.item_number) - 10))
-    obj.extract()
-    obj_to_room(packed, here)
+        packed = g.read_object(obj_vnum(19085))
+    else:
+        packed = g.read_object(obj_vnum(raw_or_none(obj.item_number) - 10))
+        obj.extract()
+    if packed is not None:
+        packed.put_at(here)
 
 
 def _sell_house(ch: Character, house: Object) -> None:
@@ -789,13 +779,14 @@ def _sell_house(ch: Character, house: Object) -> None:
     if price is not None:
         money = price
         for raw in range(key.value, key.value + 4):  # its key's vnum is its first room's (the world's convention)
-            room = room_vnum(raw)
-            while contents := g.room_contents_slot(room):
+            while contents := g.at(raw).contents_ids:
                 nn(g.first_obj(contents)).extract()
     for held in ch.inventory:
         if held.item_number == key:
             held.extract()
-    obj_to_room(g.create_money(money), ch.in_room)
+    pile = g.create_money(money)
+    if pile is not None:  # (none for nothing)
+        pile.put_at(ch.location)
     house.extract()
 
 
@@ -865,7 +856,7 @@ def _deploy_furniture(ch: Character, capsule: Object) -> None:
     g = ch.world
     unpacked = next((furniture for cap, furniture in _FURNITURE if cap == capsule.item_number), None)
     if unpacked is None:
-        g.send_to_imm(f"ERROR: Furniture failed to deploy at {raw_or_none(ch.in_room)}.")
+        g.send_to_imm(f"ERROR: Furniture failed to deploy at {raw_or_none(ch.location.vnum)}.")
         return
     furniture = g.read_object(unpacked)
     _tell_both(
@@ -876,7 +867,8 @@ def _deploy_furniture(ch: Character, capsule: Object) -> None:
         "@c$n@C clicks a capsule's button and tosses it to the floor. A puff of smoke erupts immediately and quickly "
         "dissipates to reveal, $p@C.@n",
     )
-    obj_to_room(furniture, ch.in_room)
+    if furniture is not None:
+        furniture.put_at(ch.location)
     capsule.extract()
 
 
@@ -884,14 +876,14 @@ def _deploy_house(ch: Character, capsule: Object) -> None:
     g = ch.world
     _, first, apart = next(site for site in _HOUSE_SITES if capsule.item_number == site[0])
     for raw in range(first, first + 99, apart):
-        room = room_vnum(raw)
-        if any(obj.item_number == _HOUSE_DOOR for obj in g.room_contents(room)):
+        room = g.at(raw)
+        if any(obj.item_number == _HOUSE_DOOR for obj in room.contents):
             continue
         door = nn(g.read_object(_HOUSE_DOOR))
-        door.value[6] = raw_or_none(ch.in_room)
-        door.value[0] = raw + 1 if room != room_vnum(18800) else 18802
+        door.value[6] = raw_or_none(ch.location.vnum)
+        door.value[0] = raw + 1 if raw != 18800 else 18802
         door.value[2] = raw
-        obj_to_room(door, room)
+        door.put_at(room)
         ch.inventory.add(g.read_object(obj_vnum(raw)))  # its key, numbered as its first room (convention)
         act_triple(
             ActMessages(
@@ -906,7 +898,9 @@ def _deploy_house(ch: Character, capsule: Object) -> None:
             None,
             None,
         )
-        obj_to_room(g.read_object(_HOUSE_FURNISHING), room_vnum(raw + 1))
+        furnishing = g.read_object(_HOUSE_FURNISHING)
+        if furnishing is not None:
+            furnishing.put_at(g.at(raw + 1))
         capsule.extract()
         return
     ch.send(
@@ -920,9 +914,9 @@ class CmdDeploy(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
-        here = ch.in_room
+        here = ch.location
 
         if not arg:
             capsule = _last_carried(ch, lambda obj: _is_house_capsule(obj))
@@ -932,7 +926,7 @@ class CmdDeploy(Command):
             if ch.rp < 10:
                 ch.send("You are required to have (not spend) 10 RPP in order to place a house.\r\n")
                 return
-            if room_sect(g, here) in (Sector.INSIDE, Sector.WATER, Sector.SHALLOWS, Sector.SPACE):
+            if here.sector_type in (Sector.INSIDE, Sector.WATER, Sector.SHALLOWS, Sector.SPACE):
                 ch.send("You can not deploy that in this kind of area. Try an area more suitable for a house.\r\n")
                 return
             _deploy_house(ch, capsule)
@@ -947,7 +941,7 @@ class CmdDeploy(Command):
         if found.item_number not in vnum_range(19080, 19099):
             ch.send("That is not a furniture capsule!\r\n")
             return
-        if not has_flag(g.room(here), RoomFlag.HOUSE) or has_flag(g.room(here), RoomFlag.SHIP) or _in_garden(g, here):
+        if RoomFlag.HOUSE not in here.room_flags or RoomFlag.SHIP in here.room_flags or _in_garden(here):
             ch.send("You can't deploy house furniture capsules here.\r\n")
             return
         _deploy_furniture(ch, found)
@@ -991,10 +985,10 @@ def do_auction(ch: Character, argument: str) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
-    if has_flag(g.room(ch.in_room), RoomFlag.HBTC):
+    if RoomFlag.HBTC in ch.location.room_flags:
         ch.send("This is a different dimension!\r\n")
         return
-    if has_flag(g.room(ch.in_room), RoomFlag.PAST):
+    if RoomFlag.PAST in ch.location.room_flags:
         ch.send("You are in the past!\r\n")
         return
     if has_flag(ch, PrefFlag.HIDE):
@@ -1062,7 +1056,7 @@ def _on_auction(obj: Object) -> bool:
 def _auction_lot(g: GameWorld, n: int) -> Object | None:
     """The nth thing on auction, counting from 1."""
     at = 0
-    for obj in g.room_contents(_AUCTION_HOUSE):
+    for obj in g.at(_AUCTION_HOUSE).contents:
         if _on_auction(obj):
             at += 1
             if at == n:
@@ -1080,7 +1074,7 @@ def _list_lots(ch: Character) -> None:
     ch.send("@Y                                   Auction@n\r\n")
     ch.send("@c------------------------------------------------------------------------------@n\r\n")
     at = 0
-    for obj in g.room_contents(_AUCTION_HOUSE):
+    for obj in g.at(_AUCTION_HOUSE).contents:
         if not _on_auction(obj):
             continue
         at += 1
@@ -1223,10 +1217,10 @@ class CmdBid(Command):
         if ch.equipment[WearSlot.EYE] is None:
             ch.send("You need a scouter to make an auction bid.\r\n")
             return
-        if has_flag(g.room(ch.in_room), RoomFlag.HBTC):
+        if RoomFlag.HBTC in ch.location.room_flags:
             ch.send("This is a different dimension!\r\n")
             return
-        if has_flag(g.room(ch.in_room), RoomFlag.PAST):
+        if RoomFlag.PAST in ch.location.room_flags:
             ch.send("This is the past, nothing is being auctioned!\r\n")
             return
 
@@ -1236,7 +1230,7 @@ class CmdBid(Command):
         if not arg:
             ch.send("Syntax: bid [ list | # ] (amt)\r\nOr...\r\nSyntax: bid appraise (list number)\r\n")
             return
-        things = sum(1 for _ in g.room_contents(_AUCTION_HOUSE))
+        things = sum(1 for _ in g.at(_AUCTION_HOUSE).contents)
 
         if arg.lower() == "list":
             _list_lots(ch)
@@ -1378,7 +1372,7 @@ class CmdBuild(Command):
         if not assemblyCheckComponents(g, m.vnum, ch, False):
             ch.send("You haven't got all the things you need.\r\n")
             return
-        if has_flag(g.room(ch.in_room), RoomFlag.SPACE):
+        if RoomFlag.SPACE in ch.location.room_flags:
             ch.send("You can't do that in space.")
             return
         campfire = text.lower() == "campfire"
@@ -1394,9 +1388,9 @@ class CmdBuild(Command):
             ch.send("You wish you had tools, but make the best out of what you do have anyway...\r\n")
             roll = 20
         if campfire and (
-            has_flag(g.room(ch.in_room), RoomFlag.SPACE)
-            or room_sect(g, ch.in_room) == Sector.WATER
-            or room_sunken(g, ch.in_room)
+            RoomFlag.SPACE in ch.location.room_flags
+            or ch.location.sector_type == Sector.WATER
+            or ch.location.is_sunken()
         ):
             ch.send("This area will not allow a fire to burn properly.\r\n")
             return
@@ -1440,7 +1434,7 @@ class CmdBuild(Command):
             if ch.race is Race.TRUFFLE:
                 _truffle_touch(ch, made)
         else:
-            obj_to_room(made, ch.in_room)
+            made.put_at(ch.location)
             made.timer = int(ch.skill(Skill.SURVIVAL) * 0.12)
         act(f"You {m.verb} $p.", ch, made, to=To.ACTOR)
         act(f"$n {m.verb}s $p.", ch, made, hide_invisible=False)
@@ -1501,7 +1495,7 @@ def _can_put(ch: Character, obj: Object, cont: Object) -> bool:
     if container and capacity > 0 and cont.weight + obj.weight > capacity:
         act("$p won't fit in $P.", ch, obj, cont, to=To.ACTOR)
         return False
-    if has_flag(obj, ExtraFlag.NODROP) and cont.in_room is not None:
+    if has_flag(obj, ExtraFlag.NODROP) and cont.location:
         act("You can't get $p out of your hand.", ch, obj, to=To.ACTOR)
         return False
     if _is_dragon_ball(obj):
@@ -1536,7 +1530,7 @@ def _perform_put(ch: Character, obj: Object, cont: Object) -> None:
     # What's put in a portal or a vehicle goes where it leads
     if cont.type_flag in (ItemType.PORTAL, ItemType.VEHICLE):
         obj.leave()
-        obj_to_room(obj, room_vnum(cont.value[VAL_CONTAINER_CAPACITY]))
+        obj.put_at(obj.world.at(cont.value[VAL_CONTAINER_CAPACITY]))
         if cont.type_flag == ItemType.PORTAL:
             act("What? $U$p disappears from $P in a puff of smoke!", ch, obj, cont)
             act("What? $U$p disappears from $P in a puff of smoke!", ch, obj, cont, to=To.ACTOR)
@@ -1656,7 +1650,6 @@ def item_check(obj: Object, ch: Character) -> None:
 
 
 def _can_take_obj(ch: Character, obj: Object) -> bool:
-    g = ch.world
     if not has_flag(obj, WearFlag.TAKE):
         act("$p: you can't take that!", ch, obj, to=To.ACTOR)
         return False
@@ -1666,7 +1659,7 @@ def _can_take_obj(ch: Character, obj: Object) -> bool:
     if ch.carried_weight() + obj.weight > ch.maximum_carry_weight():
         act("$p: you can't carry that much weight.", ch, obj, to=To.ACTOR)
         return False
-    if (obj.weight + room_get_gravity(g, ch.in_room)) + ch.carried_weight() > ch.maximum_carry_weight():
+    if (obj.weight + ch.location.gravity) + ch.carried_weight() > ch.maximum_carry_weight():
         act("$p: you can't carry that much weight because of the gravity.", ch, obj, to=To.ACTOR)
         return False
     return True
@@ -1685,7 +1678,7 @@ def _get_check_money(ch: Character, obj: Object) -> None:
         )
         act("@w$n @wdrops some onto the ground.@n", ch, hide_invisible=False)
         obj.extract()
-        obj_to_room(g.create_money((ch.gold + value) - ch.maximum_gold()), ch.in_room)
+        nn(g.create_money((ch.gold + value) - ch.maximum_gold())).put_at(ch.location)
         ch.gold = ch.maximum_gold()
         return
     ch.gold += value
@@ -1791,20 +1784,20 @@ def _find_exdesc_keywords(word: str, descs: list[ExtraDescription]) -> str:
 
 def _get_from_room(ch: Character, arg: str, howmany: int) -> None:
     g = ch.world
-    here = ch.in_room
+    here = ch.location
 
     # Are they trying to take something in a room extra description?
-    if find_exdesc(arg, room_ex_description(g, here)) is not None:
+    if find_exdesc(arg, here.ex_description) is not None:
         ch.send(f"You can't take {AN(arg)} {arg}.\r\n")
         return
     dotmode, arg = find_all_dots(arg)
 
     if dotmode == FindDots.INDIV:
-        descword = _find_exdesc_keywords(arg, room_ex_description(g, here))
+        descword = _find_exdesc_keywords(arg, here.ex_description)
         if descword:
             ch.send(f"{fname(descword)}: you can't take that!\r\n")
             return
-        contents = g.room_contents_slot(here) or IdList()
+        contents = here.contents_ids
         t = SearchTarget(arg)
         obj = get_obj_in_list_vis(ch, t, contents)
         arg = t.name  # the finder takes off a "2."
@@ -1823,7 +1816,7 @@ def _get_from_room(ch: Character, arg: str, howmany: int) -> None:
         ch.send("Get all of what?\r\n")
         return
     found = False
-    for item in g.room_contents(here):
+    for item in here.contents:
         if ch.can_see_object(item) and (dotmode == FindDots.ALL or isname(arg, item.name)):
             found = True
             perform_get_from_room(ch, item)
@@ -1852,7 +1845,6 @@ def _get_from_one(ch: Character, what: str, from_: str, amount: int) -> None:
 
 def _get_from_all(ch: Character, what: str, from_: str, dotmode: FindDots, amount: int) -> None:
     """get <things> all.<containers>, or all of them: those carried, then those in the room"""
-    g = ch.world
     found = False
 
     def from_each(cont: Object, mode: FindFlag) -> None:
@@ -1868,7 +1860,7 @@ def _get_from_all(ch: Character, what: str, from_: str, dotmode: FindDots, amoun
 
     for thing in ch.inventory:
         from_each(thing, FindFlag.OBJ_INV)
-    for item in g.room_contents(ch.in_room):
+    for item in ch.location.contents:
         from_each(item, FindFlag.OBJ_ROOM)
     if found:
         return
@@ -1880,14 +1872,13 @@ def _get_from_all(ch: Character, what: str, from_: str, dotmode: FindDots, amoun
 
 def perform_get_from_room(ch: Character, obj: Object) -> bool:
     """ch takes up obj from the room, if they can (always False, as the C++ returns)."""
-    g = ch.world
     if obj.sitting is not None:
         ch.send("Someone is on that!\r\n")
         return False
     if has_flag(obj, ExtraFlag.BURIED):
         ch.send("Get what?\r\n")
         return False
-    if _in_garden(g, ch.in_room):
+    if _in_garden(ch.location):
         ch.send("You can't get things from a garden. Help garden.\r\n")
         return False
     if not _can_take_obj(ch, obj) or not events.get(obj, ch):
@@ -1944,7 +1935,7 @@ def _log_imm_drop(ch: Character, obj: Object) -> None:
     g = ch.world
     if ch.admlevel < AdminLevel.IMMORTAL:
         return
-    text = f"IMM DROP: {ch.display_name()} dropped {obj.short_description} in room [{raw_or_none(obj.in_room)}]"
+    text = f"IMM DROP: {ch.display_name()} dropped {obj.short_description} in room [{raw_or_none(obj.location.vnum)}]"
     g.send_to_imm(text)
     g.log_imm_action(text)
 
@@ -1957,7 +1948,7 @@ class DropMode(Enum):
     DONATE = 2
 
 
-def _perform_drop_gold(ch: Character, amount: int, mode: DropMode, rdr: room_vnum | None) -> None:
+def _perform_drop_gold(ch: Character, amount: int, mode: DropMode, rdr: Location) -> None:
     g = ch.world
     if amount <= 0:
         ch.send("Heh heh heh.. we are jolly funny today, eh?\r\n")
@@ -1974,7 +1965,7 @@ def _perform_drop_gold(ch: Character, amount: int, mode: DropMode, rdr: room_vnu
         if mode == DropMode.DONATE:
             ch.send("You throw some zenni into the air where it disappears in a puff of smoke!\r\n")
             act("$n throws some gold into the air where it disappears in a puff of smoke!", ch, hide_invisible=False)
-            obj_to_room(obj, rdr)
+            obj.put_at(rdr)
             act("$p suddenly appears in a puff of orange smoke!", None, obj, hide_invisible=False)
         else:
             if not events.drop(obj, ch, to_floor=True):  # (money has no triggers of its own)
@@ -1982,23 +1973,22 @@ def _perform_drop_gold(ch: Character, amount: int, mode: DropMode, rdr: room_vnu
                 return
             act(f"$n drops {money_desc(amount)}.", ch)
             ch.send("You drop some zenni.\r\n")
-            obj_to_room(obj, ch.in_room)
+            obj.put_at(ch.location)
             _log_imm_drop(ch, obj)
     ch.gold -= amount
 
 
 def _can_drop_dragon_ball(ch: Character, obj: Object, mode: DropMode, sname: str) -> bool:
     """Whether a dragon ball may be let go of here, saying why not."""
-    g = ch.world
-    here = ch.in_room
+    here = ch.location
 
     def refuse(where: str) -> bool:
         act(f"You can't {sname} $p {where}!", ch, obj, to=To.ACTOR)
         return False
 
-    if has_flag(g.room(here), RoomFlag.SPACE):
+    if RoomFlag.SPACE in here.room_flags:
         return refuse("in space")
-    if _in_garden(g, here):
+    if _in_garden(here):
         act(f"You can't {sname} $p in here. Read help garden.", ch, obj, to=To.ACTOR)
         return False
     if mode == DropMode.DROP and has_flag(obj, ExtraFlag.NORENT):
@@ -2006,17 +1996,16 @@ def _can_drop_dragon_ball(ch: Character, obj: Object, mode: DropMode, sname: str
         obj.leave()
         obj.extract()
         return False
-    if has_flag(g.room(here), RoomFlag.NOINSTANT):
+    if RoomFlag.NOINSTANT in here.room_flags:
         return refuse("in this protected area")
-    if has_flag(g.room(here), RoomFlag.SHIP):
+    if RoomFlag.SHIP in here.room_flags:
         return refuse("on a private ship")
-    if has_flag(g.room(here), RoomFlag.HOUSE):
+    if RoomFlag.HOUSE in here.room_flags:
         return refuse("in a private house")
     return True
 
 
-def _perform_drop(ch: Character, obj: Object, mode: DropMode, sname: str, rdr: room_vnum | None) -> None:
-    g = ch.world
+def _perform_drop(ch: Character, obj: Object, mode: DropMode, sname: str, rdr: Location) -> None:
     if not events.drop(obj, ch, to_floor=mode == DropMode.DROP):
         return
 
@@ -2040,13 +2029,13 @@ def _perform_drop(ch: Character, obj: Object, mode: DropMode, sname: str, rdr: r
     obj.leave()
 
     if mode == DropMode.DONATE:
-        obj_to_room(obj, rdr)
+        obj.put_at(rdr)
         act("$p suddenly appears in a puff a smoke!", None, obj, hide_invisible=False)
         return
     if mode == DropMode.JUNK:
         obj.extract()
         return
-    if room_get_geffect(g, ch.in_room) == 6:
+    if ch.location.geffect == 6:
         if not has_flag(obj, ExtraFlag.UNBREAKABLE):
             act("$p melts in the lava!", ch, obj, to=To.ACTOR)
             act("$p melts in the lava!", ch, obj, hide_invisible=False)
@@ -2054,19 +2043,20 @@ def _perform_drop(ch: Character, obj: Object, mode: DropMode, sname: str, rdr: r
             return
         act("$p plops down on some cooled lava!", ch, obj, to=To.ACTOR)
         act("$p plops down on some cooled lava!", ch, obj, hide_invisible=False)
-    obj_to_room(obj, ch.in_room)
+    obj.put_at(ch.location)
     _log_imm_drop(ch, obj)
 
 
-def _donating(ch: Character, mode: DropMode, rdr: room_vnum | None) -> tuple[DropMode, room_vnum | None]:
+def _donating(ch: Character, mode: DropMode, rdr: Location) -> tuple[DropMode, Location]:
     """Where donations go: the junk, or a donation room that exists (room 1 twice as likely), by a roll. (And the mode
     and room, as the C++ changes them.)"""
     g = ch.world
     rooms = g.config_info.room_nums
-    choices: list[room_vnum | None] = [None]
+    choices: list[Location | None] = [None]
     for room, weight in ((rooms.donation_room_1, 2), (rooms.donation_room_2, 1), (rooms.donation_room_3, 1)):
-        if g.room(room) is not None:
-            choices += [room] * weight
+        there = g.at(room)
+        if there.room is not None:
+            choices += [there] * weight
     choice = choices[rand_number(g, 0, len(choices) - 1)]
     return (DropMode.JUNK, rdr) if choice is None else (mode, choice)
 
@@ -2089,11 +2079,11 @@ class DropBase(Command):
         if not ch.has_arms():
             ch.send("You have no arms!\r\n")
             return
-        if _in_garden(g, ch.in_room):
+        if _in_garden(ch.location):
             ch.send("You can not do that in a garden.\r\n")
             return
 
-        rdr: room_vnum | None = room_vnum(0)
+        rdr = g.at(0)
         mode = self.mode
         sname = self.sname
         if mode is DropMode.DONATE:
@@ -2244,11 +2234,10 @@ def _cant_take(ch: Character, vict: Character, obj: Object, why: str) -> None:
         vict,
     )
     obj.leave()
-    obj_to_room(obj, ch.in_room)
+    obj.put_at(ch.location)
 
 
 def _perform_give(ch: Character, vict: Character, obj: Object) -> None:
-    g = ch.world
     if not events.give(obj, ch, vict):
         return
 
@@ -2265,7 +2254,7 @@ def _perform_give(ch: Character, vict: Character, obj: Object) -> None:
     if obj.weight + vict.carried_weight() > vict.maximum_carry_weight():
         _cant_take(ch, vict, obj, "$E can't carry that much weight.")
         return
-    if (obj.weight + room_get_gravity(g, vict.in_room)) + vict.carried_weight() > vict.maximum_carry_weight():
+    if (obj.weight + vict.location.gravity) + vict.carried_weight() > vict.maximum_carry_weight():
         _cant_take(ch, vict, obj, "$E can't carry that much weight because of the gravity.")
         return
     if not vict.is_npc() and not ch.is_npc() and has_flag(vict, PrefFlag.NOGIVE):
@@ -2413,7 +2402,7 @@ def weight_change_object(obj: Object, weight: int) -> None:
     """obj's weight changed by so much, taking it out and putting it back where it is so its holder's load follows."""
     carrier = obj.carried_by
     holder = obj.in_obj
-    if obj.in_room is not None:
+    if obj.location:
         obj.weight += weight
     elif carrier is not None:
         obj.leave()
@@ -2454,9 +2443,8 @@ def _quenched(ch: Character) -> None:
 
 def _drink_around(ch: Character, wasthirsty: int, sipping: bool) -> None:
     """A drink from the water around ch, if there is any."""
-    g = ch.world
-    water = room_sect(g, ch.in_room) in (Sector.SHALLOWS, Sector.WATER, Sector.UNDERWATER)
-    if not water and not room_sunken(g, ch.in_room):
+    water = ch.location.sector_type in (Sector.SHALLOWS, Sector.WATER, Sector.UNDERWATER)
+    if not water and not ch.location.is_sunken():
         ch.send("Drink from what?\r\n")
         return
     act("$n takes a refreshing drink from the surrounding water.", ch)
@@ -2524,7 +2512,7 @@ class DrinkBase(Command):
     sipping: ClassVar[bool] = False
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if ch.is_npc():
@@ -2553,7 +2541,7 @@ class DrinkBase(Command):
         temp = get_obj_in_list_vis(ch, t, ch.carrying)
         if temp is None:
             t.number = None
-            temp = get_obj_in_list_vis(ch, t, g.room_contents_slot(ch.in_room) or IdList())
+            temp = get_obj_in_list_vis(ch, t, ch.location.contents_ids)
             if temp is None:
                 ch.send("You can't find it!\r\n")
                 return
@@ -2828,7 +2816,6 @@ def _pour_from(ch: Character, arg1: str) -> Object | None:
 
 def _fill_from(ch: Character, arg1: str, arg2: str) -> tuple[Object, Object] | None:
     """What to fill, and from what, for fill: something carried, from a fountain in the room."""
-    g = ch.world
     if not arg1:
         ch.send("What do you want to fill?  And what are you filling it from?\r\n")
         return None
@@ -2843,7 +2830,7 @@ def _fill_from(ch: Character, arg1: str, arg2: str) -> tuple[Object, Object] | N
         act("What do you want to fill $p from?", ch, to_obj, to=To.ACTOR)
         return None
     t = SearchTarget(arg2)
-    from_obj = get_obj_in_list_vis(ch, t, g.room_contents_slot(ch.in_room) or IdList())
+    from_obj = get_obj_in_list_vis(ch, t, ch.location.contents_ids)
     arg2 = t.name
     if from_obj is None:
         ch.send(f"There doesn't seem to be {AN(arg2)} {arg2} here.\r\n")
@@ -3326,7 +3313,7 @@ class CmdRemove(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if not arg:
@@ -3335,7 +3322,7 @@ class CmdRemove(Command):
         # A board's message, by its number, first
         board = next((o for o in ch.inventory if o.type_flag == ItemType.BOARD), None)
         if board is None:
-            board = next((o for o in g.room_contents(ch.in_room) if o.type_flag == ItemType.BOARD), None)
+            board = next((o for o in ch.location.contents if o.type_flag == ItemType.BOARD), None)
         if board is not None and is_digit(arg[0]):
             msg = parse_int(arg)
             if msg:

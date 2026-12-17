@@ -39,7 +39,7 @@ class CmdGenkidama(ChargedBall):
     def gather(self) -> None:
         """Everyone in the group who is there gives some of their ki."""
         ch = self.ch
-        for friend in self.g.room_people(ch.in_room):
+        for friend in ch.location.people:
             if (
                 friend != ch
                 and has_flag(friend, AffFlag.GROUP)

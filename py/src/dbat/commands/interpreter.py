@@ -84,8 +84,8 @@ def special(ch: Character, cmd: Match | None, arg: str) -> bool:
     """Whether a special procedure took the command: the room's, then those of what ch wears and carries, then the
     mobs' and objects' in the room."""
     g = ch.world
-    in_a_room = ch.in_room is not None  # forced or scripted commands can come from between rooms
-    room = g.room(ch.in_room)
+    in_a_room = bool(ch.location)  # forced or scripted commands can come from between rooms
+    room = ch.location.room
     if in_a_room and room is not None and room.func is not None and room.func(ch, room, cmd, arg):  # type: ignore[operator]
         return True
     for j in WearSlot:
