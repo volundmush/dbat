@@ -55,7 +55,7 @@ class Room(Entity, RoomOwner):
     """dbat/rooms.hpp"""
 
     number: room_vnum = room_vnum(0)
-    zone: Zone | None = None
+    zone: Zone | None = None  # read it freely; a room in the world changes it with move_to_zone()
     sector_type: Sector = Sector.INSIDE
     name: str = ""
     description: str = ""
@@ -77,6 +77,14 @@ class Room(Entity, RoomOwner):
     def uid(self) -> int:
         """The number DG Scripts know it by: ROOM_ID_BASE past its vnum."""
         return self.number.value + ROOM_ID_BASE
+
+    def move_to_zone(self, zone: Zone | None) -> None:
+        """This room, which is in the world, made part of zone (or of none), and no longer of the one it was in."""
+        if self.zone is not None:
+            self.zone.room_vnums.discard(self.number)
+        self.zone = zone
+        if zone is not None:
+            zone.room_vnums.add(self.number)
 
     def copy(self) -> Room:
         """A copy of the room as an editor makes one: its exits, extra descriptions, flags, triggers and lists copied,

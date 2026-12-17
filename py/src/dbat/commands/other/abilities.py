@@ -38,6 +38,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import (
     room_get_gravity,
     room_get_light,
+    room_get_zone,
     room_set_light,
 )
 from dbat.net.messages import ActMessages, To, act, act_triple
@@ -1949,7 +1950,7 @@ class CmdTransform(Command):
         race_echo_transform(ch, to_tier)
         ch.reveal_hiding(0)  # No way is this a stealthy process...
         if ch.race.noisy_transformations:
-            zone = g.zone_holding(ch.in_room)
+            zone = room_get_zone(g, ch.in_room)
             if zone is not None:
                 send_to_zone("An explosion of power ripples through the surrounding area!\r\n", zone)
         send_to_sense(0, "You sense a nearby power grow unbelievably!", ch)

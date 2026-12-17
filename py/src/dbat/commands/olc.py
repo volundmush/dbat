@@ -111,8 +111,12 @@ def zone_to_save(ch: Character, named: str, lowest_own: zone_vnum | None = None)
 
 
 def zone_to_edit(ch: Character, number: int, by_zone_number: bool) -> Zone | None:
+    """The zone numbered, or the one whose range holds the number, if ch may edit it; told why not."""
     g = ch.world
-    zone = g.zone(zone_vnum(number)) if by_zone_number else g.zone_holding(number)
+    return _if_editable(ch, g.zone(zone_vnum(number)) if by_zone_number else g.zone_holding(number))
+
+
+def _if_editable(ch: Character, zone: Zone | None) -> Zone | None:
     if zone is None:
         ch.send("Sorry, there is no zone for that number!\r\n")
         return None
@@ -203,7 +207,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
     editor = RoomEditor(d)
     editor.attach("do_oasis_redit")
 
-    editor.zone = g.zone(zone_vnum(number)) if save else g.zone_holding(number)
+    editor.zone = g.zone(zone_vnum(number)) if save else g.zone_for_room(room_vnum(number))
     if editor.zone is None:
         ch.send("Sorry, there is no zone for that number!\r\n")
         d.olc = None
@@ -358,7 +362,8 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = ZoneEditor(nn(ch.desc))
     editor.attach("do_oasis_zedit")
-    zone = editor.zone = zone_to_edit(ch, number, save)
+    found = g.zone(zone_vnum(number)) if save else g.zone_for_room(room_vnum(number))
+    zone = editor.zone = _if_editable(ch, found)
     if zone is None:
         d.olc = None
         return
@@ -522,7 +527,7 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
     editor = HouseEditor(d)
     editor.attach("do_oasis_hsedit")
 
-    zone = editor.zone = g.zone(zone_vnum(number)) if save else g.zone_holding(number)
+    zone = editor.zone = g.zone(zone_vnum(number)) if save else g.zone_for_room(room_vnum(number))
     if zone is None:
         ch.send("Sorry, there is no zone for that number!\r\n")
         d.olc = None
@@ -826,7 +831,7 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
 
     bottom, top = zone.bot, zone.top
     in_zone = vnum_range(bottom, top)
-    rooms = sum(1 for _, room in g.rooms.visit() if room.zone is zone)
+    rooms = len(zone.room_vnums)
     mobiles = sum(1 for v in g.mob_prototypes.vnums() if in_zone.holds(v))
     objects = sum(1 for v in g.object_prototypes.vnums() if in_zone.holds(v))
     triggers = sum(1 for trig in g.trigger_prototypes.all() if in_zone.holds(trig.vnum))
@@ -867,6 +872,12 @@ class _Listing:
 
     def top(self) -> int:
         return self.zone.top if self.zone is not None else self.asked_max
+
+    def rooms(self, g: GameWorld) -> list[Room]:
+        """The zone's rooms, or those numbered in the range typed."""
+        if self.zone is not None:
+            return list(self.zone.rooms())
+        return [nn(g.room(v)) for v in g.rooms.vnums_in(room_vnum(self.asked_min), room_vnum(self.asked_max))]
 
     def holds(self, v: int | vnum) -> bool:
         n = v.value if isinstance(v, vnum) else v
@@ -923,11 +934,8 @@ def do_oasis_links(ch: Character, argument: str) -> None:
         ch.send("No zone was found with that number.\n\r")
         return
 
-    last = room_vnum(zrnum.top)
-    first = room_vnum(zrnum.bot)
-
     ch.send(f"Zone {zvnum} is linked to the following zones:\r\n")
-    for nr in g.rooms.vnums_in(first, last):
+    for nr in [room.number for room in zrnum.rooms()]:
         for j in Direction:
             exit_ = room_get_dir_option(g, nr, j)
             if exit_ is not None:
@@ -944,9 +952,9 @@ def list_rooms(ch: Character, range_: _Listing) -> None:
         "----- ------- ---------------------------------------- -----@n\r\n"
     )
     counter = 0
-    for i in g.rooms.vnums_in(room_vnum(range_.bottom()), room_vnum(range_.top())):
+    for room in range_.rooms(g):
+        i = room.number
         counter += 1
-        room = nn(g.room(i))
         ch.send(
             f"{counter:>4}) [@g{i:<5}@n] @[1]{pad_coloured(room.name, 44)}@n {'[TRIG] ' if room.proto_script else ''}"
         )
@@ -1157,7 +1165,7 @@ def do_dig(ch: Character, argument: str) -> None:
         return
 
     # Make sure that the builder has access to the zone he's linking to.
-    zone = g.zone_holding(rvnum)
+    zone = g.zone_for_room(rvnum)
     if zone is None:
         ch.send("You cannot link to a non-existing zone!\r\n")
         return

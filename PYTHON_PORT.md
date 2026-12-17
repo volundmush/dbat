@@ -90,6 +90,9 @@ Under `py/src/dbat`:
 - **Accounts, refresh tokens and resume tokens** are in SQLite (`dbat.sqlite3`), through SQLAlchemy and Alembic.
 - **The rest** (the world, players, houses, mail, boards) is in the old text formats. The game calls only `storage/`,
   so another format can come in behind it.
+- **A room knows its zone** (`room.zone`, changed with `move_to_zone()`), whatever its number. In the old text files,
+  it's the zone whose file the room is in. A zone's number range is only for its mobs, objects, shops, guilds and
+  triggers.
 - **A vnum is still a room's only name,** so a room can't exist without one. Rooms and players have ids that never
   change; objects and mobs get a new one each time they're loaded.
 
@@ -160,15 +163,30 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 - **Every change is recorded,** with who made it and what it was before.
 - **There is a start:** `olc/fields.py` describes each editable field already.
 
-### Ids, ships and houses, and a world that persists
+### Places: zones, Locations and Grids
 
-*A rough route; only S7 has a plan, and it is on hold.* Players notice little until its last steps.
+*Approved, and under way.* Space becomes one Grid instead of 40,000 rooms, and player houses and ships become places of
+their own. A player needn't notice whether they are in a room or a Grid.
 
-- **S7, permanent ids** for objects and mobs, and rooms that need no vnum. The steps after it depend on this, and so do
-  ships and houses with rooms of their own.
+1. **Zones and resets:** rooms linked to their zone (done), resets that belong to rooms and move with them, rooms and
+   zones saved as JSON.
+2. **Location** in place of `in_room`: an object that points at a room, or at Coordinates (x, y, z) in a Grid, and
+   answers for the place.
+3. **Grids and Areas.** A Grid is built of Shapes, with TileOverrides for single tiles, and its exits are worked out
+   from the tiles next door. An Area is a Grid that belongs to a zone. Space is converted to one.
+4. **Admin mode** edits zones, rooms, resets and Grids. `zedit` and `redit` go when it does all they do.
+5. **Structures and Vehicles:** Grids that stand in a Location and can be entered, made from prototypes, with owners.
+   Today's houses and ships are converted.
+
+Places are written `300` or `#R300` (a room), `#A2` (an Area), `#A2:59:399:2` (with coordinates), `#S5` and `#V7`.
+
+### Ids, and a world that persists
+
+*A rough route, with no plan yet.* Players notice little until its last steps.
+
+- **S7, permanent ids** for objects and mobs. Grids take over its part about rooms.
 - **S8, characters in the database,** with what they carry.
-- **S9, the world's content as JSON files in git:** rooms, mobs, objects, shops and triggers, and rooms tied to their
-  zone by a link instead of by their number.
+- **S9, the rest of the world's content as JSON files in git:** mobs, objects, shops and triggers.
 - **S10, what is lying about survives a reboot:** dropped items, corpses, mobs where they stood, and waiting scripts.
 
 ### Further off
@@ -181,8 +199,6 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 
 **For the game**
 
-- What comes next: GMCP, character creation, or S7? Claude suggests GMCP: players would see it, it is agreed, and it
-  needs nothing else first.
 - The first design wanted no pulses: everything on a timer of its own. Is that still wanted? Claude suggests dropping
   it, as the passes keep time well and everything is tested with them.
 - What each `superuser_level` may do, and how high they go.
@@ -207,4 +223,7 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 
 | Date | Decision |
 |---|---|
+| 2026-12-16 | Places come next, in five phases: zones and resets, Locations, Grids and Areas, admin mode, Structures and Vehicles. |
+| 2026-12-16 | Rooms and zones are saved as JSON from the first phase on; the C++ can't read them after that. |
+| 2026-12-16 | Structures and Vehicles share their prototype's layout; a special one gets a prototype of its own, copied. |
 | 2026-12-16 | This document replaces the first design, which became PORT_HISTORY.md. |

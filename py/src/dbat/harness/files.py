@@ -103,7 +103,7 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
         out[path] = repr(x) if type(x).__repr__ is not object.__repr__ else type(x).__name__
         return
     for name in names:
-        if name == "world":
+        if name in ("world", "room_vnums"):  # (a zone's room_vnums are its rooms' zones, told there)
             continue
         try:
             v = getattr(x, name)

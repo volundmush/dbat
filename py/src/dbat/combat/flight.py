@@ -22,6 +22,7 @@ from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import (
     room_get_dmg,
     room_get_geffect,
+    room_get_zone,
     room_sect,
     room_set_dmg,
     room_set_geffect,
@@ -55,7 +56,7 @@ def _scar(g: GameWorld, room: room_vnum | None) -> None:
 
 def _shake_zone(ch: Character, text: str) -> None:
     g = ch.world
-    zone = g.zone_holding(ch.in_room)
+    zone = room_get_zone(g, ch.in_room)
     if zone is not None:
         send_to_zone(text, zone)
 

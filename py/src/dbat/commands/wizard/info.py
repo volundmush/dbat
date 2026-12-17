@@ -243,7 +243,7 @@ def _trigger_target(arg1: int) -> str:
 
 def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
     g = ch.world
-    zrnum = g.zone_holding(rvnum)
+    zrnum = room_get_zone(g, rvnum)
     rrnum: room_vnum | None = rvnum
     cmd_room: room_vnum | None = None
     count = 0
@@ -1037,7 +1037,7 @@ def _zone_summary(zone: Zone, listall: bool) -> str:
             f"{zone.lifespan:>3} ({zone.reset_mode:>1}); Range: {zone.bot:>5}-{zone.top:>5}\r\n"
         )
 
-        j = len(g.rooms.vnums_in(room_vnum(zone.bot), room_vnum(zone.top)))
+        j = len(zone.room_vnums)
         k = len(g.object_prototypes.vnums_in(obj_vnum(zone.bot), obj_vnum(zone.top)))
         l = len(g.mob_prototypes.vnums_in(mob_vnum(zone.bot), mob_vnum(zone.top)))  # noqa: E741 - the C++'s name
 

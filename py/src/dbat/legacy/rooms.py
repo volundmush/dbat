@@ -3,7 +3,7 @@
 #<vnum>
 <name>~
 <description>~
-<zone> <flags> <flags> <flags> <flags> <sector>
+<zone> <flags> <flags> <flags> <flags> <sector>     the zone is the file's: the one here isn't looked at
 D<direction>                                 an exit, any number of them
 <description>~
 <keywords>~
@@ -19,6 +19,8 @@ $~
 
 from __future__ import annotations
 
+from pathlib import PurePath
+
 from dbat.consts import STRING_TERMINATOR, Direction, ExitFlag, RoomFlag, Sector
 from dbat.entities import Room, Zone
 from dbat.entities.room import Exit
@@ -29,7 +31,7 @@ from dbat.legacy.text import TextReader, ascii_flags, c_atol, scanf
 from dbat.legacy.triggers import read_trigger_line
 from dbat.skills import Skill
 from dbat.structs import ExtraDescription, GameWorld
-from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_or_none
+from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_or_none, zone_vnum
 
 __all__ = ["door_number", "dumps", "loads"]
 
@@ -87,17 +89,23 @@ def _read_exit(reader: TextReader, room: Room, vnum: room_vnum, dir_: Direction)
     exit_.totalfailroom = vnum_or_none(room_vnum, n[10])
 
 
-def _read_room(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
+def _file_zone(g: GameWorld, name: str) -> Zone | None:
+    """The zone a room file is for, by its name: .../wld/33.wld is zone 33's."""
+    number = PurePath(name).stem
+    return g.zone(zone_vnum(int(number))) if number.isdecimal() else None
+
+
+def _read_room(g: GameWorld, reader: TextReader, vnum: room_vnum, file_zone: Zone | None) -> None:
     what = f"room #{vnum.value:d}"
-    zone = g.zone_holding(vnum)
+    zone = file_zone if file_zone is not None else g.zone_holding(vnum)
     if zone is None:
         raise reader.fail(f"room #{vnum.value:d} is outside of any zone")
     if g.rooms.find(vnum) is not None:
         raise reader.fail(f"room #{vnum.value:d} is defined twice")
 
     room = g.rooms.emplace(vnum)
-    room.zone = zone
     room.number = vnum
+    room.move_to_zone(zone)
     room.name = reader.tilde_string(what)
     room.description = reader.tilde_string(what)
 
@@ -150,23 +158,20 @@ def _read_room(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
 
 def loads(g: GameWorld, reader: TextReader) -> None:
     """A room file's rooms, into g.rooms; LoadError if it can't be read."""
+    zone = _file_zone(g, reader.name)
     for vnum in reader.records("world"):
-        _read_room(g, reader, room_vnum(vnum))
+        _read_room(g, reader, room_vnum(vnum), zone)
 
 
 def dumps(g: GameWorld, zone: Zone) -> str:
-    """The zone's room file: every room in its range."""
+    """The zone's room file: every room of it."""
     out: list[str] = []
-    for n in range(zone.bot, zone.top + 1):
-        room = g.rooms.find(room_vnum(n))
-        if room is None:
-            continue
+    for room in zone.rooms():
         description = (room.description or "Empty room.").replace("\r", "")
-        assert room.zone is not None
         flags = " ".join(flag_letters(w) for w in room.room_flags.words())
         out.append(
             f"#{room.number.value:d}\n{room.name or 'Untitled'}{_TERMINATOR}\n{description}{_TERMINATOR}\n"
-            f"{room.zone.number.value:d} {flags} {room.sector_type.id:d}\n"
+            f"{zone.number.value:d} {flags} {room.sector_type.id:d}\n"
         )
         for j in Direction:
             exit_ = room.exit(j)

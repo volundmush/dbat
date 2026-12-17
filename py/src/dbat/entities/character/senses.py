@@ -12,7 +12,7 @@ from dbat.consts import AdminLevel, ConnectionState, Mutation
 lazy from dbat.consts import AffFlag, ExtraFlag, PlayerFlag, PrefFlag
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.flags import has_flag, set_flag
-lazy from dbat.entities.room_utils import room_is_light
+lazy from dbat.entities.room_utils import room_get_zone, room_is_light
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
 
@@ -83,7 +83,7 @@ class Senses:
         """The name of the place where ch is, by its zone (and room), as a sense or a scouter tells it."""
         g = self.world
         room = self.in_room
-        zone = g.zone_holding(room)
+        zone = room_get_zone(g, room)
         if zone is None or room is None:
             return "Unknown."
         ranges = _PLACE_NAMES.get(zone.number.value)

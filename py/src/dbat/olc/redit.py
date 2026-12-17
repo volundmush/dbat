@@ -314,7 +314,7 @@ class RoomEditor(Editor):
             f"OLC: {ch.display_name()} edits room {self.vnum}.",
         )
         if g.config_info.operation.auto_save_olc:
-            save_rooms(g, g.zone_holding(self.vnum.value))
+            save_rooms(g, g.zone_for_room(self.vnum))
             update_space(g)
             if self.mortal():
                 self.send("@GThe remodeling droid quickly launches about with remodeling the room to your "

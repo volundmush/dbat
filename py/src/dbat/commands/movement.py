@@ -573,7 +573,7 @@ class CmdLand(Command):
         act(f"@C$n@Y flies down through the atmosphere toward @G{where}@Y!@n", ch)
         ch.leave()
         char_to_room(ch, landing)
-        zone = g.zone_holding(ch.in_room)
+        zone = room_get_zone(g, ch.in_room)
         if zone is not None:
             fly_zone(zone, "can be seen landing from space nearby!@n\r\n", ch)
         send_to_sense(1, "landing on the planet", ch)
@@ -2191,7 +2191,7 @@ def _fly_to_space(ch: Character, space: room_vnum) -> None:
         return
     ch.altitude = 0
     set_flag(ch, AffFlag.FLYING, False)
-    zone = g.zone_holding(ch.in_room)
+    zone = room_get_zone(g, ch.in_room)
     if zone is not None:
         fly_zone(zone, "can be seen blasting off into space!@n\r\n", ch)
     send_to_sense(1, "leaving the planet", ch)

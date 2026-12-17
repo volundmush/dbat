@@ -24,7 +24,7 @@ from dbat.entities import Character, Object
 from dbat.entities.field_paths import getter, setter
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
-from dbat.entities.room_utils import room_sect
+from dbat.entities.room_utils import room_get_zone, room_sect
 from dbat.net.messages import To, act
 from dbat.storage.etc import save_time
 from dbat.storage.players import save_player
@@ -94,7 +94,7 @@ class CmdSummon(Command):
         g.DRAGONC = 300
         g.DRAGONR = ch.in_room
         g.send_to_imm(f"Shenron summoned to room: {raw_or_none(g.DRAGONR)}\r\n")
-        zone = g.zone_holding(g.DRAGONR)
+        zone = room_get_zone(g, g.DRAGONR)
         if zone is not None:
             g.DRAGONZ = zone.number
 

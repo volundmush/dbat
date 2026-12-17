@@ -88,7 +88,7 @@ def zoneecho(r: AnyRunner, argument: str) -> None:
     if not room_number or not msg:
         r.log(f"{r.letter}zoneecho called with too few args")
         return
-    zone = r.g.zone_holding(parse_int(room_number))
+    zone = r.g.zone_for_room(room_vnum(parse_int(room_number)))
     if zone is None:
         r.log(f"{r.letter}zoneecho called for nonexistent zone")
     else:

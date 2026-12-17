@@ -185,11 +185,9 @@ def reset_zone(zone: Zone) -> None:
         _COMMANDS.get(letter, _unknown)(run, cmd)
 
     zone.age = 0
-    for v in range(zone.bot, zone.top + 1):
-        room = g.room(room_vnum(v))
-        if room is not None:
-            for step in _ROOM_RESETS:
-                step(room)
+    for room in zone.rooms():
+        for step in _ROOM_RESETS:
+            step(room)
     post_reset(zone.number)
 
 

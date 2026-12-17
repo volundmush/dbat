@@ -605,7 +605,7 @@ def room_stock(g: GameWorld, vnum: room_vnum) -> None:
     room = g.rooms.emplace(vnum)
     room.number = vnum
     arena = g.room(ARENA)
-    room.zone = arena.zone if arena is not None else None
+    room.move_to_zone(arena.zone if arena is not None else None)
     room.name = "A built room"
 
 

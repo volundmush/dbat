@@ -125,8 +125,9 @@ class WorldEdits:
 
     def put_room(self: GameWorld, room: Room) -> room_vnum | None:
         """The room put into the world: over the one with its number, which keeps who and what is in it, or as a new
-        one."""
+        one; its zone is the one `room` names."""
         vnum = room.number
+        zone = nn(room.zone)
         slot = self.room(vnum)
         if slot is not None:
             slot.scripts.extract()
@@ -138,14 +139,18 @@ class WorldEdits:
             room.contents.clear()
             slot.people = people
             slot.contents = contents
-            self.mark_unsaved(nn(room.zone).number, SaveKind.WLD)
+            if slot.zone is not None and slot.zone is not zone:
+                self.mark_unsaved(slot.zone.number, SaveKind.WLD)  # it leaves that one's file
+            slot.move_to_zone(zone)
+            self.mark_unsaved(zone.number, SaveKind.WLD)
             mud_log(f"GenOLC: add_room: Updated existing room #{vnum}.")
             return vnum
 
         slot = self.rooms.emplace(vnum)
         _assign_room(slot, room)
+        slot.move_to_zone(zone)
         mud_log(f"GenOLC: add_room: Added room {vnum}.")
-        self.mark_unsaved(nn(room.zone).number, SaveKind.WLD)
+        self.mark_unsaved(zone.number, SaveKind.WLD)
         return vnum
 
     def delete_room(self: GameWorld, vnum: room_vnum) -> bool:
@@ -213,6 +218,7 @@ class WorldEdits:
                 if rooms[k] == vnum:
                     rooms[k] = room_vnum(0)  # set to the void
 
+        room.move_to_zone(None)
         self.rooms.take(vnum)
         return True
 
@@ -471,21 +477,17 @@ class WorldEdits:
         zone.max_level = AdminLevel.IMPLEMENTOR
         zone.cmd = zone.no_commands()  # No zone commands, just terminate it with an 'S'
 
-        for v in range(bottom.value, top.value + 1):  # rooms already in its range now belong to it
-            r = self.room(room_vnum(v))
-            if r is not None:
-                r.zone = zone
-
         self.mark_unsaved(zone.number, SaveKind.ZON)
         return zone
 
 
 def _assign_room(to: Room, frm: Room) -> None:
-    """Every field of an editor's room into the one in the world, copied as Room.copy() copies them; an empty name or
-    description becomes "undefined"."""
+    """Every field of an editor's room but its zone (move_to_zone() is for that) into the one in the world, copied as
+    Room.copy() copies them; an empty name or description becomes "undefined"."""
     copied = frm.copy()
     for f in dataclasses.fields(type(to)):
-        setattr(to, f.name, getattr(copied, f.name))
+        if f.name != "zone":
+            setattr(to, f.name, getattr(copied, f.name))
     to.description = text_or_undefined(frm.description)
     to.name = text_or_undefined(frm.name)
 

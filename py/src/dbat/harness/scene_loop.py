@@ -730,8 +730,8 @@ def zone_resets(att: Character) -> None:
         c("S", 0, 0),
         c("M", 0, 300, 9, 302),  # after the end: never run
     ]
-    old = zone.bot, zone.top
-    zone.bot, zone.top = 302, 305  # the rooms' own resets, in rooms there are
+    old = zone.room_vnums
+    zone.room_vnums = {room_vnum(v) for v in range(302, 306)}  # the rooms' own resets, in rooms there are
     r2, r3, r4, r5 = (g.room(room_vnum(v)) for v in (302, 303, 304, 305))
     assert r2 is not None and r3 is not None and r4 is not None and r5 is not None
     set_flag(r2, RoomFlag.AURA, True)
@@ -747,7 +747,7 @@ def zone_resets(att: Character) -> None:
             f"{r3.dmg} {r4.dmg} {r5.dmg}\r\n"
         )
     att.send(f"disabled: {''.join(cmd.command for cmd in zone.cmd)}\r\n")
-    zone.bot, zone.top = old
+    zone.room_vnums = old
 
 
 def zone_updates(att: Character) -> None:

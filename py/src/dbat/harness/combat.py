@@ -424,7 +424,7 @@ class Fight:
         if room is None:
             room = self.g.rooms.emplace(room_vnum(vnum))
             room.number = room_vnum(vnum)
-            room.zone = here.zone
+            room.move_to_zone(here.zone)
             room.name = "Elsewhere"
         room.sector_type = here.sector_type
         for ch in (*self.players, *self.mobs):

@@ -712,12 +712,18 @@ class GameWorld(WorldEdits):
         return self.zones.find(vnum)
 
     def zone_holding(self, vnum: int | vnum | None) -> Zone | None:
-        """The first zone, in vnum order, whose range holds vnum (a room's, an object's or a mob's); None for none."""
+        """The first zone, in vnum order, whose range holds vnum: an object's, a mob's, a shop's... A room knows its
+        own zone; for the number of one that may not exist, zone_for_room()."""
         n = raw_or_none(vnum) if not isinstance(vnum, int) else vnum
         for _, zone in self.zones.visit():  # no snapshot: nothing changes the zones meanwhile
             if zone.bot <= n <= zone.top:
                 return zone
         return None
+
+    def zone_for_room(self, vnum: room_vnum) -> Zone | None:
+        """The zone of the room numbered vnum; if there is no such room, the one whose range a new one would be in."""
+        room = self.rooms.find(vnum)
+        return room.zone if room is not None else self.zone_holding(vnum)
 
     def house(self, vnum: room_vnum | None) -> House | None:
         return next((h for h in self.houses if h.vnum == vnum), None)
