@@ -6,7 +6,6 @@ from __future__ import annotations
 from dbat.commands.socials import create_command_list
 from dbat.consts import (
     LIB_PLROBJS,
-    NO_ARG,
     AdminLevel,
     BootMode,
     Direction,
@@ -15,8 +14,20 @@ from dbat.consts import (
     Sun,
     auto_pwipe,
 )
-from dbat.entities import Zone
+from dbat.entities import Room, Zone
 from dbat.entities.objects import init_obj_unique_hash
+from dbat.entities.resets import (
+    AttachTrigger,
+    GiveObject,
+    LoadMob,
+    LoadObject,
+    PutObject,
+    RemoveObject,
+    SetDoor,
+    WearObject,
+    each_reset,
+)
+from dbat.legacy.reset_commands import ResetCommand, to_resets
 from dbat.load_error import LoadError
 from dbat.storage.boards import init_boards
 from dbat.storage.etc import load_assemblies, load_bans, load_disabled, load_invalid_names, load_mail, read_time
@@ -35,9 +46,9 @@ from dbat.systems.spec_assign import assign_mobiles, assign_objects, assign_room
 from dbat.systems.time import mud_time_passed
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import dice
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum
+from dbat.vnum import room_vnum
 
-__all__ = ["boot_db", "boot_world", "check_start_rooms", "renum_world", "renum_zone_table", "reset_time"]
+__all__ = ["boot_db", "boot_world", "check_start_rooms", "give_commands", "place_resets", "renum_world", "reset_time"]
 
 
 def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
@@ -210,7 +221,7 @@ def boot_world(g: GameWorld) -> None:
     boot_index(g, BootMode.OBJ)
 
     mud_log("Renumbering zone table.")
-    renum_zone_table(g)
+    place_resets(g)
 
     mud_log("Loading disabled commands list...")
     load_disabled(g)
@@ -253,63 +264,49 @@ def renum_world(g: GameWorld) -> None:
                 exit_.to_room = None
 
 
-def log_zone_error(zone: Zone, cmd_no: int, message: str) -> None:
-    """(reset.cpp)"""
-    g = zone.world
-    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: zone file: {message}")
-    cmd = zone.cmd[cmd_no]
-    mudlog(
-        g,
-        LogLevel.NORMAL,
-        AdminLevel.GOD,
-        True,
-        f"SYSERR: ...offending cmd: '{cmd.command}' cmd in zone #{zone.number}, line {cmd.line}",
-    )
-
-
-def renum_zone_table(g: GameWorld) -> None:
-    """Each reset command whose mob, object, room or trigger doesn't exist is disabled (made "*")."""
-
-    def mob(n: int) -> int:
-        return n if g.mob_prototypes.find(mob_vnum(n)) is not None else NO_ARG
-
-    def obj(n: int) -> int:
-        return n if g.object_prototypes.find(obj_vnum(n)) is not None else NO_ARG
-
-    def room(n: int) -> int:
-        return n if g.rooms.find(room_vnum(n)) is not None else NO_ARG
-
+def place_resets(g: GameWorld) -> None:
+    """The reset commands read from each zone's old file given to its rooms, as their resets."""
     for zone in g.zones.all():
-        for cmd_no, c in enumerate(zone.commands()):
-            a = b = cc = 0
-            olda, oldb, oldc = c.arg1, c.arg2, c.arg3
-            match c.command:
-                case "M":
-                    a = c.arg1 = mob(c.arg1)
-                    cc = c.arg3 = room(c.arg3)
-                case "O":
-                    a = c.arg1 = obj(c.arg1)
-                    if c.arg3 != NO_ARG:
-                        cc = c.arg3 = room(c.arg3)
-                case "G" | "E":
-                    a = c.arg1 = obj(c.arg1)
-                case "P":
-                    a = c.arg1 = obj(c.arg1)
-                    cc = c.arg3 = obj(c.arg3)
-                case "D":
-                    a = c.arg1 = room(c.arg1)
-                case "R":  # remove an object from a room
-                    a = c.arg1 = room(c.arg1)
-                    b = c.arg2 = obj(c.arg2)
-                case "T":  # a trigger: it keeps the vnum, so check that there is one
-                    b = c.arg2 = c.arg2 if g.trigger_prototypes.find(trig_vnum(c.arg2)) is not None else NO_ARG
-                    cc = c.arg3 = room(c.arg3)
-                case "V":  # a trigger variable
-                    b = c.arg3 = room(c.arg3)
-                case _:
-                    pass
-            if NO_ARG in (a, b, cc):
-                if not g.mini_mud:
-                    bad = olda if a == NO_ARG else oldb if b == NO_ARG else oldc
-                    log_zone_error(zone, cmd_no, f"Invalid vnum {bad:d}, cmd disabled")
-                c.command = "*"
+        give_commands(zone, zone.commands_read)
+        zone.commands_read = []
+
+
+def give_commands(zone: Zone, commands: list[ResetCommand]) -> None:
+    """These commands added, as resets, to the rooms they name; each that can't be, and each
+    entry for something that doesn't exist, is logged."""
+    g = zone.world
+
+    def problem(text: str) -> None:
+        if not g.mini_mud:
+            mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: zone #{zone.number}'s resets: {text}")
+
+    made = to_resets(commands, lambda c, why: problem(f"line {c.line}, '{c.command}' {why}"))
+    for vnum, resets in made.items():
+        room = g.room(vnum)
+        if room is None:
+            problem(f"there is no room #{vnum}")
+            continue
+        room.resets += resets
+        for missing in missing_from(room):
+            problem(f"room #{vnum}: {missing}")
+
+
+def missing_from(room: Room) -> list[str]:
+    """What the room's resets need that doesn't exist: a reset passes over those entries."""
+    g = room.world
+    out: list[str] = []
+    for r, _ in each_reset(room.resets):
+        match r:
+            case LoadMob() if g.mob_proto(r.mob) is None:
+                out.append(f"there is no mob #{r.mob}")
+            case LoadObject() | GiveObject() | WearObject() | PutObject() | RemoveObject() if (
+                g.obj_proto(r.obj) is None
+            ):
+                out.append(f"there is no object #{r.obj}")
+            case SetDoor() if room.exit(r.way) is None:
+                out.append(f"there is no door {r.way.label}")
+            case AttachTrigger() if g.trigger_prototypes.find(r.trigger) is None:
+                out.append(f"there is no trigger #{r.trigger}")
+            case _:
+                pass
+    return out

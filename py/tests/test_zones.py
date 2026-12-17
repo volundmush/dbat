@@ -17,7 +17,6 @@ def _world() -> GameWorld:
     for n in (1, 2):
         zone = g.zones.emplace(zone_vnum(n))
         zone.number, zone.bot, zone.top = zone_vnum(n), n * 100, n * 100 + 99
-        zone.cmd = zone.no_commands()
     return g
 
 

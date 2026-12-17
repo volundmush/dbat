@@ -1,54 +1,57 @@
 """Zone resets, as libs/dbat/src/db/reset.cpp: zone_update() (the heartbeat's: zones age, and are queued and reset),
-and Zone.reset()'s reset_zone(): a zone's reset commands, then what a reset does to its rooms.
+and Zone.reset()'s reset_zone(): each of its rooms' resets (entities/resets.py), then what a reset does to every room
+(_ROOM_RESETS).
 
-The commands run in order, each by its letter's handler (_COMMANDS) over a _ResetRun: what the last commands loaded
-(a mob, for 'G', 'E', 'T' and 'V' after it; an object, for 'P', 'T' and 'V'), and whether the last one did anything,
-which a command with its if-flag set needs. The rooms then each go through _ROOM_RESETS. Both roll the one random
-generator, so their order is part of the game."""
+What an entry loads is made only if there are fewer of it than its limit, and its roll succeeds; what follows from it
+is done only if it was loaded. All of it rolls the one random generator, so its order is part of the game."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from dbat.consts import (
     BLOCK_NORMAL_RESET,
-    NO_ARG,
     NUM_GAUNTLET_ROOMS,
     PASSES_PER_SEC,
     PERFORM_NORMAL_RESET,
     RESET_GAUNTLET,
     AdminLevel,
     ConnectionState,
-    Direction,
     ExitFlag,
     LogLevel,
     PrefFlag,
     RoomFlag,
-    ScriptType,
     Sector,
-    WearSlot,
 )
 from dbat.dg import events
 from dbat.entities import Character, Object, Room, Zone
 from dbat.entities.extract import finish_extractions
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room, obj_to_room
-from dbat.entities.room_utils import room_get_dir_option, room_sect
-from dbat.entities.zone import ResetCommand
+from dbat.entities.resets import (
+    AttachTrigger,
+    DoorState,
+    GiveObject,
+    LoadMob,
+    LoadObject,
+    PutObject,
+    RemoveObject,
+    Reset,
+    SetDoor,
+    SetVariable,
+    WearObject,
+)
+from dbat.entities.room_utils import room_sect
 from dbat.structs import GameWorld
-from dbat.systems.search import get_obj_in_list_num, get_obj_num
+from dbat.systems.search import get_obj_in_list_num
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum_or_none, zone_vnum
+from dbat.vnum import mob_vnum, room_vnum, zone_vnum
 lazy from dbat.systems.spec_procs import shop_keeper
 
 __all__ = [
-    "DISABLED",
     "ZO_DEAD",
-    "attach",
     "is_empty",
-    "log_zone_error",
     "post_reset",
     "pre_reset",
     "reset_zone",
@@ -165,24 +168,16 @@ def prereset_gauntlet_zone(g: GameWorld) -> int:
 
 
 def reset_zone(zone: Zone) -> None:
-    """Zone.reset(): unless the zone blocks it, its commands, then its rooms; its age back to 0 either way."""
+    """Zone.reset(): unless the zone blocks it, its rooms' resets, then its rooms; its age back to 0 either way."""
     g = zone.world
     if pre_reset(g, zone.number) != PERFORM_NORMAL_RESET:
         zone.age = 0  # even if reset is blocked, age should be reset
         post_reset(zone.number)
         return
 
-    run = _ResetRun(zone)
-    for cmd in zone.cmd:
-        letter = cmd.command
-        if letter == "S":
-            break
-        if cmd.if_flag and not run.last_cmd and not run.mob_load and not run.obj_load:
-            continue
-        if not cmd.if_flag:
-            run.mob_load = False
-            run.obj_load = False
-        _COMMANDS.get(letter, _unknown)(run, cmd)
+    for room in zone.rooms():
+        for reset in room.resets:
+            _run_in_room(room, reset)
 
     zone.age = 0
     for room in zone.rooms():
@@ -191,302 +186,165 @@ def reset_zone(zone: Zone) -> None:
     post_reset(zone.number)
 
 
-@dataclass(slots=True, eq=False)
-class _ResetRun:
-    """A reset's state from one command to the next."""
-
-    zone: Zone
-    last_cmd: bool = False  # whether the last command did something (a command with its if-flag set needs it)
-    mob: Character | None = None  # the last mob read ('G' and 'E' give to it)
-    tmob: Character | None = None  # the mob a 'T' or 'V' after it is for
-    tobj: Object | None = None  # the object a 'T' or 'V' after it is for
-    mob_load: bool = False  # since the last command without its if-flag set: whether a mob was loaded
-    obj_load: bool = False  # and an object
-
-    @property
-    def g(self) -> GameWorld:
-        return self.zone.world
-
-    def error(self, cmd: ResetCommand, message: str) -> None:
-        log_zone_error(self.zone, cmd, message)
-        self.last_cmd = False
-
-    def disable(self, cmd: ResetCommand, message: str) -> None:
-        """A command that can never work: told, and not run again."""
-        self.error(cmd, message)
-        cmd.command = DISABLED
+def _run_in_room(room: Room, reset: Reset) -> None:
+    """An entry of the room's own list, or a mob or object that follows from another of them."""
+    match reset:
+        case LoadMob():
+            _load_mob(room, reset)
+        case LoadObject():
+            _load_object(room, reset)
+        case SetDoor():
+            _set_door(room, reset)
+        case RemoveObject():
+            gone = get_obj_in_list_num(room.world, reset.obj, room.contents)
+            if gone is not None:
+                gone.extract()
+        case AttachTrigger() | SetVariable():
+            _script(room, reset)
+        case GiveObject() | WearObject() | PutObject():
+            raise AssertionError("an object to carry, wear or put in something, with nothing it follows from")
 
 
-def log_zone_error(zone: Zone, cmd: ResetCommand, message: str) -> None:
-    g = zone.world
-    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: zone file: {message}")
-    offending = f"SYSERR: ...offending cmd: '{cmd.command}' cmd in zone #{zone.number}, line {cmd.line}"
-    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, offending)
+def _wanted(g: GameWorld, loaded: int, limit: int, miss: int) -> bool:
+    """Whether a load goes ahead: fewer than its limit in the game, and then its roll (made only if the limit holds)."""
+    return loaded < limit and rand_number(g, 1, 100) >= miss
 
 
-DISABLED = "*"
-
-
-def attach(owner: Character | Object | Room, vnum: int) -> None:
-    """A 'T' command's trigger: a new instance of it, last in owner's scripts."""
-    g = owner.world
-    proto = g.trigger_prototypes.find(trig_vnum(vnum))
-    if proto is None:
-        raise AssertionError("a reset's trigger that doesn't exist: the C++ adds a null trigger")
-    owner.scripts.attach(proto.spawn())
-
-
-def _chance(run: _ResetRun, cmd: ResetCommand, loaded: int, also: bool = True) -> bool:
-    """Whether a load goes ahead: fewer than its limit in the game, `also`, and then its chance (arg5 is the roll it
-    must reach). The roll is made last, only if the rest hold."""
-    return loaded < cmd.arg2 and also and rand_number(run.g, 1, 100) >= cmd.arg5
-
-
-def _disabled(run: _ResetRun, cmd: ResetCommand) -> None:
-    """'*': does nothing."""
-    run.last_cmd = False
-
-
-def _load_mob(run: _ResetRun, cmd: ResetCommand) -> None:
-    """'M': a mob into a room, unless the room already has as many of it as arg4 allows (0: any number)."""
-    g = run.g
-    index = g.mob_prototypes.find(mob_vnum(cmd.arg1))
-    assert index is not None
-    if not _chance(run, cmd, index.number):
-        run.last_cmd = False
-        run.tobj = None
+def _load_mob(room: Room, reset: LoadMob) -> None:
+    """A mob into the room, unless as many of it as its room limit, loaded here, are alive."""
+    g = room.world
+    proto = g.mob_proto(reset.mob)
+    if proto is None or not _wanted(g, proto.number, reset.limit, reset.miss):
         return
-    mob = g.read_mobile(mob_vnum(cmd.arg1))
+    mob = g.read_mobile(reset.mob)
     assert mob is not None
-    run.mob = mob
-    # Those of this vnum that were loaded in this room, counted only if the room has a limit
-    room_max = 0
-    if cmd.arg4 > 0:
-        home = room_vnum(cmd.arg3)
-        room_max = sum(1 for _, i in g.characters.visit() if i.hometown == home and i.mob_vnum() == mob.mob_vnum())
-    char_to_room(mob, room_vnum(cmd.arg3))
-    if room_max and room_max >= cmd.arg4:  # (the C++'s break skips the tobj = nullptr below)
+    full = reset.room_limit > 0 and reset.room_limit <= sum(
+        1 for _, i in g.characters.visit() if i.hometown == room.number and i.mob_vnum() == reset.mob
+    )
+    char_to_room(mob, room.number)
+    if full:
         mob.extract()
         finish_extractions(g)
         return
-    mob.hometown = vnum_or_none(room_vnum, cmd.arg3)  # its load room, for the limit
+    mob.hometown = room.number  # its load room, for the limit
     events.load(mob)
-    run.tmob = mob
-    run.last_cmd = True
-    run.mob_load = True
-    run.tobj = None
+    for after in reset.then:
+        match after:
+            case GiveObject():
+                _give_object(mob, after)
+            case WearObject():
+                _wear_object(mob, after)
+            case AttachTrigger() | SetVariable():
+                _script(mob, after)
+            case _:
+                _run_in_room(room, after)
 
 
-def _load_obj(run: _ResetRun, cmd: ResetCommand) -> None:
-    """'O': an object into a room (unless the room already has as many of it as arg4 allows), or, with no room
-    (arg3 NO_ARG), nowhere."""
-    g = run.g
-    oindex = g.obj_proto(obj_vnum(cmd.arg1))
-    assert oindex is not None
-    if not _chance(run, cmd, oindex.number):
-        run.last_cmd = False
-        run.tmob = None
+def _load_object(room: Room, reset: LoadObject) -> None:
+    """An object onto the floor, unless as many of it as its room limit lie here."""
+    g = room.world
+    proto = g.obj_proto(reset.obj)
+    if proto is None or not _wanted(g, proto.number, reset.limit, reset.miss):
         return
-    obj = g.read_object(obj_vnum(cmd.arg1))
+    obj = g.read_object(reset.obj)
     assert obj is not None
-    if cmd.arg3 == NO_ARG:
-        obj.add_unique_id()
-        obj.in_room = None
-        run.last_cmd = True
-        run.tobj = obj
-        run.obj_load = True
-        run.tmob = None
-        return
-    # The C++ goes through every object in the world, counting those of this vnum that were loaded here or are here,
-    # but then skips any that aren't here ("For objects, lets not count them if they've been removed from the room.
-    # We'll let max_in_mud will handle those."). What it counts is the room's contents of this vnum, so those are what
-    # is counted (the same number, far faster). Only if the room has a limit.
-    room_max = 0
-    if cmd.arg4 > 0:
-        vnum = obj.item_number
-        room_max = sum(1 for k in g.room_contents(room_vnum(cmd.arg3)) if k.item_number == vnum)
+    full = reset.room_limit > 0 and reset.room_limit <= sum(1 for k in room.inventory if k.item_number == reset.obj)
     obj.add_unique_id()
-    obj_to_room(obj, room_vnum(cmd.arg3))
-    if room_max and room_max >= cmd.arg4:  # (the C++'s break skips the tmob = nullptr below)
+    obj_to_room(obj, room.number)
+    if full:
         obj.extract()
         return
-    obj.room_loaded = vnum_or_none(room_vnum, cmd.arg3)  # its load room, for the limit
-    run.last_cmd = True
-    run.tobj = obj if events.load(obj) else None
-    run.obj_load = True
-    run.tmob = None
+    obj.room_loaded = room.number  # its load room, for the limit
+    _object_loaded(obj, reset.then, room)
 
 
-def _put_obj(run: _ResetRun, cmd: ResetCommand) -> None:
-    """'P': an object into another (the first of its vnum in the game), after an object was loaded."""
-    g = run.g
-    oindex = g.obj_proto(obj_vnum(cmd.arg1))
-    assert oindex is not None
-    if not _chance(run, cmd, oindex.number, run.obj_load):
-        run.last_cmd = False
-        run.tmob = None
+def _object_loaded(obj: Object, then: list[Reset], room: Room | None) -> None:
+    """obj's load triggers, and then, unless they purged it, what follows from it (a mob or object into the room, if
+    it's one that lies there)."""
+    if not events.load(obj):
         return
-    obj = g.read_object(obj_vnum(cmd.arg1))
-    assert obj is not None
-    obj_to = get_obj_num(g, obj_vnum(cmd.arg3))
-    if obj_to is None:  # (the C++'s break skips the tmob = nullptr below)
-        run.disable(cmd, "target obj not found, command disabled")
-        return
-    obj.add_unique_id()
-    obj_to.inventory.add(obj)
-    run.last_cmd = True
-    run.tobj = obj if events.load(obj) else None
-    run.tmob = None
+    for after in then:
+        match after:
+            case PutObject():
+                _put_object(obj, after)
+            case AttachTrigger() | SetVariable():
+                _script(obj, after)
+            case _:
+                assert room is not None, "what only a room can be given follows from an object that isn't in one"
+                _run_in_room(room, after)
 
 
-def _give_obj(run: _ResetRun, cmd: ResetCommand) -> None:
-    """'G': an object to the last mob read, after a mob was loaded (randomized, unless the mob keeps a shop)."""
-    g, mob = run.g, run.mob
-    if mob is None:
-        run.disable(cmd, "attempt to give obj to non-existent mob, command disabled")
-        return
-    oindex = g.obj_proto(obj_vnum(cmd.arg1))
-    assert oindex is not None
-    if not _chance(run, cmd, oindex.number, run.mob_load):
-        run.last_cmd = False
-        run.tmob = None
-        return
-    obj = g.read_object(obj_vnum(cmd.arg1))
+def _made(g: GameWorld, reset: GiveObject | WearObject | PutObject) -> Object | None:
+    """The entry's object, if it is to be loaded."""
+    proto = g.obj_proto(reset.obj)
+    if proto is None or not _wanted(g, proto.number, reset.limit, reset.miss):
+        return None
+    obj = g.read_object(reset.obj)
     assert obj is not None
     obj.add_unique_id()
-    mob.inventory.add(obj)
-    if mob.special_procedure() is not shop_keeper:
-        obj.randomize()
-    run.last_cmd = True
-    run.tobj = obj if events.load(obj) else None
-    run.tmob = None
+    return obj
 
 
-def _equip_obj(run: _ResetRun, cmd: ResetCommand) -> None:
-    """'E': an object worn by the last mob read (in its hands, if its wear trigger says no), after a mob was loaded."""
-    g, mob = run.g, run.mob
-    if mob is None:
-        run.disable(cmd, "trying to equip non-existent mob, command disabled")
+def _put_object(container: Object, reset: PutObject) -> None:
+    obj = _made(container.world, reset)
+    if obj is not None:
+        container.inventory.add(obj)
+        _object_loaded(obj, reset.then, None)
+
+
+def _give_object(mob: Character, reset: GiveObject) -> None:
+    """An object the mob carries (randomized, unless the mob keeps a shop)."""
+    obj = _made(mob.world, reset)
+    if obj is not None:
+        mob.inventory.add(obj)
+        if mob.special_procedure() is not shop_keeper:
+            obj.randomize()
+        _object_loaded(obj, reset.then, None)
+
+
+def _wear_object(mob: Character, reset: WearObject) -> None:
+    """An object the mob wears; in its hands, if its wear trigger says no."""
+    g = mob.world
+    obj = _made(g, reset)
+    if obj is None:
         return
-    oindex = g.obj_proto(obj_vnum(cmd.arg1))
-    assert oindex is not None
-    if not _chance(run, cmd, oindex.number, run.mob_load):
-        run.last_cmd = False
-        run.tmob = None
+    obj.in_room = mob.in_room
+    if not events.load(obj):
         return
-    slot = WearSlot.by_id(cmd.arg3)
-    if slot is None:
-        run.error(cmd, "invalid equipment pos number")
+    obj_id = obj.id
+    if events.wear(obj, mob, reset.slot):
+        obj.in_room = None
+        mob.equipment.equip(obj, reset.slot)
+    elif (kept := g.object_by_id(obj_id)) is not None:  # the trigger can also have purged it
+        mob.inventory.add(kept)
+        obj = kept
     else:
-        obj = g.read_object(obj_vnum(cmd.arg1))
-        assert obj is not None
-        obj.add_unique_id()
-        obj.in_room = mob.in_room
-        run.tobj = None
-        if events.load(obj):
-            obj_id = obj.id
-            if events.wear(obj, mob, slot):
-                obj.in_room = None
-                mob.equipment.equip(obj, slot)
-                run.tobj = obj
-            elif (kept := g.object_by_id(obj_id)) is not None:  # object_wear also says no if it was purged
-                mob.inventory.add(kept)
-                run.tobj = kept
-        run.last_cmd = True
-    run.tmob = None
+        return
+    for after in reset.then:
+        match after:
+            case PutObject():
+                _put_object(obj, after)
+            case AttachTrigger() | SetVariable():
+                _script(obj, after)
+            case _:
+                raise AssertionError("what only a room can be given follows from something worn")
 
 
-def _remove_obj(run: _ResetRun, cmd: ResetCommand) -> None:
-    """'R': the first object of a vnum taken from a room."""
-    g = run.g
-    r = g.room(room_vnum(cmd.arg1))
-    gone = get_obj_in_list_num(g, obj_vnum(cmd.arg2), r.contents) if r is not None else None
-    if gone is not None:
-        gone.extract()
-    run.last_cmd = True
-    run.tmob = None
-    run.tobj = None
+def _set_door(room: Room, reset: SetDoor) -> None:
+    door = room.exit(reset.way)
+    if door is not None:
+        set_flag(door, ExitFlag.CLOSED, reset.state is not DoorState.OPEN)
+        set_flag(door, ExitFlag.LOCKED, reset.state is DoorState.LOCKED)
 
 
-# A door's state, by arg3: (closed, locked)
-_DOOR_STATES = {0: (False, False), 1: (True, False), 2: (True, True)}
-
-
-def _set_door(run: _ResetRun, cmd: ResetCommand) -> None:
-    """'D': a door open, closed, or closed and locked."""
-    way = Direction.by_id(cmd.arg2)
-    door = room_get_dir_option(run.g, room_vnum(cmd.arg1), way) if way is not None else None
-    if door is None:
-        run.disable(cmd, "door does not exist, command disabled")
-    elif cmd.arg3 in _DOOR_STATES:
-        closed, locked = _DOOR_STATES[cmd.arg3]
-        set_flag(door, ExitFlag.CLOSED, closed)
-        set_flag(door, ExitFlag.LOCKED, locked)
-    run.last_cmd = True
-    run.tmob = None
-    run.tobj = None
-
-
-def _attach_trigger(run: _ResetRun, cmd: ResetCommand) -> None:
-    """'T': a trigger for the mob or object just loaded, or for a room."""
-    if cmd.arg1 == ScriptType.MOB.id and run.tmob is not None:
-        attach(run.tmob, cmd.arg2)
-        run.last_cmd = True
-    elif cmd.arg1 == ScriptType.OBJECT.id and run.tobj is not None:
-        attach(run.tobj, cmd.arg2)
-        run.last_cmd = True
-    elif cmd.arg1 == ScriptType.ROOM.id:
-        room = run.g.room(room_vnum(cmd.arg3))
-        if room is None:
-            run.error(cmd, "Invalid room number in trigger assignment")
-            raise AssertionError("a trigger for a room that doesn't exist: the C++ dereferences null")
-        attach(room, cmd.arg2)
-        run.last_cmd = True
-
-
-def _set_variable(run: _ResetRun, cmd: ResetCommand) -> None:
-    """'V': a global variable for the script of the mob or object just loaded, or of a room."""
-    if cmd.arg1 == ScriptType.MOB.id and run.tmob is not None:
-        if run.tmob.script is None:
-            run.error(cmd, "Attempt to give variable to scriptless mobile")
-        else:
-            run.tmob.script.global_vars.set(cmd.sarg1, cmd.sarg2, cmd.arg3)
-        run.last_cmd = True
-    elif cmd.arg1 == ScriptType.OBJECT.id and run.tobj is not None:
-        if run.tobj.script is None:
-            run.error(cmd, "Attempt to give variable to scriptless object")
-        else:
-            run.tobj.script.global_vars.set(cmd.sarg1, cmd.sarg2, cmd.arg3)
-        run.last_cmd = True
-    elif cmd.arg1 == ScriptType.ROOM.id:
-        room = run.g.room(room_vnum(cmd.arg3))
-        if room is None:
-            run.error(cmd, "Invalid room number in variable assignment")
-            return
-        if room.script is None:
-            run.error(cmd, "Attempt to give variable to scriptless object")
-        else:
-            room.script.global_vars.set(cmd.sarg1, cmd.sarg2, cmd.arg2)
-        run.last_cmd = True
-
-
-def _unknown(run: _ResetRun, cmd: ResetCommand) -> None:
-    run.disable(cmd, "unknown cmd in reset table; cmd disabled")
-
-
-# Each reset command, by its letter ('S' ends them; any other letter is disabled as unknown)
-_COMMANDS: dict[str, Callable[[_ResetRun, ResetCommand], None]] = {
-    "*": _disabled,
-    "M": _load_mob,
-    "O": _load_obj,
-    "P": _put_obj,
-    "G": _give_obj,
-    "E": _equip_obj,
-    "R": _remove_obj,
-    "D": _set_door,
-    "T": _attach_trigger,
-    "V": _set_variable,
-}
+def _script(owner: Character | Object | Room, reset: AttachTrigger | SetVariable) -> None:
+    """A trigger (a new instance of it, last in owner's scripts), or a global variable, if owner has scripts."""
+    if isinstance(reset, AttachTrigger):
+        proto = owner.world.trigger_prototypes.find(reset.trigger)
+        if proto is not None:
+            owner.scripts.attach(proto.spawn())
+    elif owner.script is not None:
+        owner.script.global_vars.set(reset.name, reset.value, reset.context)
 
 
 # ---- what a reset does to each of the zone's rooms ----

@@ -21,8 +21,8 @@ from dbat.entities.game_world import game_world_create
 from dbat.entities.object import ObjectAffect, SpellbookSpell
 from dbat.entities.room import Exit
 from dbat.entities.shop import ShopBuyType
-from dbat.entities.zone import ResetCommand
 from dbat.harness.telnet_link import OutputBuffer, TelnetLink
+from dbat.legacy.reset_commands import ResetCommand
 from dbat.net.accounts import Account
 from dbat.net.session import ChargenDraft, CommandQueue, GameSession, History, QueuedLine
 from dbat.registry import IdList, IdTable, VnumTable

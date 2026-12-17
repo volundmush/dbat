@@ -568,12 +568,14 @@ def zone_commands_listed(att: Character) -> None:
     """The zone commands of the tester's room, as `zcheck` lists them: one of each letter, with and without its if-flag,
     and one the list doesn't know."""
     g = att.world
+    from dbat.boot import give_commands
     from dbat.commands.wizard.info import _list_zone_commands_room  # pyright: ignore[reportPrivateUsage]
     from dbat.consts import ScriptType
-    from dbat.entities.zone import ResetCommand
+    from dbat.legacy.reset_commands import ResetCommand
 
-    zone = g.zone_holding(ARENA)
-    assert zone is not None
+    arena = g.room(ARENA)
+    assert arena is not None and arena.zone is not None
+    zone = arena.zone
     here = ARENA.value
     mob, obj = ScriptType.MOB.id, ScriptType.OBJECT.id
 
@@ -581,9 +583,9 @@ def zone_commands_listed(att: Character) -> None:
           s2: str = "") -> ResetCommand:  # fmt: skip
         return ResetCommand(letter, if_flag, a1, a2, a3, a4, a5, 0, s1, s2)
 
-    old = zone.cmd
+    old = arena.resets
     for if_flag in (False, True):
-        zone.cmd = [
+        commands = [
             c("M", if_flag, 300, 9, here, 2, 50),
             c("G", if_flag, 302, 5, 0, 0, 25),
             c("E", if_flag, 300, 9, 16, 0, 75),
@@ -597,14 +599,15 @@ def zone_commands_listed(att: Character) -> None:
             c("T", if_flag, obj, 301, here),
             c("V", if_flag, mob, 0, here, s1="mood", s2="grim"),
             c("X", if_flag, here),
-            c("S", False, 0),
         ]
+        arena.resets = []
+        give_commands(zone, commands)
         _label(att, f"zone commands{' with if-flags' if if_flag else ''}")
         _list_zone_commands_room(att, ARENA)
     _label(att, "no zone commands")
-    zone.cmd = [c("S", False, 0)]
+    arena.resets = []
     _list_zone_commands_room(att, ARENA)
-    zone.cmd = old
+    arena.resets = old
 
 
 # ---- sensing (systems/graph.py) ----

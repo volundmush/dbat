@@ -1,5 +1,5 @@
 """The zone files, world/zon/<zone>.zon, as libs/dbat/src/db/world/zones.cpp: a zone's header and its reset
-commands.
+commands (legacy/reset_commands.py: the game gives them to the rooms, once it has loaded those).
 
   @Version: 2
   #<zone>
@@ -14,14 +14,14 @@ commands.
 
 from __future__ import annotations
 
-from dbat.consts import CUR_ZONE_VERSION, NO_ARG, AdminLevel, LogLevel, ZoneFlag
+from dbat.consts import CUR_ZONE_VERSION, ZoneFlag
 from dbat.entities import Zone
-from dbat.entities.zone import ResetCommand
 from dbat.flags import flag_letters
+from dbat.legacy.reset_commands import ResetCommand, to_commands
 from dbat.legacy.text import TextReader, ascii_flags, scanf
 from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
 
 __all__ = ["dumps", "loads"]
@@ -126,7 +126,7 @@ def loads(g: GameWorld, reader: TextReader) -> None:
     if zone.bot > zone.top:
         raise reader.fail(f"zone #{n:d}: its bottom ({zone.bot:d}) is above its top ({zone.top:d})")
 
-    zone.cmd = []
+    zone.commands_read = []
     while True:
         if first_command is not None:
             text, first_command = first_command, None
@@ -139,11 +139,10 @@ def loads(g: GameWorld, reader: TextReader) -> None:
         letter = rest[:1] or "\0"
         if letter == "*":
             continue
-        cmd = ResetCommand()
-        zone.cmd.append(cmd)
         if letter in ("S", "$"):
-            cmd.command = "S"
             break
+        cmd = ResetCommand()
+        zone.commands_read.append(cmd)
         cmd.command = letter
         _read_command(reader, n, cmd, letter, rest[1:], text)
         cmd.line = reader.line_number
@@ -153,16 +152,25 @@ def loads(g: GameWorld, reader: TextReader) -> None:
     g.zones.insert(zone.number, zone)
 
 
-def _obj(g: GameWorld, n: int) -> tuple[int, str]:
-    """An object's vnum and short description, for a saved command (the C++ assumes it exists: renum_zone_table()
-    disabled any command whose didn't)."""
-    proto = g.object_prototypes.find(obj_vnum(n))
-    assert proto is not None
-    return proto.vnum.value, proto.short_description
+def _loaded(g: GameWorld, cmd: ResetCommand) -> str:
+    """The name of what a command is about, for the comment after it ("" if there is no such thing)."""
+    match cmd.command:
+        case "M":
+            mob = g.mob_proto(mob_vnum(cmd.arg1))
+            return mob.short_descr if mob is not None else ""
+        case "D":
+            room = g.room(room_vnum(cmd.arg1))
+            return room.name if room is not None else ""
+        case "T":
+            trigger = g.trigger_prototypes.find(trig_vnum(cmd.arg2))
+            return trigger.name if trigger is not None else ""
+        case _:
+            obj = g.obj_proto(obj_vnum(cmd.arg2 if cmd.command == "R" else cmd.arg1))
+            return obj.short_description if obj is not None else ""
 
 
 def dumps(g: GameWorld, zone: Zone) -> str:
-    """The zone's file: its header and reset commands. (An unknown command is logged and left out.)"""
+    """The zone's file: its header, and its rooms' resets as commands."""
     words = zone.zone_flags.words()
     out = [
         f"@Version: {CUR_ZONE_VERSION:d}\n",
@@ -170,58 +178,9 @@ def dumps(g: GameWorld, zone: Zone) -> str:
         f"{zone.bot} {zone.top} {zone.lifespan} {zone.reset_mode} {' '.join(flag_letters(w) for w in words)} "
         f"{zone.min_level} {zone.max_level}\n",
     ]
-    arg1 = arg2 = arg3 = NO_ARG
-    for cmd in zone.cmd:
-        letter = cmd.command
-        if letter == "S":
-            break
-        comment = ""
-        match letter:
-            case "M":
-                proto = g.mob_proto(mob_vnum(cmd.arg1))
-                assert proto is not None
-                arg1, arg2, arg3, arg4, arg5 = proto.vnum.value, cmd.arg2, cmd.arg3, cmd.arg4, cmd.arg5
-                comment = proto.short_descr
-            case "O":
-                arg1, comment = _obj(g, cmd.arg1)
-                arg2, arg3, arg4, arg5 = cmd.arg2, cmd.arg3, cmd.arg4, cmd.arg5
-            case "G":
-                arg1, comment = _obj(g, cmd.arg1)
-                arg2, arg3, arg4, arg5 = cmd.arg2, -1, -1, cmd.arg5
-            case "E":
-                arg1, comment = _obj(g, cmd.arg1)
-                arg2, arg3, arg4, arg5 = cmd.arg2, cmd.arg3, -1, cmd.arg5
-            case "P":
-                arg1, comment = _obj(g, cmd.arg1)
-                arg3 = _obj(g, cmd.arg3)[0]
-                arg2, arg4, arg5 = cmd.arg2, -1, cmd.arg5
-            case "D":
-                arg1, arg2, arg3, arg4, arg5 = cmd.arg1, cmd.arg2, cmd.arg3, cmd.arg4, cmd.arg5
-                room = g.rooms.find(room_vnum(cmd.arg1))
-                comment = room.name if room is not None else ""
-            case "R":
-                arg1 = cmd.arg1
-                arg2, comment = _obj(g, cmd.arg2)
-                arg3, arg4, arg5 = -1, cmd.arg4, cmd.arg5
-            case "T":
-                arg1, arg2, arg3, arg4, arg5 = cmd.arg1, cmd.arg2, cmd.arg3, -1, cmd.arg5  # type, vnum, room
-                trig = g.trigger_prototypes.find(trig_vnum(arg2))
-                assert trig is not None
-                comment = trig.name
-            case "V":
-                arg1, arg2, arg3, arg4, arg5 = cmd.arg1, cmd.arg2, cmd.arg3, -1, cmd.arg5  # type, context, room
-            case "*":  # invalid commands are replaced with "*"
-                continue
-            case _:
-                mudlog(
-                    g,
-                    LogLevel.BRIEF,
-                    AdminLevel.BUILDER,
-                    True,
-                    f"SYSERR: OLC: z_save_to_disk(): Unknown cmd '{cmd.command}' - NOT saving",
-                )
-                continue
-        numbers = f"{letter} {int(cmd.if_flag):d} {arg1:d} {arg2:d} {arg3:d} {arg4:d} {arg5:d}"
-        out.append(f"{numbers} \t({comment})\n" if letter != "V" else f"{numbers} {cmd.sarg1} {cmd.sarg2}\n")
+    for room in zone.rooms():
+        for c in to_commands(room):
+            numbers = f"{c.command} {int(c.if_flag):d} {c.arg1:d} {c.arg2:d} {c.arg3:d} {c.arg4:d} {c.arg5:d}"
+            out.append(f"{numbers} \t({_loaded(g, c)})\n" if c.command != "V" else f"{numbers} {c.sarg1} {c.sarg2}\n")
     out.append("S\n$\n")
     return "".join(out)

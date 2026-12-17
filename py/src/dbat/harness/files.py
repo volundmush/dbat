@@ -27,10 +27,10 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from dbat.entities.zone import ResetCommand
 from dbat.harness import th
 from dbat.harness.cases import Tally, fork_case, read_transcripts
 from dbat.harness.telnet_link import TelnetLink
+from dbat.legacy.reset_commands import ResetCommand
 
 __all__ = ["main", "run_shard"]
 
@@ -103,7 +103,7 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
         out[path] = repr(x) if type(x).__repr__ is not object.__repr__ else type(x).__name__
         return
     for name in names:
-        if name in ("world", "room_vnums"):  # (a zone's room_vnums are its rooms' zones, told there)
+        if name in ("world", "room_vnums"):  # (a zone's rooms: told with their zones)
             continue
         try:
             v = getattr(x, name)

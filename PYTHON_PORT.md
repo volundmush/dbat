@@ -93,6 +93,8 @@ Under `py/src/dbat`:
 - **A room knows its zone** (`room.zone`, changed with `move_to_zone()`), whatever its number. In the old text files,
   it's the zone whose file the room is in. A zone's number range is only for its mobs, objects, shops, guilds and
   triggers.
+- **A room holds its resets** (`room.resets`, `entities/resets.py`): what comes back there when its zone resets. A mob
+  holds what it wears and carries, and an object its contents. The old zone files' commands are made into them at boot.
 - **A vnum is still a room's only name,** so a room can't exist without one. Rooms and players have ids that never
   change; objects and mobs get a new one each time they're loaded.
 
@@ -168,8 +170,8 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 *Approved, and under way.* Space becomes one Grid instead of 40,000 rooms, and player houses and ships become places of
 their own. A player needn't notice whether they are in a room or a Grid.
 
-1. **Zones and resets:** rooms linked to their zone (done), resets that belong to rooms and move with them, rooms and
-   zones saved as JSON.
+1. **Zones and resets:** rooms linked to their zone (done), resets that belong to rooms and move with them (done), rooms
+   and zones saved as JSON.
 2. **Location** in place of `in_room`: an object that points at a room, or at Coordinates (x, y, z) in a Grid, and
    answers for the place.
 3. **Grids and Areas.** A Grid is built of Shapes, with TileOverrides for single tiles, and its exits are worked out

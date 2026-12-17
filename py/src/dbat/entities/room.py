@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -26,6 +27,7 @@ from dbat.vnum import obj_vnum, room_vnum, trig_vnum
 if TYPE_CHECKING:
     from dbat.dg.scripts import ScriptData
     from dbat.entities import Zone
+    from dbat.entities.resets import Reset
     from dbat.structs import ExtraDescription
 
 __all__ = ["Exit", "Room"]
@@ -62,6 +64,7 @@ class Room(Entity, RoomOwner):
     ex_description: list[ExtraDescription] = field(default_factory=lambda: [])
     exits: dict[Direction, Exit] = field(default_factory=lambda: {})  # through exit()
     room_flags: RoomFlag = field(default_factory=lambda: RoomFlag(0))
+    resets: list[Reset] = field(default_factory=lambda: [])  # what its zone's reset puts back here
     proto_script: list[trig_vnum] = field(default_factory=lambda: [])
     script: ScriptData | None = None
     light: int = 0
@@ -94,6 +97,7 @@ class Room(Entity, RoomOwner):
             ex_description=[dataclasses.replace(x) for x in self.ex_description],
             exits={d: dataclasses.replace(e, exit_info=e.exit_info) for d, e in self.exits.items()},
             room_flags=self.room_flags,
+            resets=copy.deepcopy(self.resets),
             proto_script=list(self.proto_script),
             contents=self.contents.copy(),
             people=self.people.copy(),

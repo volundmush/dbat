@@ -21,6 +21,7 @@ from dbat.dg.program import Program
 from dbat.dg.scripts import ScriptData
 from dbat.flags import FLAG_WORDS, GameFlag
 from dbat.legacy.hcontrol import house_flags_number
+from dbat.legacy.reset_commands import to_commands
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.cint import int16
 from dbat.util.encoding import encode
@@ -72,9 +73,10 @@ def zones(g: GameWorld, out: TextIO) -> None:
             f"zone {z.number} {text(z.name)} builders {text(z.builders)} life {z.lifespan} age {z.age} rooms "
             f"{z.bot}-{z.top} mode {z.reset_mode} levels {z.min_level}-{z.max_level} flags {bits(z.zone_flags)}\n"
         )
-        for c in z.cmd:  # a command without a global name or value has none: "(null)", as the char * had it
+        # a command without a global name or value has none: "(null)", as the char * had it
+        for c in [*z.commands_read, *(c for room in z.rooms() for c in to_commands(room))]:
             out.write(
-                f"  {c.command} if {int(c.if_flag)} {c.arg1} {c.arg2} {c.arg3} {c.arg4} {c.arg5} line {c.line} "
+                f"  {c.command} if {int(c.if_flag)} {c.arg1} {c.arg2} {c.arg3} {c.arg4} {c.arg5} "
                 f"{'(null)' if not c.sarg1 else text(c.sarg1)} {'(null)' if not c.sarg2 else text(c.sarg2)}\n"
             )
 

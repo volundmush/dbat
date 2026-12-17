@@ -679,9 +679,10 @@ def zone_resets(att: Character) -> None:
     each error that disables a command; then the rooms' own resets (an aura fading, lava cooling, floods receding,
     damage rebuilt)."""
     g = att.world
+    from dbat.boot import give_commands
     from dbat.consts import ScriptType, Sector
     from dbat.entities.room_utils import room_set_geffect, room_set_sector_type
-    from dbat.entities.zone import ResetCommand
+    from dbat.legacy.reset_commands import ResetCommand
     from dbat.vnum import zone_vnum
 
     zone = g.zone(zone_vnum(4))
@@ -692,7 +693,7 @@ def zone_resets(att: Character) -> None:
           s2: str = "") -> ResetCommand:  # fmt: skip
         return ResetCommand(letter, bool(if_flag), a1, a2, a3, a4, a5, 0, s1, s2)
 
-    zone.cmd = [
+    commands = [
         c("G", 0, 302, 5, -1),  # no mob yet: disabled
         c("E", 0, 300, 5, 1),  # no mob yet: disabled
         c("M", 0, 300, 9, 302, 0, 100),  # a 100% chance against it: not loaded
@@ -727,11 +728,13 @@ def zone_resets(att: Character) -> None:
         c("V", 0, room, 0, 99999, s1="lit", s2="no"),  # no such room
         c("X", 0, 0),  # no such command: disabled
         c("*", 0, 0),
-        c("S", 0, 0),
-        c("M", 0, 300, 9, 302),  # after the end: never run
     ]
-    old = zone.room_vnums
-    zone.room_vnums = {room_vnum(v) for v in range(302, 306)}  # the rooms' own resets, in rooms there are
+    rooms = [room for v in range(301, 306) if (room := g.room(room_vnum(v))) is not None]
+    old = zone.room_vnums, [room.resets for room in rooms]
+    zone.room_vnums = {room.number for room in rooms}
+    for room_ in rooms:
+        room_.resets = []
+    give_commands(zone, commands)
     r2, r3, r4, r5 = (g.room(room_vnum(v)) for v in (302, 303, 304, 305))
     assert r2 is not None and r3 is not None and r4 is not None and r5 is not None
     set_flag(r2, RoomFlag.AURA, True)
@@ -746,8 +749,9 @@ def zone_resets(att: Character) -> None:
             f"reset: {len(list(g.each_character()))} characters, {len(list(g.each_object()))} objects; damage {r2.dmg} "
             f"{r3.dmg} {r4.dmg} {r5.dmg}\r\n"
         )
-    att.send(f"disabled: {''.join(cmd.command for cmd in zone.cmd)}\r\n")
-    zone.room_vnums = old
+    zone.room_vnums, resets = old
+    for room_, its_own in zip(rooms, resets, strict=True):
+        room_.resets = its_own
 
 
 def zone_updates(att: Character) -> None:
@@ -760,8 +764,10 @@ def zone_updates(att: Character) -> None:
 
     zone = g.zone(zone_vnum(3))
     assert zone is not None
-    old = zone.age, zone.lifespan, zone.reset_mode, zone.cmd
-    zone.cmd = []
+    old = zone.age, zone.lifespan, zone.reset_mode
+    resets = [(room, room.resets) for room in zone.rooms()]
+    for room, _ in resets:
+        room.resets = []
     every = g.config_info.ticks.pulse_zone
     for mode, staff in ((1, False), (1, True), (2, False), (0, False)):
         zone.reset_mode, zone.lifespan, zone.age = mode, 2, 1
@@ -771,7 +777,9 @@ def zone_updates(att: Character) -> None:
             zone_update(g)
         att.send(f"mode {mode}{' (staff)' if staff else ''}: age {zone.age}, queued {len(g.reset_q)}\r\n")
         g.reset_q.clear()
-    zone.age, zone.lifespan, zone.reset_mode, zone.cmd = old
+    zone.age, zone.lifespan, zone.reset_mode = old
+    for room, its_own in resets:
+        room.resets = its_own
     att.admlevel = AdminLevel.MORTAL
     set_flag(att, PrefFlag.NOHASSLE, False)
 

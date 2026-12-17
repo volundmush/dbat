@@ -19,12 +19,22 @@ from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum, zone_vnum
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Guild, MobTemplate, ObjectPrototype, Room, Shop, Zone
+    from dbat.entities.resets import Reset
     from dbat.structs import GameWorld
-lazy from dbat.consts import NO_ARG, AdminLevel, Direction, LogLevel, ZoneFlag
+lazy from dbat.consts import AdminLevel, Direction, LogLevel, ZoneFlag
 lazy from dbat.entities import Object
 lazy from dbat.entities.extract import free_extracted_objects
 lazy from dbat.entities.objects import obj_assign
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
+lazy from dbat.entities.resets import (
+    GiveObject,
+    LoadMob,
+    LoadObject,
+    PutObject,
+    RemoveObject,
+    WearObject,
+    remove_resets,
+)
 lazy from dbat.olc.cedit import save_config
 lazy from dbat.olc.editor import text_or_undefined
 lazy from dbat.storage.world import (
@@ -140,6 +150,8 @@ class WorldEdits:
             slot.people = people
             slot.contents = contents
             if slot.zone is not None and slot.zone is not zone:
+                for z in (slot.zone, zone) if slot.resets else ():
+                    self.mark_unsaved(z.number, SaveKind.ZON)
                 self.mark_unsaved(slot.zone.number, SaveKind.WLD)  # it leaves that one's file
             slot.move_to_zone(zone)
             self.mark_unsaved(zone.number, SaveKind.WLD)
@@ -197,19 +209,8 @@ class WorldEdits:
                 else:
                     e.to_room = None  # description is set, just point to nowhere
 
-        # Cancel the zone commands that used this room.
-        for zone in self.zones.all():
-            for cmd in zone.commands():
-                c = cmd.command
-                if c in "MOTV":
-                    if room_vnum(cmd.arg3) == vnum:
-                        cmd.command = "*"  # Cancel command.
-                elif c in "DR":
-                    if room_vnum(cmd.arg1) == vnum:
-                        cmd.command = "*"  # Cancel command.
-                elif c not in "GPE*":
-                    mudlog(self, LogLevel.BRIEF, AdminLevel.GOD, True,
-                           "SYSERR: GenOLC: delete_room: Unknown zone entry found!")  # fmt: skip
+        if room.resets:  # they go with it
+            self.mark_unsaved(nn(room.zone).number, SaveKind.ZON)
 
         # Remove this room from all shop lists.
         for shop in self.shops.all():
@@ -221,6 +222,12 @@ class WorldEdits:
         room.move_to_zone(None)
         self.rooms.take(vnum)
         return True
+
+    def _drop_resets(self: GameWorld, gone: Callable[[Reset], bool]) -> None:
+        """Every room's resets that gone() says yes to taken out, with what follows from them."""
+        for room in self.rooms.all():
+            if room.resets and remove_resets(room.resets, gone):
+                self.mark_unsaved(nn(room.zone).number, SaveKind.ZON)
 
     # ---- object prototypes ----
 
@@ -315,30 +322,10 @@ class WorldEdits:
                 if zone is not None:
                     self.mark_unsaved(zone.number, SaveKind.SHP)
 
-        # Zone commands that load it are turned into comments.
-        star = "*"
-        for zone in self.zones.all():
-            changed = False
-            for cmd in zone.commands():
-                c = cmd.command
-                if c == "P" and (obj_vnum(cmd.arg1) == rnum or obj_vnum(cmd.arg3) == rnum):
-                    # the object put, or what it's put in
-                    cmd.command = star
-                    if obj_vnum(cmd.arg1) == rnum:
-                        cmd.arg1 = NO_ARG
-                    if obj_vnum(cmd.arg3) == rnum:
-                        cmd.arg3 = NO_ARG
-                    changed = True
-                elif c in "OGE" and obj_vnum(cmd.arg1) == rnum:
-                    cmd.command = star
-                    cmd.arg1 = NO_ARG
-                    changed = True
-                elif c == "R" and obj_vnum(cmd.arg2) == rnum:
-                    cmd.command = star
-                    cmd.arg2 = NO_ARG
-                    changed = True
-                if changed:
-                    self.mark_unsaved(zone.number, SaveKind.ZON)
+        # No reset loads it any more.
+        self._drop_resets(
+            lambda r: isinstance(r, LoadObject | GiveObject | WearObject | PutObject | RemoveObject) and r.obj == rnum
+        )
         self.object_prototypes.take(rnum)
         return rnum
 
@@ -379,17 +366,8 @@ class WorldEdits:
                 ch.extract()
         self.mark_unsaved(nn(self.zone_holding(vnum.value)).number, SaveKind.MOB)
 
-        # Update zone table.
-        star = "*"
-        for zone in self.zones.all():
-            changed = False
-            for cmd in zone.commands():
-                if cmd.command == "M" and mob_vnum(cmd.arg1) == vnum:
-                    cmd.command = star
-                    cmd.arg1 = NO_ARG
-                    changed = True
-            if changed:
-                self.mark_unsaved(zone.number, SaveKind.ZON)
+        # No reset loads it any more.
+        self._drop_resets(lambda r: isinstance(r, LoadMob) and r.mob == vnum)
 
         last_saved_zone: zone_vnum | None = None
         # Shops keep their shop, to be given another keeper.
@@ -475,18 +453,18 @@ class WorldEdits:
         zone.zone_flags = ZoneFlag(0)
         zone.min_level = 0
         zone.max_level = AdminLevel.IMPLEMENTOR
-        zone.cmd = zone.no_commands()  # No zone commands, just terminate it with an 'S'
 
         self.mark_unsaved(zone.number, SaveKind.ZON)
         return zone
 
 
 def _assign_room(to: Room, frm: Room) -> None:
-    """Every field of an editor's room but its zone (move_to_zone() is for that) into the one in the world, copied as
-    Room.copy() copies them; an empty name or description becomes "undefined"."""
+    """Every field of an editor's room into the one in the world, copied as Room.copy() copies them, but for its zone
+    (move_to_zone() is for that) and its resets (zedit's, which may have changed them since the copy was made). An
+    empty name or description becomes "undefined"."""
     copied = frm.copy()
     for f in dataclasses.fields(type(to)):
-        if f.name != "zone":
+        if f.name not in ("zone", "resets"):
             setattr(to, f.name, getattr(copied, f.name))
     to.description = text_or_undefined(frm.description)
     to.name = text_or_undefined(frm.name)

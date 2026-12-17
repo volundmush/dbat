@@ -3,7 +3,7 @@ vstat, date, last, show, plist, zcheck, checkload, findkey, spells and audit."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, find_player, reject
@@ -88,13 +88,23 @@ from dbat.entities.objects import (
     vnum_weapontype,
 )
 from dbat.entities.relocate import char_to_room
+from dbat.entities.resets import (
+    AttachTrigger,
+    GiveObject,
+    LoadMob,
+    LoadObject,
+    PutObject,
+    RemoveObject,
+    WearObject,
+    each_reset,
+)
 from dbat.entities.room_utils import (
     room_get_dir_option,
     room_get_name,
     room_get_zone,
 )
 from dbat.entities.world_audit import world_audit
-from dbat.entities.zone import ResetCommand
+from dbat.legacy.reset_commands import ResetCommand, to_commands
 from dbat.name_table import type_name
 from dbat.skills import UNUSED_LABEL, label_of
 from dbat.storage.players import load_player
@@ -243,42 +253,29 @@ def _trigger_target(arg1: int) -> str:
 
 def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
     g = ch.world
-    zrnum = room_get_zone(g, rvnum)
-    rrnum: room_vnum | None = rvnum
-    cmd_room: room_vnum | None = None
-    count = 0
-
-    if zrnum is None or g.room(rrnum) is None:
+    room = g.room(rvnum)
+    if room is None or room.zone is None:
         ch.send("No zone information available.\r\n")
         return
 
     ch.send("Zone commands in this room:@y\r\n")
-    for z in zrnum.commands():
-        c = z.command
-        if c in ("M", "O", "T", "V"):
-            cmd_room = room_vnum(z.arg3)
-        elif c in ("D", "R"):
-            cmd_room = room_vnum(z.arg1)
-        if cmd_room == rrnum:
-            count += 1
-            then = " then " if z.if_flag else ""
-            line = _zone_command_line(g, z)
-            ch.send("<Unknown Command>\r\n" if line is None else then + line)
+    for z in to_commands(room):
+        ch.send(f"{' then ' if z.if_flag else ''}{_zone_command_line(g, z)}")
     ch.send("@n")
-    if not count:
+    if not room.resets:
         ch.send("None!\r\n")
 
 
-def _zone_command_line(g: GameWorld, z: ResetCommand) -> str | None:
-    """How a zone command reads in the room's list (after its " then ", if it has one); None for an unknown one."""
+def _zone_command_line(g: GameWorld, z: ResetCommand) -> str:
+    """How a zone command reads in the room's list (after its " then ", if it has one)."""
 
     def mob(arg: int) -> str:
-        proto = nn(g.mob_proto(mob_vnum(arg)))
-        return f"{proto.short_descr}@y [@c{proto.vnum.value}@y]"
+        proto = g.mob_proto(mob_vnum(arg))
+        return f"{proto.short_descr if proto is not None else 'nobody there is'}@y [@c{arg}@y]"
 
     def obj(arg: int) -> str:
-        proto = nn(g.obj_proto(obj_vnum(arg)))
-        return f"{proto.short_description}@y [@c{proto.vnum.value}@y]"
+        proto = g.obj_proto(obj_vnum(arg))
+        return f"{proto.short_description if proto is not None else 'nothing there is'}@y [@c{arg}@y]"
 
     match z.command:
         case "M":
@@ -297,12 +294,13 @@ def _zone_command_line(g: GameWorld, z: ResetCommand) -> str | None:
             state = ("closed" if z.arg3 == 1 else "locked") if z.arg3 else "open"
             return f"Set door {Direction.label_of(z.arg2)} as {state}.\r\n"
         case "T":
-            name = nn(g.trigger_prototypes.find(trig_vnum(z.arg2))).name
+            trigger = g.trigger_prototypes.find(trig_vnum(z.arg2))
+            name = trigger.name if trigger is not None else "no trigger there is"
             return f"Attach trigger @c{name}@y [@c{z.arg2}@y] to {_trigger_target(z.arg1)}\r\n"
         case "V":
             return f"Assign global {z.sarg1}:{z.arg2} to {_trigger_target(z.arg1)} = {z.sarg2}\r\n"
         case _:
-            return None
+            return "<Unknown Command>\r\n"
 
 
 def _do_stat_room(ch: Character) -> None:
@@ -1711,6 +1709,12 @@ def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> list[str]:
     return problems
 
 
+def _rooms_to_reset(g: GameWorld) -> Iterator[Room]:
+    """Every room, zone by zone, as their resets run."""
+    for zone in g.zones.all():
+        yield from zone.rooms()
+
+
 def _mob_checkload(ch: Character, mvnum: mob_vnum) -> None:
     g = ch.world
     count = 0
@@ -1722,16 +1726,10 @@ def _mob_checkload(ch: Character, mvnum: mob_vnum) -> None:
 
     ch.send(f"Checking load info for the mob [{mvnum.value}] {nn(g.mob_proto(mrnum)).short_descr}...\r\n")
 
-    for zone in g.zones.all():
-        cmd_no = 0
-        while (z := zone.cmd[cmd_no]).command != "S":
-            cmd_no += 1
-            if z.command != "M":
-                continue
-
-            # read a mobile
-            if mob_vnum(z.arg1) == mrnum:
-                ch.send(f"  [{z.arg3:>5}] {room_get_name(g, room_vnum(z.arg3))} ({z.arg2} MAX)\r\n")
+    for room in _rooms_to_reset(g):
+        for r, _ in each_reset(room.resets):
+            if isinstance(r, LoadMob) and r.mob == mrnum:
+                ch.send(f"  [{room.number:>5}] {room.name} ({r.limit} MAX)\r\n")
                 count += 1
     if count > 0:
         ch.send(f"@D[@nTotal counted: {add_commas(count)}.@D]@n\r\n")
@@ -1741,9 +1739,6 @@ def _obj_checkload(ch: Character, ovnum: obj_vnum) -> None:
     g = ch.world
     count = 0
     ornum = ovnum
-    lastroom_v = room_vnum(0)
-    lastroom_r = room_vnum(0)
-    lastmob_r = mob_vnum(0)
 
     if g.obj_proto(ornum) is None:
         ch.send("That object does not exist.\r\n")
@@ -1751,50 +1746,27 @@ def _obj_checkload(ch: Character, ovnum: obj_vnum) -> None:
 
     ch.send(f"Checking load info for the obj [{ovnum.value}] {nn(g.obj_proto(ornum)).short_description}...\r\n")
 
-    for zone in g.zones.all():
-        cmd_no = 0
-        while (z := zone.cmd[cmd_no]).command != "S":
-            cmd_no += 1
-            c = z.command
-            if c == "M":
-                lastroom_v = room_vnum(z.arg3)
-                lastroom_r = room_vnum(z.arg3)
-                lastmob_r = mob_vnum(z.arg1)
-            elif c == "O":  # read an object
-                lastroom_v = room_vnum(z.arg3)
-                lastroom_r = room_vnum(z.arg3)
-                if obj_vnum(z.arg1) == ornum:
-                    ch.send(f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} ({z.arg2} Max)\r\n")
-                    count += 1
-            elif c == "P":  # object to object
-                if obj_vnum(z.arg1) == ornum:
-                    ch.send(
-                        f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} (Put in another object [{z.arg2} "
-                        "Max])\r\n"
-                    )
-                    count += 1
-            elif c == "G":  # obj_to_char
-                if obj_vnum(z.arg1) == ornum:
-                    ch.send(
-                        f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} (Given to "
-                        f"{nn(g.mob_proto(lastmob_r)).short_descr} [{nn(g.mob_proto(lastmob_r)).vnum.value}][{z.arg2} "
-                        "Max])\r\n"
-                    )
-                    count += 1
-            elif c == "E":  # object to equipment list
-                if obj_vnum(z.arg1) == ornum:
-                    ch.send(
-                        f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} (Equipped to "
-                        f"{nn(g.mob_proto(lastmob_r)).short_descr} [{nn(g.mob_proto(lastmob_r)).vnum.value}][{z.arg2} "
-                        "Max])\r\n"
-                    )
-                    count += 1
-            elif c == "R":  # rem obj from room
-                lastroom_v = room_vnum(z.arg1)
-                lastroom_r = room_vnum(z.arg1)
-                if obj_vnum(z.arg2) == ornum:
-                    ch.send(f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} (Removed from room)\r\n")
-                    count += 1
+    for room in _rooms_to_reset(g):
+        for r, parent in each_reset(room.resets):
+            if not isinstance(r, LoadObject | GiveObject | WearObject | PutObject | RemoveObject) or r.obj != ornum:
+                continue
+            count += 1
+            carrier = ""
+            if isinstance(parent, LoadMob):
+                mob = g.mob_proto(parent.mob)
+                carrier = f"{mob.short_descr if mob is not None else 'nobody'} [{parent.mob}]"
+            match r:
+                case LoadObject():
+                    how = f"{r.limit} Max"
+                case PutObject():
+                    how = f"Put in another object [{r.limit} Max]"
+                case GiveObject():
+                    how = f"Given to {carrier}[{r.limit} Max]"
+                case WearObject():
+                    how = f"Equipped to {carrier}[{r.limit} Max]"
+                case RemoveObject():
+                    how = "Removed from room"
+            ch.send(f"  [{room.number:>5}] {room.name} ({how})\r\n")
 
     if count > 0:
         ch.send(f"@D[@nTotal counted: {add_commas(count)}.@D]@n\r\n")
@@ -1804,10 +1776,6 @@ def _trg_checkload(ch: Character, tvnum: trig_vnum) -> None:
     g = ch.world
     found = False
     trnum = g.trigger_prototypes.find(tvnum)
-    lastroom_v = room_vnum(0)
-    lastroom_r = room_vnum(0)
-    lastmob_r = mob_vnum(0)
-    lastobj_r = obj_vnum(0)
 
     if trnum is None:
         ch.send("That trigger does not exist.\r\n")
@@ -1817,44 +1785,21 @@ def _trg_checkload(ch: Character, tvnum: trig_vnum) -> None:
     kind = {ScriptType.MOB: "mobile", ScriptType.OBJECT: "object"}.get(proto.attach_type, "room")
     ch.send(f"Checking load info for the {kind} trigger [{tvnum.value}] '{proto.name}':\r\n")
 
-    for zone in g.zones.all():
-        cmd_no = 0
-        while (z := zone.cmd[cmd_no]).command != "S":
-            cmd_no += 1
-            c = z.command
-            if c == "M":
-                lastroom_v = room_vnum(z.arg3)
-                lastroom_r = room_vnum(z.arg3)
-                lastmob_r = mob_vnum(z.arg1)
-            elif c == "O":  # read an object
-                lastroom_v = room_vnum(z.arg3)
-                lastroom_r = room_vnum(z.arg3)
-                lastobj_r = obj_vnum(z.arg1)
-            elif c in ("P", "G", "E"):  # object to object, obj_to_char, object to equipment list
-                lastobj_r = obj_vnum(z.arg1)
-            elif c == "R":  # rem obj from room
-                lastroom_v = room_vnum(0)
-                lastroom_r = room_vnum(0)
-                lastobj_r = obj_vnum(0)
-                lastmob_r = mob_vnum(0)
-            elif c == "T":  # trigger to something
-                if trig_vnum(z.arg2) != tvnum:
-                    continue
-                if z.arg1 == ScriptType.MOB.id:
-                    ch.send(
-                        f"mob [{nn(g.mob_proto(lastmob_r)).vnum.value:>5}] "
-                        f"{nn(g.mob_proto(lastmob_r)).short_descr:<60} (zedit room {lastroom_v.value:>5})\r\n"
-                    )
-                    found = True
-                elif z.arg1 == ScriptType.OBJECT.id:
-                    ch.send(
-                        f"obj [{nn(g.obj_proto(lastobj_r)).vnum.value:>5}] "
-                        f"{nn(g.obj_proto(lastobj_r)).short_description:<60}  (zedit room {lastroom_v.value})\r\n"
-                    )
-                    found = True
-                elif z.arg1 == ScriptType.ROOM.id:
-                    ch.send(f"room [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r):<60} (zedit)\r\n")
-                    found = True
+    for room in _rooms_to_reset(g):
+        for r, parent in each_reset(room.resets):
+            if not isinstance(r, AttachTrigger) or r.trigger != tvnum:
+                continue
+            found = True
+            if parent is None:
+                ch.send(f"room [{room.number:>5}] {room.name:<60} (zedit)\r\n")
+            elif isinstance(parent, LoadMob):
+                mob = g.mob_proto(parent.mob)
+                name = mob.short_descr if mob is not None else "nobody"
+                ch.send(f"mob [{parent.mob:>5}] {name:<60} (zedit room {room.number:>5})\r\n")
+            else:
+                obj = g.obj_proto(parent.obj)
+                name = obj.short_description if obj is not None else "nothing"
+                ch.send(f"obj [{parent.obj:>5}] {name:<60}  (zedit room {room.number})\r\n")
 
     for i in g.mob_prototypes.vnums():
         for vnum in nn(g.mob_proto(i)).proto_script:

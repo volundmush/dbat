@@ -17,9 +17,9 @@ from dbat.consts import (
     WearSlot,
     ZoneFlag,
 )
-from dbat.entities import Character, Zone
+from dbat.entities import Character, Room, Zone
 from dbat.entities.flags import toggle_flag
-from dbat.entities.zone import ResetCommand
+from dbat.legacy.reset_commands import ResetCommand, to_commands, to_resets
 from dbat.olc.editor import Answer, Editor, wiznet_text, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
@@ -162,13 +162,14 @@ def _describe(g: GameWorld, c: ResetCommand) -> str:
 
     def obj(n: int) -> str:
         """The object's name and vnum, as the menu shows them"""
-        proto = nn(g.obj_proto(obj_vnum(n)))
-        return f"{proto.short_description}@y [@c{proto.vnum}"
+        proto = g.obj_proto(obj_vnum(n))
+        return f"{proto.short_description if proto is not None else 'nothing there is'}@y [@c{n}"
 
     match c.command:
         case "M":
-            mob = nn(g.mob_proto(mob_vnum(c.arg1)))
-            return f"{then}Load {mob.short_descr}@y [@c{mob.vnum}@y], Max : {c.arg2}, MaxR {c.arg4}, Chance {c.arg5}"
+            mob = g.mob_proto(mob_vnum(c.arg1))
+            name = mob.short_descr if mob is not None else "nobody there is"
+            return f"{then}Load {name}@y [@c{c.arg1}@y], Max : {c.arg2}, MaxR {c.arg4}, Chance {c.arg5}"
         case "G":
             return f"{then}Give it {obj(c.arg1)}@y], Max : {c.arg2}, Chance {c.arg5}"
         case "O":
@@ -183,24 +184,13 @@ def _describe(g: GameWorld, c: ResetCommand) -> str:
             state = ("closed" if c.arg3 == 1 else "locked") if c.arg3 else "open"
             return f"{then}Set door {Direction.label_of(c.arg2)}@y as {state}."
         case "T":
-            trigger = nn(g.trigger_prototypes.find(trig_vnum(c.arg2)))
-            return (
-                f"{then}Attach trigger @c{trigger.name}@y [@c{c.arg2}@y] to {_attached_to(c.arg1)}, % Chance {c.arg5}"
-            )
+            trigger = g.trigger_prototypes.find(trig_vnum(c.arg2))
+            name = trigger.name if trigger is not None else "no trigger there is"
+            return f"{then}Attach trigger @c{name}@y [@c{c.arg2}@y] to {_attached_to(c.arg1)}, % Chance {c.arg5}"
         case "V":
             return f"{then}Assign global {c.sarg1}:{c.arg2} to {_attached_to(c.arg1)} = {c.sarg2}, % Chance {c.arg5}"
         case _:
             return "<Unknown Command>"
-
-
-def _command_room(c: ResetCommand, before: room_vnum | None) -> room_vnum | None:
-    """The room a zone command acts on, or before (G, E, P) the one of the command before it"""
-    k = c.command
-    if k in "MOTV":
-        return room_vnum(c.arg3)
-    if k in "DR":
-        return room_vnum(c.arg1)
-    return before
 
 
 _ARG_HELP = {1: ContextHelp.ZEDIT_ARG1, 2: ContextHelp.ZEDIT_ARG2, 3: ContextHelp.ZEDIT_ARG3}
@@ -216,7 +206,10 @@ fields(
     Field("zone_flags", FieldKind.FLAGS, "Zone Flags", choices=ZoneFlag),
     Field("min_level", FieldKind.NUMBER, "Min Level", low=0),
     Field("max_level", FieldKind.NUMBER, "Max Level", low=0),
-    Field("cmd", FieldKind.LIST, "Command list", ContextHelp.ZEDIT_MAIN_MENU),
+)
+fields(
+    Room,
+    Field("resets", FieldKind.LIST, "Command list", ContextHelp.ZEDIT_MAIN_MENU),
 )
 
 
@@ -227,7 +220,8 @@ class ZoneEditor(Editor):
         super().__init__(d)
         self.room = room_vnum(0)
         self.zone: Zone | None = None  # the zone in the game
-        self.edit = Zone(d.world)  # its settings, and the room's commands, as edited
+        self.edit = Zone(d.world)  # its settings, as edited
+        self.commands: list[ResetCommand] = []  # the room's resets, as commands, as edited
         self.settings_changed = False
         self.commands_changed = False
         self.editing = 0  # the command being edited
@@ -243,8 +237,15 @@ class ZoneEditor(Editor):
     def log_leave(self) -> None:
         self.log_stops_editing(nn(self.zone).number)
 
+    def new_command(self, pos: int) -> bool:
+        """A new, blank command put at pos; False if pos is past the end."""
+        if pos > len(self.commands):
+            return False
+        self.commands.insert(pos, ResetCommand(command="N"))
+        return True
+
     def command(self) -> ResetCommand:
-        return self.edit.cmd[self.editing]
+        return self.commands[self.editing]
 
     def setup(self) -> None:
         """The zone's settings, and the commands acting on the room, unchanged so far"""
@@ -258,14 +259,7 @@ class ZoneEditor(Editor):
         edit.zone_flags = zone.zone_flags
         edit.min_level = zone.min_level
         edit.max_level = zone.max_level
-        edit.cmd = Zone.no_commands()
-        at: room_vnum | None = None
-        count = 0
-        for c in zone.commands():
-            at = _command_room(c, at)
-            if at == self.room:
-                edit.insert_command(c, count)
-                count += 1
+        self.commands = to_commands(nn(self.world.room(self.room)))
 
     def menu(self) -> None:
         edit, zone = self.edit, nn(self.zone)
@@ -285,9 +279,7 @@ class ZoneEditor(Editor):
             "@gZ@n) Wiznet         :\r\n[Command list]\r\n"
         )
         counter = 0
-        for c in edit.cmd:
-            if c.command == "S":
-                break
+        for c in self.commands:
             self.send(f"@n{counter} - @y")
             counter += 1
             self.send(_describe(self.world, c))
@@ -305,7 +297,7 @@ class ZoneEditor(Editor):
         self.settings_changed = True
 
     def start_change(self, pos: int) -> bool:
-        if pos < 0 or pos >= self.edit.command_count():
+        if pos < 0 or pos >= len(self.commands):
             return False
         self.editing = pos
         return True
@@ -403,37 +395,16 @@ class ZoneEditor(Editor):
         self.menu()
 
     def save(self) -> None:
-        """Puts the room's commands into the zone, in place of those it had, and the settings too if they were
-        changed. A G, E or P with no M or O before it isn't kept: the commands are grouped by room, and it would latch
-        onto whatever was loaded before it in the zone. C.Raehl 4/27/99"""
+        """Makes the commands the room's resets, in place of those it had (those that couldn't work left out, saying
+        why), and puts the settings into the zone if they were changed."""
         g = self.world
         zone, edit = nn(self.zone), self.edit
-        if g.room(self.room) is None:
+        room = g.room(self.room)
+        if room is None:
             mud_log(f"SYSERR: zedit_save_internally: OLC_NUM(d) room {self.room} not found.")
             return
-        zone.remove_room_commands(self.room)
-        mob_loaded = obj_loaded = False
-        kept = 0  # the commands put in so far
-        for c in edit.commands():  # (into zone, not edit)
-            k = c.command
-            skip = False
-            if k in "GE":
-                if not mob_loaded:
-                    self.send("Equip/Give command not saved since no mob was loaded first.\r\n")
-                    skip = True
-            elif k == "P":
-                if not obj_loaded:
-                    self.send("Put command not saved since another object was not loaded first.\r\n")
-                    skip = True
-            elif k == "M":
-                mob_loaded = True
-            elif k == "O":
-                obj_loaded = True
-            else:
-                mob_loaded = obj_loaded = False
-            if not skip:
-                zone.insert_command(c, kept)
-                kept += 1
+        made = to_resets(self.commands, lambda c, why: self.send(f"{_describe(g, c)}@n {why}.\r\n"))
+        room.resets = made.get(self.room, [])
         if self.settings_changed:
             zone.name = edit.name
             zone.builders = edit.builders
@@ -482,7 +453,7 @@ class ZoneEditor(Editor):
                     self.leave()
             case "n":
                 # the first command
-                if self.edit.cmd[0].command == "S" and self.edit.new_command(0) and self.start_change(0):
+                if not self.commands and self.new_command(0) and self.start_change(0):
                     self.command_types()
                     return
                 self.ask(self.new_entry, "What number in the list should the new command be? : ",
@@ -548,21 +519,23 @@ class ZoneEditor(Editor):
 
     def new_entry(self, line: str) -> None:
         n = parse_int(line)
-        if line[:1].isdigit() and self.edit.new_command(n) and self.start_change(n):
+        if line[:1].isdigit() and self.new_command(n) and self.start_change(n):
             self.command_types()
         else:
             self.menu()
 
     def delete_entry(self, line: str) -> None:
         if line[:1].isdigit():
-            self.edit.delete_command(parse_int(line))
+            n = parse_int(line)
+            if n < len(self.commands):
+                del self.commands[n]
             self.commands_changed = True
         self.menu()
 
     def change_entry(self, line: str) -> None:
         if line[:1].upper() == "A":  # Abort edit - idea from Mark Garringer zizazat@hotmail.com
             # the command last edited, if it's still there: deleting can have shortened the list since
-            if self.editing < self.edit.command_count() and self.command().command == "N":
+            if self.editing < len(self.commands) and self.command().command == "N":
                 self.command().command = "*"
             self.menu()
         elif line[:1].isdigit() and self.start_change(parse_int(line)):
