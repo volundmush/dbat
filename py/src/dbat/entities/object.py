@@ -33,6 +33,7 @@ from dbat.consts import (
 from dbat.dg.owners import ObjectOwner
 from dbat.entities.components import ContainerInventory, object_leave
 from dbat.entities.entity import Entity
+from dbat.entities.location import NOWHERE, Location
 from dbat.entities.refs import character_ref, object_ref
 from dbat.registry import IdList
 from dbat.skills import Skill
@@ -207,7 +208,7 @@ class ObjectPrototype(ObjectTemplate):
 class Object(ObjectTemplate):
     """An object in the game (dbat/objects.hpp)."""
 
-    in_room: room_vnum | None = room_vnum(0)
+    location: Location = NOWHERE  # change it with put_at()
     room_loaded: room_vnum | None = room_vnum(0)
     carried_by: Character | None = None
     worn_by: Character | None = None
@@ -244,6 +245,21 @@ class Object(ObjectTemplate):
     fellow_wall = object_ref()
     target = character_ref()
     user = character_ref()
+
+    @property
+    def in_room(self) -> room_vnum | None:
+        """The number of its location's room (what is left of the old way: see tools/check-location.py)."""
+        return self.location.vnum
+
+    @in_room.setter
+    def in_room(self, v: room_vnum | None) -> None:
+        self.location = self.world.at(v)
+
+    def put_at(self, where: Location) -> None:
+        """Puts the object, which is nowhere, at a place (that isn't there: logged, and nothing is done)."""
+        from dbat.entities.components import object_to_room
+
+        object_to_room(self, where)
 
     @property
     def uid(self) -> int:

@@ -27,6 +27,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from dbat.entities.location import Location
 from dbat.harness import th
 from dbat.harness.cases import Tally, fork_case, read_transcripts
 from dbat.harness.telnet_link import TelnetLink
@@ -113,6 +114,9 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
             # recorded when the letter was a Char (a byte): its byte as .code, as the references hold it
             code = ord(v)
             out[f"{path}.command.code"] = str(code - 0xDC00 if 0xDC80 <= code <= 0xDCFF else code)
+            continue
+        if isinstance(v, Location):  # recorded when it was a room's number
+            out[f"{path}.in_room"] = repr(v.vnum)
             continue
         _flatten(v, f"{path}.{name}", out, seen, depth + 1)
 

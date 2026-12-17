@@ -34,6 +34,7 @@ from dbat.consts import (
     Sky,
     Sun,
 )
+from dbat.entities.location import NOWHERE, Location, read_place
 from dbat.entities.world_edits import WorldEdits
 from dbat.loop.jobs import Jobs, JobsAtOnce
 from dbat.registry import IdList, IdTable, VnumTable
@@ -700,6 +701,18 @@ class GameWorld(WorldEdits):
 
     def room(self, vnum: room_vnum | None) -> Room | None:
         return self.rooms.find(vnum) if vnum is not None else None
+
+    def at(self, room: room_vnum | int | None) -> Location:
+        """The place that is the room of that number (whether or not there is one); NOWHERE for None."""
+        if room is None:
+            return NOWHERE
+        return Location(self, room_vnum(room) if isinstance(room, int) else room)
+
+    def find_location(self, word: str) -> Location | None:
+        """The place a whole word names, as someone typed it: a room, as "300" or "#R300". None if it names none, or
+        there is no such place. Everything that takes a place reads it with this."""
+        vnum = read_place(word)
+        return self.at(vnum) if vnum is not None and self.rooms.find(vnum) is not None else None
 
     def obj_proto(self, vnum: obj_vnum | None) -> ObjectPrototype | None:
         return self.object_prototypes.find(vnum) if vnum is not None else None

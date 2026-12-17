@@ -9,6 +9,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object, ObjectTemplate
 from dbat.entities.components import character_to_room, object_to_room
+from dbat.entities.location import NOWHERE
 from dbat.structs import GameWorld, IdList
 from dbat.util.log import mud_log
 from dbat.vnum import room_vnum
@@ -25,7 +26,10 @@ def obj_container_flags(obj: ObjectTemplate) -> ContainerFlag:
 
 def obj_to_room(object_: Object | None, room: room_vnum | None) -> None:
     """Puts an object in a room."""
-    object_to_room(object_, room)
+    if object_ is not None:
+        object_.put_at(object_.world.at(room))
+    else:
+        object_to_room(None, NOWHERE)
 
 
 def obj_to_char(object_: Object | None, ch: Character | None) -> None:
@@ -38,7 +42,10 @@ def obj_to_char(object_: Object | None, ch: Character | None) -> None:
 
 def char_to_room(ch: Character | None, room: room_vnum | None) -> None:
     """Places a character in a room."""
-    character_to_room(ch, room)
+    if ch is not None:
+        ch.put_at(ch.world.at(room))
+    else:
+        character_to_room(None, NOWHERE)
 
 
 def object_list_new_owner(g: GameWorld, list_: IdList, ch: Character | None) -> None:

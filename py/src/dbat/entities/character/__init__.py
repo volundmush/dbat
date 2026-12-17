@@ -62,6 +62,7 @@ from dbat.entities.character.status import Status, StatusTemplate
 from dbat.entities.character.vitals import Vitals, VitalsTemplate
 from dbat.entities.components import CarriedInventory, Equipment, Followers, character_leave
 from dbat.entities.entity import Entity
+from dbat.entities.location import NOWHERE, Location
 from dbat.entities.refs import character_ref, object_ref
 from dbat.races import Race
 from dbat.registry import IdList
@@ -240,7 +241,7 @@ class Character(
     id: int = 0
     idnum: int = 0
     pfilepos: int = 0
-    in_room: room_vnum | None = room_vnum(0)
+    location: Location = NOWHERE  # change it with put_at()
     was_in_room: room_vnum | None = room_vnum(0)
     wait: int = 0
     title: str = ""
@@ -569,6 +570,21 @@ class Character(
         ps = self.player_data("feat_points")
         if ps is not None:
             ps.feat_points = v
+
+    @property
+    def in_room(self) -> room_vnum | None:
+        """The number of its location's room (what is left of the old way: see tools/check-location.py)."""
+        return self.location.vnum
+
+    @in_room.setter
+    def in_room(self, v: room_vnum | None) -> None:
+        self.location = self.world.at(v)
+
+    def put_at(self, where: Location) -> None:
+        """Puts the character, who is nowhere, at a place (that isn't there: logged, and nothing is done)."""
+        from dbat.entities.components import character_to_room
+
+        character_to_room(self, where)
 
     @property
     def uid(self) -> int:

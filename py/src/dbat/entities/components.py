@@ -35,6 +35,7 @@ from dbat.consts import (
     Sector,
     WearSlot,
 )
+from dbat.entities.location import NOWHERE, Location
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
@@ -63,13 +64,13 @@ __all__ = [
     "place_of",
 ]
 
-type obj_place = tuple[room_vnum | None, int, int, int]
+type obj_place = tuple[Location, int, int, int]
 
 
 def place_of(o: Object) -> obj_place:
     """Where an object is. An object is still in the list being walked if this hasn't changed."""
     return (
-        o.in_room,
+        o.location,
         o.carried_by.id if o.carried_by is not None else 0,
         o.worn_by.id if o.worn_by is not None else 0,
         o.in_obj.id if o.in_obj is not None else 0,
@@ -211,7 +212,7 @@ class CarriedInventory(Inventory):
         _check_registered(obj, "obj_to_char")
         ch.carrying.add(obj.id)
         obj.carried_by = ch
-        obj.in_room = None
+        obj.location = NOWHERE
         ch.carry_weight = ch.carry_weight + obj.weight
         ch.carry_items = ch.carry_items + 1
         if (ch.kaioken <= 0 and not has_flag(ch, AffFlag.METAMORPH)) and ExtraFlag.THROW not in obj.extra_flags:
@@ -241,12 +242,12 @@ class CarriedInventory(Inventory):
         obj.carried_by = None
 
 
-def _house_crash(g: GameWorld, room: room_vnum | None) -> None:
+def _house_crash(where: Location) -> None:
     """A house's room is saved again when what's in it changes."""
-    from dbat.entities.flags import has_flag, set_flag
+    from dbat.entities.flags import set_flag
 
-    if has_flag(g.room(room), RoomFlag.HOUSE):
-        set_flag(g.room(room), RoomFlag.HOUSE_CRASH, True)
+    if RoomFlag.HOUSE in where.room_flags:
+        set_flag(where.room, RoomFlag.HOUSE_CRASH, True)
 
 
 class ContainerInventory(Inventory):
@@ -262,7 +263,6 @@ class ContainerInventory(Inventory):
         """obj_to_obj()"""
 
         obj_to = self._owner
-        g = self._world
         if obj is None or obj is obj_to:
             mud_log(
                 f"SYSERR: NULL object ({'obj'}) or same source ({'obj'}) and target ({'obj'} VNUM: "
@@ -283,8 +283,7 @@ class ContainerInventory(Inventory):
             carrier = tmp_obj.carried_by
             if carrier is not None:
                 carrier.carry_weight = carrier.carry_weight + obj.weight
-        if obj_to.in_room is not None:
-            _house_crash(g, obj_to.in_room)
+        _house_crash(obj_to.location)
 
     def remove(self, obj: Object) -> None:
         """obj_from_obj()"""
@@ -302,8 +301,7 @@ class ContainerInventory(Inventory):
             carrier = temp.carried_by
             if carrier is not None:
                 carrier.carry_weight = carrier.carry_weight - obj.weight
-        if obj_from.in_room is not None:
-            _house_crash(self._world, obj_from.in_room)
+        _house_crash(obj_from.location)
         obj.in_obj = None
 
 
@@ -318,26 +316,25 @@ class RoomInventory(Inventory):
 
     def add(self, obj: Object | None) -> None:
         """obj_to_room()"""
-        object_to_room(obj, self._owner.number)
+        object_to_room(obj, self._world.at(self._owner.number))
 
     def remove(self, obj: Object) -> None:
         """obj_from_room()"""
 
-        g = self._world
         posted = obj.posted_to
         if posted is not None and obj.in_obj is None:
             if obj.posttype <= 0:
                 text = f"{posted.short_description}@W shakes loose from {obj.short_description}@W.@n\r\n"
             else:
                 text = f"{obj.short_description}@W comes loose from {posted.short_description}@W.@n\r\n"
-            g.send_to_room(posted.in_room, text)
+            posted.location.send(text)
             posted.posted_to = None
             posted.posttype = 0
             obj.posted_to = None
             obj.posttype = 0
         self._owner.contents.remove(obj.id)
-        _house_crash(g, obj.in_room)
-        obj.in_room = None
+        _house_crash(obj.location)
+        obj.location = NOWHERE
 
 
 def _vnum_between(v: obj_vnum | None, lo: int, hi: int) -> bool:
@@ -349,39 +346,33 @@ def _vnum_above(v: obj_vnum | None, n: int) -> bool:
     return v is not None and v.value > n
 
 
-def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
+def object_to_room(obj: Object | None, where: Location) -> None:
     """obj_to_room(): an object put in a room, with what a room does to what arrives (a garden vaporizes it, water
     sinks it, the sky drops it, a hatch brings its vehicle)."""
     from dbat.entities.flags import has_flag, set_flag
-    from dbat.entities.room_utils import room_sect
     from dbat.net.messages import act
     from dbat.storage.etc import load_auction
 
-    r = obj.world.room(room) if obj is not None else None
+    r = where.room if obj is not None else None
     if obj is None or r is None:
         mud_log(
-            f"SYSERR: Illegal value(s) passed to obj_to_room. (Room #{raw_or_none(room)}, obj "
+            f"SYSERR: Illegal value(s) passed to obj_to_room. (Room #{raw_or_none(where.vnum)}, obj "
             f"{'(nil)' if obj is None else 'obj'})"
         )
         return
     g = obj.world
-    assert room is not None
     if (has_flag(r, RoomFlag.GARDEN1) or has_flag(r, RoomFlag.GARDEN2)) and obj.type_flag != ItemType.PLANT:
-        g.send_to_room(
-            room,
-            (
-                f"{obj.short_description} @wDisappears in a puff of smoke! It seems the room was designed to vaporize "
-                "anything not plant "
-                "related. Strange...@n\r\n"
-            ),
+        where.send(
+            f"{obj.short_description} @wDisappears in a puff of smoke! It seems the room was designed to vaporize "
+            "anything not plant related. Strange...@n\r\n"
         )
         obj.extract()
         return
-    if room == room_vnum(80):
+    if r.number == room_vnum(80):
         load_auction(obj)
     _check_registered(obj, "obj_to_room")
     r.contents.add(obj.id)
-    obj.in_room = room
+    obj.location = where
     obj.carried_by = None
     obj.lload = g.now()
     vnum = obj.item_number
@@ -393,14 +384,14 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
         and (_vnum_between(vnum, 18800, 18999) or _vnum_between(vnum, 19100, 19199))
     ):
         house = g.read_object(obj_vnum(obj.value[0]))
-        object_to_room(house, room_vnum(obj.value[6]))
+        object_to_room(house, g.at(obj.value[6]))
         obj.set_container_flags(obj.container_flags() | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
     if obj.type_flag == ItemType.HATCH and obj.value[0] > 1 and _vnum_above(vnum, 19199):
         vehicle = g.vehicle(obj_vnum(obj.value[VAL_HATCH_DEST]))
         if vehicle is None:
             if g.room(room_vnum(obj.value[3])) is not None:
                 vehicle = g.read_object(obj_vnum(obj.value[0]))
-                object_to_room(vehicle, room_vnum(obj.value[3]))
+                object_to_room(vehicle, g.at(obj.value[3]))
                 if obj.action_description:
                     if vehicle is None:
                         raise AssertionError("naming a vehicle with no prototype: the C++ dereferences null")
@@ -423,23 +414,23 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
             else:
                 mud_log(f"Hatch load: Hatch with no vehicle load room: #{raw_or_none(obj.item_number)}!")
     down = obj.exit(Direction.DOWN)
-    if down is not None and room_sect(g, obj.in_room) in (Sector.UNDERWATER, Sector.WATER):
+    if down is not None and obj.location.sector_type in (Sector.UNDERWATER, Sector.WATER):
         act("$p @Bsinks to deeper waters.@n", None, obj)
         numb = down.to_room
         r.inventory.remove(obj)
-        object_to_room(obj, numb)
+        object_to_room(obj, g.at(numb))
     down = obj.exit(Direction.DOWN)
-    if down is not None and room_sect(g, obj.in_room) == Sector.FLYING and (vnum is None or not 80 <= vnum.value <= 83):
+    if down is not None and obj.location.sector_type == Sector.FLYING and (vnum is None or not 80 <= vnum.value <= 83):
         act("$p @Cfalls down.@n", None, obj)
         numb = down.to_room
-        here = g.room(obj.in_room)
+        here = obj.location.room
         assert here is not None
         here.inventory.remove(obj)
-        object_to_room(obj, numb)
-        if room_sect(g, obj.in_room) != Sector.FLYING:
+        object_to_room(obj, g.at(numb))
+        if obj.location.sector_type != Sector.FLYING:
             act("$p @Cfalls down and smacks the ground.@n", None, obj)
     _special_level(obj)
-    _house_crash(g, room)
+    _house_crash(where)
 
 
 class Occupants(_CharacterList):
@@ -452,22 +443,21 @@ class Occupants(_CharacterList):
         self._owner = owner
 
     def _key(self, member: Character) -> object:
-        return member.in_room
+        return member.location
 
     def add(self, ch: Character) -> None:
         """char_to_room(): ch, who is in no room, placed in this one."""
-        character_to_room(ch, self._owner.number)
+        character_to_room(ch, self._world.at(self._owner.number))
 
 
-def character_to_room(ch: Character | None, room: room_vnum | None) -> None:
+def character_to_room(ch: Character | None, where: Location) -> None:
     """char_to_room()"""
     from dbat.combat.fighting import stop_fighting
     from dbat.entities.flags import has_flag, set_flag
-    from dbat.entities.room_utils import room_get_light, room_set_light
 
-    r = ch.world.room(room) if ch is not None else None
+    r = where.room if ch is not None else None
     if ch is None or r is None:
-        mud_log(f"SYSERR: Illegal value(s) passed to char_to_room. (Room: {raw_or_none(room)} Ch: {'ch'}")
+        mud_log(f"SYSERR: Illegal value(s) passed to char_to_room. (Room: {raw_or_none(where.vnum)} Ch: {'ch'}")
         return
     g = ch.world
     if g.characters.find(ch.id) is not ch:
@@ -475,15 +465,15 @@ def character_to_room(ch: Character | None, room: room_vnum | None) -> None:
             f"SYSERR: char_to_room: {ch.display_name()} (id {ch.id}) isn't registered, so the room can't list them."
         )
     r.people.add(ch.id)
-    ch.in_room = room
+    ch.location = where
     for eq in ch.equipment:
         if eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS]:
-            room_set_light(g, room, room_get_light(g, room) + 1)
+            r.light += 1
     if has_flag(ch, PlayerFlag.AURALIGHT):
-        room_set_light(g, room, room_get_light(g, room) + 1)
+        r.light += 1
     # Stop fighting now, if we left.
     foe = ch.fighting
-    if foe is not None and ch.in_room != foe.in_room and not has_flag(ch, AffFlag.PURSUIT):
+    if foe is not None and ch.location != foe.location and not has_flag(ch, AffFlag.PURSUIT):
         stop_fighting(foe)
         stop_fighting(ch)
     if not ch.is_npc() and has_flag(ch, PrefFlag.ARENAWATCH):
@@ -537,13 +527,11 @@ class Equipment:
     def equip(self, obj: Object, pos: WearSlot) -> None:
         """equip_char(): obj, which must be nowhere, worn at pos; one the character can't wear goes to its
         inventory instead."""
-        from dbat.entities.room_utils import room_get_light, room_set_light
         from dbat.net.messages import To, act
         from dbat.systems.class_ import invalid_class
         from dbat.systems.races import invalid_race
 
         ch = self._owner
-        g = ch.world
         if pos in ch.worn:
             mud_log(f"SYSERR: Char is already equipped: {ch.display_name()}, {obj.short_description}")
             return
@@ -564,9 +552,10 @@ class Equipment:
         obj.worn_on = pos
         if obj.type_flag == ItemType.ARMOR:
             ch.armor = ch.armor + _apply_ac(obj)
-        if ch.in_room is not None:
+        here = ch.location.room
+        if here is not None:
             if obj.type_flag == ItemType.LIGHT and obj.value[VAL_LIGHT_HOURS]:  # if light is ON
-                room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) + 1)
+                here.light += 1
         else:
             mud_log(f"SYSERR: IN_ROOM(ch) = NOWHERE when equipping char {ch.display_name()}.")
         ch.modify_object_affects(obj, True)
@@ -574,10 +563,8 @@ class Equipment:
 
     def unequip(self, pos: WearSlot) -> Object:
         """unequip_char(): what is worn at pos, taken off (and then nowhere)."""
-        from dbat.entities.room_utils import room_get_light, room_set_light
 
         ch = self._owner
-        g = ch.world
         obj = ch.worn.get(pos)
         if obj is None:
             raise AssertionError("unequip_char() of nothing (core_dump())")
@@ -585,9 +572,10 @@ class Equipment:
         obj.worn_on = None
         if obj.type_flag == ItemType.ARMOR:
             ch.armor = ch.armor - _apply_ac(obj)
-        if ch.in_room is not None:
+        here = ch.location.room
+        if here is not None:
             if obj.type_flag == ItemType.LIGHT and obj.value[VAL_LIGHT_HOURS]:  # if light is ON
-                room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
+                here.light -= 1
         else:
             mud_log(f"SYSERR: IN_ROOM(ch) = NOWHERE when unequipping char {ch.display_name()}.")
         ch.worn.pop(pos, None)
@@ -642,25 +630,23 @@ def character_leave(ch: Character) -> None:
     """char_from_room()"""
     from dbat.combat.fighting import stop_fighting
     from dbat.entities.flags import has_flag, set_flag
-    from dbat.entities.room_utils import room_get_light, room_set_light
 
-    g = ch.world
-    if ch.in_room is None:
+    if not ch.location:
         mud_log(f"SYSERR: NULL character or NOWHERE in {'relocate.cpp'}, char_from_room")
         return
     if ch.fighting is not None and not has_flag(ch, AffFlag.PURSUIT):
         stop_fighting(ch)
     if has_flag(ch, AffFlag.PURSUIT) and ch.fighting is None:
         set_flag(ch, AffFlag.PURSUIT, False)
+    r = ch.location.room
+    assert r is not None
     for eq in ch.equipment:
         if eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS]:
-            room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
+            r.light -= 1
     if has_flag(ch, PlayerFlag.AURALIGHT):
-        room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
-    r = g.room(ch.in_room)
-    assert r is not None
+        r.light -= 1
     r.people.remove(ch.id)
-    ch.in_room = None
+    ch.location = NOWHERE
 
 
 def object_leave(obj: Object) -> None:
@@ -670,8 +656,8 @@ def object_leave(obj: Object) -> None:
         obj.carried_by.inventory.remove(obj)
     elif obj.in_obj is not None:
         obj.in_obj.inventory.remove(obj)
-    elif obj.in_room is not None:
-        r = obj.world.room(obj.in_room)
+    elif obj.location:
+        r = obj.location.room
         assert r is not None
         r.inventory.remove(obj)
     else:
