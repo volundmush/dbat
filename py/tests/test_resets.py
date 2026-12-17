@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from types import SimpleNamespace
+from typing import cast
 
 from dbat.boot import give_commands
 from dbat.consts import Direction, SaveKind, ScriptType, WearSlot
@@ -24,6 +26,8 @@ from dbat.entities.resets import (
 )
 from dbat.entities.room import Exit
 from dbat.legacy.reset_commands import ResetCommand, to_commands, to_resets
+from dbat.net.session import GameSession
+from dbat.olc.zedit import ZoneEditor
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
@@ -272,3 +276,33 @@ def test_a_deleted_prototype_is_dropped_from_every_reset() -> None:
     ]  # fmt: skip
     g.delete_mob_prototype(mob_vnum(1))
     assert _room(g).resets == [LoadObject(obj_vnum(12))]
+
+
+def test_zedit_refuses_resets_its_commands_would_change() -> None:
+    """A mob given something after another mob that follows it: as commands, the second would get it."""
+    g = _world()
+    room = nn(g.room(ROOM))
+    editor = ZoneEditor(cast("GameSession", SimpleNamespace(world=g)))
+    editor.zone, editor.room = _zone(g, 1), ROOM
+    second = LoadMob(mob_vnum(2))
+    room.resets = [LoadMob(mob_vnum(1), then=[GiveObject(obj_vnum(10)), second])]
+    assert editor.setup()
+    room.resets = [LoadMob(mob_vnum(1), then=[second, GiveObject(obj_vnum(10))])]
+    assert not editor.setup()
+
+
+def test_zedit_saves_both_zones_when_the_room_has_moved() -> None:
+    g = _world()
+    room = nn(g.room(ROOM))
+    editor = ZoneEditor(cast("GameSession", SimpleNamespace(world=g)))
+    editor.zone, editor.room = _zone(g, 1), ROOM
+    assert editor.setup()
+    room.move_to_zone(_zone(g, 2))
+    editor.commands = [ResetCommand(command="M", arg1=1, arg2=1, arg3=100)]
+    editor.edit.name = "Renamed"
+    editor.settings_changed = True
+    g.save_list.clear()
+    editor.save()
+    assert _zone(g, 1).name == "Renamed"
+    assert room.resets == [LoadMob(mob_vnum(1))]
+    assert g.is_unsaved(zone_vnum(1), SaveKind.ZON) and g.is_unsaved(zone_vnum(2), SaveKind.ZON)

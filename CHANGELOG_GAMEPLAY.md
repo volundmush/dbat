@@ -7,6 +7,7 @@
 - Through the Portal, blank lines in something you paste are kept. [Volund]
 - What a zone puts in a container when it resets goes in that container, in that room, or isn't loaded if the container isn't: it no longer turns up in one like it somewhere else. [Volund]
 - For builders: zedit names each command it can't save, and says why. Deleting a mob or object that resets load takes out those resets, and what followed from them, and lists each zone it changed as unsaved. A command the game can't carry out no longer disappears the next time the zone is saved. [Volund]
+- For builders: redit's new "I) Zone" moves a room to another zone you may edit, whatever its number, and its resets go with it. zedit's range of numbers is now for a zone's mobs, objects, triggers, shops and guilds, and for new rooms: changing it no longer minds the rooms the zone has. [Volund]
 - Passwords are no longer kept in plain text. The one you have still works in any case, but a new one is case-sensitive. [Volund]
 - No one sees your password any more: finger doesn't show it to the staff, and neither does snooping. [Volund]
 - Two people registering the same username at once no longer end up sharing the account: the second is asked for another name. [Volund]

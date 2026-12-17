@@ -31,13 +31,13 @@ from dbat.olc.script_editor import ScriptList
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import ChoiceMenu, FlagMenu
 from dbat.skills import Skill
-from dbat.storage.world import save_rooms
+from dbat.storage.world import save_rooms, save_zone
 from dbat.structs import ExtraDescription, obj_vnum, room_vnum, trig_vnum
 from dbat.systems.maputils import update_space
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
-from dbat.vnum import raw_or_none, vnum_or_none
+from dbat.vnum import raw_or_none, vnum_or_none, zone_vnum
 lazy from dbat.commands.wizard.comm import CmdWiznet
 lazy from dbat.net.session import GameSession
 
@@ -107,7 +107,7 @@ _EXIT_FIELDS = (
 )
 
 # The main menu's choices only builders have: a mortal remodeling with a droid has the others
-_BUILDERS_ONLY = "3456789abcdefgwxsz"
+_BUILDERS_ONLY = "3456789abcdefgiwxsz"
 
 
 def _show_extra_desc(d: GameSession, desc: ExtraDescription, has_next: bool) -> None:
@@ -138,10 +138,12 @@ fields(
     Room,
     Field("name", FieldKind.TEXT, "Name", ContextHelp.REDIT_NAME, limit=MAX_ROOM_NAME),
     Field("description", FieldKind.TEXT_BLOCK, "Description", ContextHelp.REDIT_DESC, limit=MAX_ROOM_DESC),
+    Field("zone", FieldKind.VNUM, "Zone"),
     Field("room_flags", FieldKind.FLAGS, "Room flags", ContextHelp.REDIT_FLAGS, choices=RoomFlag),
     Field("sector_type", FieldKind.CHOICE, "Sector type", ContextHelp.REDIT_SECTOR, choices=Sector),
     Field("exits", FieldKind.LIST, "Exits", ContextHelp.REDIT_EXIT_MENU),
     Field("ex_description", FieldKind.LIST, "Extra descriptions", ContextHelp.REDIT_EXTRADESC_MENU),
+    Field("resets", FieldKind.LIST, "Resets", ContextHelp.ZEDIT_MAIN_MENU),  # (zedit's)
     Field("proto_script", FieldKind.LIST, "Script", ContextHelp.SCRIPT_MAIN_MENU),
 )
 fields(
@@ -244,7 +246,9 @@ class RoomEditor(Editor):
                 f"@g2@n) Description :\r\n@y{room.description}"
                 f"@g3@n) Room flags  : @c{room.room_flags.label_list() or 'None '}\r\n"
                 f"@g4@n) Sector type : @c{room.sector_type.label}\r\n"
-                f"{exits}@gH@n) Extra descriptions menu\r\n@gW@n) Copy Room\r\n@gX@n) Delete Room\r\n"
+                f"{exits}@gH@n) Extra descriptions menu\r\n"
+                f"@gI@n) Zone        : @c{zone.number} @y{zone.name}@n\r\n"
+                "@gW@n) Copy Room\r\n@gX@n) Delete Room\r\n"
                 f"@gS@n) Script      : @c{'Set.' if self.script.triggers else 'Not Set.'}\r\n@gZ@n) Wiznet      :\r\n"
                 "@gQ@n) Quit\r\nEnter choice : "
             )
@@ -305,6 +309,8 @@ class RoomEditor(Editor):
                 ch.inventory.add(g.read_object(REMODEL_DROID))
             return
 
+        there = g.room(self.vnum)
+        was_in = there.zone if there is not None else None
         redit_save_internally(self.room, self.vnum, nn(self.zone), self.script.triggers)
         mudlog(
             g,
@@ -314,7 +320,11 @@ class RoomEditor(Editor):
             f"OLC: {ch.display_name()} edits room {self.vnum}.",
         )
         if g.config_info.operation.auto_save_olc:
-            save_rooms(g, g.zone_for_room(self.vnum))
+            save_rooms(g, self.zone)
+            if was_in is not None and was_in is not self.zone:  # gone from the other's files once it's in this one's
+                save_zone(g, self.zone)
+                save_rooms(g, was_in)
+                save_zone(g, was_in)
             update_space(g)
             if self.mortal():
                 self.send("@GThe remodeling droid quickly launches about with remodeling the room to your "
@@ -367,6 +377,8 @@ class RoomEditor(Editor):
                 self.sector.show()
             case "h":
                 self.extra_descs.open(self.room.ex_description, then=self.done)
+            case "i":
+                self.ask(self.set_zone, "Enter the number of the zone the room belongs to : ")
             case "w":
                 self.send("Disabled for the time being!")
             case "x":
@@ -383,6 +395,19 @@ class RoomEditor(Editor):
     def set_name(self, line: str) -> None:
         self.room.name = text_or_undefined(smash_tilde(line)[:MAX_ROOM_NAME])
         self.done()
+
+    def set_zone(self, line: str) -> None:
+        """Which zone the room belongs to: its resets go with it. The builder must be allowed both."""
+        zone = self.world.zone(zone_vnum(parse_int(line))) if line[:1].isdigit() else None
+        if zone is None:
+            self.send("There is no such zone, try again : ")
+        elif not self.ch.can_edit_zone(zone):
+            self.send("You do not have permission to edit that zone, try again : ")
+        elif zone is self.zone:
+            self.menu()
+        else:
+            self.zone = zone
+            self.done()
 
     def confirm_delete(self, line: str) -> None:
         sure = yes_or_no(line)

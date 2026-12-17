@@ -17,7 +17,7 @@ from dbat.consts import (
     WearSlot,
     ZoneFlag,
 )
-from dbat.entities import Character, Room, Zone
+from dbat.entities import Character, Zone
 from dbat.entities.flags import toggle_flag
 from dbat.legacy.reset_commands import ResetCommand, to_commands, to_resets
 from dbat.olc.editor import Answer, Editor, wiznet_text, yes_or_no
@@ -200,16 +200,12 @@ fields(
     Field("builders", FieldKind.TEXT, "Builders"),
     Field("name", FieldKind.TEXT, "Zone name", ContextHelp.ZEDIT_ZONE_NAME),
     Field("lifespan", FieldKind.NUMBER, "Lifespan", ContextHelp.ZEDIT_ZONE_LIFE, low=0, high=240),
-    Field("bot", FieldKind.NUMBER, "Bottom of zone", ContextHelp.ZEDIT_ZONE_BOT),
-    Field("top", FieldKind.NUMBER, "Top of zone", ContextHelp.ZEDIT_ZONE_TOP),
+    Field("bot", FieldKind.NUMBER, "Lowest number", ContextHelp.ZEDIT_ZONE_BOT),
+    Field("top", FieldKind.NUMBER, "Highest number", ContextHelp.ZEDIT_ZONE_TOP),
     Field("reset_mode", FieldKind.NUMBER, "Reset Mode", ContextHelp.ZEDIT_ZONE_RESET, low=0, high=2),
     Field("zone_flags", FieldKind.FLAGS, "Zone Flags", choices=ZoneFlag),
     Field("min_level", FieldKind.NUMBER, "Min Level", low=0),
     Field("max_level", FieldKind.NUMBER, "Max Level", low=0),
-)
-fields(
-    Room,
-    Field("resets", FieldKind.LIST, "Command list", ContextHelp.ZEDIT_MAIN_MENU),
 )
 
 
@@ -247,8 +243,9 @@ class ZoneEditor(Editor):
     def command(self) -> ResetCommand:
         return self.commands[self.editing]
 
-    def setup(self) -> None:
-        """The zone's settings, and the commands acting on the room, unchanged so far"""
+    def setup(self) -> bool:
+        """The zone's settings, and the room's resets as commands, unchanged so far; False if the commands would make
+        other resets of them (a mob given something after another that follows from it, say), which saving would do."""
         zone, edit = nn(self.zone), self.edit
         edit.name = zone.name
         edit.builders = zone.builders
@@ -259,7 +256,14 @@ class ZoneEditor(Editor):
         edit.zone_flags = zone.zone_flags
         edit.min_level = zone.min_level
         edit.max_level = zone.max_level
-        self.commands = to_commands(nn(self.world.room(self.room)))
+        room = nn(self.world.room(self.room))
+        self.commands = to_commands(room)
+        return to_resets(self.commands, lambda _c, _why: None).get(self.room, []) == room.resets
+
+    def room_zone(self) -> Zone | None:
+        """The room's zone now: redit may have moved it since the editor was opened."""
+        room = self.world.room(self.room)
+        return room.zone if room is not None else self.zone
 
     def menu(self) -> None:
         edit, zone = self.edit, nn(self.zone)
@@ -270,8 +274,8 @@ class ZoneEditor(Editor):
             f"@g1@n) Builders       : @y{edit.builders}\r\n"
             f"@gA@n) Zone name      : @y{edit.name}\r\n"
             f"@gL@n) Lifespan       : @y{edit.lifespan} minutes\r\n"
-            f"@gB@n) Bottom of zone : @y{edit.bot}\r\n"
-            f"@gT@n) Top of zone    : @y{edit.top}\r\n"
+            f"@gB@n) Lowest number  : @y{edit.bot}@n (of its mobs, objects, triggers, shops, guilds and new rooms)\r\n"
+            f"@gT@n) Highest number : @y{edit.top}\r\n"
             f"@gR@n) Reset Mode     : @y{reset}@n\r\n"
             f"@gF@n) Zone Flags     : @y{edit.zone_flags.label_list() or 'None '}@n\r\n"
             f"@gM@n) Min Level      : @y{edit.min_level}@n\r\n"
@@ -415,18 +419,19 @@ class ZoneEditor(Editor):
             zone.zone_flags = edit.zone_flags
             zone.min_level = edit.min_level
             zone.max_level = edit.max_level
-        g.mark_unsaved(zone.number, SaveKind.ZON)
+            g.mark_unsaved(zone.number, SaveKind.ZON)
+        g.mark_unsaved(nn(room.zone).number, SaveKind.ZON)  # it may have been moved to another since
 
     def range_loses_something(self, bot: int, top: int) -> bool:
-        """Saving a zone only writes what's inside its range, so anything left outside would be gone for good after
-        the next save, along with every copy of it that players have. Says so if a new range would do that."""
+        """Saving a zone writes its rooms wherever their numbers are, but only the mobs, objects and the rest that are
+        inside its range, so one left outside would be gone for good after the next save, along with every copy of it
+        that players have. Says so if a new range would do that."""
         g = self.world
         zone = nn(self.zone)
         for vnum in range(zone.bot, zone.top + 1):
             if bot <= vnum <= top:
                 continue
-            what = ("room" if g.room(room_vnum(vnum)) is not None
-                    else "mob" if g.mob_proto(mob_vnum(vnum)) is not None
+            what = ("mob" if g.mob_proto(mob_vnum(vnum)) is not None
                     else "object" if g.obj_proto(obj_vnum(vnum)) is not None
                     else "trigger" if g.trigger_prototypes.find(trig_vnum(vnum)) is not None
                     else "shop" if g.shop(shop_vnum(vnum)) is not None
@@ -473,9 +478,9 @@ class ZoneEditor(Editor):
                 if ch.admlevel < AdminLevel.IMPLEMENTOR:
                     self.menu()
                 elif key == "b":
-                    self.ask(self.set_bottom, "Enter new bottom of zone : ", ContextHelp.ZEDIT_ZONE_BOT)
+                    self.ask(self.set_bottom, "Enter the lowest number : ", ContextHelp.ZEDIT_ZONE_BOT)
                 else:
-                    self.ask(self.set_top, "Enter new top of zone : ", ContextHelp.ZEDIT_ZONE_TOP)
+                    self.ask(self.set_top, "Enter the highest number : ", ContextHelp.ZEDIT_ZONE_TOP)
             case "l":
                 self.ask(self.set_lifespan, "Enter new zone lifespan : ", ContextHelp.ZEDIT_ZONE_LIFE)
             case "r":
@@ -506,6 +511,8 @@ class ZoneEditor(Editor):
             if g.config_info.operation.auto_save_olc:
                 self.send("Saving zone info to disk.\r\n")
                 save_zone(g, self.zone)
+                if self.room_zone() is not self.zone:
+                    save_zone(g, self.room_zone())
             else:
                 self.send("Saving zone info in memory.\r\n")
             mudlog(
@@ -632,7 +639,10 @@ def start_zone_editor(d: GameSession, editor: ZoneEditor, number: int) -> None:
         ch.send("That room does not exist.\r\n")
         d.olc = None
         return
-    editor.setup()
+    if not editor.setup():
+        ch.send("This room's resets hold what zedit can't show as commands, so it can't edit them.\r\n")
+        d.olc = None
+        return
     editor.menu()
     editor.open(ConnectionState.ZEDIT)
     mudlog(
