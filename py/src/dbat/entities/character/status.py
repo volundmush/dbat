@@ -7,8 +7,8 @@ with reportGeneralTypeIssues off here."""
 from __future__ import annotations
 
 from dbat.consts import AdminLevel, BonusTrait, Condition, LogLevel, NewsBoard, Position, Stat
+from dbat.entities.location import NOWHERE, Location
 from dbat.sparse import set_or_drop
-from dbat.vnum import room_vnum
 lazy from dbat.consts import (
     SHADOW_DRAGON1_VNUM,
     SHADOW_DRAGON2_VNUM,
@@ -256,15 +256,12 @@ class StatusTemplate:
     def set_last_read(self: Character, board: NewsBoard, when: int) -> None:
         set_or_drop(self.news_read, board, when, 0)
 
-    def buoy(self: Character, n: int) -> room_vnum | None:
-        """Where its buoy n (1 to 3) floats; room 0 for one it hasn't launched."""
-        return self.buoys.get(n, room_vnum(0))
+    def buoy(self: Character, n: int) -> Location:
+        """Where its buoy n (1 to 3) floats; NOWHERE for one it hasn't launched."""
+        return self.buoys.get(n, NOWHERE)
 
-    def set_buoy(self: Character, n: int, room: room_vnum | None) -> None:
-        if room == room_vnum(0):
-            self.buoys.pop(n, None)
-        else:
-            self.buoys[n] = room
+    def set_buoy(self: Character, n: int, where: Location) -> None:
+        set_or_drop(self.buoys, n, where or None)
 
     def condition(self: Character, i: Condition) -> int:
         """A player's hunger, thirst or drunkenness; an NPC's is 0, logged."""

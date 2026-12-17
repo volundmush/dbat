@@ -32,7 +32,7 @@ from dbat.entities.character_utils import (
     planet_check,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.location import Location
+from dbat.entities.location import NOWHERE, Location
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
@@ -42,7 +42,7 @@ from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import CAP, add_commas, fname, parse_int
-from dbat.vnum import obj_vnum, room_vnum, vnum_range
+from dbat.vnum import obj_vnum, vnum_range
 lazy from dbat.net.session import GameSession
 
 __all__ = ["CmdEavesdrop", "CmdScouter", "CmdSnet", "CmdTelepathy", "check_eq"]
@@ -297,9 +297,9 @@ class CmdEavesdrop(Command):
         ch, argument = self.ch, self.args
         buf, _ = take_arg(argument)
 
-        if ch.listenroom is not None and ch.listenroom > room_vnum(0):
+        if ch.listenroom:
             ch.send("You stop eavesdropping.\r\n")
-            ch.listenroom = room_vnum(0)
+            ch.listenroom = NOWHERE
             ch.eavesdir = None
             return
         if not buf:

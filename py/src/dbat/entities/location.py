@@ -224,10 +224,10 @@ class Location:
                 and arena_watch(ch) == self
             ):
                 d.send(f"@c-----@CArena@c-----@n\r\n{text}\r\n@c-----@CArena@c-----@n\r\n")
-            if ch.listenroom is not None and ch.listenroom.value > 0:
+            if ch.listenroom:
                 roll = rand_number(g, 1, 101)
-                if ch.listenroom == self.vnum and ch.skill(Skill.EAVESDROP) > roll:
+                if ch.listenroom == self and ch.skill(Skill.EAVESDROP) > roll:
                     d.send(f"-----Eavesdrop-----\r\n{text}\r\n-----Eavesdrop-----\r\n")
 
 
-NOWHERE = Location(cast("GameWorld", None), None)  # (it never asks its world anything)
+NOWHERE: Location = Location(cast("GameWorld", None), None)  # (it never asks its world anything)

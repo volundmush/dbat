@@ -202,7 +202,7 @@ def save_assemblies(g: GameWorld) -> None:
     files.replace(ASSEMBLIES_FILE, assemblies.dumps(g))
 
 
-def load_house_control() -> HouseFile:
+def load_house_control(g: GameWorld) -> HouseFile:
     """The houses etc/hcontrol holds (missing, if there's no such file); LoadError if it can't be read."""
     got = HouseFile()
     try:
@@ -215,13 +215,13 @@ def load_house_control() -> HouseFile:
             raise NotImplementedError("the old binary house control file: convert it with the C++ server first")
         got.converted = True
         return got
-    got.houses = hcontrol.loads(reader)
+    got.houses = hcontrol.loads(g, reader)
     return got
 
 
 def save_house_control(g: GameWorld) -> None:
     """Saves the house control information, keeping what it held before as etc/hcontrol.bak."""
-    files.replace(HCONTROL_FILE, hcontrol.dumps(g.houses), True)
+    files.replace(HCONTROL_FILE, hcontrol.dumps(g, g.houses), True)
 
 
 def save_mail(g: GameWorld, backup: bool = False) -> bool:

@@ -217,15 +217,16 @@ def _load_mob(room: Room, reset: LoadMob) -> None:
         return
     mob = g.read_mobile(reset.mob)
     assert mob is not None
+    here = room.location
     full = reset.room_limit > 0 and reset.room_limit <= sum(
-        1 for _, i in g.characters.visit() if i.hometown == room.number and i.mob_vnum() == reset.mob
+        1 for _, i in g.characters.visit() if i.hometown == here and i.mob_vnum() == reset.mob
     )
-    mob.put_at(room.location)
+    mob.put_at(here)
     if full:
         mob.extract()
         finish_extractions(g)
         return
-    mob.hometown = room.number  # its load room, for the limit
+    mob.hometown = here  # its load room, for the limit
     events.load(mob)
     for after in reset.then:
         match after:
@@ -253,7 +254,7 @@ def _load_object(room: Room, reset: LoadObject) -> None:
     if full:
         obj.extract()
         return
-    obj.room_loaded = room.number  # its load room, for the limit
+    obj.room_loaded = room.location  # its load room, for the limit
     _object_loaded(obj, reset.then, room)
 
 

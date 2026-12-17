@@ -208,7 +208,7 @@ class Object(ObjectTemplate):
     """An object in the game (dbat/objects.hpp)."""
 
     location: Location = NOWHERE  # change it with put_at()
-    room_loaded: room_vnum | None = room_vnum(0)
+    room_loaded: Location = NOWHERE  # where a zone reset put it
     carried_by: Character | None = None
     worn_by: Character | None = None
     worn_on: WearSlot | None = None

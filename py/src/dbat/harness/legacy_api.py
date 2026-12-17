@@ -67,6 +67,7 @@ from dbat.consts import (
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectPrototype, ObjectTemplate, Room, Zone
 from dbat.entities.affect import Affect
 from dbat.entities.character import PlayerSpecials
+from dbat.entities.location import NOWHERE, Location
 from dbat.game_enum import GameEnum
 from dbat.races import Race, genome_by_id
 from dbat.senseis import Sensei
@@ -174,8 +175,13 @@ def char_set_grap(ch: Character, v: int) -> None:
     ch.hold = Hold.by_id(v)
 
 
+def _place(ch: Character, v: room_vnum | None) -> Location:
+    """Where a scene means by a room's number: 0 was none."""
+    return NOWHERE if v == room_vnum(0) else ch.world.at(v)
+
+
 def char_set_listenroom(ch: Character, v: room_vnum | None) -> None:
-    ch.listenroom = v
+    ch.listenroom = _place(ch, v)
 
 
 def char_set_eavesdir(ch: Character, v: int) -> None:
@@ -646,7 +652,7 @@ def char_set_charge(ch: Character, v: int) -> None:
 
 
 def char_set_droom(ch: Character, v: room_vnum | None) -> None:
-    ch.droom = v
+    ch.droom = _place(ch, v)
 
 
 def char_set_lastpl(ch: Character, v: int) -> None:
@@ -687,15 +693,15 @@ def char_set_aura(ch: Character, v: AuraColor) -> None:
 
 
 def char_set_radar1(ch: Character, v: room_vnum | None) -> None:
-    ch.set_buoy(1, v)
+    ch.set_buoy(1, _place(ch, v))
 
 
 def char_set_radar2(ch: Character, v: room_vnum | None) -> None:
-    ch.set_buoy(2, v)
+    ch.set_buoy(2, _place(ch, v))
 
 
 def char_set_radar3(ch: Character, v: room_vnum | None) -> None:
-    ch.set_buoy(3, v)
+    ch.set_buoy(3, _place(ch, v))
 
 
 def char_set_skill_slots(ch: Character, v: int) -> None:

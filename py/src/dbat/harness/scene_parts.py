@@ -746,7 +746,7 @@ def door_south(g: GameWorld, flags: ExitFlag, keyword: str = "door", key: int = 
     exit_.key = vnum_or_none(obj_vnum, key)
     if back:
         other = Exit()
-        other.to_room = ARENA
+        other.to_room = g.at(ARENA)
         other.exit_info = flags
         other.keyword = "gate"
         room_set_dir_option(g, room_vnum(300), Direction.NORTH, other)
@@ -1116,7 +1116,7 @@ def pulled_into_void(ch: Character) -> None:
     """(Python's own) Ch idled into the void, as _check_idling() pulls a player there: in room 1, its room kept."""
     from dbat.entities.relocate import char_to_room
 
-    ch.was_in_room = ch.in_room
+    ch.was_in_room = ch.location
     ch.leave()
     char_to_room(ch, room_vnum(1))
 

@@ -25,6 +25,7 @@ from dbat.consts.display import ObjectDisplay
 from dbat.consts.itemdata import VAL_FOOD_FOODVAL, VAL_LIGHT_HOURS, VAL_MATURITY, VAL_WATERLEVEL
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import NOWHERE
 from dbat.harness import scene_kit as kit
 from dbat.harness.scene_kit import ARENA, cast
 from dbat.races import Race
@@ -511,15 +512,14 @@ def _mob_states(att: Character, show: Callable[[str, Character], None]) -> None:
     """A mob listening in, in a water barrier, outlined in fire, grappled and absorbed by the tester and by another,
     sparring with them and another, and fighting while sitting or asleep."""
     g = att.world
-    from dbat.vnum import room_vnum
 
     assert cast.helper is not None
     other = cast.helper
     m = _mob(g)
     m.long_descr = ""  # shown by its states, not its long description
-    m.listenroom = room_vnum(301)
+    m.listenroom = g.at(301)
     show("a mob listening in", m)
-    m.listenroom = room_vnum(0)
+    m.listenroom = NOWHERE
     set_flag(m, AffFlag.SANCTUARY, True)
     m.set_skill_base(Skill.AQUA_BARRIER, 50)
     show("a mob in a water barrier", m)
@@ -677,7 +677,7 @@ def sense_track(att: Character) -> None:
 
     yard = room_vnum(302)
     exit_ = Exit()
-    exit_.to_room = yard
+    exit_.to_room = g.at(yard)
     room_set_dir_option(g, ARENA, Direction.NORTH, exit_)
     kit.moved(m, yard)
     track("someone a step north", keyword, 6)

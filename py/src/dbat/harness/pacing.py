@@ -214,7 +214,7 @@ def _one(driver: str, load: str, seconds: float, players: int, gc_off: bool) -> 
     for n, letter in enumerate(letters):
         ch = th.th_player_as(g, f"Builder{letter}", AdminLevel.MORTAL, Race.HUMAN, Sensei.ROSHI)
         if driver == "resume":  # apart, as players are: a crowd in one room is slow to show to each of them
-            ch.load_room = rooms[n % len(rooms)]
+            ch.load_room = g.at(rooms[n % len(rooms)])
             save_player(ch)
         with open(f"user/P-T/probe{letter}.usr", "w", encoding="utf-8", newline="") as f:
             f.write(_account(letter))

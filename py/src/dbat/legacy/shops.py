@@ -43,7 +43,7 @@ from dbat.systems.shop import npc_msg_format_problem
 from dbat.util.cint import int32, uint32
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.log import mud_log
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum, shop_vnum
+from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, shop_vnum
 
 __all__ = ["dumps", "loads"]
 
@@ -215,7 +215,7 @@ def _read_shop(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> None:
     trades = _with_whom(reader.line() or "", 0, context, "TRADE_WITH")
     shop.with_who = reader.flags(TradeFlag, trades, f"shop #{vnum.value:d}")
 
-    shop.in_room = [room_vnum(r) for r in _read_list(g, reader, vnum, ShopList.ROOM, "a room it is in")]
+    shop.rooms = [g.at(r) for r in _read_list(g, reader, vnum, ShopList.ROOM, "a room it is in")]
     shop.open1 = _read_number(reader, vnum, shop.open1, "the hour it first opens")
     shop.close1 = _read_number(reader, vnum, shop.close1, "the hour it first closes")
     shop.open2 = _read_number(reader, vnum, shop.open2, "the hour it opens again")
@@ -277,7 +277,7 @@ def dumps(g: GameWorld, zone: Zone) -> str:
             out.append(f"{getattr(shop, _MESSAGES[i]) or default}~\n")
         out.append(f"{shop.temper1:d}\n{int32(shop.bitvector.word(0)):d}\n{keeper:d}\n")  # the flags as signed
         out.append(" ".join(f"{int32(shop.with_who.word(i)):d}" for i in range(FLAG_WORDS)) + "\n")
-        out += [f"{room.value:d}\n" for room in shop.in_room]
+        out += [f"{raw_or_none(room.vnum):d}\n" for room in shop.rooms]
         out.append(f"-1\n{shop.open1:d}\n{shop.close1:d}\n{shop.open2:d}\n{shop.close2:d}\n")
     out.append("$~\n")
     return "".join(out)

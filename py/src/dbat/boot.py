@@ -14,6 +14,7 @@ from dbat.consts import (
     Sun,
     auto_pwipe,
 )
+from dbat.entities.location import NOWHERE
 from dbat.entities.objects import init_obj_unique_hash
 from dbat.entities.resets import missing_from
 from dbat.load_error import LoadError
@@ -34,7 +35,6 @@ from dbat.systems.spec_assign import assign_mobiles, assign_objects, assign_room
 from dbat.systems.time import mud_time_passed
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import dice
-from dbat.vnum import room_vnum
 
 __all__ = ["boot_db", "boot_world", "check_resets", "check_start_rooms", "renum_world", "reset_time"]
 
@@ -225,16 +225,16 @@ def boot_world(g: GameWorld) -> None:
 def check_start_rooms(g: GameWorld) -> None:
     rooms = g.config_info.room_nums
     g.r_mortal_start_room = rooms.mortal_start_room
-    if g.rooms.find(g.r_mortal_start_room) is None:
+    if g.r_mortal_start_room.room is None:
         mud_log("SYSERR:  Mortal start room does not exist.  Change mortal_start_room in lib/etc/config.")
-        g.r_mortal_start_room = room_vnum(0)  # The Void
+        g.r_mortal_start_room = g.at(0)  # The Void
     g.r_immort_start_room = rooms.immort_start_room
-    if g.rooms.find(g.r_immort_start_room) is None:
+    if g.r_immort_start_room.room is None:
         if not g.mini_mud:
             mud_log("SYSERR:  Warning: Immort start room does not exist.  Change immort_start_room in /lib/etc/config.")
         g.r_immort_start_room = g.r_mortal_start_room
     g.r_frozen_start_room = rooms.frozen_start_room
-    if g.rooms.find(g.r_frozen_start_room) is None:
+    if g.r_frozen_start_room.room is None:
         if not g.mini_mud:
             mud_log("SYSERR:  Warning: Frozen start room does not exist.  Change frozen_start_room in /lib/etc/config.")
         g.r_frozen_start_room = g.r_mortal_start_room
@@ -245,8 +245,8 @@ def renum_world(g: GameWorld) -> None:
     for _, room in g.rooms.visit():
         for door in Direction:
             exit_ = room.exit(door)
-            if exit_ is not None and exit_.to_room is not None and g.rooms.find(exit_.to_room) is None:
-                exit_.to_room = None
+            if exit_ is not None and exit_.to_room and exit_.to_room.room is None:
+                exit_.to_room = NOWHERE
 
 
 def check_resets(g: GameWorld) -> None:

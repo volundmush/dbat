@@ -416,17 +416,15 @@ def object_to_room(obj: Object | None, where: Location) -> None:
     down = obj.exit(Direction.DOWN)
     if down is not None and obj.location.sector_type in (Sector.UNDERWATER, Sector.WATER):
         act("$p @Bsinks to deeper waters.@n", None, obj)
-        numb = down.to_room
         r.inventory.remove(obj)
-        object_to_room(obj, g.at(numb))
+        object_to_room(obj, down.to_room)
     down = obj.exit(Direction.DOWN)
     if down is not None and obj.location.sector_type == Sector.FLYING and (vnum is None or not 80 <= vnum.value <= 83):
         act("$p @Cfalls down.@n", None, obj)
-        numb = down.to_room
         here = obj.location.room
         assert here is not None
         here.inventory.remove(obj)
-        object_to_room(obj, g.at(numb))
+        object_to_room(obj, down.to_room)
         if obj.location.sector_type != Sector.FLYING:
             act("$p @Cfalls down and smacks the ground.@n", None, obj)
     _special_level(obj)

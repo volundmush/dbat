@@ -60,6 +60,7 @@ from dbat.util.stringutils import (
     parse_int,
     search_replace,
 )
+from dbat.vnum import raw_or_none
 lazy from dbat.commands.communication import CmdSay, CmdTell
 lazy from dbat.commands.other.items import CmdAppraise
 lazy from dbat.commands.socials import Social
@@ -913,7 +914,7 @@ def _shopping_list(arg: str, ch: Character, keeper: Character, shop: Shop) -> No
 
 
 def ok_shop_room(shop: Shop, where: Location) -> bool:
-    return where.vnum in shop.in_room
+    return where in shop.rooms
 
 
 def shop_command(ch: Character, keeper: Character, shop: Shop, cmd: Match | None, argument: str) -> bool:
@@ -978,7 +979,7 @@ def _list_all_shops(ch: Character) -> None:
     for number, shop in enumerate(g.shops.all(), 1):
         buf1 = "<NONE>" if shop.keeper is None else f"{nn(g.mob_proto(shop.keeper)).vnum:>6}"
         buf += (
-            f"{number:>3}   {shop.vnum:>6}   {shop.in_room[0].value if shop.in_room else -1:>6}    {buf1}   "
+            f"{number:>3}   {shop.vnum:>6}   {raw_or_none(shop.rooms[0].vnum) if shop.rooms else -1:>6}    {buf1}   "
             f"{shop.profit_sell:>3.2f}   {shop.profit_buy:>3.2f}    {_customer_string(shop, False)}\r\n"
         )
     ch.send(buf)
@@ -1012,7 +1013,7 @@ def _list_detailed_shop(ch: Character, shop: Shop) -> None:
 
     ch.send("Rooms:      ")
     rooms = [
-        f"{g.at(temp).name} (#{temp})" if g.room(temp) is not None else f"<UNKNOWN> (#{temp})" for temp in shop.in_room
+        f"{there.name if there.room is not None else '<UNKNOWN>'} (#{raw_or_none(there.vnum)})" for there in shop.rooms
     ]
     if not _wrapped(ch, rooms, 12):
         return

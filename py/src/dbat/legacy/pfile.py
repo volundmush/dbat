@@ -28,7 +28,6 @@ from dbat.consts import (
     PFDEF_CON,
     PFDEF_DEX,
     PFDEF_DISTFEA,
-    PFDEF_DROOM,
     PFDEF_DRUNK,
     PFDEF_EXP,
     PFDEF_EYE,
@@ -37,7 +36,6 @@ from dbat.consts import (
     PFDEF_GOLD,
     PFDEF_HAIRL,
     PFDEF_HEIGHT,
-    PFDEF_HOMETOWN,
     PFDEF_HUNGER,
     PFDEF_INT,
     PFDEF_INVISLEV,
@@ -89,6 +87,7 @@ from dbat.entities.affect import (
     affect_is_loadable,
 )
 from dbat.entities.field_paths import get_path, set_path
+from dbat.entities.location import NOWHERE, Location
 from dbat.flags import GameFlag, flag_letters
 from dbat.game_enum import Family, member_or
 from dbat.legacy.text import TextReader, ascii_flags, c_atol, c_atoll, scanf
@@ -494,12 +493,24 @@ def limb_tag(tag: str, limb: Limb) -> PfileTag:
     return PfileTag(tag, lambda r: r.ch.set_limb(limb, r.as_int()), lambda w, t: w.unless(t, w.ch.limb(limb), 0))
 
 
-def buoy_tag(tag: str, n: int) -> PfileTag:
+def _place(r: PfileReader) -> Location:
+    """The room the line's number names; NOWHERE for 0 or -1."""
+    n = r.as_int()
+    return r.g.at(n) if n > 0 else NOWHERE
+
+
+def place_field(tag: str, path: str) -> PfileTag:
+    """A tag holding one field of the character, a place, as its room's number: written unless it's nowhere."""
     return PfileTag(
         tag,
-        lambda r: r.ch.set_buoy(n, vnum_or_none(room_vnum, r.as_int())),
-        lambda w, t: w.unless(t, w.ch.buoy(n), room_vnum(0)),
+        lambda r: set_path(r.ch, path, _place(r)),
+        lambda w, t: w.unless(t, get_path(w.ch, path).vnum, None),
+        path,
     )
+
+
+def buoy_tag(tag: str, n: int) -> PfileTag:
+    return PfileTag(tag, lambda r: r.ch.set_buoy(n, _place(r)), lambda w, t: w.unless(t, w.ch.buoy(n).vnum, None))
 
 
 # In the order they are written
@@ -525,7 +536,7 @@ PFILE_TAGS: tuple[PfileTag, ...] = (
     int_field("Levl", "level", PFDEF_LEVEL),
     int_field("HitD", "race_level", PFDEF_LEVEL),
     int_field("LvlA", "level_adj", PFDEF_LEVEL),
-    int_field("Home", "hometown", PFDEF_HOMETOWN, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
+    place_field("Home", "hometown"),
     int_field("Id  ", "idnum", read=lambda r: c_atol(r.value)),
     int_field("Brth", "time.birth", read=PfileReader.as_llong),
     int_field("Crtd", "time.created", read=PfileReader.as_llong),
@@ -553,7 +564,12 @@ PFILE_TAGS: tuple[PfileTag, ...] = (
     enum_field("PwrA", "song", Song, None, none=0),
     int_field("Frez", "freeze_level", PFDEF_FREEZELEV),
     int_field("Invs", "invis_level", PFDEF_INVISLEV),
-    int_field("Room", "load_room", PFDEF_LOADROOM, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
+    field_tag(  # (-1 for nowhere: without a line it's room 300)
+        "Room",
+        "load_room",
+        lambda r: r.g.at(vnum_or_none(room_vnum, r.as_int())),
+        lambda w, t: w.unless(t, w.ch.load_room.vnum, PFDEF_LOADROOM),
+    ),
     int_field("Badp", "bad_pws", PFDEF_BADPWS),
     PfileTag("Tcos", _read_Tcos, _write_Tcos),
     PfileTag("SkCl", _read_SkCl, _write_SkCl),
@@ -634,7 +650,7 @@ PFILE_TAGS: tuple[PfileTag, ...] = (
     int_field("Bpl ", "basepl", PFDEF_BASEPL, read=lambda r: r.number64()),
     int_field("Bki ", "baseki", PFDEF_BASEKI, read=lambda r: r.number64()),
     int_field("Bst ", "basest", PFDEF_BASEST, read=lambda r: r.number64()),
-    int_field("Droo", "droom", PFDEF_DROOM, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
+    place_field("Droo", "droom"),
     enum_field("Hrl ", "hairl", HairLength, HairLength.BALD),
     enum_field("Hrs ", "hairs", HairStyle, HairStyle.NONE),
     enum_field("Hrc ", "hairc", HairColor, HairColor.NONE),
@@ -780,7 +796,7 @@ LOAD_DEFAULTS: tuple[tuple[str, object] | Callable[[Character], object], ...] = 
     lambda ch: ch.set_suppressed(PFDEF_SKIN),
     ("fury", PFDEF_HAIRL),
     ("level_adj", PFDEF_LEVEL),
-    ("hometown", PFDEF_HOMETOWN),
+    ("hometown", NOWHERE),
     ("height", PFDEF_HEIGHT),
     ("weight", PFDEF_WEIGHT),
     ("basepl", PFDEF_BASEPL),
@@ -824,11 +840,11 @@ LOAD_DEFAULTS: tuple[tuple[str, object] | Callable[[Character], object], ...] = 
     ("song", None),
     lambda ch: ch.limbs.clear(),
     lambda ch: ch.news_read.clear(),
-    ("droom", PFDEF_DROOM),
+    ("droom", NOWHERE),
     ("alignment", PFDEF_ALIGNMENT),
     ("affected_by", AffFlag(0)),  # PFDEF_AFFFLAGS is 0
     _no_flags,
-    ("load_room", PFDEF_LOADROOM),
+    lambda ch: set_path(ch, "load_room", ch.world.at(PFDEF_LOADROOM)),
     ("invis_level", PFDEF_INVISLEV),
     ("freeze_level", PFDEF_FREEZELEV),
     ("wimp_level", PFDEF_WIMPLEV),

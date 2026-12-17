@@ -72,10 +72,9 @@ def update_position(ch: Character) -> None:
 
 def impact_sound(ch: Character, text: str) -> None:
     """The rooms around ch hear the battle."""
-    g = ch.world
     for door in Direction:
         if ch.can_go(door):
-            g.at(nn(ch.location.exit(door)).to_room).send(text)
+            nn(ch.location.exit(door)).to_room.send(text)
 
 
 def regrow_limbs(ch: Character) -> None:

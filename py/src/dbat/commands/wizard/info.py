@@ -364,7 +364,7 @@ def _do_stat_room(ch: Character) -> None:
         if ex is None:
             continue
 
-        buf1 = " @cNONE@n" if ex.to_room is None else f"@c{ex.to_room:>5}@n"
+        buf1 = " @cNONE@n" if not ex.to_room else f"@c{ex.to_room.vnum:>5}@n"
 
         buf2 = ex.exit_info.mask_label_list() or "None "
 
@@ -400,7 +400,7 @@ def _do_stat_object(ch: Character, j: Object) -> None:
 
     ch.send(f"Object Hit Points: [ @g{j.value[VAL_ALL_HEALTH]:>3}@n/@g{j.value[VAL_ALL_MAXHEALTH]:>3}@n]\r\n")
 
-    ch.send(f"Object loaded in room: @y{raw_or_none(j.room_loaded)}@n\r\n")
+    ch.send(f"Object loaded in room: @y{raw_or_none(j.room_loaded.vnum)}@n\r\n")
 
     ch.send(f"Object Material: @y{Material.label_of(j.value[7])}@n\r\n")
 
@@ -554,10 +554,10 @@ def _do_stat_character(ch: Character, k: Character) -> None:
     ch.send(
         f"{buf} {'PC' if not k.is_npc() else ('NPC' if not k.is_mob() else 'MOB')} '{k.display_name()}'  IDNum: "
         f"[{k.id if k.is_npc() else k.idnum:>5}], In room [{raw_or_none(k.location.vnum):>5}], Loadroom : "
-        f"[{raw_or_none(k.hometown) if k.is_npc() else raw_or_none(k.load_room):>5}]\r\n"
+        f"[{raw_or_none(k.hometown.vnum) if k.is_npc() else raw_or_none(k.load_room.vnum):>5}]\r\n"
     )
 
-    ch.send(f"DROOM: [{raw_or_none(k.droom):>5}]\r\n")
+    ch.send(f"DROOM: [{k.droom.vnum or room_vnum(0):>5}]\r\n")
     if k.is_mob():
         # none: "(null)", once
         buf = f", Master: {g.player_name_or(k.master_id, '')}" if k.master_id > -1 else ""
@@ -589,7 +589,7 @@ def _do_stat_character(ch: Character, k: Character) -> None:
         if not k.is_npc():
             ch.send(f"@RCharacter Deaths@D: @r{k.dcount}@n\r\n")
 
-        ch.send(f"Hometown: [{raw_or_none(k.hometown)}], Align: [{k.alignment:>4}]")
+        ch.send(f"Hometown: [{raw_or_none(k.hometown.vnum)}], Align: [{k.alignment:>4}]")
 
         # Display OLC zone for immorts
         if k.admlevel >= AdminLevel.BUILDER:
@@ -1131,10 +1131,10 @@ def _show_errors(ch: Character, value: str) -> None:
             if ex is None:
                 continue
             name = g.at(r).name
-            if ex.to_room == room_vnum(0):
+            if ex.to_room.vnum == room_vnum(0):
                 k += 1
                 buf += f"{k:>2}: (void   ) [{r.value:>5}] {pad_coloured(name, 40)}@n ({dir_.label})\r\n"
-            if ex.to_room is None and not ex.general_description:
+            if not ex.to_room and not ex.general_description:
                 k += 1
                 buf += f"{k:>2}: (Nowhere) [{r.value:>5}] {pad_coloured(name, 40)}@n ({dir_.label})\r\n"
     ch.send(buf)
@@ -1665,14 +1665,14 @@ def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> list[str]:
     problems: list[str] = []
     for j in Direction:
         ex = g.at(i).exit(j)
-        if ex is None or ex.to_room is None:
+        if ex is None or not ex.to_room:
             continue
-        there = g.at(ex.to_room).zone
+        there = ex.to_room.zone
         if there is zone or there is g.at(i).zone:
             continue
         for off_limits in _OFFLIMIT_ZONES:
-            if g.at(ex.to_room).zone is g.zone(zone_vnum(off_limits)):
-                problems.append(f"- Exit {j.label} cannot connect to {ex.to_room} (zone off limits).\r\n")
+            if ex.to_room.zone is g.zone(zone_vnum(off_limits)):
+                problems.append(f"- Exit {j.label} cannot connect to {ex.to_room.vnum} (zone off limits).\r\n")
     rm = nn(g.room(i))
     if any(
         has_flag(rm, f)

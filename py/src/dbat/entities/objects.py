@@ -22,6 +22,7 @@ from dbat.consts import (
 from dbat.dg.registry import new_object_id, register_object
 from dbat.entities import Character, Object, ObjectPrototype
 from dbat.entities.flags import set_flag
+from dbat.entities.location import NOWHERE
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
@@ -138,7 +139,7 @@ def spawn_object(proto: ObjectPrototype) -> Object:
     g = proto.world
     obj = Object(g)
     obj.from_prototype(proto)
-    obj.room_loaded = None
+    obj.room_loaded = NOWHERE
 
     proto.number += 1
 

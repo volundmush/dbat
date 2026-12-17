@@ -20,10 +20,11 @@ raises, but for an empty file, which converts to no houses.)
 from __future__ import annotations
 
 from dbat.consts import MAX_GUESTS, HouseFlag, HouseMode
+from dbat.entities.location import Location
 from dbat.game_enum import member_or
 from dbat.legacy.fields import TagField, dumps_tagged, number_field, read_tagged
 from dbat.legacy.text import TextReader, scanf
-from dbat.structs import House
+from dbat.structs import GameWorld, House
 from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
 
 __all__ = ["HEADER", "dumps", "house_flags_from_number", "house_flags_number", "is_binary", "loads"]
@@ -79,8 +80,15 @@ def _write_spares(h: House) -> str | None:
     return "".join(f" {getattr(h, name):d}" for name in _SPARES)
 
 
-FIELDS: tuple[TagField[House], ...] = (
-    number_field("Atrium", "atrium", lambda n: vnum_or_none(room_vnum, n), raw_or_none),  # -1 is none
+def _atrium(g: GameWorld) -> TagField[House]:
+    def number(there: Location) -> int:
+        return raw_or_none(there.vnum)
+
+    return number_field("Atrium", "atrium", lambda n: g.at(vnum_or_none(room_vnum, n)), number)  # -1 is none
+
+
+# After the atrium
+_FIELDS: tuple[TagField[House], ...] = (
     number_field("Exit", "exit_num"),
     number_field("Built", "built_on"),
     number_field("Mode", "mode", lambda n: member_or(HouseMode, n, HouseMode.PRIVATE, "a house"), lambda m: m.id),
@@ -99,8 +107,9 @@ def is_binary(text: str) -> bool:
     return not text.startswith(HEADER) and len(text.encode("utf-8", "surrogateescape")) % _RECORD_SIZE == 0
 
 
-def loads(reader: TextReader) -> list[House]:
+def loads(g: GameWorld, reader: TextReader) -> list[House]:
     """The houses the file holds, in its order; LoadError if it can't be read."""
+    fields = (_atrium(g), *_FIELDS)
     houses: list[House] = []
     line = reader.raw_line()
     if line is None or not line.startswith(HEADER):
@@ -110,13 +119,13 @@ def loads(reader: TextReader) -> list[House]:
             (n,) = scanf(line[1:], "%d")
             if n is None:
                 raise reader.fail(f"expected a house's vnum after the '#', got '{line}'")
-            houses.append(House(vnum=vnum_or_none(room_vnum, n)))
+            houses.append(House(vnum=vnum_or_none(room_vnum, n), atrium=g.at(0)))
             continue
         if not houses:
             raise reader.fail(f"expected '#<vnum>' to begin a house, got '{line}'")
         if line.startswith("Bits:") and (n := scanf(line[5:], "%lld")[0]) is not None:  # logs the unnamed ones
             reader.flags(HouseFlag, _house_flags_words(n), f"house #{raw_or_none(houses[-1].vnum)}")
-        field = read_tagged(houses[-1], FIELDS, line)
+        field = read_tagged(houses[-1], fields, line)
         if field is None:
             raise reader.fail(f"house #{raw_or_none(houses[-1].vnum)}: '{line}' isn't one of its fields")
         if field is False:
@@ -125,6 +134,7 @@ def loads(reader: TextReader) -> list[House]:
     return houses
 
 
-def dumps(houses: list[House]) -> str:
+def dumps(g: GameWorld, houses: list[House]) -> str:
     """The file: the header, then each house's number and fields."""
-    return f"{HEADER}\n" + "".join(f"#{raw_or_none(h.vnum):d}\n" + dumps_tagged(h, FIELDS) for h in houses)
+    fields = (_atrium(g), *_FIELDS)
+    return f"{HEADER}\n" + "".join(f"#{raw_or_none(h.vnum):d}\n" + dumps_tagged(h, fields) for h in houses)

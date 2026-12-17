@@ -19,12 +19,5 @@ def game_world_create() -> GameWorld:
     g.exp_multiplier = 1.0
     g.max_mob_id = MOB_ID_BASE
     g.max_obj_id = OBJ_ID_BASE
-    g.SHADOW_DRAGON1 = None
-    g.SHADOW_DRAGON2 = None
-    g.SHADOW_DRAGON3 = None
-    g.SHADOW_DRAGON4 = None
-    g.SHADOW_DRAGON5 = None
-    g.SHADOW_DRAGON6 = None
-    g.SHADOW_DRAGON7 = None
     circle_srandom(g, DEFAULT_RNG_SEED)
     return g

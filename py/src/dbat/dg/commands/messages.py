@@ -55,7 +55,7 @@ def asound(r: ObjectRunner | RoomRunner, argument: str) -> None:
         return
     for door in Direction:
         exit_ = room.exit(door)
-        if exit_ is not None and (to := r.g.at(exit_.to_room)) and to != room:
+        if exit_ is not None and (to := exit_.to_room) and to != room:
             r.echo_to(to, text)
 
 
@@ -121,7 +121,6 @@ def do_mecho(ch: Character, argument: str) -> None:
 
 def do_masound(ch: Character, argument: str) -> None:
     """The message to all the rooms around the mob."""
-    g = ch.world
     if not mob_cmd_allowed(ch, True):
         return
     if not argument:
@@ -131,7 +130,7 @@ def do_masound(ch: Character, argument: str) -> None:
     here = ch.location
     for door in Direction:
         exit_ = here.exit(door)
-        if exit_ is not None and (to := g.at(exit_.to_room)) and to != here:
+        if exit_ is not None and (to := exit_.to_room) and to != here:
             ch.location = to  # (as if there, while it's said)
             write_with_names(text, ch, To.ROOM)
     ch.location = here

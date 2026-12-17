@@ -24,7 +24,6 @@ __all__ = [
     "PFDEF_CON",
     "PFDEF_DEX",
     "PFDEF_DISTFEA",
-    "PFDEF_DROOM",
     "PFDEF_DRUNK",
     "PFDEF_EXP",
     "PFDEF_EYE",
@@ -33,7 +32,6 @@ __all__ = [
     "PFDEF_GOLD",
     "PFDEF_HAIRL",
     "PFDEF_HEIGHT",
-    "PFDEF_HOMETOWN",
     "PFDEF_HUNGER",
     "PFDEF_INT",
     "PFDEF_INVISLEV",
@@ -66,7 +64,6 @@ NO_LAST_TELL: Final = -1
 
 PFDEF_CLASS: Final = 0
 PFDEF_LEVEL: Final = 0
-PFDEF_HOMETOWN: Final = room_vnum(0)
 PFDEF_HEIGHT: Final = 0
 PFDEF_WEIGHT: Final = 0
 PFDEF_ALIGNMENT: Final = 0
@@ -92,7 +89,6 @@ PFDEF_MAXKI: Final = 0
 PFDEF_BASEPL: Final = 0
 PFDEF_BASEKI: Final = 0
 PFDEF_BASEST: Final = 0
-PFDEF_DROOM: Final = room_vnum(0)
 PFDEF_HUNGER: Final = 0
 PFDEF_THIRST: Final = 0
 PFDEF_DRUNK: Final = 0

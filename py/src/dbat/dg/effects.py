@@ -227,10 +227,9 @@ def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
     """Sets field (an index into dg_door_fields) of exit dir_ of room rm to value, creating the exit first if needed;
     "purge" removes the exit. False if field is "room" and value is not a room vnum, so the caller can log it."""
     g = rm.world
-    from dbat.entities.room import Exit
     from dbat.util.cscan import ascii_flags
     from dbat.util.stringutils import parse_int
-    from dbat.vnum import obj_vnum, room_vnum, vnum_or_none
+    from dbat.vnum import obj_vnum, vnum_or_none
 
     newexit = rm.exit(dir_)
     if field == 0:  # purge exit
@@ -239,8 +238,7 @@ def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
         return True
 
     if newexit is None:
-        newexit = Exit()
-        rm.set_exit(dir_, newexit)
+        newexit = rm.make_exit(dir_, g.at(0))
 
     if field == 1:  # description
         newexit.general_description = value + "\r\n"
@@ -251,9 +249,8 @@ def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
     elif field == 4:  # name
         newexit.keyword = value
     elif field == 5:  # room
-        to_room = room_vnum(parse_int(value))
-        if g.room(to_room) is not None:
-            newexit.to_room = to_room
-        else:
+        there = g.at(parse_int(value))
+        if there.room is None:
             return False
+        newexit.to_room = there
     return True

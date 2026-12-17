@@ -58,7 +58,7 @@ def _getmapchar(rnum: room_vnum | None, ch: Character, start: room_vnum | None, 
     g = ch.world
     there = rnum == start
     enemy = _checkship(g, rnum, vnum)
-    if rnum in (ch.buoy(1), ch.buoy(2), ch.buoy(3)):
+    if rnum is not None and g.at(rnum) in (ch.buoy(1), ch.buoy(2), ch.buoy(3)):
         return _marks("@WB", there, enemy)  # Buoy
     for flag, letter in (
         (RoomFlag.EORBIT, "@GE"),

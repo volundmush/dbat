@@ -147,11 +147,11 @@ def _wander(ch: Character) -> None:
     if door is None or not ch.can_go(door):
         return
     to = nn(ch.exit(door)).to_room
-    room = g.room(to)
+    room = to.room
     if (
         not has_flag(room, RoomFlag.NOMOB)
         and not has_flag(room, RoomFlag.DEATH)
-        and (not has_flag(ch, MobFlag.STAY_ZONE) or g.at(to).zone == ch.location.zone)
+        and (not has_flag(ch, MobFlag.STAY_ZONE) or to.zone == ch.location.zone)
         and rand_number(g, 1, 2) == 2
         and not has_flag(ch, AffFlag.PARALYZE)
         and ch.gets_past_blockers()

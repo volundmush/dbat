@@ -116,9 +116,9 @@ def _cannot_quit(ch: Character) -> str:
 def _remember_load_room(ch: Character) -> None:
     """Where ch loads back in next time, if not where they were: anywhere but the void, the past or a pocket
     dimension."""
-    room = ch.location.vnum
-    if room not in (None, room_vnum(0), room_vnum(1)) and (room not in vnum_range(19800, 19899)):
-        ch.load_room = room
+    here = ch.location
+    if here.vnum not in (None, room_vnum(0), room_vnum(1)) and here.vnum not in vnum_range(19800, 19899):
+        ch.load_room = here
 
 
 class CmdQuit(Command):

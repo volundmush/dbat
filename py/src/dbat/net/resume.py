@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from dbat.consts import ConnectionState
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
+from dbat.entities.location import Location
 from dbat.net.accounts import ResumePoint
 from dbat.net.link import LeaveReason
 from dbat.structs import GameWorld
@@ -29,9 +30,9 @@ __all__ = [
     "new_resume_token",
     "note_resume_point",
     "note_resume_rooms",
+    "place_to_return_to",
     "player_of",
     "resume_hash",
-    "room_to_return_to",
     "session_ending",
     "start_resume_clock",
 ]
@@ -58,14 +59,12 @@ def player_of(d: GameSession) -> Character | None:
     return player if player is not None and not player.is_npc() and desc_is_playing(d) else None
 
 
-def room_to_return_to(player: Character) -> room_vnum:
+def place_to_return_to(player: Character) -> Location:
     """Where a player is to be when the game is back: where they are, or were before they idled into the void."""
-    here, was = player.location.vnum, player.was_in_room
-    if here is not None and here > room_vnum(1):
-        return here
-    if was is not None and was > room_vnum(1):
-        return was
-    return room_vnum(300)
+    for place in (player.location, player.was_in_room):
+        if place.vnum not in (None, room_vnum(0), room_vnum(1)):
+            return place
+    return player.world.at(300)
 
 
 def _point_of(d: GameSession) -> ResumePoint:
@@ -73,7 +72,7 @@ def _point_of(d: GameSession) -> ResumePoint:
     if player is None:
         return ResumePoint(d.account.user)
     editing = d.text_editor is not None or d.state != ConnectionState.PLAYING
-    return ResumePoint(d.account.user, player.idnum, room_to_return_to(player), editing)
+    return ResumePoint(d.account.user, player.idnum, place_to_return_to(player).vnum, editing)
 
 
 def new_resume_token(d: GameSession) -> str:

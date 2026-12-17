@@ -244,7 +244,7 @@ def before_shenron(att: Character, dragon: Character, wishes: int = 0) -> None:
     """... with Shenron summoned where they stand, played by the victim."""
     g = att.world
     g.SHENRON = True
-    g.DRAGONR = att.in_room
+    g.DRAGONR = att.location
     g.EDRAGON_uid = dragon.id
     g.WISH[0] = int(wishes > 0)
     g.WISH[1] = int(wishes > 1)
@@ -274,7 +274,7 @@ def exit_to(g: GameWorld, dir_: Direction, to: room_vnum | None, description: st
     from dbat.entities.room_utils import room_set_dir_option
 
     exit_ = Exit()
-    exit_.to_room = to
+    exit_.to_room = g.at(to)
     exit_.general_description = description
     room_set_dir_option(g, ARENA, dir_, exit_)
 
@@ -438,7 +438,7 @@ def surrounded(g: GameWorld, sect: Sector, geffect: int = 0, exit_info: ExitFlag
         room_set_geffect(g, around, geffect)
         # and onward, for scanning
         far = Exit()
-        far.to_room = room_vnum(300)
+        far.to_room = g.at(300)
         room_set_dir_option(g, around, dir_, far)
 
 

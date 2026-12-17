@@ -230,7 +230,7 @@ def _resets(files: list[ResetFile]) -> list[Reset]:
     return [_reset(f) for f in files]
 
 
-def _exit(f: ExitFile) -> Exit:
+def _exit(g: GameWorld, f: ExitFile) -> Exit:
     door = ExitFlag(0)
     if f.door:
         door = ExitFlag.ISDOOR
@@ -243,15 +243,15 @@ def _exit(f: ExitFile) -> Exit:
         keyword=f.keyword,
         exit_info=door,
         key=_vnum(obj_vnum, f.key),
-        to_room=_vnum(room_vnum, f.to),
+        to_room=g.at(_vnum(room_vnum, f.to)),
         dclock=f.lock_dc,
         dchide=f.hide_dc,
         dcskill=None if f.skill is None else _member(Skill, f.skill, "skill"),
         dcmove=f.move_dc,
         failsavetype=f.save_type,
         dcfailsave=f.save_dc,
-        failroom=_vnum(room_vnum, f.fail_room),
-        totalfailroom=_vnum(room_vnum, f.total_fail_room),
+        failroom=g.at(_vnum(room_vnum, f.fail_room)),
+        totalfailroom=g.at(_vnum(room_vnum, f.total_fail_room)),
     )
 
 
@@ -267,7 +267,7 @@ def _read_room(g: GameWorld, zone: Zone, f: RoomFile) -> None:
     room.description = _text(f.description)
     room.sector_type = _member(Sector, f.sector, "sector")
     room.room_flags = _flags(RoomFlag, f.flags, "room flag")
-    room.exits = {_member(Direction, way, "direction"): _exit(e) for way, e in f.exits.items()}
+    room.exits = {_member(Direction, way, "direction"): _exit(g, e) for way, e in f.exits.items()}
     room.timed = -1
     gravity_by_flags(room)
     gravity_by_vnum(room, vnum)
@@ -384,7 +384,7 @@ def _reset_files(resets: list[Reset]) -> list[ResetFile]:
 def _exit_file(e: Exit) -> ExitFile:
     door = ExitFlag.ISDOOR in e.exit_info  # (whether it's closed or locked is a reset's)
     return ExitFile(
-        to=_number(e.to_room),
+        to=_number(e.to_room.vnum),
         description=_plain(e.general_description),
         keyword=_plain(e.keyword),
         door=door,
@@ -397,8 +397,8 @@ def _exit_file(e: Exit) -> ExitFile:
         move_dc=e.dcmove,
         save_type=e.failsavetype,
         save_dc=e.dcfailsave,
-        fail_room=_number(e.failroom),
-        total_fail_room=_number(e.totalfailroom),
+        fail_room=_number(e.failroom.vnum),
+        total_fail_room=_number(e.totalfailroom.vnum),
     )
 
 

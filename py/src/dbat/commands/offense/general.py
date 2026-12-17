@@ -387,9 +387,9 @@ class CmdFlee(Command):
             # a direction named, or a random one
             named = Direction.find(arg) if arg else None
             attempt = named if named is not None else Direction.random(g)
-            if ch.can_go(attempt) and RoomFlag.DEATH not in g.at(nn(ch.exit(attempt)).to_room).room_flags:
+            if ch.can_go(attempt) and RoomFlag.DEATH not in nn(ch.exit(attempt)).to_room.room_flags:
                 act("$n panics, and attempts to flee!", ch)
-                if ch.is_npc() and RoomFlag.NOMOB in g.at(nn(ch.exit(attempt)).to_room).room_flags:
+                if ch.is_npc() and RoomFlag.NOMOB in nn(ch.exit(attempt)).to_room.room_flags:
                     return
 
                 for wall in ch.location.contents:

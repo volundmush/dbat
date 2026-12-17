@@ -21,6 +21,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import NOWHERE
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.structs import GameWorld
@@ -142,7 +143,7 @@ def _wished_immortal(ch: Character) -> bool:
     if ch.fighting is not None:
         stop_fighting(ch)
     ch.position = Position.SITTING
-    ch.teleport_to(ch.sensei.start_room())
+    ch.teleport_to(ch.world.at(ch.sensei.start_room()))
     return True
 
 
@@ -157,7 +158,7 @@ def _out_of_the_arena(ch: Character, killer: Character | None) -> None:
         )
         _let_go(killer)
         _let_go(ch)
-        killer.teleport_to(ARENA_LOBBY)
+        killer.teleport_to(g.at(ARENA_LOBBY))
     else:
         g.send_to_all(f"@R{ch.display_name()}@r dies in the water of the Arena and is disqualified!@n\r\n")
     ch.leave()
@@ -201,10 +202,9 @@ def _mark_death(ch: Character, killer: Character | None) -> None:
 
 def death_cry(ch: Character) -> None:
     """The rooms around ch hear them die."""
-    g = ch.world
     for door in Direction:
         if ch.can_go(door):
-            g.at(nn(ch.location.exit(door)).to_room).send(
+            nn(ch.location.exit(door)).to_room.send(
                 "Your blood freezes as you hear someone's death cry.\r\n",
             )
 
@@ -240,7 +240,7 @@ def _mob_dies(ch: Character, killer: Character | None) -> None:
     dragon = next((d for d in _SHADOW_DRAGONS if ch.is_shadow_dragon(d[0])), None)
     if dragon is not None:
         _, home, ball, vnum = dragon
-        setattr(g, home, None)
+        setattr(g, home, NOWHERE)
         ch.location.send(f"@YThe {ball} star dragon ball falls to the ground!@n\r\n")
         nn(g.read_object(vnum)).put_at(ch.location)
     make_corpse(ch, killer)
@@ -252,7 +252,7 @@ def _mob_dies(ch: Character, killer: Character | None) -> None:
 
 def _shadow_dragons_gone(g: GameWorld) -> None:
     """With the last of them dead, wishes aren't selfish any more."""
-    if all(getattr(g, home) is None for _, home, _, _ in _SHADOW_DRAGONS):
+    if not any(getattr(g, home) for _, home, _, _ in _SHADOW_DRAGONS):
         g.SELFISHMETER = 0
         save_time(g, g.time_info)
 
@@ -282,18 +282,18 @@ def _player_dies(ch: Character) -> None:
             ch.purge_homing()
             if ch.total_level() > 0 and ch.has_group():
                 comrades_incensed(ch)
-            ch.teleport_to(SNAKE_WAY)
+            ch.teleport_to(g.at(SNAKE_WAY))
         case Afterwards.NORTHRAN:
             ch.restore(False)
-            ch.teleport_to(NORTHRAN)
+            ch.teleport_to(g.at(NORTHRAN))
             ch.send("You wake up and realise that you didn't die, how or why are a mystery.\r\n")
         case Afterwards.PAST:
             ch.restore(False)
-            ch.teleport_to(MIND)
+            ch.teleport_to(g.at(MIND))
             ch.send("You wake up and realise that you died, but only in your mind.\r\n")
         case Afterwards.NEWBIE:
             ch.restore(False)
-            ch.teleport_to(ch.sensei.start_room())
+            ch.teleport_to(ch.world.at(ch.sensei.start_room()))
             ch.send(
                 "\r\n@RYou should beware, when you reach level 9, you will actually die. So you\r\nshould learn to be "
                 "more careful. Since when you die past that point and\r\nactually reach the afterlife you need to "

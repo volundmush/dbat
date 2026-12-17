@@ -18,6 +18,7 @@ from dbat.consts import (
 from dbat.entities import Character, Object
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import NOWHERE, Location
 from dbat.net.messages import To, act
 from dbat.registry import IdList
 from dbat.structs import GameWorld, obj_vnum, room_vnum
@@ -58,7 +59,7 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
     """The ship flown a room that way, burning fuel, if it can go."""
     g = ch.world
     ex = vehicle.exit(dir_)
-    if ex is None or ex.to_room is None:
+    if ex is None or not ex.to_room:
         ch.send(f"@wApparently {dir_.label} doesn't exist there.\r\n")
     elif ExitFlag.CLOSED in ex.exit_info:
         # But the door is closed
@@ -66,7 +67,7 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
             ch.send(f"@wThe {fname(ex.keyword)} seems to be closed.\r\n")
         else:
             ch.send("@wIt seems to be closed.\r\n")
-    elif RoomFlag.VEHICLE not in g.at(ex.to_room).room_flags and RoomFlag.SPACE not in g.at(ex.to_room).room_flags:
+    elif RoomFlag.VEHICLE not in ex.to_room.room_flags and RoomFlag.SPACE not in ex.to_room.room_flags:
         # But the vehicle can't go that way
         ch.send("@wThe ship can't fit there!\r\n")
     else:
@@ -77,7 +78,7 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
 
         was_in = vehicle.location
         vehicle.leave()
-        vehicle.put_at(g.at(nn(was_in.exit(dir_)).to_room))
+        vehicle.put_at(nn(was_in.exit(dir_)).to_room)
         controls = find_control(ch)
         if controls is not None:
             if controls.value[3] < 5:
@@ -103,7 +104,7 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
             ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else '@Y' if fuel >= 100 else '@r'}{add_commas(fuel)}@n\r\n")
         for door in Direction:
             if ch.can_go(door):
-                g.at(nn(ch.location.exit(door)).to_room).send(
+                nn(ch.location.exit(door)).to_room.send(
                     "@wThe @De@Wn@wg@Di@wn@We@Ds@w of the ship @rr@Ro@ra@Rr@w as it moves.\r\n",
                 )
         is_in.send(
@@ -488,7 +489,7 @@ def _drive_outof_vehicle(ch: Character, vehicle: Object) -> None:
     look_at_room(vehicle.location, ch, 0)
     for door in Direction:
         if ch.can_go(door):
-            g.at(nn(ch.location.exit(door)).to_room).send(roar + "\r\n")
+            nn(ch.location.exit(door)).to_room.send(roar + "\r\n")
     vehicle.location.send(f"{vehicle.short_description} @wflies out of {vehicle_in_out.short_description}.\r\n")
 
 
@@ -505,8 +506,7 @@ _WARPS = (
 _WARP_SYNTAX = "Syntax: shipwarp [ earth | vegeta | namek | konack | aether | frigid | buoy1 | buoy2 | buoy3 ]\r\n"
 
 
-def _warp_to(ch: Character, vehicle: Object, to: room_vnum | None) -> None:
-    g = ch.world
+def _warp_to(ch: Character, vehicle: Object, to: Location) -> None:
     act(
         "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light "
         "disappears and you find your ship in a new location!@n",
@@ -522,7 +522,7 @@ def _warp_to(ch: Character, vehicle: Object, to: room_vnum | None) -> None:
         f"{vehicle.short_description} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n",
     )
     vehicle.leave()
-    vehicle.put_at(g.at(to))
+    vehicle.put_at(to)
     vehicle.location.send(
         f"@BSuddenly in a flash of blue light @n{vehicle.short_description} @B appears instantly!@n\r\n",
     )
@@ -567,26 +567,21 @@ def do_warp(ch: Character, argument: str) -> None:
             if vehicle.location in (g.at(to), g.at(orbit)):
                 ch.send("Your ship is already there!\r\n")
                 return
-            _warp_to(ch, vehicle, room_vnum(to))
+            _warp_to(ch, vehicle, g.at(to))
             return
     for n, typed in enumerate(("buoy1", "buoy2", "buoy3"), 1):
         if arg.lower() == typed.lower():
             buoy = ch.buoy(n)
-            if buoy is None or buoy <= room_vnum(0):
+            if not buoy:
                 ch.send("You have not launched that buoy!\r\n")
                 return
-            if vehicle.location == g.at(buoy):
+            if vehicle.location == buoy:
                 ch.send("Your ship is already there!\r\n")
                 return
             _warp_to(ch, vehicle, buoy)
             return
     mud_log("ERROR: Ship Instant Warp Failure! Unknown argument!")
     ch.send("ERROR\r\n")
-
-
-def _launched(buoy: room_vnum | None) -> bool:
-    """Whether a buoy's room is past 0 (none counts as below everything, as an empty optional does)."""
-    return buoy is not None and buoy > room_vnum(0)
 
 
 # drive's directions: (the words for it, the direction)
@@ -674,12 +669,12 @@ def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object
             return
         for n in (1, 2, 3):
             if arg2.lower() == str(n).lower():
-                if _launched(ch.buoy(n)):
+                if ch.buoy(n):
                     ch.send("@wYou need to 'deactivate' that marker.\r\n")
                     return
                 act("@wYou enter a unique code and launch a marker buoy.@n\r\n", ch, to=To.ACTOR)
                 act("@C$n@w manipulates the ship controls.@n\r\n", ch, hide_invisible=False)
-                ch.set_buoy(n, vehicle.location.vnum)
+                ch.set_buoy(n, vehicle.location)
     elif arg.lower() == "deactivate":
         if not arg2:
             ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
@@ -689,7 +684,7 @@ def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object
             return
         for n in (1, 2, 3):
             if arg2.lower() == str(n).lower():
-                if not _launched(ch.buoy(n)):
+                if not ch.buoy(n):
                     ch.send("@wYou haven't launched that buoy yet.\r\n")
                     return
                 act(
@@ -698,7 +693,7 @@ def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object
                     to=To.ACTOR,
                 )
                 act("@C$n@w manipulates the ship controls.@n\r\n", ch, hide_invisible=False)
-                ch.set_buoy(n, room_vnum(0))
+                ch.set_buoy(n, NOWHERE)
     else:
         ch.send("@wThats not a valid direction.\r\n")
         ch.send("Try one of these.\r\n")

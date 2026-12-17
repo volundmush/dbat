@@ -19,6 +19,7 @@ from dbat.consts import (
 from dbat.dg.owners import RoomOwner
 from dbat.entities.components import Occupants, RoomInventory
 from dbat.entities.entity import Entity
+from dbat.entities.location import NOWHERE, Location
 from dbat.registry import IdList
 from dbat.skills import Skill
 from dbat.sparse import set_or_drop
@@ -27,7 +28,6 @@ from dbat.vnum import obj_vnum, room_vnum, trig_vnum
 if TYPE_CHECKING:
     from dbat.dg.scripts import ScriptData
     from dbat.entities import Zone
-    from dbat.entities.location import Location
     from dbat.entities.resets import Reset
     from dbat.structs import ExtraDescription
 
@@ -42,15 +42,15 @@ class Exit:
     keyword: str = ""
     exit_info: ExitFlag = field(default_factory=lambda: ExitFlag(0))
     key: obj_vnum | None = obj_vnum(0)
-    to_room: room_vnum | None = room_vnum(0)
+    to_room: Location = NOWHERE  # where it leads; NOWHERE: nowhere, though it may still be looked at
     dclock: int = 0
     dchide: int = 0
     dcskill: Skill | None = None  # the skill a move that way is checked against
     dcmove: int = 0
     failsavetype: int = 0
     dcfailsave: int = 0
-    failroom: room_vnum | None = room_vnum(0)
-    totalfailroom: room_vnum | None = room_vnum(0)
+    failroom: Location = NOWHERE
+    totalfailroom: Location = NOWHERE
 
 
 @dataclass(slots=True, eq=False)
@@ -114,6 +114,13 @@ class Room(Entity, RoomOwner):
 
     def set_exit(self, d: Direction, exit_: Exit | None) -> None:
         set_or_drop(self.exits, d, exit_)
+
+    def make_exit(self, d: Direction, to: Location) -> Exit:
+        """A new exit that way, leading to that place (and whoever fails to get through it, to the Void)."""
+        void = self.world.at(0)
+        made = Exit(to_room=to, failroom=void, totalfailroom=void)
+        self.set_exit(d, made)
+        return made
 
     @property
     def inventory(self) -> RoomInventory:

@@ -2054,9 +2054,8 @@ def _donating(ch: Character, mode: DropMode, rdr: Location) -> tuple[DropMode, L
     rooms = g.config_info.room_nums
     choices: list[Location | None] = [None]
     for room, weight in ((rooms.donation_room_1, 2), (rooms.donation_room_2, 1), (rooms.donation_room_3, 1)):
-        there = g.at(room)
-        if there.room is not None:
-            choices += [there] * weight
+        if room.room is not None:
+            choices += [room] * weight
     choice = choices[rand_number(g, 0, len(choices) - 1)]
     return (DropMode.JUNK, rdr) if choice is None else (mode, choice)
 

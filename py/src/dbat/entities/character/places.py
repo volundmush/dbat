@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import Direction, ExitDisplay, Sector
+from dbat.entities.location import Location
 from dbat.vnum import vnum_range
 lazy from dbat.consts import AffFlag, PlayerFlag, PrefFlag, RoomFlag
 lazy from dbat.entities import Character
@@ -34,11 +35,9 @@ class Places:
 
     def exit_beyond(self: Character, door: Direction) -> Exit | None:
         """The exit the same way from the room past ch's exit that way."""
-        g = self.world
-
         first = self.exit(door)
         assert first is not None
-        return g.at(first.to_room).exit(door)
+        return first.to_room.exit(door)
 
     def exit_display_level(self: Character) -> ExitDisplay:
         """(NA, the full exits alone, can't be set.)"""
@@ -52,7 +51,7 @@ class Places:
         from dbat.consts import ExitFlag
 
         exit_ = self.exit(door)
-        return exit_ is not None and exit_.to_room is not None and ExitFlag.CLOSED not in exit_.exit_info
+        return exit_ is not None and bool(exit_.to_room) and ExitFlag.CLOSED not in exit_.exit_info
 
     def is_outside(self: Character) -> bool:
         """Under the open sky: no roof by the room's flags, nor by its sector."""
@@ -80,12 +79,12 @@ class Places:
     def in_northran(self: Character) -> bool:
         return self.location.vnum in vnum_range(17900, 17999)
 
-    def teleport_to(self: Character, rnum: room_vnum | None) -> None:
+    def teleport_to(self: Character, where: Location) -> None:
         from dbat.combat.fighting import update_position
         from dbat.commands.informative.look import look_at_room
 
         self.leave()
-        self.put_at(self.world.at(rnum))
+        self.put_at(where)
         look_at_room(self.location, self, 0)
         update_position(self)
 
@@ -121,8 +120,8 @@ class Places:
         set_flag(self, PlayerFlag.PDEATH, False)
         self.leave()
         droom = self.droom
-        if droom is not None and droom != room_vnum(0) and droom != room_vnum(1):
-            self.put_at(g.at(droom))
+        if droom and droom.vnum not in (room_vnum(0), room_vnum(1)):
+            self.put_at(droom)
         else:
             self.put_at(g.at(self.sensei.start_room()))
         look_at_room(self.location, self, 0)

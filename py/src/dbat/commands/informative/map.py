@@ -155,14 +155,14 @@ def _map_draw_room(area: list[list[str]], x: int, y: int, where: Location) -> No
     for door in Direction:
         exit_ = where.exit(door)
         step = _MAP_STEPS[door.id]
-        if exit_ is None or exit_.to_room is None or step is None:
+        if exit_ is None or not exit_.to_room or step is None:
             continue
         row, column = y + step[1], x + step[0]
         if ExitFlag.CLOSED in exit_.exit_info:
             if ExitFlag.SECRET not in exit_.exit_info:
                 area[row][column] = "8"
             continue
-        area[row][column] = _room_glyph(where.world.at(exit_.to_room))
+        area[row][column] = _room_glyph(exit_.to_room)
 
 
 class CmdMap(Command):
@@ -258,7 +258,6 @@ def _exits_beside(ch: Character, i: int, line: str) -> str:
 
 
 def gen_map(ch: Character, num: int) -> None:
-    g = ch.world
     from dbat.util.stringutils import search_replace
 
     if num == 1:
@@ -285,13 +284,8 @@ def gen_map(ch: Character, num: int) -> None:
     for door in Direction:
         exit_ = ch.exit(door)
         step = _MAP_STEPS[door.id]
-        if (
-            exit_ is not None
-            and exit_.to_room is not None
-            and ExitFlag.CLOSED not in exit_.exit_info
-            and step is not None
-        ):
-            _map_draw_room(area, 4 + step[0], 4 + step[1], g.at(exit_.to_room))
+        if exit_ is not None and exit_.to_room and ExitFlag.CLOSED not in exit_.exit_info and step is not None:
+            _map_draw_room(area, 4 + step[0], 4 + step[1], exit_.to_room)
     # make it obvious what room they are in
     area[4][4] = "x"
 
@@ -347,7 +341,7 @@ class CmdScan(Command):
     min_position = Position.FIGHTING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         from dbat.consts import AffFlag, PlayerFlag
 
         if ch.position < Position.SLEEPING:
@@ -372,15 +366,15 @@ class CmdScan(Command):
                 continue
             exit_ = ch.location.exit(way)
             assert exit_ is not None
-            _scan_room(ch, g.at(exit_.to_room), "", _DIRNAMES[way.id])
+            _scan_room(ch, exit_.to_room, "", _DIRNAMES[way.id])
             # and the room past it
             far = ch.exit_beyond(way)
-            if far is None or far.to_room == room_vnum(0) or far.to_room is None or ExitFlag.CLOSED in far.exit_info:
+            if far is None or far.to_room.vnum in (None, room_vnum(0)) or ExitFlag.CLOSED in far.exit_info:
                 continue
-            if g.at(far.to_room).is_dark():
+            if far.to_room.is_dark():
                 ch.send(f"@m<-> @cFar {_DIRNAMES[way.id]}: Too dark to tell! @m<->@n\r\n")
             else:
-                _scan_room(ch, g.at(far.to_room), "Far ", _DIRNAMES[way.id])
+                _scan_room(ch, far.to_room, "Far ", _DIRNAMES[way.id])
         ch.send("@w-----------------------------------------@n\r\n")
 
 

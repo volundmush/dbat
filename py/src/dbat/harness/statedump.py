@@ -19,13 +19,14 @@ from dbat.consts import (
 )
 from dbat.dg.program import Program
 from dbat.dg.scripts import ScriptData
+from dbat.entities.location import Location
 from dbat.flags import FLAG_WORDS, GameFlag
 from dbat.legacy.hcontrol import house_flags_number
 from dbat.legacy.reset_commands import to_commands
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.cint import int16
 from dbat.util.encoding import encode
-from dbat.vnum import raw_or_none, room_vnum, trig_vnum
+from dbat.vnum import raw_or_none, trig_vnum
 
 __all__ = ["SECTIONS", "section_of", "state_dump"]
 
@@ -104,10 +105,10 @@ def rooms(g: GameWorld, out: TextIO) -> None:
             e = r.exit(d)
             if e is not None:
                 out.write(
-                    f"  exit {d.id} to {raw_or_none(e.to_room)} key {raw_or_none(e.key)} info "
+                    f"  exit {d.id} to {raw_or_none(e.to_room.vnum)} key {raw_or_none(e.key)} info "
                     f"{int16(e.exit_info.word(0))} dc {e.dclock} {e.dchide} {e.dcskill.id if e.dcskill else 0} "
                     f"{e.dcmove} save {e.failsavetype} {e.dcfailsave} "
-                    f"fail {raw_or_none(e.failroom)} {raw_or_none(e.totalfailroom)} {text(e.keyword)} "
+                    f"fail {raw_or_none(e.failroom.vnum)} {raw_or_none(e.totalfailroom.vnum)} {text(e.keyword)} "
                     f"{text(e.general_description)}\n"
                 )
         ex_descs(r.ex_description, out)
@@ -237,8 +238,8 @@ def tables(g: GameWorld, out: TextIO) -> None:
         if g.topname[i]:  # none before the toplist loads, which is after the dump
             out.write(f"top {i:d} {text(g.topname[i])} {g.toppoint[i]:d}\n")
     t = g.time_info
-    shadow_dragons: list[room_vnum | None] = [getattr(g, f"SHADOW_DRAGON{n}") for n in range(1, 8)]
-    dragons = " ".join(f"{raw_or_none(v):d}" for v in shadow_dragons)
+    shadow_dragons: list[Location] = [getattr(g, f"SHADOW_DRAGON{n}") for n in range(1, 8)]
+    dragons = " ".join(f"{raw_or_none(v.vnum):d}" for v in shadow_dragons)
     out.write(
         f"time {t.hours:d} {t.day:d} {t.month:d} {t.year:d} era {g.ERAPLAYERS:d} selfish {g.SELFISHMETER:d} "
         f"dballs {g.dballtime:d} dragons {dragons}\n"
@@ -266,8 +267,8 @@ def houses(g: GameWorld, out: TextIO) -> None:
     for h in g.houses:
         guests = "".join(f" {guest}" for guest in h.guests)
         out.write(
-            f"house {raw_or_none(h.vnum)} atrium {raw_or_none(h.atrium)} exit {h.exit_num} built {h.built_on} mode "
-            f"{h.mode.id} owner {h.owner} paid {h.last_payment} bits {house_flags_number(h.bitvector)} by "
+            f"house {raw_or_none(h.vnum)} atrium {raw_or_none(h.atrium.vnum)} exit {h.exit_num} built {h.built_on} "
+            f"mode {h.mode.id} owner {h.owner} paid {h.last_payment} bits {house_flags_number(h.bitvector)} by "
             f"{h.builtby} "
             f"guests{guests}\n"
         )
@@ -325,7 +326,7 @@ def object_instances(g: GameWorld, out: TextIO) -> None:
             f"object {id_} vnum {raw_or_none(o.item_number)} room {raw_or_none(o.in_room)} in "
             f"{o.in_obj.id if o.in_obj is not None else 0} carried "
             f"{o.carried_by.id if o.carried_by is not None else 0} worn {o.worn_by.id if o.worn_by is not None else 0} "
-            f"on {o.worn_on.id if o.worn_on is not None else -1} loaded {raw_or_none(o.room_loaded)} "
+            f"on {o.worn_on.id if o.worn_on is not None else -1} loaded {raw_or_none(o.room_loaded.vnum)} "
             f"{text(o.short_description)}\n"
         )
         out.write(
@@ -351,8 +352,8 @@ def char_instances(g: GameWorld, out: TextIO) -> None:
     """Every character, newest first."""
     for id_, c in g.characters.visit():
         out.write(
-            f"char {id_} vnum {raw_or_none(c.nr)} room {raw_or_none(c.in_room)} home {raw_or_none(c.hometown)} pos "
-            f"{c.position.id} level {c.level} race {c.race.id} class {c.sensei.id} sex {c.sex.id} size "
+            f"char {id_} vnum {raw_or_none(c.nr)} room {raw_or_none(c.in_room)} home {raw_or_none(c.hometown.vnum)} "
+            f"pos {c.position.id} level {c.level} race {c.race.id} class {c.sensei.id} sex {c.sex.id} size "
             f"{c.size.id if c.size is not None else -1} "
             f"align {c.alignment} {text(c.short_descr)}\n"
         )

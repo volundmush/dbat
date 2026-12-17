@@ -198,7 +198,7 @@ class CmdRecall(Command):
         ch.leave()
         ch.put_at(g.at(2))
         look_at_room(ch.location, ch, 0)
-        ch.load_room = ch.location.vnum
+        ch.load_room = ch.location
 
 
 class CmdAt(Command):

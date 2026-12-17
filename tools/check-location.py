@@ -2,7 +2,7 @@
 """check-location.py [--update] [--list]: characters and objects have a Location (py/src/dbat/entities/location.py), and
 code asks that about a place. This counts, per file of the Python port (py/src/dbat), what is left of the old way:
 
-- `in_room`, the number of the room something is in (a Shop's own list of its rooms, shop.in_room, is another thing);
+- `in_room`, the number of the room something is in;
 - a call of one of entities/room_utils.py's functions, which take a room's number;
 - a call of char_to_room(), obj_to_room() or the two they end in, rather than put_at();
 - a call of the GameWorld's send_to_room(), room_people(), room_contents() or room_contents_slot(), which take one too;
@@ -48,7 +48,7 @@ def _name(node):
 def find(f, tree, helper_names):
     out = []
     for n in ast.walk(tree):
-        if isinstance(n, ast.Attribute) and n.attr == 'in_room' and _name(n.value) != 'shop':
+        if isinstance(n, ast.Attribute) and n.attr == 'in_room':
             out.append((f, n.lineno, 'in_room'))
         elif isinstance(n, ast.Call):
             called = _name(n.func)

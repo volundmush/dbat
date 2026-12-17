@@ -315,7 +315,7 @@ class Fight:
             old.number -= 1
         ch.nr = mob_vnum(vnum)
         if 81 <= vnum <= 87:
-            setattr(g, f"SHADOW_DRAGON{vnum - 80}", ARENA)
+            setattr(g, f"SHADOW_DRAGON{vnum - 80}", g.at(ARENA))
             ch.race = Race.DRAGON
         if vnum == 25:
             ch.original = self.att

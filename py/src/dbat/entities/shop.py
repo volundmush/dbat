@@ -6,8 +6,9 @@ from dataclasses import dataclass, field
 
 from dbat.consts import ItemType, ShopFlag, TradeFlag
 from dbat.entities.entity import Entity
+from dbat.entities.location import Location
 from dbat.value_semantics import assign
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum, shop_vnum
+from dbat.vnum import mob_vnum, obj_vnum, shop_vnum
 
 __all__ = ["Shop", "ShopBuyType"]
 
@@ -40,7 +41,7 @@ class Shop(Entity):
     bitvector: ShopFlag = field(default_factory=lambda: ShopFlag(0))
     keeper: mob_vnum | None = mob_vnum(0)
     with_who: TradeFlag = field(default_factory=lambda: TradeFlag(0))
-    in_room: list[room_vnum] = field(default_factory=lambda: [])
+    rooms: list[Location] = field(default_factory=lambda: [])
     open1: int = 0
     open2: int = 0
     close1: int = 0

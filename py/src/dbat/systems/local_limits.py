@@ -911,23 +911,23 @@ def _void_load_room(ch: Character) -> None:
     g = ch.world
     here = ch.location
     if RoomFlag.PAST not in here.room_flags and here.vnum not in vnum_range(19800, 19899):
-        ch.load_room = here.vnum
+        ch.load_room = here
     if RoomFlag.PAST in here.room_flags:
-        ch.load_room = room_vnum(1561)
+        ch.load_room = g.at(1561)
     if here.vnum in vnum_range(2002, 2011):
-        ch.load_room = room_vnum(1960)
+        ch.load_room = g.at(1960)
     if here == g.at(2069):
-        ch.load_room = room_vnum(2017)
+        ch.load_room = g.at(2017)
     if here == g.at(2070):
-        ch.load_room = room_vnum(2046)
+        ch.load_room = g.at(2046)
     if here.vnum in vnum_range(101, 139):
         if ch.total_level() == 1:
-            ch.load_room = room_vnum(100)
+            ch.load_room = g.at(100)
             ch.exp = 0
         else:
             for is_sensei, room in _SENSEI_ROOMS:
                 if is_sensei(ch):
-                    ch.load_room = room_vnum(room)
+                    ch.load_room = g.at(room)
 
 
 def _check_idling(ch: Character) -> None:
@@ -937,8 +937,8 @@ def _check_idling(ch: Character) -> None:
     ch.timer = ch.timer + 1
     if ch.timer <= g.config_info.play.idle_void:
         return
-    if ch.was_in_room is None and ch.location:
-        ch.was_in_room = ch.location.vnum
+    if not ch.was_in_room and ch.location:
+        ch.was_in_room = ch.location
         fighting = ch.fighting
         if fighting is not None:
             stop_fighting(fighting)

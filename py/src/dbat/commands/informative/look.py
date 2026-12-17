@@ -248,9 +248,8 @@ def _exit_keyword(exit_: Exit) -> str:
 def _exit_seen_by_immortal(ch: Character, exit_: Exit, dir_: str, door: Direction, line: list[str]) -> bool:
     """What an immortal is told of an exit: where it goes, and of its door if it has one. False if its door has no
     keyword to name it by."""
-    g = ch.world
 
-    line[0] = f"@c{dir_:<9} @D- [@Y{raw_or_none(exit_.to_room):>5}@D]@w {g.at(exit_.to_room).name}.\r\n"
+    line[0] = f"@c{dir_:<9} @D- [@Y{raw_or_none(exit_.to_room.vnum):>5}@D]@w {exit_.to_room.name}.\r\n"
     if ExitFlag.ISDOOR not in exit_.exit_info and ExitFlag.SECRET not in exit_.exit_info:
         return True
     # This exit has a door - tell all about it, if it has a keyword to name it by
@@ -277,7 +276,7 @@ def _exit_seen_by_mortal(ch: Character, exit_: Exit, dir_: str, has_light: bool)
     g = ch.world
 
     if ExitFlag.CLOSED not in exit_.exit_info:
-        there = g.at(exit_.to_room)
+        there = exit_.to_room
         dark = there.is_dark() and not ch.can_see_in_dark() and not has_light
         return f"@c{dir_:<9} @D-@w {'@bToo dark to tell.@w' if dark else there.name}\r\n"
     if g.config_info.play.disp_closed_doors and ExitFlag.SECRET not in exit_.exit_info:
@@ -286,19 +285,18 @@ def _exit_seen_by_mortal(ch: Character, exit_: Exit, dir_: str, has_light: bool)
     return ""
 
 
-def _buoys_here(ch: Character, room: room_vnum | None) -> None:
+def _buoys_here(ch: Character, where: Location) -> None:
     """Which of ch's buoys float here."""
-    radars = (ch.buoy(1), ch.buoy(2), ch.buoy(3))
-    here = sum(1 for r in radars if r == room)
+    here = sum(1 for n in (1, 2, 3) if ch.buoy(n) == where)
     if here == 2:
         ch.send("@CTwo of your buoys are floating here.@n\r\n")
-    elif here == 3 and room != room_vnum(0):
+    elif here == 3:
         ch.send("@CAll three of your buoys are floating here. Why?@n\r\n")
-    elif ch.buoy(1) == room:
+    elif ch.buoy(1) == where:
         ch.send("@CYour @cBuoy #1@C is floating here.@n\r\n")
-    elif ch.buoy(2) == room:
+    elif ch.buoy(2) == where:
         ch.send("@CYour @cBuoy #2@C is floating here.@n\r\n")
-    elif ch.buoy(3) == room:
+    elif ch.buoy(3) == where:
         ch.send("@CYour @cBuoy #3@C is floating here.@n\r\n")
 
 
@@ -350,7 +348,7 @@ def _do_auto_exits(where: Location, ch: Character, exit_mode: ExitDisplay) -> No
     door_found = 0
     for door in Direction:
         exit_ = where.exit(door)
-        if exit_ is None or exit_.to_room is None:
+        if exit_ is None or not exit_.to_room:
             continue
         dir_ = CAP(door.label)
         if sees_all:
@@ -379,7 +377,7 @@ def _do_auto_exits(where: Location, ch: Character, exit_mode: ExitDisplay) -> No
             ch.send(f"@D[@GPlants Planted@D: @g{check_saveroom_count(ch, None)}@W, @GMAX@D: @R8@D]@n\r\n")
         elif not garden1 and garden2:
             ch.send(f"@D[@GPlants Planted@D: @g{check_saveroom_count(ch, None)}@W, @GMAX@D: @R20@D]@n\r\n")
-    _buoys_here(ch, where.vnum)
+    _buoys_here(ch, where)
 
 
 def _do_auto_exits2(where: Location, ch: Character) -> None:
@@ -388,7 +386,7 @@ def _do_auto_exits2(where: Location, ch: Character) -> None:
     shown = 0
     for door in Direction:
         exit_ = where.exit(door)
-        if exit_ is None or exit_.to_room is None or ExitFlag.CLOSED in exit_.exit_info:
+        if exit_ is None or not exit_.to_room or ExitFlag.CLOSED in exit_.exit_info:
             continue
         ch.send(f"{door.abbr} ")
         shown += 1
@@ -1014,7 +1012,7 @@ def look_out_window(ch: Character, arg: str) -> None:
         # the default "outside": the last way out to a room not indoors
         for door in Direction:
             exit_ = ch.exit(door)
-            if exit_ is not None and (there := g.at(exit_.to_room)) and c.RoomFlag.INDOORS not in there.room_flags:
+            if exit_ is not None and (there := exit_.to_room) and c.RoomFlag.INDOORS not in there.room_flags:
                 outside = there
     if outside.room is None:
         ch.send("You don't seem to be able to see outside.\r\n")

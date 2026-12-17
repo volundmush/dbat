@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -183,6 +184,7 @@ def th_stop(g: GameWorld) -> None:
 
     close_all(g)
     if _logfile is not None:
+        set_logfile(sys.stderr)
         _logfile.close()
 
 
@@ -194,6 +196,7 @@ def th_start_again(when: int) -> GameWorld:
 def th_shutdown(g: GameWorld) -> None:
     """Removes the temp directory (the game itself goes with the process)."""
     if _logfile is not None:
+        set_logfile(sys.stderr)
         _logfile.close()
     os.chdir("/")
     if _temp_dir is not None and not os.environ.get("TH_KEEP"):

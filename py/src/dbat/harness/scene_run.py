@@ -395,6 +395,11 @@ _FIELD_TYPES: dict[type, dict[str, Any]] = {}
 
 def set_field(obj: Any, name: str, v: Any, where: str) -> None:
     """obj.name = v, converted to the field's type; a dotted name is a path of fields (world.time_info.day)."""
+    from dbat.entities.location import Location
+    from dbat.structs import GameWorld
+    from dbat.vnum import room_vnum
+
+    root = obj
     *path, last = name.split(".")
     for step in path:
         obj = getattr(obj, step)
@@ -406,6 +411,10 @@ def set_field(obj: Any, name: str, v: Any, where: str) -> None:
         hints = _FIELD_TYPES[cls] = _field_types(cls)
     if last not in hints:
         raise SceneError(f"{where}: {cls.__name__} has no field {last}")
+    if isinstance(getattr(obj, last), Location):  # a place: the scene gives its room's number
+        assert isinstance(root, GameWorld)
+        setattr(obj, last, root.at(convert(v, room_vnum | None, where)))
+        return
     setattr(obj, last, convert(v, hints[last], where))
 
 

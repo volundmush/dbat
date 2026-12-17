@@ -23,7 +23,7 @@ from pathlib import PurePath
 
 from dbat.consts import STRING_TERMINATOR, Direction, ExitFlag, RoomFlag, Sector
 from dbat.entities import Room, Zone
-from dbat.entities.room import Exit
+from dbat.entities.location import NOWHERE
 from dbat.game_enum import member_or
 from dbat.legacy.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
 from dbat.legacy.text import TextReader, ascii_flags, c_atol, scanf
@@ -53,9 +53,9 @@ def _door_flags(door: int) -> ExitFlag:
 
 
 def _read_exit(reader: TextReader, room: Room, vnum: room_vnum, dir_: Direction) -> None:
+    g = room.world
     what = f"room #{vnum.value:d}, direction D{dir_.id:d}"
-    exit_ = Exit()
-    room.set_exit(dir_, exit_)
+    exit_ = room.make_exit(dir_, g.at(0))
     exit_.general_description = reader.tilde_string(what)
     exit_.keyword = reader.tilde_string(what)
 
@@ -68,11 +68,11 @@ def _read_exit(reader: TextReader, room: Room, vnum: room_vnum, dir_: Direction)
         )
     exit_.exit_info = _door_flags(n[0])
     exit_.key = None if n[1] == 65535 else vnum_or_none(obj_vnum, n[1])
-    exit_.to_room = None if n[2] == 65535 else vnum_or_none(room_vnum, n[2])
+    exit_.to_room = NOWHERE if n[2] == 65535 else g.at(vnum_or_none(room_vnum, n[2]))
     exit_.dclock, exit_.dchide, dcskill, exit_.dcmove, exit_.failsavetype, exit_.dcfailsave = n[3:9]
     exit_.dcskill = Skill.by_id(dcskill)  # (0, or a number that's no skill: none)
-    exit_.failroom = vnum_or_none(room_vnum, n[9])
-    exit_.totalfailroom = vnum_or_none(room_vnum, n[10])
+    exit_.failroom = g.at(vnum_or_none(room_vnum, n[9]))
+    exit_.totalfailroom = g.at(vnum_or_none(room_vnum, n[10]))
 
 
 def _file_zone(g: GameWorld, name: str) -> Zone | None:

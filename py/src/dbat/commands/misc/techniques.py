@@ -383,7 +383,6 @@ def _flood_over(ch: Character, vict: Character, dir_: Direction, cost: int) -> N
 
 
 def _hydromancy_flood(ch: Character, where: str, skill: int, chance: int, cost: int) -> None:
-    g = ch.world
     if not where:
         _hydromancy_syntax(ch, "Syntax 1: hydromancy flood (direction)\r\n")
         return
@@ -411,7 +410,7 @@ def _hydromancy_flood(ch: Character, where: str, skill: int, chance: int, cost: 
     for vict in ch.location.people:
         if vict is not ch:
             _flood_over(ch, vict, dir_, cost)
-    if (r := g.at(nn(ch.exit(dir_)).to_room).room) is not None:
+    if (r := nn(ch.exit(dir_)).to_room.room) is not None:
         r.geffect = -3
     ch.lastattack, ch.burns = last, burns
     ch.wait = PULSE_2SEC
@@ -1991,7 +1990,7 @@ class CmdHyoga(Command):
         if skill < prob:
             _hyoga_fails(ch, cost)
             return
-        there = g.at(nn(ch.location.exit(dir_)).to_room)
+        there = nn(ch.location.exit(dir_)).to_room
         if RoomFlag.PEACEFUL in there.room_flags:
             ch.send("You can not block off a peaceful area.\r\n")
             return
@@ -2173,4 +2172,4 @@ class CmdStake(Command):
             ch.send("You can not stake out an immortal room to be revived in.\r\n")
             return
         ch.send("You stake out the room you are in and will return to it if you die and are revived.\r\n")
-        ch.droom = ch.location.vnum
+        ch.droom = ch.location

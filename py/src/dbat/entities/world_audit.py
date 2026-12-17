@@ -11,7 +11,7 @@ from dbat.consts import ConnectionState, Direction, WearSlot
 from dbat.entities import Character, Object
 from dbat.registry import IdList
 from dbat.structs import GameWorld
-from dbat.vnum import raw_or_none, room_vnum
+from dbat.vnum import raw_or_none
 lazy from dbat.net.session import GameSession
 
 __all__ = ["world_audit"]
@@ -44,16 +44,12 @@ class _Audit:
         return obj is not None and id(obj) in self.objects
 
 
-def _valid_room(g: GameWorld, room: room_vnum | None) -> bool:
-    return room is not None and g.rooms.find(room) is not None
-
-
 def _audit_rooms(g: GameWorld, a: _Audit) -> None:
     for vnum, room in g.rooms.visit():
         for dir_ in Direction:
             exit_ = room.exit(dir_)
-            if exit_ is not None and exit_.to_room is not None and not _valid_room(g, exit_.to_room):
-                a.problem(f"room {vnum.value}: exit {dir_.id} leads to room {exit_.to_room}, which doesn't exist")
+            if exit_ is not None and exit_.to_room and exit_.to_room.room is None:
+                a.problem(f"room {vnum.value}: exit {dir_.id} leads to room {exit_.to_room.vnum}, which doesn't exist")
 
         missing = False
         if room.people.has_duplicates():

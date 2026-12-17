@@ -126,7 +126,7 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
         ch.send(f"'{arg1}' is not a valid direction.\r\n")
         return
     exit_ = g.at(real_house).exit(way)
-    if exit_ is None or exit_.to_room is None:
+    if exit_ is None or not exit_.to_room:
         ch.send(f"There is no exit {way.label} from room {virt_house}.\r\n")
         return
 
@@ -140,7 +140,7 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
         ch.send(f"Unknown player '{arg1}'.\r\n")
         return
 
-    temp_house = House()
+    temp_house = House(atrium=g.at(0))
     temp_house.mode = HouseMode.PRIVATE
     temp_house.vnum = virt_house
     temp_house.exit_num = way.id
@@ -167,10 +167,10 @@ def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
         ch.send("Unknown house.\r\n")
         return
     real_atrium = house.atrium
-    if g.room(real_atrium) is None:
-        mud_log(f"SYSERR: House {parse_int(arg)} had invalid atrium {raw_or_none(real_atrium)}!")
+    if real_atrium.room is None:
+        mud_log(f"SYSERR: House {parse_int(arg)} had invalid atrium {raw_or_none(real_atrium.vnum)}!")
     else:
-        set_flag(g.room(real_atrium), RoomFlag.ATRIUM, False)
+        set_flag(real_atrium.room, RoomFlag.ATRIUM, False)
 
     real_house = house.vnum
     if g.room(real_house) is None:
@@ -190,8 +190,8 @@ def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
     # shared an atrium with another house. --JE 9/19/94
     for other in g.houses:
         real_atrium = other.atrium
-        if g.room(real_atrium) is not None:
-            set_flag(g.room(real_atrium), RoomFlag.ATRIUM, True)
+        if real_atrium.room is not None:
+            set_flag(real_atrium.room, RoomFlag.ATRIUM, True)
 
 
 def _hcontrol_pay_house(ch: Character, arg: str) -> None:

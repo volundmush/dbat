@@ -28,7 +28,6 @@ from dbat.entities.location import NOWHERE, Location
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.util.rng import rand_number
-from dbat.vnum import room_vnum
 lazy from dbat.dg import events
 lazy from dbat.net.session import GameSession
 
@@ -318,12 +317,12 @@ def _act_from_afar(g: GameWorld, text: str, ch: Character | None, obj: Object | 
         if ch is not None and ch.in_arena() and has_flag(dc, PrefFlag.ARENAWATCH) and arena_watch(dc) == ch.location:
             arena = f"@c-----@CArena@c-----@n\r\n{text}\r\n@c-----@CArena@c-----@n\r\n"
             last = _perform_act(arena, ch, obj, vict, dc) or last
-        if dc.listenroom is not None and dc.listenroom > room_vnum(0):
+        if dc.listenroom:
             roll = rand_number(g, 1, 101)
             if not _spots(dc, difficulty):
                 continue
-            near = (ch is not None and g.at(dc.listenroom) == ch.location) or (
-                isinstance(obj, Object) and g.at(dc.listenroom) == obj.location
+            near = (ch is not None and dc.listenroom == ch.location) or (
+                isinstance(obj, Object) and dc.listenroom == obj.location
             )
             if near and dc.skill(Skill.EAVESDROP) > roll:
                 overheard = f"-----Eavesdrop-----\r\n{text}\r\n-----Eavesdrop-----\r\n"

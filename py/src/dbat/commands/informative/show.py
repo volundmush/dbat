@@ -62,7 +62,7 @@ from dbat.util.formatting import as_pointer
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import AN, add_commas, upper_first
-from dbat.vnum import obj_vnum, raw_or_none, room_vnum
+from dbat.vnum import obj_vnum, raw_or_none
 
 __all__ = [
     "diag_char_to_char",
@@ -842,7 +842,7 @@ def _list_mob_at_rest(i: Character, ch: Character) -> None:
         wounds = "@R...Some slight wounds on $s body.@w"
     if wounds is not None:
         act(wounds, i, vict=ch, to=To.VICT)
-    if i.listenroom is not None and i.listenroom > room_vnum(0):
+    if i.listenroom:
         eaves = f"@w...$e is spying on everything to the @c{i.eavesdir.label if i.eavesdir is not None else '\n'}@w."
         act(eaves, i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.FLYING) and i.altitude == 1:
@@ -1084,7 +1084,7 @@ def _list_tags(i: Character, ch: Character) -> None:
 
 def _list_surroundings(i: Character, ch: Character) -> None:
     """What surrounds i, a line each."""
-    if i.listenroom is not None and i.listenroom > room_vnum(0):
+    if i.listenroom:
         eaves = f"@w...$e is spying on everything to the @c{i.eavesdir.label if i.eavesdir is not None else '\n'}@w."
         act(eaves, i, vict=ch, to=To.VICT)
     if not i.is_npc() and has_flag(i, PlayerFlag.FISHING):

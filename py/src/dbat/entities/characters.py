@@ -16,6 +16,7 @@ from dbat.consts import (
 from dbat.dg.registry import new_mob_id, register_character
 from dbat.entities import Character, MobPrototype
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import NOWHERE
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.systems.class_ import birth_age, max_age
@@ -189,7 +190,7 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     mob.time.maxage = mob.time.birth + max_age(mob)
     mob.time.played = 0
     mob.time.logon = g.now()
-    mob.hometown = None
+    mob.hometown = NOWHERE
 
     if mob.is_humanoid():
         set_flag(mob, MobFlag.RARM, True)

@@ -8,6 +8,7 @@ from dbat.entities import Character, Object, Room
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import char_assign
 from dbat.entities.game_world import game_world_create
+from dbat.entities.location import NOWHERE
 from dbat.entities.room import Exit
 from dbat.sparse import set_or_drop
 from dbat.vnum import room_vnum
@@ -52,8 +53,8 @@ def test_exits() -> None:
     g = game_world_create()
     room = Room(g)
     for d in reversed(Direction):
-        room.set_exit(d, Exit(to_room=room_vnum(d.id)))
-    assert [e.to_room for d in Direction if (e := room.exit(d)) is not None] == [room_vnum(d.id) for d in Direction]
+        room.set_exit(d, Exit(to_room=g.at(d.id)))
+    assert [e.to_room for d in Direction if (e := room.exit(d)) is not None] == [g.at(d.id) for d in Direction]
     copied = room.copy()
     assert copied.exits is not room.exits and copied.exit(Direction.UP) is not room.exit(Direction.UP)
     room.set_exit(Direction.UP, None)
@@ -106,14 +107,14 @@ def test_a_characters_values_are_absent_when_empty() -> None:
 
 
 def test_buoys() -> None:
-    """Room 0 is one not launched; none is another state (-1 in the file)."""
+    """One not launched is nowhere, and takes no room."""
     ch = _player()
-    assert ch.buoy(2) == room_vnum(0)
-    ch.set_buoy(2, room_vnum(45000))
-    ch.set_buoy(3, None)
-    assert ch.buoys == {2: room_vnum(45000), 3: None} and ch.buoy(3) is None
-    ch.set_buoy(2, room_vnum(0))
-    assert ch.buoys == {3: None}
+    assert ch.buoy(2) == NOWHERE
+    ch.set_buoy(2, ch.world.at(45000))
+    ch.set_buoy(3, NOWHERE)
+    assert ch.buoys == {2: ch.world.at(45000)} and ch.buoy(2).vnum == room_vnum(45000)
+    ch.set_buoy(2, NOWHERE)
+    assert not ch.buoys
 
 
 def test_a_stat_is_a_field_of_the_abilities() -> None:

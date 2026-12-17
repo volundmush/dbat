@@ -21,6 +21,7 @@ from dbat.consts import (
     SaveKind,
 )
 from dbat.entities import Zone
+from dbat.entities.location import Location
 from dbat.game_enum import member_or
 from dbat.olc.editor import Editor, text_or_undefined, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
@@ -103,11 +104,11 @@ class ConfigOption:
     def room_number(self, c: Config) -> int:
         """A CT_ROOM option's room, as a number: -1 for none."""
         v = self.get(c)
-        assert v is None or isinstance(v, room_vnum)
-        return raw_or_none(v)
+        assert isinstance(v, Location)
+        return raw_or_none(v.vnum)
 
-    def set_room(self, c: Config, n: int) -> None:
-        self.set(c, vnum_or_none(room_vnum, n) if self.or_none else room_vnum(n))
+    def set_room(self, g: GameWorld, c: Config, n: int) -> None:
+        self.set(c, g.at(vnum_or_none(room_vnum, n) if self.or_none else n))
 
     def described(self) -> Field:
         """The option as the field tables describe it"""
@@ -910,7 +911,7 @@ def config_load_option(g: GameWorld, tag: str, value: str, read_text: Callable[[
         case OptionType.BOOL:
             o.set(c, parse_int(value) != 0)  # as atoi(), and the game only asked whether it was 0
         case OptionType.ROOM:
-            o.set_room(c, parse_int(value))  # as atoi()
+            o.set_room(g, c, parse_int(value))  # as atoi()
         case OptionType.INT | OptionType.METHOD:
             num = parse_int(value)  # as atoi()
             if o.old_admlevel and num >= c.play.level_cap:
@@ -1176,7 +1177,7 @@ class ConfigEditor(Editor):
                 if o.type == CT_PORT:
                     o.set(c, read & 0xFFFF)
                 elif o.type == CT_ROOM:
-                    o.set_room(c, read)
+                    o.set_room(g, c, read)
                 else:
                     o.set(c, read)
                 return True

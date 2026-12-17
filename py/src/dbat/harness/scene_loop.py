@@ -429,7 +429,7 @@ def upkeep_idling(att: Character) -> None:
     idler = th.th_player(g, "Idler", AdminLevel.MORTAL)
     att.timer = play.idle_void
     idler.timer = play.idle_rent_time
-    idler.was_in_room = idler.in_room  # in the void already
+    idler.was_in_room = idler.location  # in the void already
     point_update(g)
     att.send(f"after the void: in {att.in_room!s}; Idler {'gone' if idler.desc is None else 'here'}\r\n")
 
@@ -856,7 +856,7 @@ def wishes(att: Character) -> None:
     k.before_shenron(att, dragon)
     g.SELFISHMETER = 10
     shenron_tick(g)
-    att.send(f"scattered: {', '.join(str(getattr(g, f'SHADOW_DRAGON{n}')) for n in range(1, 8))}\r\n")
+    att.send(f"scattered: {', '.join(str(getattr(g, f'SHADOW_DRAGON{n}').vnum) for n in range(1, 8))}\r\n")
 
 
 def forged_summons(att: Character) -> None:

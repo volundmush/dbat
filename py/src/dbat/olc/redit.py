@@ -20,6 +20,7 @@ from dbat.consts import (
 )
 from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
+from dbat.entities.location import NOWHERE, Location
 from dbat.entities.room import Exit
 from dbat.net.messages import act
 from dbat.olc.editor import Editor, clear_screen, text_or_undefined, wiznet_text, yes_or_no
@@ -32,7 +33,7 @@ from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import ChoiceMenu, FlagMenu
 from dbat.skills import Skill
 from dbat.storage.world import save_zone
-from dbat.structs import ExtraDescription, obj_vnum, room_vnum, trig_vnum
+from dbat.structs import ExtraDescription, GameWorld, obj_vnum, room_vnum, trig_vnum
 from dbat.systems.maputils import update_space
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
@@ -72,16 +73,19 @@ _EXITS = (
 )
 
 
-def _set_int(name: str) -> Callable[[Exit, int], None]:
+type _SetExit = Callable[[GameWorld, Exit, int], None]
+
+
+def _set_int(name: str) -> _SetExit:
     """Stores a number into one of an exit's int fields, any negative one as -1"""
-    return lambda e, n: setattr(e, name, max(n, -1))
+    return lambda g, e, n: setattr(e, name, max(n, -1))
 
 
-def _set_room(name: str) -> Callable[[Exit, int], None]:
-    return lambda e, n: setattr(e, name, None if n < 0 else room_vnum(n))
+def _set_room(name: str) -> _SetExit:
+    return lambda g, e, n: setattr(e, name, NOWHERE if n < 0 else g.at(n))
 
 
-def _set_key(e: Exit, n: int) -> None:
+def _set_key(g: GameWorld, e: Exit, n: int) -> None:
     e.key = None if n < 0 else obj_vnum(n)
 
 
@@ -91,7 +95,7 @@ class _ExitField:
 
     key: str
     prompt: str
-    set: Callable[[Exit, int], None]
+    set: _SetExit
     context: ContextHelp | None  # its help, if it has one
 
 
@@ -231,14 +235,14 @@ class RoomEditor(Editor):
             half = len(_EXITS) // 2
             exits = ""
 
-            def to(e: _ExitChoice) -> room_vnum | None:
+            def to(e: _ExitChoice) -> Location:
                 ex = room.exit(e.dir)
-                return ex.to_room if ex is not None else None
+                return ex.to_room if ex is not None else NOWHERE
 
             for left, right in zip(_EXITS[:half], _EXITS[half:], strict=True):
                 exits += (
-                    f"@g{left.key.upper()}@n) Exit {left.label:<6} : [@c{raw_or_none(to(left)):>6}@n],  "
-                    f"@g{right.key.upper()}@n) Exit {right.label:<9} : [@c{raw_or_none(to(right)):>6}@n]\r\n"
+                    f"@g{left.key.upper()}@n) Exit {left.label:<6} : [@c{raw_or_none(to(left).vnum):>6}@n],  "
+                    f"@g{right.key.upper()}@n) Exit {right.label:<9} : [@c{raw_or_none(to(right).vnum):>6}@n]\r\n"
                 )
             self.send(
                 f"-- Room number : [@c{self.vnum}@n]  \tRoom zone: [@c{zone.number}@n]\r\n"
@@ -257,11 +261,11 @@ class RoomEditor(Editor):
     def exit_menu(self) -> None:
         """The exit being edited: made, if there wasn't one"""
         if self.room.exit(self.exit_dir) is None:
-            self.room.set_exit(self.exit_dir, Exit())
+            self.room.make_exit(self.exit_dir, self.world.at(0))
         e = self.exit()
         self.clear_screen()
         self.send(
-            f"@g1@n) Exit to     \t\t: @c{raw_or_none(e.to_room)}\r\n"
+            f"@g1@n) Exit to     \t\t: @c{raw_or_none(e.to_room.vnum)}\r\n"
             f"@g2@n) Description \t\t:-\r\n@y{e.general_description or '<NONE>'}\r\n"
             f"@g3@n) Door name   \t\t: @y{e.keyword or '<NONE>'}\r\n"
             f"@g4@n) Key         \t\t: @c{raw_or_none(e.key)}\r\n"
@@ -273,8 +277,8 @@ class RoomEditor(Editor):
             f"@gA@n) DC Move\t\t: @c{e.dcmove}\r\n"
             f"@gB@n) Skill Fail Save Type\t\t: @c{e.failsavetype}\r\n"
             f"@gC@n) DC Skill Save\t\t: @c{e.dcfailsave}\r\n"
-            f"@gD@n) Minor Fail Dest. Room\t: @c{raw_or_none(e.failroom)}\r\n"
-            f"@gE@n) Major Fail Dest. Room\t: @c{raw_or_none(e.totalfailroom)}@n\r\n"
+            f"@gD@n) Minor Fail Dest. Room\t: @c{raw_or_none(e.failroom.vnum)}\r\n"
+            f"@gE@n) Major Fail Dest. Room\t: @c{raw_or_none(e.totalfailroom.vnum)}@n\r\n"
             "Enter choice, 0 to quit : "
         )
         self.ask(self.exit_choice, help=ContextHelp.REDIT_EXIT_MENU)
@@ -454,7 +458,7 @@ class RoomEditor(Editor):
         if number != -1 and self.world.room(room_vnum(number)) is None:
             self.send("That room does not exist, try again : ")
             return
-        self.exit().to_room = vnum_or_none(room_vnum, number)
+        self.exit().to_room = self.world.at(vnum_or_none(room_vnum, number))
         self.exit_menu()
 
     def set_exit_keyword(self, line: str) -> None:
@@ -462,7 +466,7 @@ class RoomEditor(Editor):
         self.exit_menu()
 
     def set_exit_number(self, f: _ExitField, line: str) -> None:
-        f.set(self.exit(), parse_int(line))
+        f.set(self.world, self.exit(), parse_int(line))
         self.exit_menu()
 
     def set_exit_skill(self, line: str) -> None:

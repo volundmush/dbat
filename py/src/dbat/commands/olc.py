@@ -29,7 +29,6 @@ from dbat.dg.wizard import type_names
 from dbat.entities import Character, Room, Zone
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy
 from dbat.entities.flags import has_flag
-from dbat.entities.room import Exit
 from dbat.net.messages import To, act
 from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.editor import text_or_undefined
@@ -930,10 +929,11 @@ def do_oasis_links(ch: Character, argument: str) -> None:
         for j in Direction:
             exit_ = g.at(nr).exit(j)
             if exit_ is not None:
-                there = g.at(exit_.to_room)
+                there = exit_.to_room
                 if there and zrnum is not there.zone:
                     other = nn(there.zone)
-                    ch.send(f"{other.number:>3} {other.name:<30} at {nr:>5} ({j.label:<5}) ---> {exit_.to_room:>5}\r\n")
+                    to = raw_or_none(there.vnum)
+                    ch.send(f"{other.number:>3} {other.name:<30} at {nr:>5} ({j.label:<5}) ---> {to:>5}\r\n")
 
 
 def list_rooms(ch: Character, range_: _Listing) -> None:
@@ -951,8 +951,8 @@ def list_rooms(ch: Character, range_: _Listing) -> None:
         )
         for j in Direction:  # the exits out of the zone
             exit_ = room.exit(j)
-            if exit_ is not None and exit_.to_room is not None and g.at(exit_.to_room).zone is not room.zone:
-                ch.send(f"(@y{exit_.to_room}@n)")
+            if exit_ is not None and exit_.to_room and exit_.to_room.zone is not room.zone:
+                ch.send(f"(@y{exit_.to_room.vnum}@n)")
         ch.send("\r\n")
     if counter == 0:
         ch.send("No rooms found for zone/range specified.\r\n")
@@ -1014,9 +1014,9 @@ def list_shops(ch: Character, range_: _Listing) -> None:
             continue
         counter += 1
         ch.send(f"@g{counter:>4}@n) [@g{shop.vnum:<5}@n]")
-        rooms = shop.in_room
+        rooms = shop.rooms
         for j, r in enumerate(rooms):  # eight to a line
-            ch.send(f"{'\r\n              ' if j > 0 and j % 8 == 0 else ' '}@c[@y{r}@c]@n")
+            ch.send(f"{'\r\n              ' if j > 0 and j % 8 == 0 else ' '}@c[@y{raw_or_none(r.vnum)}@c]@n")
         if not rooms:
             ch.send("@cNone.@n")
         ch.send("\r\n")
@@ -1092,8 +1092,8 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
             room.description = f"This unfinished room was created by {ch.display_name()}.\r\n"
             redit_save_internally(room, vnum, here_zone, [])  # a free one was found
             # Link rooms
-            nn(ch.location.room).set_exit(dir_, Exit(to_room=vnum))
-            nn(g.room(vnum)).set_exit(dir_.reverse(), Exit(to_room=ch.location.vnum))
+            nn(ch.location.room).make_exit(dir_, room.location)
+            nn(g.room(vnum)).make_exit(dir_.reverse(), ch.location)
             # Report room creation to user
             ch.send(f"@yRoom #{vnum} created by BuildWalk.@n\r\n")
             update_space(g)
@@ -1167,7 +1167,7 @@ def do_dig(ch: Character, argument: str) -> None:
         update_space(g)
 
     # Now dig.
-    nn(here.room).set_exit(dir_, Exit(to_room=there.vnum))
+    nn(here.room).make_exit(dir_, there)
     g.mark_unsaved(nn(here.zone).number, SaveKind.WLD)
     save_zone(g, there.zone)
     ch.send(f"You make an exit {dir_.label} to room {rvnum} ({there.name}).\r\n")
@@ -1179,7 +1179,7 @@ def do_dig(ch: Character, argument: str) -> None:
             f"{dir_.reverse().label}.\r\n"
         )
     else:
-        nn(there.room).set_exit(dir_.reverse(), Exit(to_room=here.vnum))
+        nn(there.room).make_exit(dir_.reverse(), here)
         g.mark_unsaved(nn(there.zone).number, SaveKind.WLD)
         save_zone(g, there.zone)
 

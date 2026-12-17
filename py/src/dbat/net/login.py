@@ -89,18 +89,18 @@ lazy from dbat.olc.text_editor import TextEditor, TextSlot
 __all__ = ["bring_back", "enter_again", "enter_by_ticket", "enter_player_game", "parse_line", "show_account_menu"]
 
 
-def start_room(ch: Character) -> room_vnum:
+def start_room(ch: Character) -> Location:
+    """Where ch enters the game."""
     g = ch.world
     load_room = ch.load_room
     rooms = g.config_info.room_nums
     # If char was saved with NOWHERE, or the room is gone...
-    if g.room(load_room) is None:
+    if load_room.room is None:
         load_room = rooms.immort_start_room if ch.admlevel else rooms.mortal_start_room
     if has_flag(ch, PlayerFlag.FROZEN):
         load_room = rooms.frozen_start_room
-    if g.room(load_room) is None:  # a builder deleted the start room
-        load_room = room_vnum(0)  # The Void
-    assert load_room is not None
+    if load_room.room is None:  # a builder deleted the start room
+        load_room = g.at(0)  # The Void
     return load_room
 
 
@@ -114,7 +114,7 @@ def place_player(d: GameSession) -> int:
     # registered first, as rooms and inventories list their members by id
     ch.id = ch.idnum
     register_character(ch)
-    ch.put_at(g.at(load_room))
+    ch.put_at(load_room)
     load_result = load_rent(ch)
     assert ch.player_specials is not None
     ch.player_specials.host = d.host
@@ -225,13 +225,13 @@ def enter_player_game(d: GameSession) -> int:
     return load_result
 
 
-def bring_back(d: GameSession, room: room_vnum | None) -> None:
-    """d's character, loaded, back in the game where it was (None: where its file says), as if it had never left: after
-    a copyover, or a lost connection."""
+def bring_back(d: GameSession, where: Location) -> None:
+    """d's character, loaded, back in the game where it was (NOWHERE: where its file says), as if it had never left:
+    after a copyover, or a lost connection."""
     ch = nn(d.character)
     load_room = ch.load_room
-    if room is not None:
-        ch.load_room = room
+    if where:
+        ch.load_room = where
     enter_player_game(d)
     ch.load_room = load_room
     d.state = ConnectionState.PLAYING
@@ -471,8 +471,7 @@ def _perform_dupe_check(d: GameSession) -> bool:
     return True
 
 
-def _room_or_void(g: GameWorld, vnum: room_vnum | int) -> Location:
-    there = g.at(vnum)
+def _or_void(g: GameWorld, there: Location) -> Location:
     return there if there.room is not None else g.at(0)
 
 
@@ -933,7 +932,7 @@ def enter_again(d: GameSession, token: str) -> None:
     _load_to_play(d, account, name)
     if not _perform_dupe_check(d):
         nn(d.character).time.logon = g.now()
-        bring_back(d, point.room)
+        bring_back(d, g.at(point.room))
     else:
         look_at_room(nn(d.character).location, nn(d.character), 0)
     if point.editing:
@@ -1090,12 +1089,12 @@ def _settle_entered_player(ch: Character) -> None:
     g = ch.world
     here = ch.location
     low = here.vnum is None or here.vnum <= room_vnum(1)  # (nowhere counts as below everything)
-    if low and ch.load_room is not None:
+    if low and ch.load_room:
         ch.leave()
-        ch.put_at(_room_or_void(g, ch.load_room))
+        ch.put_at(_or_void(g, ch.load_room))
     elif low:
         ch.leave()
-        ch.put_at(_room_or_void(g, 300))
+        ch.put_at(_or_void(g, g.at(300)))
     else:
         look_at_room(ch.location, ch, 0)
 

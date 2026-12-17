@@ -14,6 +14,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from dbat.consts import AEDIT_PERMISSION, HEDIT_PERMISSION, SaveKind
+from dbat.entities.location import NOWHERE
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum, zone_vnum
 
@@ -169,7 +170,8 @@ class WorldEdits:
             return False
 
         # Everyone with nowhere else to go ends up here.
-        if vnum == self.r_mortal_start_room or vnum == self.config_info.room_nums.mortal_start_room:
+        here = self.at(vnum)
+        if here in (self.r_mortal_start_room, self.config_info.room_nums.mortal_start_room):
             mud_log(f"GenOLC: delete_room: Refusing to delete the mortal start room, #{vnum}.")
             return False
 
@@ -177,18 +179,18 @@ class WorldEdits:
         # This is something you might want to read about in the logs.
         mud_log(f"GenOLC: delete_room: Deleting room #{vnum} ({room.name}).")
 
-        if self.r_immort_start_room == vnum:
+        if self.r_immort_start_room == here:
             mud_log("WARNING: GenOLC: delete_room: Deleting immortal start room!")
-            self.r_immort_start_room = room_vnum(0)  # The Void
-        if self.r_frozen_start_room == vnum:
+            self.r_immort_start_room = self.at(0)  # The Void
+        if self.r_frozen_start_room == here:
             mud_log("WARNING: GenOLC: delete_room: Deleting frozen start room!")
-            self.r_frozen_start_room = room_vnum(0)  # The Void
+            self.r_frozen_start_room = self.at(0)  # The Void
 
         # Dump the contents of this room into the Void. We could also just extract the people, mobs, and objects here.
-        for obj in list(self.at(vnum).contents):
+        for obj in list(here.contents):
             obj.leave()
             obj.put_at(self.at(0))
-        for ppl in list(self.at(vnum).people):
+        for ppl in list(here.people):
             ppl.leave()
             ppl.put_at(self.at(0))
 
@@ -200,22 +202,19 @@ class WorldEdits:
         for other in self.rooms.all():
             for j in Direction:
                 e = other.exit(j)
-                if e is None or e.to_room != vnum:
+                if e is None or e.to_room != here:
                     continue
                 if not e.keyword and not e.general_description:
                     other.set_exit(j, None)  # no description, remove exit completely
                 else:
-                    e.to_room = None  # description is set, just point to nowhere
+                    e.to_room = NOWHERE  # description is set, just point to nowhere
 
         if room.resets:  # they go with it
             self.mark_unsaved(nn(room.zone).number, SaveKind.ZON)
 
         # Remove this room from all shop lists.
         for shop in self.shops.all():
-            rooms = shop.in_room
-            for k in range(len(rooms)):
-                if rooms[k] == vnum:
-                    rooms[k] = room_vnum(0)  # set to the void
+            shop.rooms = [self.at(0) if there == here else there for there in shop.rooms]  # set to the void
 
         room.move_to_zone(None)
         self.rooms.take(vnum)

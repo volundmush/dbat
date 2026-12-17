@@ -61,7 +61,7 @@ def loads(g: GameWorld, text: str, beginning: int) -> int:
             case "begin":
                 beginning = n
             case "room":
-                setattr(g, name, vnum_or_none(room_vnum, n))  # type: ignore[arg-type]
+                setattr(g, name, g.at(vnum_or_none(room_vnum, n)))  # type: ignore[arg-type]
             case _:
                 setattr(g, name, n)  # type: ignore[arg-type]
     return beginning
@@ -74,7 +74,7 @@ def dumps(g: GameWorld, when: TimeInfo) -> str:
         if kind == "begin":
             out.append(f"{mud_time_to_secs(g, when):d}\n")
         elif kind == "room":
-            out.append(f"{raw_or_none(getattr(g, name)):d}\n")  # type: ignore[arg-type]
+            out.append(f"{raw_or_none(getattr(g, name).vnum):d}\n")  # type: ignore[arg-type]
         else:
             out.append(f"{getattr(g, name):d}\n")  # type: ignore[arg-type]
     return "".join(out)

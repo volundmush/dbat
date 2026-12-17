@@ -71,7 +71,7 @@ def test_builds_with_nothing_shared(cls: type) -> None:
 
 def test_defaults_are_the_cplusplus() -> None:
     exit_ = Exit()
-    assert exit_.key == obj_vnum(0) and exit_.to_room == room_vnum(0) and exit_.failroom == room_vnum(0)
+    assert exit_.key == obj_vnum(0) and not exit_.to_room and not exit_.failroom
     assert type(exit_.exit_info) is ExitFlag and not exit_.exit_info
     obj = entities.Object(game_world_create())
     assert obj.value == [0] * 16 and obj.affected == []
@@ -80,7 +80,7 @@ def test_defaults_are_the_cplusplus() -> None:
 
 def test_game_world_create() -> None:
     g = game_world_create()
-    assert g.top_of_socialt == -1 and g.exp_multiplier == 1.0 and g.SHADOW_DRAGON1 is None
+    assert g.top_of_socialt == -1 and g.exp_multiplier == 1.0 and not g.SHADOW_DRAGON1
     assert g.rooms.empty() and g.characters.empty()
     assert g.houses == [] and g.ban_list == [] and g.bboards == [] and g.assemblies == []
 

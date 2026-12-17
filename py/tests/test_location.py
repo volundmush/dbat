@@ -35,7 +35,7 @@ def _world() -> GameWorld:
         g.put_room(room)
     r = nn(g.room(room_vnum(300)))
     r.sector_type, r.gravity, r.room_flags = Sector.WATER, 10, RoomFlag.DARK
-    r.set_exit(Direction.NORTH, Exit(to_room=room_vnum(301)))
+    r.set_exit(Direction.NORTH, Exit(to_room=g.at(301)))
     return g
 
 
@@ -66,7 +66,7 @@ def test_it_answers_for_its_room() -> None:
     r = nn(here.room)
     assert (here.name, here.sector_type, here.gravity) == ("Room 300", Sector.WATER, 10)
     assert here.is_dark() and not here.is_light() and not here.is_sunken()
-    assert nn(here.exit(Direction.NORTH)).to_room == room_vnum(301) and here.exit(Direction.SOUTH) is None
+    assert nn(here.exit(Direction.NORTH)).to_room == g.at(301) and here.exit(Direction.SOUTH) is None
     r.gravity = 20
     r.geffect = -1
     assert here.gravity == 20 and here.is_sunken()

@@ -34,7 +34,7 @@ lazy from dbat.systems.races import set_height_and_weight_by_race
 lazy from dbat.util.asserts import nn
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.rng import rand_number
-lazy from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+lazy from dbat.vnum import mob_vnum, obj_vnum
 
 if TYPE_CHECKING:
     pass
@@ -330,7 +330,7 @@ class Lifecycle:
         self.time.maxage = self.time.birth + max_age(self)
         self.time.played = 0
 
-        self.hometown = room_vnum(1)
+        self.hometown = g.at(1)
         self.armor = 0
 
         set_height_and_weight_by_race(self)
@@ -353,7 +353,7 @@ class Lifecycle:
             # admin_set() above may have made it the implementor (pyright keeps the narrowing across that call)
             self.set_condition(i, -1 if self.admlevel == AdminLevel.IMPLEMENTOR else 24)  # pyright: ignore[reportUnnecessaryComparison]
 
-        self.load_room = None
+        self.load_room = NOWHERE
         self.set_speaking(SKILL_LANG_COMMON)
         self.feat_points = 1
         # initialize plrobjs so it doesn't complain on startup.

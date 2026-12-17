@@ -30,11 +30,11 @@ def _exit_field(dir_: Direction) -> Callable[[FieldQuery, Room], str]:
         if not q.has_arg() or q.subfield.lower() == "bits":
             return ex.exit_info.mask_label_list() or "None "
         if q.subfield.lower() == "vnum":
-            return _number(raw_or_none(ex.to_room))
+            return _number(raw_or_none(ex.to_room.vnum))
         if q.subfield.lower() == "key":
             return _number(raw_or_none(ex.key))
         if q.subfield.lower() == "room":
-            return room_uid(ex.to_room) if ex.to_room is not None else ""
+            return room_uid(ex.to_room.vnum) if ex.to_room else ""
         assert q.trig is not None
         script_log(
             q.g,

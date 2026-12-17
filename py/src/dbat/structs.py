@@ -319,12 +319,12 @@ class CrashSaveConfig:
 class RoomNumbers:
     """dbat/config.hpp"""
 
-    mortal_start_room: room_vnum = room_vnum(0)
-    immort_start_room: room_vnum = room_vnum(0)
-    frozen_start_room: room_vnum = room_vnum(0)
-    donation_room_1: room_vnum | None = room_vnum(0)
-    donation_room_2: room_vnum | None = room_vnum(0)
-    donation_room_3: room_vnum | None = room_vnum(0)
+    mortal_start_room: Location = NOWHERE
+    immort_start_room: Location = NOWHERE
+    frozen_start_room: Location = NOWHERE
+    donation_room_1: Location = NOWHERE
+    donation_room_2: Location = NOWHERE
+    donation_room_3: Location = NOWHERE
 
 
 @dataclass(slots=True, eq=False)
@@ -454,7 +454,7 @@ class House:
     """dbat/house.hpp"""
 
     vnum: room_vnum | None = room_vnum(0)
-    atrium: room_vnum | None = room_vnum(0)
+    atrium: Location = NOWHERE
     exit_num: int = 0
     built_on: int = 0
     mode: HouseMode = HouseMode.PRIVATE
@@ -562,9 +562,9 @@ class GameWorld(WorldEdits):
     pinned_time: int = 0
     config_info: Config = field(default_factory=lambda: Config())
     exp_multiplier: float = 0.0
-    r_mortal_start_room: room_vnum = room_vnum(0)
-    r_immort_start_room: room_vnum = room_vnum(0)
-    r_frozen_start_room: room_vnum = room_vnum(0)
+    r_mortal_start_room: Location = NOWHERE
+    r_immort_start_room: Location = NOWHERE
+    r_frozen_start_room: Location = NOWHERE
     level_version: str = ""
     level_vernum: int = 0
     save_classes: list[list[int]] = field(default_factory=lambda: [[0] * 31 for _ in range(3)])
@@ -607,17 +607,17 @@ class GameWorld(WorldEdits):
     DRAGONC: int = 0
     dballtime: int = 0
     WISHTIME: int = 0
-    DRAGONR: room_vnum | None = room_vnum(0)
+    DRAGONR: Location = NOWHERE
     DRAGONZ: zone_vnum = zone_vnum(0)
     WISH: list[int] = field(default_factory=lambda: [0] * 2)
     EDRAGON_uid: int | None = None
-    SHADOW_DRAGON1: room_vnum | None = room_vnum(0)
-    SHADOW_DRAGON2: room_vnum | None = room_vnum(0)
-    SHADOW_DRAGON3: room_vnum | None = room_vnum(0)
-    SHADOW_DRAGON4: room_vnum | None = room_vnum(0)
-    SHADOW_DRAGON5: room_vnum | None = room_vnum(0)
-    SHADOW_DRAGON6: room_vnum | None = room_vnum(0)
-    SHADOW_DRAGON7: room_vnum | None = room_vnum(0)
+    SHADOW_DRAGON1: Location = NOWHERE
+    SHADOW_DRAGON2: Location = NOWHERE
+    SHADOW_DRAGON3: Location = NOWHERE
+    SHADOW_DRAGON4: Location = NOWHERE
+    SHADOW_DRAGON5: Location = NOWHERE
+    SHADOW_DRAGON6: Location = NOWHERE
+    SHADOW_DRAGON7: Location = NOWHERE
     ERAPLAYERS: int = 0
     HEDITS: int = 0
     HIGHPCOUNT: int = 0

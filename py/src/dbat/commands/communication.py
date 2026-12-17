@@ -263,7 +263,7 @@ class CmdSay(Command):
 
         # trigger check
         events.speech(ch, text[0])
-        if not g.SHENRON or ch.location != g.at(g.DRAGONR):
+        if not g.SHENRON or ch.location != g.DRAGONR:
             mob_talk(ch, text[0])
 
 

@@ -39,6 +39,7 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.field_paths import set_path, setter
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
+from dbat.entities.location import NOWHERE
 from dbat.game_enum import GameEnum
 from dbat.net.accounts import reward_offline_user
 from dbat.net.messages import To, act
@@ -61,7 +62,7 @@ from dbat.util.stringutils import (
     is_number,
     parse_int,
 )
-from dbat.vnum import room_vnum, vnum_or_none, zone_vnum
+from dbat.vnum import vnum_or_none, zone_vnum
 lazy from dbat.systems.guild import print_skills_by_type
 
 __all__ = [
@@ -824,19 +825,25 @@ def _set_class(s: _Setting) -> bool:
     return True
 
 
+def _set_droom(s: _Setting) -> bool:
+    """(0: none)"""
+    s.vict.droom = s.g.at(s.clamp(0, 20000) or None)
+    return True
+
+
 def _set_loadroom(s: _Setting) -> bool:
     if s.val.lower() == "off":
         set_flag(s.vict, PlayerFlag.LOADROOM, False)
-        s.vict.load_room = None
+        s.vict.load_room = NOWHERE
         return True
     if not is_number(s.val):
         return s.says("Must be 'off' or a room's virtual number.\r\n", False)
-    room = room_vnum(parse_int(s.val))
-    if s.g.room(room) is None:
+    there = s.g.at(parse_int(s.val))
+    if there.room is None:
         return s.says("That room does not exist!\r\n", False)
     set_flag(s.vict, PlayerFlag.LOADROOM, True)
-    s.vict.load_room = room
-    s.ch.send(f"{s.vict.display_name()} will enter at room #{s.vict.load_room}.\r\n")
+    s.vict.load_room = there
+    s.ch.send(f"{s.vict.display_name()} will enter at room #{there.vnum}.\r\n")
     return True
 
 
@@ -1062,13 +1069,7 @@ _SET_FIELDS = (
     _SetField("basepl", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basepl"), "basepl")),
     _SetField("baseki", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("baseki"), "baseki")),
     _SetField("basest", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basest"), "basest")),
-    _SetField(
-        "droom",
-        AdminLevel.GREATER_GOD,
-        _BOTH,
-        _NUMBER,
-        lambda s: (set_path(s.vict, "droom", room_vnum(s.clamp(0, 20000))), True)[1],
-    ),
+    _SetField("droom", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _set_droom),
     _SetField("absorbs", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _logged_set(setter("absorbs"), "absorbs", 0, 3)),
     _SetField(
         "ugp",

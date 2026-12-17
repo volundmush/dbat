@@ -19,6 +19,7 @@ from dbat.consts import (
 )
 from dbat.entities import Zone
 from dbat.entities.flags import set_flag
+from dbat.entities.location import NOWHERE
 from dbat.name_table import NameTable
 from dbat.olc.editor import Answer, Editor
 from dbat.olc.fields import Field, FieldKind, fields
@@ -100,7 +101,7 @@ class HouseEditor(Editor):
             "@D-- @RJamdog's House OLC Editor @D--\r\n"
             f"@D--@g House number : @D[@c{self.number}@D]     @gHouse zone: @D[@c{nn(self.zone).number}@D]\r\n"
             f"@g1@D)@g Owner       : @c{house.owner} -- {g.player_name_or(house.owner, '(NOBODY)')}\r\n"
-            f"@g2@D)@g Atrium      : @c{raw_or_none(house.atrium)}\r\n"
+            f"@g2@D)@g Atrium      : @c{raw_or_none(house.atrium.vnum)}\r\n"
             "@g3@D)@g Direction   : "
             f"@c{Direction.label_of(house.exit_num) if 0 <= house.exit_num <= 11 else 'NONE'}\r\n"
             f"@g4@D)@g House Type  : @c{_HOUSE_TYPES[house.mode.id]}\r\n"
@@ -140,10 +141,10 @@ class HouseEditor(Editor):
         text = ""
         for direction in Direction:
             exit_ = g.at(house.vnum).exit(direction)
-            to = exit_.to_room if exit_ is not None else None
+            to = exit_.to_room if exit_ is not None else NOWHERE
             text += (
                 f"@g{direction.id + 1}@D)@g {_ATRIUM_DIRECTIONS[direction.id]}: "
-                f"@D(@c{'NO ROOM' if to is None else g.at(to).name}@D)\r\n"
+                f"@D(@c{'NO ROOM' if not to else to.name}@D)\r\n"
             )
         text += "@gQ@D)@g Back to main menu\r\n@gEnter atrium direction : @n"
         self.ask(self.dir_choice)
@@ -207,8 +208,8 @@ class HouseEditor(Editor):
             )
         if g.room(house.vnum) is not None:
             set_flag(g.room(house.vnum), RoomFlag.HOUSE, True)
-        if g.room(house.atrium) is not None:
-            set_flag(g.room(house.atrium), RoomFlag.ATRIUM, True)
+        if house.atrium.room is not None:
+            set_flag(house.atrium.room, RoomFlag.ATRIUM, True)
 
     def delete_house(self) -> None:
         g = self.world
@@ -336,18 +337,19 @@ class HouseEditor(Editor):
         if number == 0:
             self.menu()
             return
-        if g.room(room_vnum(number)) is None:
+        there = g.at(number)
+        if there.room is None:
             self.ch.send("Room VNUM does not exist.\r\nEnter a valid room VNUM for this atrium (0 to exit) : ")
             return
         exit_to: Direction | None = None  # the last direction leading there
         for direction in Direction:
             exit_ = g.at(house.vnum).exit(direction)
-            if exit_ is not None and exit_.to_room == room_vnum(number):
+            if exit_ is not None and exit_.to_room == there:
                 exit_to = direction
         if exit_to is None:
             self.ch.send("Atrium MUST be an adjoining room.\r\nEnter a valid room VNUM for this atrium (0 to exit) : ")
             return
-        house.atrium = room_vnum(number)
+        house.atrium = there
         house.exit_num = exit_to.id
         self.done()
 
@@ -361,7 +363,7 @@ class HouseEditor(Editor):
             self.ch.send("Invalid choice, Please select a direction (1-12, Q to quit) : ")
             return
         exit_ = self.world.at(self.house.vnum).exit(direction)
-        if exit_ is None or exit_.to_room is None:
+        if exit_ is None or not exit_.to_room:
             self.ch.send("You cannot set the atrium to a room that doesn't exist!\r\n" if exit_ is None
                          else "You cannot set the atrium to nowhere!\r\n")  # fmt: skip
             self.dir_menu()
@@ -497,7 +499,7 @@ def start_house_editor(d: GameSession, editor: HouseEditor, number: int) -> None
         mudlog(g, LogLevel.NORMAL, AdminLevel.BUILDER, True, f"HSEDIT: MAX houses limit reached ({MAX_HOUSES})\r\n")
         return
     else:
-        editor.house = House(vnum=editor.number, exit_num=-1, built_on=g.now(), mode=HouseMode.PRIVATE)
+        editor.house = House(vnum=editor.number, atrium=g.at(0), exit_num=-1, built_on=g.now(), mode=HouseMode.PRIVATE)
     editor.menu()
     editor.open(ConnectionState.HSEDIT)
     mudlog(

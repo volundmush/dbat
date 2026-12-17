@@ -155,7 +155,7 @@ def spell_recall(level: int, ch: Character, victim: Character | None, obj: Objec
         return
     act("$n disappears.", victim)
     victim.leave()
-    victim.put_at(g.at(g.r_mortal_start_room))
+    victim.put_at(g.r_mortal_start_room)
     act("$n appears in the middle of the room.", victim)
     _arrive(victim)
 

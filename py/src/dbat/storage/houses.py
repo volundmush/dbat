@@ -78,7 +78,7 @@ def boot_houses(g: GameWorld) -> None:
     """From boot_db: loads the control records, the houses' objects, and sets their rooms' flags. A record whose
     owner or room is gone, or whose room is a house already, is dropped. LoadError if the control file is broken."""
     g.houses.clear()
-    file = load_house_control()
+    file = load_house_control(g)
     if file.missing:
         mud_log(f"   No houses to load_house. File '{HCONTROL_FILE}' does not exist.")
         return

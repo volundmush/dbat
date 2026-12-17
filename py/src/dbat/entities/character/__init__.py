@@ -94,7 +94,7 @@ class PlayerSpecials:
     wimp_level: int = 0
     freeze_level: int = 0
     invis_level: int = 0
-    load_room: room_vnum | None = room_vnum(0)
+    load_room: Location = NOWHERE
     skills: dict[Skill, SkillLevel] = field(default_factory=lambda: {})
     pref: PrefFlag = field(default_factory=lambda: PrefFlag(0))
     player_flags: PlayerFlag = field(default_factory=lambda: PlayerFlag(0))
@@ -242,12 +242,12 @@ class Character(
     idnum: int = 0
     pfilepos: int = 0
     location: Location = NOWHERE  # change it with put_at()
-    was_in_room: room_vnum | None = room_vnum(0)
+    was_in_room: Location = NOWHERE  # where they were, while idling in the void
     wait: int = 0
     title: str = ""
     admlevel: AdminLevel = AdminLevel.MORTAL
     admflags: AdminFlag = field(default_factory=lambda: AdminFlag(0))
-    hometown: room_vnum | None = room_vnum(0)
+    hometown: Location = NOWHERE  # a mob's: where a zone reset put it
     time: PlayerTimes = field(default_factory=lambda: PlayerTimes())
     hairl: HairLength = HairLength.BALD
     hairs: HairStyle = HairStyle.NONE
@@ -311,7 +311,7 @@ class Character(
     tail_growth: int = 0
     rage_meter: int = 0
     fury: int = 0
-    listenroom: room_vnum | None = room_vnum(0)
+    listenroom: Location = NOWHERE  # where they're eavesdropping
     eavesdir: Direction | None = Direction.NORTH
     arenawatch: int = 0
     drag_uid: int | None = None
@@ -331,7 +331,7 @@ class Character(
     burns: int = 0  # how often their fire shield has burned someone since, less what burned_back() counted off
     combhits: int = 0
     ping: int = 0
-    buoys: dict[int, room_vnum | None] = field(default_factory=lambda: {})  # through buoy(): by 1 to 3
+    buoys: dict[int, Location] = field(default_factory=lambda: {})  # through buoy(): by 1 to 3
     starphase: int = 0
     mimic: Race | None = None  # the race a hoshijin mimics
     ccpoints: int = 0
@@ -345,7 +345,7 @@ class Character(
     gooptime: int = 0
     death_type: DeathType = DeathType.NORMAL
     dcount: int = 0
-    droom: room_vnum | None = room_vnum(0)
+    droom: Location = NOWHERE  # where they staked out to come back to life
     deathtime: int = 0
     moltexp: int = 0
     moltlevel: int = 0
@@ -416,13 +416,13 @@ class Character(
             ps.tlevel = v
 
     @property
-    def load_room(self) -> room_vnum | None:
-        """A player's; for an NPC, logged, and room_vnum(0)."""
+    def load_room(self) -> Location:
+        """A player's; for an NPC, logged, and NOWHERE."""
         ps = self.player_data("load_room")
-        return ps.load_room if ps is not None else room_vnum(0)
+        return ps.load_room if ps is not None else NOWHERE
 
     @load_room.setter
-    def load_room(self, v: room_vnum | None) -> None:
+    def load_room(self, v: Location) -> None:
         ps = self.player_data("load_room")
         if ps is not None:
             ps.load_room = v
@@ -626,7 +626,7 @@ class Character(
         self.location = NOWHERE
         self.pfilepos = -1
         self.nr = None
-        self.was_in_room = None
+        self.was_in_room = NOWHERE
         self.position = Position.STANDING
         self.mob_specials.default_pos = Position.STANDING
         self.size = None

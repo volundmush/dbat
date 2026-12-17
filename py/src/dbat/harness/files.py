@@ -27,11 +27,13 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from dbat.entities import Shop
 from dbat.entities.location import Location
 from dbat.harness import th
 from dbat.harness.cases import Tally, fork_case, read_transcripts
 from dbat.harness.telnet_link import TelnetLink
 from dbat.legacy.reset_commands import ResetCommand
+from dbat.vnum import room_vnum
 
 __all__ = ["main", "run_shard"]
 
@@ -58,6 +60,8 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
     from dbat.registry import IdList, IdTable, VnumTable
     from dbat.vnum import vnum
 
+    if isinstance(x, Location):
+        x = x.vnum
     if x is None or isinstance(x, (bool, int, float, str, bytes, vnum)):
         out[path] = repr(x)
         return
@@ -115,8 +119,12 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
             code = ord(v)
             out[f"{path}.command.code"] = str(code - 0xDC00 if 0xDC80 <= code <= 0xDCFF else code)
             continue
-        if isinstance(v, Location):  # recorded when it was a room's number
-            out[f"{path}.in_room"] = repr(v.vnum)
+        if name == "rooms" and isinstance(x, Shop):  # recorded as in_room
+            _flatten([there.vnum for there in x.rooms], f"{path}.in_room", out, seen, depth + 1)
+            continue
+        if isinstance(v, Location):  # recorded when it was a room's number, 0 for none in some
+            none = room_vnum(0) if name in _NONE_WAS_0 else None
+            out[f"{path}.{'in_room' if name == 'location' else name}"] = repr(none if v.vnum is None else v.vnum)
             continue
         _flatten(v, f"{path}.{name}", out, seen, depth + 1)
 
@@ -138,6 +146,9 @@ def snapshot(roots: dict[str, Any]) -> dict[str, str]:
         _flatten(x, name, out, seen)
     return out
 
+
+# The places whose none was room 0 when the references were recorded
+_NONE_WAS_0 = ("droom", "hometown", "listenroom")
 
 GROUP_LINES = 40  # a record with more changed fields than this is shown as their count and hash
 
@@ -497,7 +508,7 @@ def _kinds() -> list[kind]:
             lambda c: load_disabled(c.g),
             _world_roots("disabled"),
         ),
-        kind("hcontrol", s / "etc/hcontrol", "etc/hcontrol", "empty", lambda c: load_house_control(), lambda c: {}),
+        kind("hcontrol", s / "etc/hcontrol", "etc/hcontrol", "empty", lambda c: load_house_control(c.g), lambda c: {}),
         kind("mail", s / "etc/plrmail", "etc/plrmail", "empty", lambda c: load_mail(c.g), _world_roots("mail")),
         kind("board", s / "etc/boards/3099", "etc/boards/3099", "protos", board, lambda c: {}),
         kind("auction", s / "etc/auction", "etc/auction", "protos", auction, lambda c: {"objects": c.account}),

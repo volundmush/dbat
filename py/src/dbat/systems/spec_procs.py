@@ -747,7 +747,7 @@ def shop_keeper(ch: Character, me: object, cmd: Match | None, argument: str) -> 
         if cmd:
             shop.lastsort = 0  # Safety in case "drop all"
         return False
-    if ch.location.vnum not in shop.in_room:  # ok_shop_room()
+    if ch.location not in shop.rooms:  # ok_shop_room()
         return False
     if not keeper.is_awake():
         return False

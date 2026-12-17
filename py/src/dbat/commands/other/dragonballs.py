@@ -30,7 +30,7 @@ from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
-from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum
+from dbat.vnum import mob_vnum, obj_vnum, raw_or_none
 
 __all__ = [
     "CmdSummon",
@@ -90,8 +90,8 @@ class CmdSummon(Command):
         )
         g.SHENRON = True
         g.DRAGONC = 300
-        g.DRAGONR = ch.location.vnum
-        g.send_to_imm(f"Shenron summoned to room: {raw_or_none(g.DRAGONR)}\r\n")
+        g.DRAGONR = ch.location
+        g.send_to_imm(f"Shenron summoned to room: {raw_or_none(g.DRAGONR.vnum)}\r\n")
         zone = ch.location.zone
         if zone is not None:
             g.DRAGONZ = zone.number
@@ -138,7 +138,7 @@ def _second_wish(g: GameWorld) -> str:
 
 
 def _shenron_says_no(g: GameWorld) -> None:
-    g.at(g.DRAGONR).send(
+    g.DRAGONR.send(
         "@wShenron says, '@CYour wish cannot be granted, You might want to try something else instead, "
         "mortal!@w'@n\r\n",
     )
@@ -193,7 +193,7 @@ def _grant_boon(b: _Boon) -> Callable[[_Wisher], bool]:
     def grant(w: _Wisher) -> bool:
         g = w.g
         wch = w.first()
-        g.at(g.DRAGONR).send(
+        g.DRAGONR.send(
             f"@wShenron says, '@CYour wish has been granted, {wch.display_name()} "
             f"{b.granted}!{_second_wish(g)}@w'@n\r\n",
         )
@@ -223,7 +223,7 @@ def _refuse(w: _Wisher) -> bool:
 
 def _not_dead(wch: Character) -> None:
     g = wch.world
-    g.at(g.DRAGONR).send(
+    g.DRAGONR.send(
         f"@wShenron says, '@C{wch.display_name()} is not dead, and can not be revived.@w'@n\r\n",
     )
 
@@ -231,12 +231,13 @@ def _not_dead(wch: Character) -> None:
 def _return_to_life(wch: Character) -> None:
     """Back where wch died; a death room of 0 or none is room 300."""
     g = wch.world
-    if g.room(wch.droom) is None:
-        wch.droom = room_vnum(300)
-    if g.room(wch.droom) is None:
+    if wch.droom and wch.droom.room is None:
+        wch.droom = g.at(300)
+    there = wch.droom or g.at(300)
+    if there.room is None:
         return
     wch.leave()
-    wch.put_at(g.at(room_vnum(300) if (wch.droom is None or wch.droom <= room_vnum(0)) else wch.droom))
+    wch.put_at(there)
     look_at_room(wch.location, wch, 0)
     wch.send(
         "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last "
@@ -258,7 +259,7 @@ def _revive(w: _Wisher) -> bool:
         if not dead(named[0]):
             _not_dead(named[0])
             return False
-        g.at(g.DRAGONR).send(
+        g.DRAGONR.send(
             f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()} has returned to "
             f"life!{_second_wish(g)}@w'@n\r\n",
         )
@@ -285,12 +286,12 @@ def _revive(w: _Wisher) -> bool:
         return False
 
     if count == 2:
-        g.at(g.DRAGONR).send(
+        g.DRAGONR.send(
             f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()} and {named[1].display_name()} "
             f"have returned to life!{_second_wish(g)}@w'@n\r\n",
         )
     else:
-        g.at(g.DRAGONR).send(
+        g.DRAGONR.send(
             f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()}, {named[1].display_name()}, and "
             f"{named[2].display_name()} have returned to life!!{_second_wish(g)}@w'@n\r\n",
         )
@@ -314,7 +315,7 @@ def _immortality(w: _Wisher) -> bool:
     g = w.g
     if g.WISH[0] != 0:
         return False
-    g.at(g.DRAGONR).send(
+    g.DRAGONR.send(
         f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} is now immortal!@w'@n\r\n",
     )
     set_flag(w.first(), PlayerFlag.IMMORTAL, True)
@@ -334,7 +335,7 @@ def _immortality(w: _Wisher) -> bool:
 
 def _immortality_spent(w: _Wisher) -> bool:
     if w.g.WISH[0] == 1:
-        w.g.at(w.g.DRAGONR).send(
+        w.g.DRAGONR.send(
             "@wShenron says, '@CI can not grant that wish, there is not enough remaining power in this "
             "summoning!@w'@n\r\n",
         )
@@ -343,7 +344,7 @@ def _immortality_spent(w: _Wisher) -> bool:
 
 def _mortality(w: _Wisher) -> bool:
     g = w.g
-    g.at(g.DRAGONR).send(
+    g.DRAGONR.send(
         f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} is now "
         f"mortal!{_second_wish(g)}@w'@n\r\n",
     )
@@ -365,7 +366,7 @@ def _senzus(w: _Wisher) -> bool:
     g = w.g
     for _ in range(10):
         w.first().inventory.add(g.read_object(obj_vnum(1)))
-    g.at(g.DRAGONR).send(
+    g.DRAGONR.send(
         f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} now possesses 10 "
         f"senzus!{_second_wish(g)}@w'@n\r\n",
     )
@@ -377,7 +378,7 @@ def _senzus(w: _Wisher) -> bool:
 
 def _roleplay(w: _Wisher) -> bool:
     g = w.g
-    g.at(g.DRAGONR).send(
+    g.DRAGONR.send(
         f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()}!{_second_wish(g)}@w'@n\r\n",
     )
     mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"Shenron: {w.ch.display_name()} has made a roleplay wish.")
@@ -477,10 +478,10 @@ def shenron_hears(ch: Character, text: str) -> bool:
     """Whether what ch said goes on to be heard as speech: Shenron, summoned where ch is, takes a wish naming someone
     (then nothing else hears it, not even the speech triggers: it is said to Shenron alone)."""
     g = ch.world
-    if not g.SHENRON or ch.location != g.at(g.DRAGONR):
+    if not g.SHENRON or ch.location != g.DRAGONR:
         return True
     dragon = g.characters.find(g.EDRAGON_uid)
-    if dragon is None or dragon.location != g.at(g.DRAGONR) or "wish" not in text:
+    if dragon is None or dragon.location != g.DRAGONR or "wish" not in text:
         return True
 
     w = _Wisher(g, ch)
@@ -496,7 +497,7 @@ def shenron_hears(ch: Character, text: str) -> bool:
 
     granted = any(word in text and grant(w) for word, grant in _WISHES)
     if not granted:
-        g.at(g.DRAGONR).send("@wShenron says, '@CDo not waste my time with wishes I can not grant...@w'@n\r\n")
+        g.DRAGONR.send("@wShenron says, '@CDo not waste my time with wishes I can not grant...@w'@n\r\n")
         return True
     if g.WISH[0] == 1:
         g.WISH[1] = 1

@@ -81,7 +81,7 @@ fields(
     *(_described(f) for f in _FIELDS),
     Field("with_who", FieldKind.FLAGS, "No Trade With", ContextHelp.SEDIT_NOTRADE, choices=TradeFlag),
     Field("bitvector", FieldKind.FLAGS, "Shop flags", ContextHelp.SEDIT_SHOP_FLAGS, choices=ShopFlag),
-    Field("in_room", FieldKind.LIST, "Rooms Menu", ContextHelp.SEDIT_ROOMS_MENU),
+    Field("rooms", FieldKind.LIST, "Rooms Menu", ContextHelp.SEDIT_ROOMS_MENU),
     Field("producing", FieldKind.LIST, "Products Menu", ContextHelp.SEDIT_PRODUCTS_MENU),
     Field("type", FieldKind.LIST, "Accept Types Menu", ContextHelp.SEDIT_NAMELIST_MENU),
 )
@@ -318,13 +318,11 @@ class ShopEditor(Editor):
     # ---- the rooms ----
 
     def rooms_menu(self) -> None:
-        g = self.world
         self.clear_screen()
         self.send("##     VNUM     Room\r\n\r\n")
-        for i, r in enumerate(self.shop.in_room):
-            room = g.room(r)
-            if room is not None:
-                self.send(f"{i:>2} - [@c{r:>5}@n] - @y{room.name}@n\r\n")
+        for i, there in enumerate(self.shop.rooms):
+            if there.room is not None:
+                self.send(f"{i:>2} - [@c{raw_or_none(there.vnum):>5}@n] - @y{there.name}@n\r\n")
             else:
                 self.send(f"{i:>2} - [@R!Removed Room!@n]\r\n")
         self.send("\r\n@gA@n) Add a new room.\r\n@gD@n) Delete a room.\r\n@gC@n) Compact Display.\r\n@gQ@n) Quit\r\n"
@@ -333,8 +331,8 @@ class ShopEditor(Editor):
 
     def compact_rooms_menu(self) -> None:
         self.clear_screen()
-        for i, r in enumerate(self.shop.in_room):
-            self.send(f"{i:>2} - [@c{r:>5}@n]  | {'' if (i + 1) % 5 else '\r\n'}")
+        for i, there in enumerate(self.shop.rooms):
+            self.send(f"{i:>2} - [@c{raw_or_none(there.vnum):>5}@n]  | {'' if (i + 1) % 5 else '\r\n'}")
         self.send("\r\n@gA@n) Add a new room.\r\n@gD@n) Delete a room.\r\n@gL@n) Long display.\r\n@gQ@n) Quit\r\n"
                   "Enter choice : ")  # fmt: skip
         self.ask(self.rooms_choice, help=ContextHelp.SEDIT_ROOMS_MENU)
@@ -358,11 +356,11 @@ class ShopEditor(Editor):
             self.send("That room does not exist, try again : ")
             return
         if n >= 0:
-            self.shop.in_room.append(room_vnum(n))
+            self.shop.rooms.append(self.world.at(n))
         self.rooms_menu()
 
     def delete_room(self, line: str) -> None:
-        _erase_at(self.shop.in_room, parse_int(line))  # type: ignore[arg-type]
+        _erase_at(self.shop.rooms, parse_int(line))  # type: ignore[arg-type]
         self.rooms_menu()
 
     # ---- what it buys ----

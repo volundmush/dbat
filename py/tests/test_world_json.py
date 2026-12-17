@@ -15,6 +15,7 @@ from dbat.consts import BootMode, Direction, ExitFlag, RoomFlag, Sector, WearSlo
 from dbat.convert_world import ConvertFailed, convert_world, differences, main, read_old_world
 from dbat.entities import Room
 from dbat.entities.game_world import game_world_create
+from dbat.entities.location import NOWHERE
 from dbat.entities.resets import (
     AttachTrigger,
     DoorState,
@@ -52,11 +53,11 @@ def _full() -> GameWorld:
     room.description = "One line.\r\n\r\n   Another ~ one.\r\n"
     room.sector_type, room.room_flags, room.timed = Sector.FOREST, RoomFlag.DARK | RoomFlag.PEACEFUL, -1
     room.ex_description = [ExtraDescription("sign post", "It's blank.\r\n"), ExtraDescription("", "Odd.\r\n")]
-    room.set_exit(Direction.NORTH, Exit(to_room=room_vnum(5)))
+    room.set_exit(Direction.NORTH, Exit(to_room=g.at(5), failroom=g.at(0), totalfailroom=g.at(0)))
     room.set_exit(
         Direction.INSIDE,
-        Exit("A door.\r\n", "door oak", ExitFlag.ISDOOR | ExitFlag.SECRET | ExitFlag.PICKPROOF, None, None, 1, 2,
-             Skill.BALANCE, 3, 4, 5, None, room_vnum(6)),
+        Exit("A door.\r\n", "door oak", ExitFlag.ISDOOR | ExitFlag.SECRET | ExitFlag.PICKPROOF, None, NOWHERE, 1, 2,
+             Skill.BALANCE, 3, 4, 5, NOWHERE, g.at(6)),
     )  # fmt: skip
     room.resets = [
         LoadMob(mob_vnum(1), 5, 2, 30, [

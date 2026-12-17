@@ -29,7 +29,7 @@ from dbat.entities.location import Location
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import obj_vnum, room_vnum
+from dbat.structs import obj_vnum
 from dbat.systems.maputils import printmap
 from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import take_arg
@@ -49,7 +49,7 @@ def _ways(room: Room) -> Iterator[tuple[Direction, Room]]:
     g = room.world
     for d in Direction:
         ex = room.exit(d)
-        to = g.room(ex.to_room) if ex is not None else None
+        to = ex.to_room.room if ex is not None else None
         if ex is None or to is None or RoomFlag.NOTRACK in to.room_flags or RoomFlag.BFS_MARK in to.room_flags:
             continue
         if g.config_info.play.track_through_doors or ExitFlag.CLOSED not in ex.exit_info:
@@ -105,11 +105,6 @@ _PLANETS = (
 _BUOYS = (("buoy1", "Buoy One", 1), ("buoy2", "Buoy Two", 2), ("buoy3", "Buoy Three", 3))
 
 
-def _launched(buoy: room_vnum | None) -> bool:
-    """Whether a buoy's room is past 0 (none counts as below everything, as an empty optional does)."""
-    return buoy is not None and buoy > room_vnum(0)
-
-
 def do_sradar(ch: Character, argument: str) -> None:
     g = ch.world
     vehicle: Object | None = None
@@ -159,12 +154,12 @@ def do_sradar(ch: Character, argument: str) -> None:
             break
     else:
         for typed, _, n in _BUOYS:
-            if arg.lower() == typed.lower() and not _launched(ch.buoy(n)):
+            if arg.lower() == typed.lower() and not ch.buoy(n):
                 ch.send("@wYou haven't launched that buoy.\r\n")
                 return
         for typed, name, n in _BUOYS:
-            if arg.lower() == typed.lower() and _launched(ch.buoy(n)):
-                dir_ = find_first_step(origin, g.at(ch.buoy(n)))
+            if arg.lower() == typed.lower() and ch.buoy(n):
+                dir_ = find_first_step(origin, ch.buoy(n))
                 planet = name
                 break
         else:
