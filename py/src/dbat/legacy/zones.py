@@ -1,5 +1,5 @@
-"""The zone files, world/zon/<zone>.zon, as libs/dbat/src/db/world/zones.cpp: a zone's header and its reset
-commands (legacy/reset_commands.py: the game gives them to the rooms, once it has loaded those).
+"""The old zone files, world/zon/<zone>.zon, as libs/dbat/src/db/world/zones.cpp: a zone's header and its reset
+commands (legacy/reset_commands.py: dbat.convert_world gives them to the rooms, once it has loaded those).
 
   @Version: 2
   #<zone>
@@ -14,17 +14,16 @@ commands (legacy/reset_commands.py: the game gives them to the rooms, once it ha
 
 from __future__ import annotations
 
-from dbat.consts import CUR_ZONE_VERSION, ZoneFlag
+from dbat.consts import ZoneFlag
 from dbat.entities import Zone
-from dbat.flags import flag_letters
-from dbat.legacy.reset_commands import ResetCommand, to_commands
+from dbat.legacy.reset_commands import ResetCommand
 from dbat.legacy.text import TextReader, ascii_flags, scanf
 from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
 from dbat.util.log import mud_log
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
+from dbat.vnum import zone_vnum
 
-__all__ = ["dumps", "loads"]
+__all__ = ["loads"]
 
 _LONG_COMMANDS = "MOEPDTVG"  # the letters of the commands that take more than four numbers
 
@@ -150,37 +149,3 @@ def loads(g: GameWorld, reader: TextReader) -> None:
     if g.zones.find(zone.number) is not None:
         raise reader.fail(f"zone #{n:d} is defined twice")
     g.zones.insert(zone.number, zone)
-
-
-def _loaded(g: GameWorld, cmd: ResetCommand) -> str:
-    """The name of what a command is about, for the comment after it ("" if there is no such thing)."""
-    match cmd.command:
-        case "M":
-            mob = g.mob_proto(mob_vnum(cmd.arg1))
-            return mob.short_descr if mob is not None else ""
-        case "D":
-            room = g.room(room_vnum(cmd.arg1))
-            return room.name if room is not None else ""
-        case "T":
-            trigger = g.trigger_prototypes.find(trig_vnum(cmd.arg2))
-            return trigger.name if trigger is not None else ""
-        case _:
-            obj = g.obj_proto(obj_vnum(cmd.arg2 if cmd.command == "R" else cmd.arg1))
-            return obj.short_description if obj is not None else ""
-
-
-def dumps(g: GameWorld, zone: Zone) -> str:
-    """The zone's file: its header, and its rooms' resets as commands."""
-    words = zone.zone_flags.words()
-    out = [
-        f"@Version: {CUR_ZONE_VERSION:d}\n",
-        f"#{zone.number}\n{zone.builders or 'None.'}~\n{zone.name or 'undefined'}~\n"
-        f"{zone.bot} {zone.top} {zone.lifespan} {zone.reset_mode} {' '.join(flag_letters(w) for w in words)} "
-        f"{zone.min_level} {zone.max_level}\n",
-    ]
-    for room in zone.rooms():
-        for c in to_commands(room):
-            numbers = f"{c.command} {int(c.if_flag):d} {c.arg1:d} {c.arg2:d} {c.arg3:d} {c.arg4:d} {c.arg5:d}"
-            out.append(f"{numbers} \t({_loaded(g, c)})\n" if c.command != "V" else f"{numbers} {c.sarg1} {c.sarg2}\n")
-    out.append("S\n$\n")
-    return "".join(out)

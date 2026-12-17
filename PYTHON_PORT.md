@@ -15,7 +15,8 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
   rewritten piece by piece as ordinary Python. The C++ is frozen, and kept as a reference.
 - **The networking is redone:** telnet players come through the Portal, a process of its own, and web clients can log
   in and play over a WebSocket.
-- **Accounts are in a database** with hashed passwords. Everything else is still saved in the old text files.
+- **Accounts are in a database** with hashed passwords, and **zones and rooms in JSON files**. Everything else is still
+  saved in the old text files.
 - **Not started:** GMCP and other structured data, the new character creation, admin mode, permanent ids, and a world
   that persists.
 
@@ -25,7 +26,7 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
 
 ```
  telnet client ──telnet──► Portal ──REST + WebSocket──┐
-                                                      ├──► game server ──► data/ (text files, dbat.sqlite3)
+                                                      ├──► game server ──► data/ (files, dbat.sqlite3)
  web client ────────────────REST + WebSocket──────────┘
 ```
 
@@ -88,13 +89,15 @@ Under `py/src/dbat`:
 ### Data
 
 - **Accounts, refresh tokens and resume tokens** are in SQLite (`dbat.sqlite3`), through SQLAlchemy and Alembic.
-- **The rest** (the world, players, houses, mail, boards) is in the old text formats. The game calls only `storage/`,
-  so another format can come in behind it.
-- **A room knows its zone** (`room.zone`, changed with `move_to_zone()`, or in `redit`), whatever its number. In the old text files,
-  it's the zone whose file the room is in. A zone's number range is only for its mobs, objects, shops, guilds and
-  triggers.
+- **Zones, with their rooms and resets,** are JSON, one file a zone: `world/zones/<number>.json`. The models in
+  `storage/world_json.py` are the format. `dbat.convert_world` makes them from a world's old files, once; the tests'
+  world is converted each time it is used.
+- **The rest** (mobs, objects, shops, guilds, triggers, players, houses, mail, boards) is in the old text formats. The
+  game calls only `storage/`, so another format can come in behind it.
+- **A room knows its zone** (`room.zone`, changed with `move_to_zone()`, or in `redit`), whatever its number. A
+  zone's number range is only for its mobs, objects, shops, guilds and triggers, and for new rooms.
 - **A room holds its resets** (`room.resets`, `entities/resets.py`): what comes back there when its zone resets. A mob
-  holds what it wears and carries, and an object its contents. The old zone files' commands are made into them at boot.
+  holds what it wears and carries, and an object its contents.
 - **A vnum is still a room's only name,** so a room can't exist without one. Rooms and players have ids that never
   change; objects and mobs get a new one each time they're loaded.
 
@@ -170,8 +173,7 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 *Approved, and under way.* Space becomes one Grid instead of 40,000 rooms, and player houses and ships become places of
 their own. A player needn't notice whether they are in a room or a Grid.
 
-1. **Zones and resets:** rooms linked to their zone (done), resets that belong to rooms and move with them (done), the
-   editors (done), rooms and zones saved as JSON.
+1. **Zones and resets:** done.
 2. **Location** in place of `in_room`: an object that points at a room, or at Coordinates (x, y, z) in a Grid, and
    answers for the place.
 3. **Grids and Areas.** A Grid is built of Shapes, with TileOverrides for single tiles, and its exits are worked out

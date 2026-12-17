@@ -43,7 +43,7 @@ from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.editor import text_or_undefined
 from dbat.storage.etc import save_assemblies, save_house_control
 from dbat.storage.text import save_help, save_socials
-from dbat.storage.world import index_boot, save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_zone
+from dbat.storage.world import index_boot, save_guilds, save_mobiles, save_objects, save_shops, save_zone
 from dbat.structs import GameWorld, IdList, guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 from dbat.systems.guild import list_guilds
 from dbat.systems.maputils import update_space
@@ -218,7 +218,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         return
 
     if save:
-        save_zone_files(ch, editor.zone, "rooms", "room info", save_rooms)
+        save_zone_files(ch, editor.zone, "rooms", "room info", save_zone)
         d.olc = None
         return
     start_room_editor(d, editor, number)
@@ -1189,7 +1189,7 @@ def do_dig(ch: Character, argument: str) -> None:
     exit_.keyword = ""
     exit_.to_room = rrnum
     g.mark_unsaved(nn(room_get_zone(g, here)).number, SaveKind.WLD)
-    save_rooms(g, room_get_zone(g, rrnum))
+    save_zone(g, room_get_zone(g, rrnum))
     ch.send(f"You make an exit {dir_.label} to room {rvnum} ({room_get_name(g, rrnum)}).\r\n")
 
     # check if we can dig from there to here.
@@ -1205,7 +1205,7 @@ def do_dig(ch: Character, argument: str) -> None:
         back.keyword = ""
         back.to_room = ch.in_room
         g.mark_unsaved(nn(room_get_zone(g, rrnum)).number, SaveKind.WLD)
-        save_rooms(g, room_get_zone(g, rrnum))
+        save_zone(g, room_get_zone(g, rrnum))
 
 
 def do_rcopy(ch: Character, argument: str) -> None:
@@ -1263,7 +1263,7 @@ def do_rcopy(ch: Character, argument: str) -> None:
     target.room_flags = base.room_flags
     g.send_to_imm(f"Log: {ch.display_name()} has copied room [{tvnum}] to room [{raw_or_none(rvnum)}].")
     g.mark_unsaved(nn(room_get_zone(g, rrnum)).number, SaveKind.WLD)
-    save_rooms(g, room_get_zone(g, rrnum))
+    save_zone(g, room_get_zone(g, rrnum))
     ch.send(f"Room [{tvnum}] copied to room [{raw_or_none(rvnum)}].\r\n")
 
 

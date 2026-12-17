@@ -1,4 +1,4 @@
-"""The room files, world/wld/<zone>.wld, as libs/dbat/src/db/world/rooms.cpp: one record per room.
+"""The old room files, world/wld/<zone>.wld, as libs/dbat/src/db/world/rooms.cpp: one record per room.
 
 #<vnum>
 <name>~
@@ -24,16 +24,15 @@ from pathlib import PurePath
 from dbat.consts import STRING_TERMINATOR, Direction, ExitFlag, RoomFlag, Sector
 from dbat.entities import Room, Zone
 from dbat.entities.room import Exit
-from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
 from dbat.legacy.text import TextReader, ascii_flags, c_atol, scanf
 from dbat.legacy.triggers import read_trigger_line
 from dbat.skills import Skill
 from dbat.structs import ExtraDescription, GameWorld
-from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_or_none, zone_vnum
+from dbat.vnum import obj_vnum, room_vnum, vnum_or_none, zone_vnum
 
-__all__ = ["door_number", "dumps", "loads"]
+__all__ = ["loads"]
 
 _TERMINATOR = chr(STRING_TERMINATOR)
 
@@ -51,19 +50,6 @@ def _door_flags(door: int) -> ExitFlag:
             return ExitFlag.ISDOOR | ExitFlag.PICKPROOF | ExitFlag.SECRET
         case _:
             return ExitFlag(0)
-
-
-def door_number(exit_info: ExitFlag) -> int:
-    """An exit's door, as a number for the file: the reverse of _door_flags()."""
-    if ExitFlag.ISDOOR not in exit_info:
-        return 0
-    if ExitFlag.SECRET in exit_info and ExitFlag.PICKPROOF in exit_info:
-        return 4
-    if ExitFlag.SECRET in exit_info:
-        return 3
-    if ExitFlag.PICKPROOF in exit_info:
-        return 2
-    return 1
 
 
 def _read_exit(reader: TextReader, room: Room, vnum: room_vnum, dir_: Direction) -> None:
@@ -161,39 +147,3 @@ def loads(g: GameWorld, reader: TextReader) -> None:
     zone = _file_zone(g, reader.name)
     for vnum in reader.records("world"):
         _read_room(g, reader, room_vnum(vnum), zone)
-
-
-def dumps(g: GameWorld, zone: Zone) -> str:
-    """The zone's room file: every room of it."""
-    out: list[str] = []
-    for room in zone.rooms():
-        description = (room.description or "Empty room.").replace("\r", "")
-        flags = " ".join(flag_letters(w) for w in room.room_flags.words())
-        out.append(
-            f"#{room.number.value:d}\n{room.name or 'Untitled'}{_TERMINATOR}\n{description}{_TERMINATOR}\n"
-            f"{zone.number.value:d} {flags} {room.sector_type.id:d}\n"
-        )
-        for j in Direction:
-            exit_ = room.exit(j)
-            if exit_ is None:
-                continue
-            numbers = (
-                door_number(exit_.exit_info),
-                raw_or_none(exit_.key),
-                raw_or_none(exit_.to_room),
-                exit_.dclock,
-                exit_.dchide,
-                exit_.dcskill.id if exit_.dcskill else 0,
-                exit_.dcmove,
-                exit_.failsavetype,
-                exit_.dcfailsave,
-                raw_or_none(exit_.failroom),
-                raw_or_none(exit_.totalfailroom),
-            )
-            description = exit_.general_description.replace("\r", "")
-            out.append(f"D{j.id:d}\n{description}~\n{exit_.keyword}~\n{' '.join(str(x) for x in numbers)}\n")
-        out += [f"E\n{x.keyword}~\n{x.description.replace(chr(13), '')}~\n" for x in room.ex_description]
-        out.append("S\n")
-        out += [f"T {t.value:d}\n" for t in room.proto_script]
-    out.append("$~\n")
-    return "".join(out)

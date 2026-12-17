@@ -31,7 +31,7 @@ from dbat.olc.script_editor import ScriptList
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import ChoiceMenu, FlagMenu
 from dbat.skills import Skill
-from dbat.storage.world import save_rooms, save_zone
+from dbat.storage.world import save_zone
 from dbat.structs import ExtraDescription, obj_vnum, room_vnum, trig_vnum
 from dbat.systems.maputils import update_space
 from dbat.util.asserts import nn
@@ -320,10 +320,8 @@ class RoomEditor(Editor):
             f"OLC: {ch.display_name()} edits room {self.vnum}.",
         )
         if g.config_info.operation.auto_save_olc:
-            save_rooms(g, self.zone)
-            if was_in is not None and was_in is not self.zone:  # gone from the other's files once it's in this one's
-                save_zone(g, self.zone)
-                save_rooms(g, was_in)
+            save_zone(g, self.zone)
+            if was_in is not None and was_in is not self.zone:  # gone from the other's file once it's in this one's
                 save_zone(g, was_in)
             update_space(g)
             if self.mortal():

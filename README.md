@@ -4,8 +4,9 @@ Dragon Ball Advent Truth (DBAT) is a MUD: a text-based multiplayer game played o
 [CircleMUD](https://www.circlemud.org/) 3.1, with DG Scripts, Oasis OLC and much more added over the years.
 
 The game server is written in **Python**. It is a faithful port of the original C++ server: it plays the same game,
-down to the dice rolls, and reads and writes the same files, except that accounts are now in a database. The C++
-server is still in the repository, frozen, as a fallback and as the reference the port was checked against.
+down to the dice rolls, and reads the same files, except that accounts are now in a database, and zones and rooms in
+JSON. The C++ server is still in the repository, frozen, as a fallback and as the reference the port was checked
+against.
 
 - [Running the game](#running-the-game)
 - [Running the tests](#running-the-tests)
@@ -50,6 +51,27 @@ Everyone's password still works.
   since the first import.
 - **The old `.usr` files still hold everyone's password in plain text.** The server no longer uses them: archive them
   somewhere safe, or delete them, once you're happy with the import.
+
+### Converting the world (once)
+
+Zones, their rooms, and what resets put back in them are JSON files, one a zone, in `data/world/zones/`. A world from
+before that has them in `data/world/zon/` and `data/world/wld/`, and the server won't start on it until it is
+converted. With the game shut down, from the same folder:
+
+```sh
+py/.venv/bin/python -m dbat.convert_world data
+```
+
+It takes under a minute, compares what it wrote with the old files, and lists anything in them that the game couldn't
+use. Everything goes in, or nothing.
+
+- **The old files aren't changed,** and the game no longer reads them. Keep them somewhere safe until you're happy with
+  the result.
+- **It's one way.** The C++ server goes on reading the old files, so it won't see a room or zone edited since.
+- **To do it again,** delete `data/world/zones/` and run it again. That also loses every change made to rooms and zones
+  since the first time.
+- **The files can be edited by hand** with the game shut down. If one has a mistake, the server says where, and doesn't
+  start. Mobs, objects, shops, guilds and triggers are still in the old text files.
 
 ### Starting the game
 
@@ -161,8 +183,9 @@ only the Portal, for an update, use `./portal.sh restart`. To stop it for good, 
 In the game, `shutdown reboot` restarts the server after 5 seconds (after a crash, it is a minute), `shutdown die` stops it for good, and `shutdown
 pause` holds it until the `pause` file is removed.
 
-The C++ server can still run the same world, but it only knows the old account files: it won't see an account, a
-password or a character slot added or changed since the import.
+The C++ server can still run the same world, but it only knows the old files of accounts, zones and rooms: it won't see
+an account, a password or a character slot added or changed since the import, or a room or zone edited since the world
+was converted.
 
 ## Running the tests
 

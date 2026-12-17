@@ -86,6 +86,7 @@ __all__ = [
     "WIZLIST_FILE",
     "WLD_PREFIX",
     "XNAME_FILE",
+    "ZONE_FILES",
     "ZON_PREFIX",
     "BootMode",
     "PindexFlag",
@@ -120,7 +121,8 @@ MINDEX_FILE: Final = "index.mini"
 WLD_PREFIX: Final = "world/wld/"
 MOB_PREFIX: Final = "world/mob/"
 OBJ_PREFIX: Final = "world/obj/"
-ZON_PREFIX: Final = "world/zon/"
+ZON_PREFIX: Final = "world/zon/"  # (these two are the old files: see dbat.convert_world)
+ZONE_FILES: Final = "world/zones/"
 SHP_PREFIX: Final = "world/shp/"
 HLP_PREFIX: Final = "text/help/"
 TRG_PREFIX: Final = "world/trg/"

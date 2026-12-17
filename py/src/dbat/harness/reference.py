@@ -37,6 +37,7 @@ from dbat.harness import cases as cases_module
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.harness.file_accounts import FileAccounts
 from dbat.harness.statedump import section_of, state_dump
+from dbat.harness.th import th_convert_world
 from dbat.olc.cedit import save_config
 from dbat.storage.boards import save_board
 from dbat.storage.etc import (
@@ -64,7 +65,7 @@ from dbat.storage.players import (
 )
 from dbat.storage.rent import load_rent
 from dbat.storage.text import save_help, save_socials
-from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_triggers, save_zone
+from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_triggers, save_zone
 from dbat.structs import GameWorld
 from dbat.systems.rent import save_belongings
 from dbat.util.log import set_logfile
@@ -91,8 +92,7 @@ SAVED_TREES = [
 
 # The saved files the port writes so far, by directory and suffix
 SAVED = [
-    ("world/zon", ".zon"),
-    ("world/zon", "index"),
+    ("world/zones", ".json"),
     ("world/mob", ".mob"),
     ("world/mob", "index"),
     ("world/obj", ".obj"),
@@ -103,8 +103,6 @@ SAVED = [
     ("world/gld", "index"),
     ("world/trg", ".trg"),
     ("world/trg", "index"),
-    ("world/wld", ".wld"),
-    ("world/wld", "index"),
     ("etc", "config"),
     ("etc", "plrmail"),
     ("etc", "hcontrol"),
@@ -152,7 +150,6 @@ def roundtrip(g: GameWorld) -> None:
     for z in g.zones.all():
         save_mobiles(g, z)
         save_objects(g, z)
-        save_rooms(g, z)
         save_shops(g, z)
         save_guilds(g, z)
         if g.trigger_prototypes.vnums_in(trig_vnum(z.bot), trig_vnum(z.top)):  # as on disk: no file for a zone without
@@ -203,6 +200,7 @@ def _boot_and_save(world: Path, out: Path, mode: str, resets: int) -> list[str]:
     os.chdir(out)
     try:
         with open("boot.log", "w", encoding="utf-8") as log:
+            th_convert_world()
             set_logfile(log)
             dg_run.stubbed = True  # tools/py_ref.sh patches the C++'s run_trigger() to return 1
             g = game_world_create()

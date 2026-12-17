@@ -25,6 +25,7 @@ from dbat.consts import (
 )
 from dbat.entities.game_world import game_world_create
 from dbat.entities.world_audit import world_audit
+from dbat.load_error import LoadError
 from dbat.loop.game_loop import GameLoop
 from dbat.net import platform
 from dbat.net.async_driver import AsyncDriver
@@ -90,6 +91,13 @@ def _load_surface_map(g: GameWorld) -> None:
             g.mapnums[row][col] = v
 
 
+def _cant_load(why: LoadError) -> NoReturn:
+    """The server ends: the world can't be loaded, and trying again won't mend it."""
+    mud_log(f"SYSERR: {why}")
+    print(f"SYSERR: {why}", file=sys.stderr)
+    sys.exit(1)
+
+
 @dataclass(slots=True, eq=False)
 class GameServer:
     """The game served on its web port (game_loop.cpp's init_game()): booted, run by its driver until it shuts down,
@@ -127,7 +135,10 @@ class GameServer:
         except WebPortError as e:
             self._cant_listen(e)
         g.scheduler.clear()
-        boot_db(g)
+        try:
+            boot_db(g)
+        except LoadError as e:
+            _cant_load(e)
         self.loop = loop = GameLoop(g)
         mud_log("Signal trapping.")
         platform.install_signals(self.heard)
@@ -429,7 +440,10 @@ def main(argv: list[str] | None = None) -> int:
     mud_log(f"Using {launch.dir} as data directory.")
 
     if g.scheck:
-        boot_world(g)
+        try:
+            boot_world(g)
+        except LoadError as e:
+            _cant_load(e)
         world_audit(g, lambda problem: mud_log(f"SYSERR: World audit: {problem}"))
     else:
         try:

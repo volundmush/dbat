@@ -18,11 +18,11 @@ from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum, zone_vnum
 
 if TYPE_CHECKING:
-    from dbat.entities import Character, Guild, MobTemplate, ObjectPrototype, Room, Shop, Zone
+    from dbat.entities import Character, Guild, MobTemplate, ObjectPrototype, Shop, Zone
     from dbat.entities.resets import Reset
     from dbat.structs import GameWorld
 lazy from dbat.consts import AdminLevel, Direction, LogLevel, ZoneFlag
-lazy from dbat.entities import Object
+lazy from dbat.entities import Object, Room
 lazy from dbat.entities.extract import free_extracted_objects
 lazy from dbat.entities.objects import obj_assign
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
@@ -42,7 +42,6 @@ lazy from dbat.storage.world import (
     save_guilds,
     save_mobiles,
     save_objects,
-    save_rooms,
     save_shops,
     save_zone,
 )
@@ -61,7 +60,7 @@ def _save_kinds() -> dict[SaveKind, tuple[_Saver | None, str]]:
         SaveKind.MOB: (save_mobiles, "mobile"),
         SaveKind.OBJ: (save_objects, "object"),
         SaveKind.SHP: (save_shops, "shop"),
-        SaveKind.WLD: (save_rooms, "room"),
+        SaveKind.WLD: (save_zone, "room"),
         SaveKind.ZON: (save_zone, "zone"),
         SaveKind.CFG: (save_config, "config"),
         SaveKind.GLD: (save_guilds, "guild"),
@@ -422,7 +421,8 @@ class WorldEdits:
         return guild
 
     def create_zone(self: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> Zone | str:
-        """A new zone, its world files and their index entries; or, as a str, why not."""
+        """A new zone, with its first room, and its files but for its own (save_zone() writes that); or, as a str, why
+        not."""
         if vzone_num.value < 0:
             return "You can't make negative zones.\r\n"
         if bottom > top:
@@ -436,8 +436,8 @@ class WorldEdits:
             if i.bot <= room <= i.top:
                 return "A zone already covers that area.\r\n"
 
-        # The zone's world files, empty but for the zone and its first room, and their index entries.
-        error = create_zone_files(self, vzone_num, bottom)
+        # its files for mobs and the rest, empty
+        error = create_zone_files(self, vzone_num)
         if error is not None:
             return error
 
@@ -452,8 +452,14 @@ class WorldEdits:
         zone.reset_mode = 2
         zone.zone_flags = ZoneFlag(0)
         zone.min_level = 0
-        zone.max_level = AdminLevel.IMPLEMENTOR
+        zone.max_level = int(AdminLevel.IMPLEMENTOR)
 
+        if self.room(bottom) is None:
+            first = Room(self)
+            first.number, first.zone = bottom, zone
+            first.name, first.description = "The Beginning", "Not much here.\r\n"
+            first.timed = -1
+            self.put_room(first)
         self.mark_unsaved(zone.number, SaveKind.ZON)
         return zone
 

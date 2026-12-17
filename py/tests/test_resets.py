@@ -6,7 +6,6 @@ from collections.abc import Iterable
 from types import SimpleNamespace
 from typing import cast
 
-from dbat.boot import give_commands
 from dbat.consts import Direction, SaveKind, ScriptType, WearSlot
 from dbat.entities import Object, Room, Zone
 from dbat.entities.game_world import game_world_create
@@ -25,7 +24,7 @@ from dbat.entities.resets import (
     each_reset,
 )
 from dbat.entities.room import Exit
-from dbat.legacy.reset_commands import ResetCommand, to_commands, to_resets
+from dbat.legacy.reset_commands import ResetCommand, give_commands, to_commands, to_resets
 from dbat.net.session import GameSession
 from dbat.olc.zedit import ZoneEditor
 from dbat.structs import GameWorld
@@ -171,8 +170,8 @@ def test_as_commands_and_back() -> None:
 
 def test_two_zones_commands_for_one_room_are_both_kept() -> None:
     g = _world()
-    give_commands(_zone(g, 1), [C("M", False, 1, 5, 100)])
-    give_commands(_zone(g, 2), [C("M", False, 2, 5, 100)])
+    give_commands(_zone(g, 1), [C("M", False, 1, 5, 100)], print)
+    give_commands(_zone(g, 2), [C("M", False, 2, 5, 100)], print)
     assert _room(g).resets == [LoadMob(mob_vnum(1), 5), LoadMob(mob_vnum(2), 5)]
 
 

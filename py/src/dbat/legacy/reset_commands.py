@@ -26,9 +26,10 @@ from dbat.entities.resets import (
     WearObject,
 )
 from dbat.entities.room import Room
+from dbat.entities.zone import Zone
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum
 
-__all__ = ["ResetCommand", "to_commands", "to_resets"]
+__all__ = ["ResetCommand", "give_commands", "to_commands", "to_resets"]
 
 
 @dataclass(slots=True, eq=False)
@@ -184,3 +185,20 @@ def _commands(room: int, resets: list[Reset], parent: Loads | None) -> Iterator[
                 yield ResetCommand("V", flag, owner.id, r.context, room, sarg1=r.name, sarg2=r.value)
         if isinstance(r, LoadMob | LoadObject | GiveObject | WearObject | PutObject):
             yield from _commands(room, r.then, r)
+
+
+def give_commands(zone: Zone, commands: list[ResetCommand], problem: Callable[[str], object]) -> None:
+    """These commands of the zone's file added, as resets, to the rooms they name; problem() is told of each that can't
+    be."""
+    where = f"SYSERR: zone #{zone.number}'s resets"
+
+    def told(c: ResetCommand, why: str) -> None:
+        problem(f"{where}: line {c.line}, '{c.command}' {why}")
+
+    made = to_resets(commands, told)
+    for vnum, resets in made.items():
+        room = zone.world.room(vnum)
+        if room is None:
+            problem(f"{where}: there is no room #{vnum}")
+        else:
+            room.resets += resets

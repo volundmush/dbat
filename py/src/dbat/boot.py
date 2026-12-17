@@ -14,20 +14,8 @@ from dbat.consts import (
     Sun,
     auto_pwipe,
 )
-from dbat.entities import Room, Zone
 from dbat.entities.objects import init_obj_unique_hash
-from dbat.entities.resets import (
-    AttachTrigger,
-    GiveObject,
-    LoadMob,
-    LoadObject,
-    PutObject,
-    RemoveObject,
-    SetDoor,
-    WearObject,
-    each_reset,
-)
-from dbat.legacy.reset_commands import ResetCommand, to_resets
+from dbat.entities.resets import missing_from
 from dbat.load_error import LoadError
 from dbat.storage.boards import init_boards
 from dbat.storage.etc import load_assemblies, load_bans, load_disabled, load_invalid_names, load_mail, read_time
@@ -36,7 +24,7 @@ from dbat.storage.paths import ensure_directory
 from dbat.storage.players import load_index
 from dbat.storage.rent import clean_all
 from dbat.storage.text import load_context_help, load_levels, load_socials, load_text_pages
-from dbat.storage.world import boot_index
+from dbat.storage.world import boot_index, load_zones
 from dbat.structs import GameWorld
 from dbat.systems.guild import assign_the_guilds
 from dbat.systems.player_index import clean_pfiles
@@ -48,7 +36,7 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import dice
 from dbat.vnum import room_vnum
 
-__all__ = ["boot_db", "boot_world", "check_start_rooms", "give_commands", "place_resets", "renum_world", "reset_time"]
+__all__ = ["boot_db", "boot_world", "check_resets", "check_start_rooms", "renum_world", "reset_time"]
 
 
 def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
@@ -199,16 +187,13 @@ def boot_world(g: GameWorld) -> None:
     mud_log("Loading level tables.")
     load_levels(g)
 
-    mud_log("Loading zone table.")
-    boot_index(g, BootMode.ZON)
-
     mud_log("Loading triggers and generating index.")
     boot_index(g, BootMode.TRG)
 
-    mud_log("Loading rooms.")
-    boot_index(g, BootMode.WLD)
+    mud_log("Loading zones and rooms.")
+    load_zones(g)
 
-    mud_log("Renumbering rooms.")
+    mud_log("Checking exits.")
     renum_world(g)
 
     mud_log("Checking start rooms.")
@@ -220,8 +205,8 @@ def boot_world(g: GameWorld) -> None:
     mud_log("Loading objs and generating index.")
     boot_index(g, BootMode.OBJ)
 
-    mud_log("Renumbering zone table.")
-    place_resets(g)
+    mud_log("Checking resets.")
+    check_resets(g)
 
     mud_log("Loading disabled commands list...")
     load_disabled(g)
@@ -264,49 +249,12 @@ def renum_world(g: GameWorld) -> None:
                 exit_.to_room = None
 
 
-def place_resets(g: GameWorld) -> None:
-    """The reset commands read from each zone's old file given to its rooms, as their resets."""
+def check_resets(g: GameWorld) -> None:
+    """Logs every entry in a room's resets for something that doesn't exist: resets pass over those."""
+    if g.mini_mud:
+        return
     for zone in g.zones.all():
-        give_commands(zone, zone.commands_read)
-        zone.commands_read = []
-
-
-def give_commands(zone: Zone, commands: list[ResetCommand]) -> None:
-    """These commands added, as resets, to the rooms they name; each that can't be, and each
-    entry for something that doesn't exist, is logged."""
-    g = zone.world
-
-    def problem(text: str) -> None:
-        if not g.mini_mud:
-            mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: zone #{zone.number}'s resets: {text}")
-
-    made = to_resets(commands, lambda c, why: problem(f"line {c.line}, '{c.command}' {why}"))
-    for vnum, resets in made.items():
-        room = g.room(vnum)
-        if room is None:
-            problem(f"there is no room #{vnum}")
-            continue
-        room.resets += resets
-        for missing in missing_from(room):
-            problem(f"room #{vnum}: {missing}")
-
-
-def missing_from(room: Room) -> list[str]:
-    """What the room's resets need that doesn't exist: a reset passes over those entries."""
-    g = room.world
-    out: list[str] = []
-    for r, _ in each_reset(room.resets):
-        match r:
-            case LoadMob() if g.mob_proto(r.mob) is None:
-                out.append(f"there is no mob #{r.mob}")
-            case LoadObject() | GiveObject() | WearObject() | PutObject() | RemoveObject() if (
-                g.obj_proto(r.obj) is None
-            ):
-                out.append(f"there is no object #{r.obj}")
-            case SetDoor() if room.exit(r.way) is None:
-                out.append(f"there is no door {r.way.label}")
-            case AttachTrigger() if g.trigger_prototypes.find(r.trigger) is None:
-                out.append(f"there is no trigger #{r.trigger}")
-            case _:
-                pass
-    return out
+        for room in zone.rooms():
+            for missing in missing_from(room):
+                text = f"SYSERR: zone #{zone.number}'s resets: room #{room.number}: {missing}"
+                mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, text)

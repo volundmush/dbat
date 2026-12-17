@@ -17,6 +17,7 @@ from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.systems.local_limits import gain_condition, gain_exp, gain_exp_regardless, gain_level, point_update
+from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 
 __all__ = ["PARTS"]
@@ -679,10 +680,9 @@ def zone_resets(att: Character) -> None:
     each error that disables a command; then the rooms' own resets (an aura fading, lava cooling, floods receding,
     damage rebuilt)."""
     g = att.world
-    from dbat.boot import give_commands
     from dbat.consts import ScriptType, Sector
     from dbat.entities.room_utils import room_set_geffect, room_set_sector_type
-    from dbat.legacy.reset_commands import ResetCommand
+    from dbat.legacy.reset_commands import ResetCommand, give_commands
     from dbat.vnum import zone_vnum
 
     zone = g.zone(zone_vnum(4))
@@ -734,7 +734,7 @@ def zone_resets(att: Character) -> None:
     zone.room_vnums = {room.number for room in rooms}
     for room_ in rooms:
         room_.resets = []
-    give_commands(zone, commands)
+    give_commands(zone, commands, mud_log)
     r2, r3, r4, r5 = (g.room(room_vnum(v)) for v in (302, 303, 304, 305))
     assert r2 is not None and r3 is not None and r4 is not None and r5 is not None
     set_flag(r2, RoomFlag.AURA, True)

@@ -21,6 +21,7 @@ the game logged.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -38,6 +39,7 @@ from dbat.consts import (
     PLR_FILE,
     SCRIPT_VARS_FILE,
     SECS_PER_MUD_DAY,
+    ZONE_FILES,
     AdminLevel,
     Direction,
     MobTrig,
@@ -134,40 +136,13 @@ def read_triggers() -> list[trigger]:
     return found
 
 
-def strip_zone_commands() -> None:
+def strip_resets() -> None:
     """So that only the trigger being tested runs: the zones load nothing at boot."""
-    if not os.path.isdir("world/zon"):
-        return
-    for name in os.listdir("world/zon"):
-        if ".zon" not in name:
-            continue
-        path = "world/zon/" + name
-        text = th.th_file_text(path)
-        out = ""
-        at = 0
-        tildes = 0  # the header: #vnum, name~, builders~, then one line of numbers
-        header = True
-        while at < len(text):
-            eol = text.find("\n", at)
-            line = text[at : eol + 1] if eol != -1 else text[at:]
-            at = len(text) if eol == -1 else eol + 1
-            if header:
-                out += line
-                if "~" in line:
-                    tildes += 1
-                    if tildes == 2:  # the numbers line follows
-                        nxt = text.find("\n", at)
-                        out += text[at : nxt + 1] if nxt != -1 else text[at:]
-                        at = len(text) if nxt == -1 else nxt + 1
-                        header = False
-                continue
-            if line[:1] in ("S", "$"):  # the end of the zone's commands, and what follows
-                out += line + text[at:]
-                break
-        from dbat.storage.files import write_bytes
-        from dbat.util.encoding import encode
-
-        write_bytes(path, encode(out))
+    for path in Path(ZONE_FILES).glob("*.json"):
+        zone = json.loads(path.read_text(encoding="utf-8"))
+        for room in zone["rooms"]:
+            room.pop("resets", None)
+        path.write_text(json.dumps(zone), encoding="utf-8")
 
 
 def add_synthetic_triggers() -> None:
@@ -175,7 +150,7 @@ def add_synthetic_triggers() -> None:
     from dbat.storage.files import write_bytes
     from dbat.util.encoding import encode
 
-    strip_zone_commands()
+    strip_resets()
     index = th.th_file_text("world/trg/index")
     if index.endswith("$\n"):
         index = index[:-2]
@@ -647,7 +622,7 @@ def run(
     th.th_use_world(os.path.abspath(world) if world else None)
     synthetic_zone = 3 if synthetic else -1
     saved_variables = synthetic
-    th.th_before_boot(add_synthetic_triggers if synthetic else strip_zone_commands)
+    th.th_before_boot(add_synthetic_triggers if synthetic else strip_resets)
     here = os.getcwd()
     try:
         g = th.th_boot_at(TRANSCRIPT_TIME)

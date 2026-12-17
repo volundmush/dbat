@@ -31,6 +31,7 @@ from dbat.races import Race
 from dbat.registry import IdList
 from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld
+from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum
 
 __all__ = ["PARTS"]
@@ -568,10 +569,9 @@ def zone_commands_listed(att: Character) -> None:
     """The zone commands of the tester's room, as `zcheck` lists them: one of each letter, with and without its if-flag,
     and one the list doesn't know."""
     g = att.world
-    from dbat.boot import give_commands
     from dbat.commands.wizard.info import _list_zone_commands_room  # pyright: ignore[reportPrivateUsage]
     from dbat.consts import ScriptType
-    from dbat.legacy.reset_commands import ResetCommand
+    from dbat.legacy.reset_commands import ResetCommand, give_commands
 
     arena = g.room(ARENA)
     assert arena is not None and arena.zone is not None
@@ -601,7 +601,7 @@ def zone_commands_listed(att: Character) -> None:
             c("X", if_flag, here),
         ]
         arena.resets = []
-        give_commands(zone, commands)
+        give_commands(zone, commands, mud_log)
         _label(att, f"zone commands{' with if-flags' if if_flag else ''}")
         _list_zone_commands_room(att, ARENA)
     _label(att, "no zone commands")

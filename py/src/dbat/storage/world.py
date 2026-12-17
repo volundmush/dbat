@@ -1,6 +1,8 @@
-"""The world's files: booting each kind from its index, saving a zone's files, and a new zone's (PORT_HISTORY.md §8.15).
+"""The world's files: booting each kind, saving a zone's files, and a new zone's (PORT_HISTORY.md §8.15).
 
-A kind's index (world/<kind>/index, or index.mini for a mini-mud) lists its files in the order they load. They are
+A zone, its rooms and their resets are one JSON file, world/zones/<number>.json (storage/world_json.py). The other kinds
+are still in the old text files, and so were zones and rooms, which dbat.convert_world reads with boot_index(). A kind's
+index (world/<kind>/index, or index.mini for a mini-mud) lists its files in the order they load. They are
 all read first, so that the count of records, logged with how much memory they take, comes before anything they
 hold is loaded; then each is loaded by its kind's dbat.legacy module. A zone's file of each kind is saved whole, and
 an OLC save also puts it in its kind's index.
@@ -8,6 +10,7 @@ an OLC save also puts it in its kind's index.
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -23,6 +26,7 @@ from dbat.consts import (
     TRG_PREFIX,
     WLD_PREFIX,
     ZON_PREFIX,
+    ZONE_FILES,
     AdminLevel,
     BootMode,
     LogLevel,
@@ -35,22 +39,30 @@ from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.structs import SIZEOF, GameWorld
 from dbat.util.log import mud_log, mudlog
-from dbat.vnum import room_vnum, zone_vnum
+from dbat.vnum import zone_vnum
+lazy from dbat.storage import world_json  # lazy: pydantic
 
 __all__ = [
+    "NOT_CONVERTED",
     "boot_index",
     "create_zone_files",
     "index_boot",
+    "load_zones",
     "read_index",
     "save_guilds",
     "save_mobiles",
     "save_objects",
-    "save_rooms",
     "save_shops",
     "save_triggers",
     "save_zone",
     "update_index",
 ]
+
+
+NOT_CONVERTED = (
+    "this world's zones and rooms aren't in JSON yet: with the game shut down, run python -m dbat.convert_world on the "
+    'data folder (README.md, "Converting the world")'
+)
 
 
 def _count_one(reader: TextReader) -> int:
@@ -147,9 +159,34 @@ def index_boot(g: GameWorld, mode: BootMode) -> None:
         sys.exit(1)
 
 
+def load_zones(g: GameWorld, folder: str = ZONE_FILES) -> None:
+    """Every zone, with its rooms and their resets; LoadError if one can't be read. A mini-mud's are those that
+    index.mini names."""
+    if not os.path.isdir(folder):
+        raise LoadError(folder, 0, NOT_CONVERTED)
+    names = read_index(f"{folder}{MINDEX_FILE}") if g.mini_mud else os.listdir(folder)
+    numbers = sorted(int(name[:-5]) for name in names if name.endswith(".json") and name[:-5].isdecimal())
+    if not numbers:
+        raise LoadError(folder, 0, "there are no zones")
+    for n in numbers:
+        path = f"{folder}{n:d}.json"
+        try:
+            text = files.read(path)
+        except OSError:
+            raise LoadError(path, 0, "can't be opened") from None
+        zone = world_json.loads(g, path, text)
+        if zone.number.value != n:
+            raise LoadError(path, 0, f"holds zone #{zone.number}: its name and its number must agree")
+    mud_log(f"   {len(g.zones)} zones, {len(g.rooms)} rooms.")
+
+
+def _zone_path(zone: zone_vnum) -> str:
+    return f"{ZONE_FILES}{zone.value:d}.json"
+
+
 # ---- saving ------------------------------------------------------------------------------------------------------
 
-_PREFIXES = {"z": ZON_PREFIX, "w": WLD_PREFIX, "o": OBJ_PREFIX, "m": MOB_PREFIX, "s": SHP_PREFIX, "t": TRG_PREFIX,
+_PREFIXES = {"o": OBJ_PREFIX, "m": MOB_PREFIX, "s": SHP_PREFIX, "t": TRG_PREFIX,
              "g": GLD_PREFIX}  # fmt: skip
 
 
@@ -176,31 +213,21 @@ def _after_olc_save(g: GameWorld, zone: Zone, kind: SaveKind, type_: str, verb: 
 
 
 def save_zone(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes the zone's header and reset commands to <zone>.zon; False, having logged why, if it couldn't."""
+    """Writes the zone, with its rooms and their resets; False, having logged why, if it couldn't."""
     if zone is None:
         mud_log("SYSERR: no zone given.")
         return False
-    path = f"{ZON_PREFIX}{zone.number.value:d}.zon"
-    if not files.replace(path, zones.dumps(g, zone)):
+    path = _zone_path(zone.number)
+    if not files.replace(path, world_json.dumps(zone)):
         mudlog(
             g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: OLC: save_zones:  Can't write zone {zone.number}."
         )
         return False
-    _after_olc_save(g, zone, SaveKind.ZON, "zon", "zone", path)
-    return True
-
-
-def save_rooms(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every room of the zone to <zone>.wld; False, having logged why, if it couldn't."""
-    if zone is None:
-        mud_log("SYSERR: no zone given.")
-        return False
-    mud_log(f"GenOLC: save_rooms: Saving rooms in zone #{zone.number} ({zone.bot}-{zone.top}).")
-    path = f"{WLD_PREFIX}{zone.number.value:d}.wld"
-    if not files.replace(path, rooms.dumps(g, zone)):
-        mud_log(f"SYSERR: save_rooms: can't write {path}")
-        return False
-    _after_olc_save(g, zone, SaveKind.WLD, "wld", "rooms", path)
+    unsaved = [kind for kind in (SaveKind.ZON, SaveKind.WLD) if g.is_unsaved(zone.number, kind)]
+    for kind in unsaved:
+        g.mark_saved(zone.number, kind)
+    if unsaved:
+        mud_log(f"GenOLC: save_zone: Saving zone '{path}'")
     return True
 
 
@@ -268,16 +295,10 @@ def save_triggers(zone: Zone) -> bool:
     return True
 
 
-def create_zone_files(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum) -> str | None:
-    """A new zone's world files, empty but for the zone and its first room, and their index entries; or, if one
-    can't be written, why not (logged)."""
+def create_zone_files(g: GameWorld, vzone_num: zone_vnum) -> str | None:
+    """A new zone's files for its mobs and the rest, empty, and their index entries; or, if one can't be written, why
+    not (logged). (save_zone() writes the zone's own.)"""
     new_files = (
-        (f"{ZON_PREFIX}{vzone_num}.zon",
-         f"#{vzone_num}\nNew Zone~\n{vzone_num.value * 100 + 99} 30 2\nS\n$\n",
-         "SYSERR: OLC: Can't write new zone file.", "Could not write zone file.\r\n"),
-        (f"{WLD_PREFIX}{vzone_num}.wld",
-         f"#{bottom}\nThe Beginning~\nNot much here.\n~\n{vzone_num} 0 0\nS\n$\n",
-         "SYSERR: OLC: Can't write new world file.", "Could not write world file.\r\n"),
         (f"{MOB_PREFIX}{vzone_num}.mob", "$\n", "SYSERR: OLC: Can't write new mob file.",
          "Could not write mobile file.\r\n"),
         (f"{OBJ_PREFIX}{vzone_num}.obj", "$\n", "SYSERR: OLC: Can't write new obj file.",
@@ -293,6 +314,6 @@ def create_zone_files(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum) -> 
         if not files.replace(path, text, False):
             mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, f"{log}")
             return error
-    for kind in ("zon", "wld", "mob", "obj", "shp", "trg", "gld"):
+    for kind in ("mob", "obj", "shp", "trg", "gld"):
         update_index(g, vzone_num, kind)
     return None

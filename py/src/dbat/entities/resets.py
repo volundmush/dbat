@@ -12,9 +12,13 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from dbat.consts import Direction, WearSlot
 from dbat.vnum import mob_vnum, obj_vnum, trig_vnum
+
+if TYPE_CHECKING:
+    from dbat.entities.room import Room
 
 __all__ = [
     "AttachTrigger",
@@ -30,6 +34,7 @@ __all__ = [
     "SetVariable",
     "WearObject",
     "each_reset",
+    "missing_from",
     "remove_resets",
 ]
 
@@ -147,3 +152,24 @@ def remove_resets(resets: list[Reset], gone: Callable[[Reset], bool]) -> bool:
         if isinstance(reset, LoadMob | LoadObject | GiveObject | WearObject | PutObject):
             found = remove_resets(reset.then, gone) or found
     return found
+
+
+def missing_from(room: Room) -> list[str]:
+    """What the room's resets need that doesn't exist: a reset passes over those entries."""
+    g = room.world
+    out: list[str] = []
+    for r, _ in each_reset(room.resets):
+        match r:
+            case LoadMob() if g.mob_proto(r.mob) is None:
+                out.append(f"there is no mob #{r.mob}")
+            case LoadObject() | GiveObject() | WearObject() | PutObject() | RemoveObject() if (
+                g.obj_proto(r.obj) is None
+            ):
+                out.append(f"there is no object #{r.obj}")
+            case SetDoor() if room.exit(r.way) is None:
+                out.append(f"there is no door {r.way.label}")
+            case AttachTrigger() if g.trigger_prototypes.find(r.trigger) is None:
+                out.append(f"there is no trigger #{r.trigger}")
+            case _:
+                pass
+    return out

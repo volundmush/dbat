@@ -38,10 +38,11 @@ __all__ = [
 _logfile: TextIO = sys.stderr
 
 
-def set_logfile(f: TextIO) -> None:
-    """Where mud_log() writes (stderr until this is called)."""
+def set_logfile(f: TextIO) -> TextIO:
+    """Where mud_log() writes (stderr until this is called); returns where it did until now."""
     global _logfile
-    _logfile = f
+    before, _logfile = _logfile, f
+    return before
 
 
 def _game_sink(message: Message) -> None:

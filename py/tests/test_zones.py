@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
+
 from dbat.consts import SaveKind
 from dbat.entities import Room, Zone
 from dbat.entities.game_world import game_world_create
 from dbat.legacy import rooms
 from dbat.legacy.text import TextReader
+from dbat.storage import world_json
+from dbat.storage.world import load_zones, save_zone
 from dbat.structs import GameWorld
 from dbat.vnum import room_vnum, zone_vnum
 
@@ -87,18 +93,36 @@ def test_a_moved_room_is_saved_and_loaded_in_its_new_zone() -> None:
     g = _world()
     _add(g, 150, 1)
     _add(g, 151, 1).move_to_zone(_zone(g, 2))
-    files = {n: rooms.dumps(g, _zone(g, n)) for n in (1, 2)}
-    again = _world()
-    for n, text in files.items():
-        rooms.loads(again, TextReader(f"world/wld/{n}.wld", text))
+    again = game_world_create()
+    for n in (1, 2):
+        world_json.loads(again, f"{n}.json", world_json.dumps(_zone(g, n)))
     assert _numbers(_zone(again, 1)) == [150]
     assert _numbers(_zone(again, 2)) == [151]
 
 
-def test_a_room_file_decides_the_zone_not_the_number_in_the_record() -> None:
-    g = _world()
-    _add(g, 250, 2)
-    text = rooms.dumps(g, _zone(g, 2)).replace("\n2 ", "\n1 ")
+def test_an_old_room_file_decides_the_zone_not_the_number_in_the_record() -> None:
     again = _world()
+    text = "#250\nA Room~\nNothing.\n~\n1 0 0 0 0 0\nS\n$~\n"
     rooms.loads(again, TextReader("world/wld/2.wld", text))
     assert _numbers(_zone(again, 2)) == [250]
+
+
+def test_a_new_zone_has_its_first_room(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    for kind in ("zones", "mob", "obj", "shp", "trg", "gld"):
+        (tmp_path / "world" / kind).mkdir(parents=True)
+        (tmp_path / "world" / kind / "index").write_text("$\n")
+    g = _world()
+    zone = g.create_zone(zone_vnum(5), room_vnum(500), room_vnum(599))
+    assert isinstance(zone, Zone)
+    assert _numbers(zone) == [500]
+    assert save_zone(g, zone)
+    assert not g.save_list  # its zone and its rooms are one file
+    again = game_world_create()
+    load_zones(again)
+    assert _numbers(_zone(again, 5)) == [500]
+    assert (tmp_path / "world/mob/index").read_text().split() == ["5.mob", "$"]
+    # its first number may be a room's already, which stays where it is
+    taken = _add(g, 700, 1)
+    other = g.create_zone(zone_vnum(7), room_vnum(700), room_vnum(799))
+    assert isinstance(other, Zone) and _numbers(other) == [] and taken.zone is _zone(g, 1)

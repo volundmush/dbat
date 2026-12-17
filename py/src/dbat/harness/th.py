@@ -20,9 +20,11 @@ from dbat.consts import (
     MAX_INPUT_LENGTH,
     NEW_OBJ_FILES,
     PLR_FILE,
+    ZONE_FILES,
     AdminLevel,
     ConnectionState,
 )
+from dbat.convert_world import convert_world
 from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char
@@ -52,6 +54,7 @@ __all__ = [
     "th_before_boot",
     "th_boot_at",
     "th_connect",
+    "th_convert_world",
     "th_existing_player",
     "th_file_text",
     "th_flush_log",
@@ -120,6 +123,13 @@ def _read_surface_map(g: GameWorld) -> None:
             g.mapnums[row][col] = v
 
 
+def th_convert_world() -> None:
+    """The world in the current directory made into the JSON the game loads, if it's still in the old files, as the
+    fixture is (the C++ tests read that too)."""
+    if not os.path.isdir(ZONE_FILES):
+        convert_world(Path())
+
+
 def th_boot_at(when: int) -> GameWorld:
     """Copies the world to a temp directory, enters it, and boots a game there, with the clock pinned to when."""
     global _temp_dir, _before_boot, _logfile
@@ -140,6 +150,7 @@ def th_boot_at(when: int) -> GameWorld:
     os.chdir(data_dir)
     if _world_source is None:
         _write_surface_map()
+    th_convert_world()
     if _before_boot is not None:
         _before_boot()
         _before_boot = None
