@@ -1,5 +1,5 @@
 """Bulletin boards' files, etc/boards/<vnum> (dbat.legacy.boards): each board loaded at boot, a new one made the first
-time its object is looked at, and saved as it changes (PYTHON_PORT.md §8.15)."""
+time its object is looked at, and saved as it changes (PORT_HISTORY.md §8.15)."""
 
 from __future__ import annotations
 

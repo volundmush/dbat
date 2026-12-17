@@ -1,5 +1,5 @@
 """The game's random numbers, as libs/dbat/src/util/random.cpp: CircleMUD's Park-Miller "minimal standard" generator,
-seeded and stepped exactly as the C++ does, so a seeded run picks the same numbers (PYTHON_PORT.md §0).
+seeded and stepped exactly as the C++ does, so a seeded run picks the same numbers (PORT_HISTORY.md §0).
 
 The C++ keeps the seed in an unsigned long and does the step in unsigned and int arithmetic. A seed of 0 sticks at 0,
 and one past int's range is folded through int on its first step. Both are copied as they are.

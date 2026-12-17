@@ -1,4 +1,4 @@
-"""Fights made at random, each from its own seed, and compared with the reference (PYTHON_PORT.md §8.3):
+"""Fights made at random, each from its own seed, and compared with the reference (PORT_HISTORY.md §8.3):
 
     python -m dbat.harness.combat [DIR] [--record] [ONLY]
 

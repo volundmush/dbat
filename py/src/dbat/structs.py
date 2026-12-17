@@ -1,10 +1,10 @@
 """GameWorld, which holds all the game's state, and the records it holds: the configuration, the time and weather,
-the help, socials, boards, houses, mail, bans and the like (PYTHON_PORT.md §8.4). The records an entity holds are its
+the help, socials, boards, houses, mail, bans and the like (PORT_HISTORY.md §8.4). The records an entity holds are its
 own module's: Exit with Room, Affect with the affects, PlayerSpecials with Character, ScriptData with the scripts.
 
 Each record keeps the C++ struct's fields, in the same order with the same defaults (and the C++'s field names, which
 the files driver's snapshots show). Unlike the C++'s, these are references: copying one, as a mob is copied from its
-prototype, needs code that copies it as the C++ does (PYTHON_PORT.md §0, "Value semantics")."""
+prototype, needs code that copies it as the C++ does (PORT_HISTORY.md §0, "Value semantics")."""
 
 from __future__ import annotations
 

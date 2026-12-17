@@ -3,6 +3,7 @@
 - The game is reached through the Portal now, its new front door: connect as you always have, to the port the staff give. [Volund]
 - Connected through the Portal, you stay connected when the game restarts or crashes: once it's back you are where you were, and up to 20 commands you typed meanwhile are carried out. After a crash, you are as you were last saved. [Volund]
 - Through the Portal, your MUD client hides a password as you type it, if it can, and the game learns your window's size and your terminal's type. [Volund]
+- The Portal compresses what it sends, and takes what you send compressed, if your MUD client can (MCCP2 and MCCP3). [Volund]
 - Through the Portal, blank lines in something you paste are kept. [Volund]
 - Passwords are no longer kept in plain text. The one you have still works in any case, but a new one is case-sensitive. [Volund]
 - No one sees your password any more: finger doesn't show it to the staff, and neither does snooping. [Volund]

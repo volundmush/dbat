@@ -1,5 +1,5 @@
 """The simple accessors the scene files (shared with the frozen C++) still call by their C++ names, moved here as
-they were when the game's code took to reading and writing the fields themselves (PYTHON_PORT.md §8.8).
+they were when the game's code took to reading and writing the fields themselves (PORT_HISTORY.md §8.8).
 dbat.harness.scene_bindings finds them; nothing else should use them."""
 
 from __future__ import annotations
@@ -1132,7 +1132,7 @@ def command_function(name: str) -> Callable[[Character, str, int, int], None]:
     return call
 
 
-# The world's lookups, things made and clock, which the game's code calls as GameWorld methods (PYTHON_PORT.md §8.14);
+# The world's lookups, things made and clock, which the game's code calls as GameWorld methods (PORT_HISTORY.md §8.14);
 # the scene files still call them by their C++ names.
 
 

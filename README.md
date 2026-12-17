@@ -84,13 +84,13 @@ both.
 Settings of the server's own (its port, its data folder, the log) can go in a `dbat.toml` in the folder it starts in:
 [`py/dbat.toml.example`](py/dbat.toml.example) lists them. None are needed. Its clients, the Portal among them, reach it
 on its web port, 4080 unless `web_port` says otherwise, over a WebSocket that speaks the `dbat.v1` protocol
-(`PYTHON_PORT.md` §8.24). Only this machine can reach that port unless `web_ip` opens it.
+(`PORT_HISTORY.md` §8.24). Only this machine can reach that port unless `web_ip` opens it.
 
 ### The REST API
 
 The web port also has a REST API, under `/api/v1`, for registering, logging in, listing an account's characters and
 getting a ticket to play one. `http://127.0.0.1:4080/api/v1/openapi.json` describes it, for a tool that reads OpenAPI,
-and `PYTHON_PORT.md` §8.25 explains it. To log in that way and go straight into the game, from `py/`:
+and `PORT_HISTORY.md` §8.25 explains it. To log in that way and go straight into the game, from `py/`:
 
 ```sh
 .venv/bin/python -m dbat.harness.play --user NAME
@@ -105,8 +105,7 @@ connected: they're told that the world shimmers, and are put back where they wer
 commands they typed meanwhile.
 
 **Settings.** It needs none to run beside the server. To change its port (1280), add TLS, or reach a server elsewhere,
-copy [`py/portal.toml.example`](py/portal.toml.example) to `portal.toml` in the root of the repository. To have players
-connect to port 1280, as they did before the Portal, put `port = 1280` there.
+copy [`py/portal.toml.example`](py/portal.toml.example) to `portal.toml` in the root of the repository.
 
 **On another machine,** the Portal's address must be named in the server's `trusted_proxies`, or every player seems to
 come from that one address. Name no more than that: whatever is named can claim to be anyone's address, which bans go
@@ -155,7 +154,7 @@ only the Portal, for an update, use `./portal.sh restart`. To stop it for good, 
 
 - Take `port` and `bind_ip` out of `dbat.toml` if they're there (and `DBAT_PORT` and `DBAT_BIND_IP` out of the
   environment). The server won't start with them in the file.
-- Tell players the Portal's port, or have it take the old one (`port = 1280` in `portal.toml`).
+- The Portal's port is 1280. If yours was another, put it in `portal.toml` as `port`, so players needn't change theirs.
 - `shutdown reboot` or `copyover` then brings in the new version. Players on the Portal stay connected; anyone still on
   the old telnet port is disconnected.
 
@@ -260,7 +259,8 @@ That builds `build-release/bin/dbat`, which `autorun.sh` runs by default.
 
 ## Further reading
 
-- [PYTHON_PORT.md](PYTHON_PORT.md): how the port was done, the decisions behind it, and what comes next.
+- [PYTHON_PORT.md](PYTHON_PORT.md): how the Python game works, and what comes next.
+- [PORT_HISTORY.md](PORT_HISTORY.md): how the port was done, piece by piece, and the decisions behind it.
 - [CHANGELOG_GAMEPLAY.md](CHANGELOG_GAMEPLAY.md) and [CHANGELOG_CODEBASE.md](CHANGELOG_CODEBASE.md).
 - [doc/README.old.txt](doc/README.old.txt): CircleMUD's original README, and [doc/README.ziz](doc/README.ziz): the
   list of patches the code started from, with their authors.

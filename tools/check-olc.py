@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-olc.py [--update] [--list]: the OLC is written as Python, not as the C++ it came from (PYTHON_PORT.md §8.16).
+"""check-olc.py [--update] [--list]: the OLC is written as Python, not as the C++ it came from (PORT_HISTORY.md §8.16).
 This counts, per file, what the rewrite takes away:
 
 - in the OLC's files (py/src/dbat/olc, dg/olc.py, commands/olc.py and chargen's stat editor in net/chargen.py):

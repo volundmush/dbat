@@ -1,5 +1,5 @@
 """statedump.txt, as tools/statedump.cpp writes it: a canonical text dump of what the boot loaded, compared with the
-C++'s (PYTHON_PORT.md §9.1, P2). Ported a section at a time, as the loaders are; SECTIONS lists those done."""
+C++'s (PORT_HISTORY.md §9.1, P2). Ported a section at a time, as the loaders are; SECTIONS lists those done."""
 
 from __future__ import annotations
 

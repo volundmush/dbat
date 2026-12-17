@@ -1,4 +1,4 @@
-"""The web port (PYTHON_PORT.md §9.2, S4): a WebSocket at /play for clients that speak dbat.v1 (net/protocol.py), the
+"""The web port (PORT_HISTORY.md §9.2, S4): a WebSocket at /play for clients that speak dbat.v1 (net/protocol.py), the
 REST API under /api/v1 (net/rest.py), and GET /health for whatever watches the server. It is a FastAPI application
 served by Weft inside the game's own event loop, and the only way in: the Portal is a client of it. Nothing but the
 server's boot imports this module, and so FastAPI or Weft.

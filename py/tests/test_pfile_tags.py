@@ -1,4 +1,4 @@
-"""The pfile tags that name a field of the character (int_field() and the rest, PYTHON_PORT.md §8.8): every path is
+"""The pfile tags that name a field of the character (int_field() and the rest, PORT_HISTORY.md §8.8): every path is
 one a player character has, readable and writable (a name no field or property has would only fail on a file with
 that tag)."""
 

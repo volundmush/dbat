@@ -1,6 +1,6 @@
-"""Play tickets (PYTHON_PORT.md §6.3): what a client that has logged in over REST says hello with (net/message_link.py),
-to be in the game, or at its account's menu, without giving its password again. A ticket is good once, for
-TICKET_TIME."""
+"""Play tickets (PORT_HISTORY.md §6.3): what a client that has logged in over REST says hello with
+(net/message_link.py), to be in the game, or at its account's menu, without giving its password again. A ticket is
+good once, for TICKET_TIME."""
 
 from __future__ import annotations
 

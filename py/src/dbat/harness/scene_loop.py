@@ -1,4 +1,4 @@
-"""The setups of py/tests/scenes/loop_more.scenes (PYTHON_PORT.md §8.18): the main loop's services, run straight from a
+"""The setups of py/tests/scenes/loop_more.scenes (PORT_HISTORY.md §8.18): the main loop's services, run straight from a
 scene with the world in a state no command reaches, so each of their branches is in the techniques reference.
 
 Most are sweeps: one scene walks through many states, runs the service in each, and tells the tester what came of it,

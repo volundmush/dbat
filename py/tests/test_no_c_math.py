@@ -1,4 +1,4 @@
-"""The game's numbers are plain Python ones (PYTHON_PORT.md §8.4): no C division (cdiv, cmod) and no fixed-width
+"""The game's numbers are plain Python ones (PORT_HISTORY.md §8.4): no C division (cdiv, cmod) and no fixed-width
 wrapping (int8() to uint64()) outside the few places that need them, the RNG's arithmetic and the files' bit layouts.
 The test harness is left out: its scene setups are the tests' own."""
 

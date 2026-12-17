@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """check-net.py [--update] [--list]: the networking a player goes through is written as Python, not as the C++ it came
-from (PYTHON_PORT.md §8.17). This counts, per file, what the rewrite takes away:
+from (PORT_HISTORY.md §8.17). This counts, per file, what the rewrite takes away:
 
 - anywhere in the port and its tests: a call to write_to_output( (a session sends with d.send()), the name descriptor_data (it is
   GameSession), the attribute .connected (it is .state), isinstance(... .sock, int) (the transport knows its handle), a

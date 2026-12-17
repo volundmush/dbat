@@ -1,4 +1,4 @@
-"""What a mob's fights have taught (combat lessons, PYTHON_PORT.md §8.20): per player who fought it, the damage dealt
+"""What a mob's fights have taught (combat lessons, PORT_HISTORY.md §8.20): per player who fought it, the damage dealt
 it, how much of that while it could fight back, the damage taken from it, and the experience paid for each so far.
 
 The ledgers are the world's (g.combat_ledgers, by the mob's id), not the mob's own: a mob is made by copying every field

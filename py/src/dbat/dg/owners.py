@@ -1,4 +1,4 @@
-"""What runs a script: a mob, an object or a room (PYTHON_PORT.md §8.9). Each kind answers the same questions its own
+"""What runs a script: a mob, an object or a room (PORT_HISTORY.md §8.9). Each kind answers the same questions its own
 way, as mixins the entity classes inherit (Character, ObjectTemplate, Room), so the script engine asks the owner
 instead of testing which kind it is.
 

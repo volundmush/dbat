@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-off (PYTHON_PORT.md §8.6): moves the races' transformation texts from systems/races.py's chains into their
+"""One-off (PORT_HISTORY.md §8.6): moves the races' transformation texts from systems/races.py's chains into their
 classes in dbat/races.py.
 
     py/.venv/bin/python tools/gen_race_echoes.py

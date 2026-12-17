@@ -1,5 +1,5 @@
 """The scene files (shared with the frozen C++) call the game's functions by their C++ names. Since the game's code took
-to reading and writing fields itself (PYTHON_PORT.md §8.8), the simple accessors they still call live in
+to reading and writing fields itself (PORT_HISTORY.md §8.8), the simple accessors they still call live in
 dbat.harness.legacy_api: every name they may call must still be found."""
 
 from __future__ import annotations

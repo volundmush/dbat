@@ -1,4 +1,4 @@
-"""Character methods: vitals (PYTHON_PORT.md §8.8). A mixin: Character (or MobTemplate, for the
+"""Character methods: vitals (PORT_HISTORY.md §8.8). A mixin: Character (or MobTemplate, for the
 *Template class) inherits it; its methods annotate self as that class, which pyright allows only
 with reportGeneralTypeIssues off here."""
 

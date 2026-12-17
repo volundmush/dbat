@@ -1,5 +1,5 @@
 """The game's log, as libs/dbat/src/util/log.cpp: mud_log() writes a line with the month, day and time before it
-(PYTHON_PORT.md §8.22).
+(PORT_HISTORY.md §8.22).
 
 loguru carries every line: the game's own, and (route_standard_logging()) those the standard library's logging is
 given, asyncio's now and a web server's or database's later. Its one game sink writes each the way the game always

@@ -1,4 +1,4 @@
-"""The base of the game's entities (PYTHON_PORT.md §8.8): each knows the world it belongs to, so its methods needn't be
+"""The base of the game's entities (PORT_HISTORY.md §8.8): each knows the world it belongs to, so its methods needn't be
 handed one."""
 
 from __future__ import annotations

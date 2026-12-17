@@ -135,7 +135,7 @@ def _literal_matched(t: str, plan: str, j: int) -> bool:
 
 def _departs(case: Case) -> bool:
     """Whether the port reads this case's lines differently from the C++ on purpose: a line is whole, a "\\0" and its
-    length (past READ_SIZE) not cutting it short (PYTHON_PORT.md §8.15, B14)."""
+    length (past READ_SIZE) not cutting it short (PORT_HISTORY.md §8.15, B14)."""
     if case.f not in ("lines", "peek_line_bytes", "cursor"):
         return False
     t = text(case.a[0])
@@ -145,7 +145,7 @@ def _departs(case: Case) -> bool:
 def check(case: Case) -> None:
     a = case.a
     if _departs(case):
-        pytest.skip("the port reads whole lines (PYTHON_PORT.md §8.15, B14)")
+        pytest.skip("the port reads whole lines (PORT_HISTORY.md §8.15, B14)")
     match case.f:
         case "scan_ints":
             out = [-1] * a[1]
@@ -216,11 +216,11 @@ def check(case: Case) -> None:
                 eofs.append(cur.eof)
                 if not ok:
                     break
-            # the C++ left the last line in place on the failed read; the port clears it (PYTHON_PORT.md §8.15, B14)
+            # the C++ left the last line in place on the failed read; the port clears it (PORT_HISTORY.md §8.15, B14)
             want = ["<fail:>" if r.startswith("<fail:") else r for r in case.r]
             assert (got, eofs) == (want, case.extra["eof"])
         case "fgets_pieces":
-            pytest.skip("the port reads whole lines, not fgets() pieces (PYTHON_PORT.md §8.15, B14)")
+            pytest.skip("the port reads whole lines, not fgets() pieces (PORT_HISTORY.md §8.15, B14)")
         case "player_file":
             p = player_path(a[0], text(a[1]), quiet=True)
             assert (None if p is None else fixture(p)) == case.r

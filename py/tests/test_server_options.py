@@ -1,6 +1,6 @@
 """The server's command line (net/server.py, as apps/server/src/main.cpp reads it): each option's effect and what it
 prints, the -f pass read before the configuration (and its quirk), and a telnet port, passed over. Python's own checks,
-for the main loop rewrite (PYTHON_PORT.md §8.18)."""
+for the main loop rewrite (PORT_HISTORY.md §8.18)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The Portal's telnet side (PYTHON_PORT.md §6.2): its listener, and a Terminal for each client, which shows it
+"""The Portal's telnet side (PORT_HISTORY.md §8.26): its listener, and a Terminal for each client, which shows it
 dbat.v1's messages and gives the lines it types.
 
 The protocol itself is telnetlib3's. Of its options the Portal takes only those it has a use for, and refuses the rest:
@@ -6,7 +6,9 @@ The protocol itself is telnetlib3's. Of its options the Portal takes only those 
 - NAWS and TTYPE (with MTTS), the window's size and the terminal's type, which are passed on to the game;
 - ECHO, the server's promise to show what's typed, which it makes only to hide a password;
 - EOR, which marks a prompt's end; a client that negotiates but hasn't that has GA;
-- BINARY, which changes nothing here: text is UTF-8, and a line may end any way.
+- BINARY, which changes nothing here: text is UTF-8, and a line may end any way;
+- MCCP2 and MCCP3, which compress what the client is sent and what it sends. Not over TLS, where compressing can give
+  away what is encrypted: telnetlib3 refuses them there.
 
 SGA is refused: with ECHO it would have a client send each character as it's typed. So the client edits its own line,
 always. Nothing waits for an answer, as a client may be a plain socket, which gives none."""
@@ -21,10 +23,10 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from typing import Any, Final, cast, override
 
-from telnetlib3.server_base import BaseServer
+from telnetlib3.server import TelnetServer
 from telnetlib3.stream_reader import TelnetReader
 from telnetlib3.stream_writer import TelnetWriter
-from telnetlib3.telopt import BINARY, DO, ECHO, EOR, IAC, NAWS, TM, TTYPE, WILL, WONT
+from telnetlib3.telopt import BINARY, DO, ECHO, EOR, IAC, MCCP2_COMPRESS, MCCP3_COMPRESS, NAWS, TM, TTYPE, WILL, WONT
 
 from dbat.consts import MAX_CONNECTIONS_PER_IP, MAX_RAW_INPUT_LENGTH
 from dbat.net import protocol as p
@@ -37,6 +39,7 @@ MAX_UNREAD: Final = 1 << 20  # the bytes a client may leave waiting for it: more
 CLOSE_WAIT: Final = 5.0  # the seconds a client has to take the last of what it was sent
 TLS_WAIT: Final = 10.0  # ... and to finish TLS's handshake
 _READ: Final = 4096
+_MAX_WAITING: Final = 1 << 22  # the bytes of a client's that may wait to be read: only unpacking makes so many
 _TTYPES: Final = 3  # the answers MTTS has to TTYPE: the client's name, the terminal's type, and what it can do
 
 _EVERY: Final = frozenset(bytes([n]) for n in range(256))
@@ -51,7 +54,7 @@ class _Writer(TelnetWriter):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.always_wont = set(_EVERY - {ECHO, EOR, BINARY, TM})
+        self.always_wont = set(_EVERY - {ECHO, EOR, BINARY, TM, MCCP2_COMPRESS, MCCP3_COMPRESS})
         self.always_dont = set(_EVERY - {NAWS, TTYPE, BINARY})
         self.hiding = False  # what's typed isn't to be shown
         self._offered = False
@@ -66,8 +69,12 @@ class _Writer(TelnetWriter):
 
     @override
     def handle_subnegotiation(self, buf: deque[bytes]) -> None:
-        """(telnetlib3 would read any option's, agreed to or not: MCCP3's has it inflate all that follows.)"""
-        if (buf[0] == NAWS and len(buf) == 5) or (buf[0] == TTYPE and len(buf) > 1):
+        """(telnetlib3 would read any option's, agreed to or not: MCCP3's has it unpack all that follows.)"""
+        if (
+            (buf[0] == NAWS and len(buf) == 5)
+            or (buf[0] == TTYPE and len(buf) > 1)
+            or (buf[0] == MCCP3_COMPRESS and self.local_option.enabled(MCCP3_COMPRESS))
+        ):
             super().handle_subnegotiation(buf)
 
     def hide(self, hiding: bool) -> None:
@@ -86,32 +93,62 @@ class _Writer(TelnetWriter):
         return self.hiding and self.local_option.enabled(ECHO)
 
 
-class _Protocol(BaseServer):
+class _Reader(TelnetReader):
+    @property
+    def waiting(self) -> int:
+        """The bytes that have come and aren't read yet"""
+        return len(self._buffer)
+
+
+class _Transport:
+    """A connection's transport, whose write() can be replaced, as telnetlib3 does to compress: uvloop's own can't."""
+
+    def __init__(self, transport: asyncio.BaseTransport) -> None:
+        self._real = transport
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._real, name)
+
+
+class _Protocol(TelnetServer):
     """One connection. Its Terminal is what the rest of the Portal knows."""
 
     def __init__(self, listener: Listener, secure: bool) -> None:
-        super().__init__(encoding=False, limit=_READ, writer_factory=_Writer)
+        # (timeout: none of telnetlib3's. The login has its own, and so has the game.)
+        super().__init__(
+            encoding=False, limit=_READ, timeout=0, compression=True, reader_factory=_Reader, writer_factory=_Writer
+        )
         self.listener = listener
         self.secure = secure
         self.terminal: Terminal | None = None
 
     @override
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
-        super().connection_made(transport)
+        open_ = cast("asyncio.Transport", _Transport(transport))
+        super().connection_made(open_)
         sock: socket.socket | None = transport.get_extra_info("socket")
         if sock is not None:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
         assert isinstance(self.reader, TelnetReader) and isinstance(self.writer, _Writer)
-        # (uvloop's transports are asyncio's only in what they do)
-        self.terminal = Terminal(cast("asyncio.Transport", transport), self.reader, self.writer, self.secure)
+        self.terminal = Terminal(open_, self.reader, self.writer, self.secure)
 
     @override
     def begin_negotiation(self) -> None:
+        super().begin_negotiation()  # (which asks for TTYPE)
         assert isinstance(self.writer, _Writer)
-        self.writer.iac(DO, TTYPE)
         self.writer.iac(DO, NAWS)
         self.writer.iac(WILL, EOR)
-        super().begin_negotiation()
+        if not self.secure:
+            self.writer.iac(WILL, MCCP2_COMPRESS)
+            self.writer.iac(WILL, MCCP3_COMPRESS)
+
+    @override
+    def _process_received(self, data: bytes) -> None:
+        """(A few bytes can unpack into very many.)"""
+        super()._process_received(data)
+        assert isinstance(self.reader, _Reader)
+        if self.reader.waiting > _MAX_WAITING and self.terminal is not None:
+            self.terminal.drop(f"{self.reader.waiting} bytes of its waiting to be read")
 
     @override
     def check_negotiation(self, final: bool = False) -> bool:
@@ -191,7 +228,7 @@ class Terminal:
         self._writer.write(text.replace("\n", "\r\n").encode("utf-8", "replace"))
         waiting = self._transport.get_write_buffer_size()
         if waiting > MAX_UNREAD:
-            self._drop(f"{waiting} bytes waiting for it")
+            self.drop(f"{waiting} bytes waiting for it")
 
     def _end_prompt(self) -> None:
         """Marks the prompt's end, for a client known to speak telnet"""
@@ -245,7 +282,7 @@ class Terminal:
         """The next line typed; None once the client is gone. (Waiting for one may be cancelled: nothing is lost.)"""
         while (line := self._cut()) is None:
             if len(self._typed) >= MAX_RAW_INPUT_LENGTH:
-                self._drop("a line too long")
+                self.drop("a line too long")
                 return None
             try:
                 data = await self._reader.read(_READ)
@@ -261,7 +298,7 @@ class Terminal:
 
     # ---- its end ----
 
-    def _drop(self, why: str) -> None:
+    def drop(self, why: str) -> None:
         mud_log(f"Portal: closing [{self.host}]: {why}")
         self._transport.abort()
         self._writer.close()

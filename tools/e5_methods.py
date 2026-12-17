@@ -1,4 +1,4 @@
-"""E5 (PYTHON_PORT.md §8.8): the functions of tools/e5_renames.py made methods, and their calls made method calls.
+"""E5 (PORT_HISTORY.md §8.8): the functions of tools/e5_renames.py made methods, and their calls made method calls.
 
     py/.venv/bin/python tools/entities_codemod.py methods
 
@@ -272,7 +272,7 @@ def build() -> tuple[list[Move], list[str]]:
         imports = sorted(set(imports_for.get(file, {}).values()))
         if file.parent == CHAR_DIR and not file.exists():
             group = file.stem
-            body = [f'"""Character methods: {group} (PYTHON_PORT.md §8.8). A mixin: Character (or MobTemplate, for the\n'
+            body = [f'"""Character methods: {group} (PORT_HISTORY.md §8.8). A mixin: Character (or MobTemplate, for the\n'
                     f'*Template class) inherits it; its methods annotate self as that class, which pyright allows only\n'
                     f'with reportGeneralTypeIssues off here."""\n\n'
                     "# pyright: reportGeneralTypeIssues=false\n\nfrom __future__ import annotations\n\n"

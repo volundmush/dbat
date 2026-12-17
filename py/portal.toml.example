@@ -1,4 +1,4 @@
-# The Portal's settings (PYTHON_PORT.md §6.2): the process that keeps telnet players connected while the game server
+# The Portal's settings (PORT_HISTORY.md §8.26): the process that keeps telnet players connected while the game server
 # restarts. Copy this file to portal.toml in the folder the Portal starts in, or name another file with
 # DBAT_PORTAL_SETTINGS=path. Every key is optional, and shown with its default unless its comment says otherwise. Each
 # can also be set by an environment variable, DBAT_PORTAL_ and the key in capitals (DBAT_PORTAL_PORT=1280), which wins

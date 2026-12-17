@@ -1,5 +1,5 @@
-"""The Portal (dbat/portal, PYTHON_PORT.md §6.2): its settings, what it imports, and its telnet side over real sockets:
-lines however they end, the options it takes and refuses, hidden passwords, and the limits that protect it."""
+"""The Portal (dbat/portal, PORT_HISTORY.md §8.26): its settings, what it imports, and its telnet side over real
+sockets: lines however they end, the options it takes and refuses, hidden passwords, and the limits that protect it."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import asyncio
 import ssl
 import subprocess
 import sys
+import zlib
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -26,6 +27,7 @@ BINARY, ECHO, SGA, TTYPE, EOR, NAWS, LINEMODE, CHARSET, MCCP2, MCCP3, GMCP = (
 )
 IS, SEND = b"\0", b"\1"
 OFFERS = IAC + DO + TTYPE + IAC + DO + NAWS + IAC + WILL + EOR
+COMPRESSED = IAC + WILL + MCCP2 + IAC + WILL + MCCP3  # offered too, but not over TLS
 
 _loop: Callable[[], asyncio.AbstractEventLoop] = asyncio.new_event_loop  # what _run() runs on
 
@@ -176,7 +178,7 @@ def test_a_client_that_negotiates_nothing() -> None:
 
     async def talk(_: Listener, connect: Callable[[], Awaitable[Client]]) -> None:
         c = await connect()
-        assert await c.read(b"ready\r\n") == OFFERS + b"ready\r\n"
+        assert await c.read(b"ready\r\n") == OFFERS + COMPRESSED + b"ready\r\n"
         for sent, lines in (
             ((b"one\r\ntwo\nthree\rfour\r\0five\n\r",), ("one", "two", "three", "four", "five")),
             ((b"split\r", b"\nhalf", b" a line\r\n"), ("split", "half a line")),
@@ -191,7 +193,7 @@ def test_a_client_that_negotiates_nothing() -> None:
                 await asyncio.sleep(0.02)
             for line in lines:
                 assert await c.read(b"\n") == f"{line!r}\r\n".encode()
-        assert IAC not in c.had.replace(OFFERS, b"")  # no prompt's end marked, say
+        assert IAC not in c.had.replace(OFFERS + COMPRESSED, b"")  # no prompt's end marked, say
 
     _run(_echo, talk)
 
@@ -201,7 +203,7 @@ def test_the_options_it_takes_and_refuses() -> None:
     async def talk(_: Listener, connect: Callable[[], Awaitable[Client]]) -> None:
         c = await connect()
         await c.read(b"ready\r\n")
-        for opt in (SGA, TTYPE, NAWS, LINEMODE, CHARSET, MCCP2, MCCP3, GMCP, ECHO, b"\xc8"):
+        for opt in (SGA, TTYPE, NAWS, LINEMODE, CHARSET, GMCP, ECHO, b"\xc8"):
             c.send(IAC + DO + opt)
             assert await c.read(opt) == IAC + WONT + opt
         for opt in (SGA, ECHO, EOR, LINEMODE, CHARSET, MCCP2, MCCP3, GMCP, b"\xc8"):
@@ -401,6 +403,98 @@ def test_a_line_with_no_end() -> None:
             await asyncio.sleep(0.01)
 
     _run(_echo, talk)
+
+
+class Unpacking:
+    """Reads what a client is sent once MCCP2 has begun"""
+
+    def __init__(self, client: Client) -> None:
+        self.client = client
+        self.inflate = zlib.decompressobj()
+        self.text = b""
+
+    async def read(self, until: bytes) -> bytes:
+        async with asyncio.timeout(5):
+            while until not in self.text:
+                data = await self.client.reader.read(4096)
+                assert data, "closed"
+                self.text += self.inflate.decompress(data)
+        end = self.text.index(until) + len(until)
+        got, self.text = self.text[:end], self.text[end:]
+        return got
+
+
+async def _start_mccp2(c: Client) -> Unpacking:
+    c.send(IAC + DO + MCCP2)
+    await c.read(IAC + SB + MCCP2 + IAC + SE)
+    return Unpacking(c)
+
+
+@pytest.mark.usefixtures("on_each_loop")
+def test_what_the_client_is_sent_compressed() -> None:
+    async def talk(_: Listener, connect: Callable[[], Awaitable[Client]]) -> None:
+        c = await connect()
+        await c.read(b"ready\r\n")
+        z = await _start_mccp2(c)
+        c.send(b"plain\r\n")
+        assert await z.read(b"\n") == b"'plain'\r\n"
+        c.send(b"y" * 1000 + b"\r\n")
+        assert await z.read(b"\n") == b"'" + b"y" * 1000 + b"'\r\n"
+        c.send(IAC + DO + GMCP)  # telnet's own words are compressed too
+        assert await z.read(GMCP) == IAC + WONT + GMCP
+        c.send(IAC + DONT + MCCP2)  # ... until the client has had enough
+        await asyncio.sleep(0.05)
+        c.send(b"again\r\n")
+        got = z.inflate.decompress(await c.read(b"'again'\r\n"))
+        assert (got, z.inflate.eof, z.inflate.unused_data) == (b"", True, b"'again'\r\n")
+
+    _run(_echo, talk)
+
+
+@pytest.mark.usefixtures("on_each_loop")
+@pytest.mark.parametrize("both", [False, True])
+def test_what_the_client_sends_compressed(both: bool) -> None:
+    async def talk(_: Listener, connect: Callable[[], Awaitable[Client]]) -> None:
+        c = await connect()
+        await c.read(b"ready\r\n")
+        reads = await _start_mccp2(c) if both else c
+        pack = zlib.compressobj()
+        c.send(IAC + DO + MCCP3 + b"plain\r\n" + IAC + SB + MCCP3 + IAC + SE)
+        c.send(pack.compress(b"packed\r\nhalf") + pack.flush(zlib.Z_SYNC_FLUSH))
+        assert await reads.read(b"\n") == b"'plain'\r\n"
+        assert await reads.read(b"\n") == b"'packed'\r\n"
+        c.send(pack.compress(b" a line\r\n") + pack.flush(zlib.Z_FINISH) + b"plain again\r\n")
+        assert await reads.read(b"\n") == b"'half a line'\r\n"
+        assert await reads.read(b"\n") == b"'plain again'\r\n"
+
+    _run(_echo, talk)
+
+
+@pytest.mark.usefixtures("on_each_loop")
+@pytest.mark.parametrize("what", ["rubbish", "a line too long", "very many lines"])
+def test_bad_compressed_input(what: str) -> None:
+    ended: list[bool] = []
+
+    async def serve(t: Terminal) -> None:
+        t.say("ready\n")
+        while not t.gone if what == "very many lines" else await t.read_line() is not None:
+            await asyncio.sleep(0.01)  # (it reads nothing, so all that comes waits)
+        ended.append(True)
+
+    async def talk(listener: Listener, connect: Callable[[], Awaitable[Client]]) -> None:
+        c = await connect()
+        await c.read(b"ready\r\n")
+        c.send(IAC + DO + MCCP3 + IAC + SB + MCCP3 + IAC + SE)
+        million = b"x" * 1_000_000 if what == "a line too long" else b"x\r\n" * 333_333
+        c.send(b"not zlib's" if what == "rubbish" else zlib.compress(million * 50))
+        while not ended:
+            await asyncio.sleep(0.01)
+        await c.rest()
+        while listener.clients:
+            await asyncio.sleep(0.01)
+
+    _run(serve, talk)
+    assert ended == [True]
 
 
 @pytest.mark.usefixtures("on_each_loop")

@@ -67,11 +67,11 @@ def as_bytes(s: str) -> bytes:
     return s.encode("latin-1")
 
 
-# PYTHON_PORT.md §0, "Bytes or characters?" (decided: characters): the port counts characters, where a few C++
+# PORT_HISTORY.md §0, "Bytes or characters?" (decided: characters): the port counts characters, where a few C++
 # functions count bytes. A case that tells the two apart is a known difference, expected to fail (strictly, so a
 # change that makes it pass is noticed).
 BYTES_NOT_CHARACTERS = pytest.mark.xfail(
-    strict=True, reason="the C++ counts bytes here, the port characters (PYTHON_PORT.md §0)"
+    strict=True, reason="the C++ counts bytes here, the port characters (PORT_HISTORY.md §0)"
 )
 
 

@@ -1,5 +1,5 @@
 """What is left of libs/dbat/src/entities/character_utils.cpp once the character's own logic became its methods
-(dbat/entities/character/, PYTHON_PORT.md §8.8): helpers that aren't about one character, and the tables the methods
+(dbat/entities/character/, PORT_HISTORY.md §8.8): helpers that aren't about one character, and the tables the methods
 use."""
 
 from __future__ import annotations

@@ -115,7 +115,7 @@ def kill_worth(ch: Character, victim: Character) -> int:
     return _as_earned(ch, victim, _solo_worth(ch, victim))
 
 
-# ---- combat lessons (PYTHON_PORT.md §8.20) ----
+# ---- combat lessons (PORT_HISTORY.md §8.20) ----
 
 DEALING_SHARE: Final = 0.5  # of a foe's worth, paid as its whole health is taken while it can fight back
 TAKING_SHARE: Final = 0.25  # of a foe's worth, paid as one's own whole health is lost to it

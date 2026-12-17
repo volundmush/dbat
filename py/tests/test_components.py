@@ -1,4 +1,4 @@
-"""The entities' components (PYTHON_PORT.md §8.8): inventories, occupants, equipment, and leave()."""
+"""The entities' components (PORT_HISTORY.md §8.8): inventories, occupants, equipment, and leave()."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Matching typed text against a collection of choices (PYTHON_PORT.md §8.6)."""
+"""Matching typed text against a collection of choices (PORT_HISTORY.md §8.6)."""
 
 from __future__ import annotations
 

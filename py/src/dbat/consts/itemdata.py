@@ -1,4 +1,4 @@
-"""The C++'s dbat/consts/itemdata.hpp: the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
+"""The C++'s dbat/consts/itemdata.hpp: the flag families are dbat.flags.GameFlag classes (PORT_HISTORY.md §8.5)."""
 
 from __future__ import annotations
 

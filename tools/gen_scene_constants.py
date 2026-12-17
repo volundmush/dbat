@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_scene_constants.py: writes libs/dbat/tests/scene_constants.cpp, which gives the scene files (PYTHON_PORT.md
+"""gen_scene_constants.py: writes libs/dbat/tests/scene_constants.cpp, which gives the scene files (PORT_HISTORY.md
 §8.1) every constant in libs/dbat/include/dbat/consts/ and the other game headers: each `constexpr` integer and
 `#define`d number by its name (outside consts/, only those at the start of a line, so not class members), and each
 member of an `enum class` as `type::member`. The values come from the compiler, so only the names are read

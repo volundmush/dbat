@@ -1,4 +1,4 @@
-"""What a game session says and hears through (PYTHON_PORT.md §8.23): its link to its client. The session
+"""What a game session says and hears through (PORT_HISTORY.md §8.23): its link to its client. The session
 (net/session.py) has the game's side, its state, menus, commands and character, and gives its link the game's text with
 the colour codes in it; a link has the client's, how text is shown and how what's typed comes.
 

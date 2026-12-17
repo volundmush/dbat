@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """check-pythonic.py [--update] [--list] [--rank]: the port reads as Python, not as the C++ it was translated from
-(PYTHON_PORT.md §8.19). This counts, per file of py/src/dbat (the harness aside), what the sweep takes away:
+(PORT_HISTORY.md §8.19). This counts, per file of py/src/dbat (the harness aside), what the sweep takes away:
 
 - a `noqa` marker saying the file was "made from the C++ one for one" (or holds "the game's messages" unwrapped);
 - `fmt: skip` on a line longer than 120 characters (code kept long rather than wrapped);

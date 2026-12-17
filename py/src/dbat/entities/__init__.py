@@ -1,4 +1,4 @@
-"""The game's entities: what has a vnum or an id (PYTHON_PORT.md §8.8). Each class lives in its own
+"""The game's entities: what has a vnum or an id (PORT_HISTORY.md §8.8). Each class lives in its own
 module and is imported from here; the imports are lazy, so dbat.structs and the entities can name each
 other."""
 

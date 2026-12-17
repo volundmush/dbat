@@ -1,4 +1,4 @@
-"""The entities' sparse dicts (PYTHON_PORT.md §8.12): absence is the empty value, walks go by the keys' family whatever
+"""The entities' sparse dicts (PORT_HISTORY.md §8.12): absence is the empty value, walks go by the keys' family whatever
 order the keys came in, and copies share no container."""
 
 from __future__ import annotations

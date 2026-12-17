@@ -1,4 +1,4 @@
-"""A game session (PYTHON_PORT.md §8.17): one player's connection to the game, whatever carries it (its link, §8.23),
+"""A game session (PORT_HISTORY.md §8.17): one player's connection to the game, whatever carries it (its link, §8.23),
 with what it's doing (its state), what it has typed and not yet run, and the account and character it is logged in as.
 (It was the C++'s descriptor_data.)"""
 

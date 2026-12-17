@@ -1,7 +1,8 @@
 # dbat (Python)
 
 The Python game server for Dragon Ball Advent Truth. How to run it and its tests is in the
-[main README](../README.md); how the port was done, and what comes next, is in [PYTHON_PORT.md](../PYTHON_PORT.md).
+[main README](../README.md); how it works, and what comes next, is in
+[PYTHON_PORT.md](../PYTHON_PORT.md).
 
 ```sh
 uv sync                 # create .venv with Python 3.15 and the dev tools

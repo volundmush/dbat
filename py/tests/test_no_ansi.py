@@ -1,4 +1,4 @@
-"""Raw ANSI is only where the colour codes are made escapes (net/colour.py, PYTHON_PORT.md §8.23): the game's text has
+"""Raw ANSI is only where the colour codes are made escapes (net/colour.py, PORT_HISTORY.md §8.23): the game's text has
 codes, which each client's side works out. And what that changed: the screen cleared by a call, the snooper's copy."""
 
 from __future__ import annotations

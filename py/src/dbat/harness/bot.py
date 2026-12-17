@@ -1,5 +1,5 @@
 """Bot journals replayed, as libs/dbat/tests/test_bot.cpp replays them (test_bot --replay), and compared with the
-reference (PYTHON_PORT.md §8.1):
+reference (PORT_HISTORY.md §8.1):
 
     python -m dbat.harness.bot [DIR] [--record] [PREFIX]
     python -m dbat.harness.bot --make CPP_TEST_BOT FIRST_SEED SEEDS STEPS

@@ -1,6 +1,6 @@
 """<cctype> in the "C" locale, which the C++ runs in: only ASCII is a space, a digit or a letter, and only A-Z and a-z
 change case. Python's own str methods follow Unicode ("\\xa0".isspace() is True, "É".lower() is "é"), so ported
-code uses these instead (PYTHON_PORT.md §0, "Character classes")."""
+code uses these instead (PORT_HISTORY.md §0, "Character classes")."""
 
 from __future__ import annotations
 

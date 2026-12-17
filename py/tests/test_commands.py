@@ -1,4 +1,4 @@
-"""The command classes and their table (PYTHON_PORT.md §8.10).
+"""The command classes and their table (PORT_HISTORY.md §8.10).
 
 reference/command_winners.txt.zst was made from the old table's order (CMD_INFO, at K1): for every prefix of every
 command name, the command it picked at each level (-1 to 2) and admin level (0 to 6). Sorting by priority and name

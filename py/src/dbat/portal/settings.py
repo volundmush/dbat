@@ -1,4 +1,4 @@
-"""The Portal's settings (PYTHON_PORT.md §6.2): DBAT_PORTAL_* environment variables (DBAT_PORTAL_PORT...), then
+"""The Portal's settings (PORT_HISTORY.md §8.26): DBAT_PORTAL_* environment variables (DBAT_PORTAL_PORT...), then
 portal.toml in the folder it starts in, or the file DBAT_PORTAL_SETTINGS names, then the defaults here. Paths are
 relative to that folder."""
 

@@ -1,4 +1,4 @@
-"""The main loop's parts that no driver reaches (PYTHON_PORT.md §8.18): the pulse clock's arithmetic and its two
+"""The main loop's parts that no driver reaches (PORT_HISTORY.md §8.18): the pulse clock's arithmetic and its two
 guards, and the signals a pass acts on. Python's own checks; the loop's passes themselves are the drivers'."""
 
 from __future__ import annotations

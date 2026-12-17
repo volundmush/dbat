@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cpp2py.py FILE FIRST LAST: a first draft of the Python port of lines FIRST to LAST of a C++ file (PYTHON_PORT.md
+"""cpp2py.py FILE FIRST LAST: a first draft of the Python port of lines FIRST to LAST of a C++ file (PORT_HISTORY.md
 P5), printed.
 
 It is a draft. It parses the game's common shapes (functions; declarations; blocks; if/else; while, do-while and for

@@ -1,4 +1,4 @@
-"""The server process's own settings (PYTHON_PORT.md §8.22), apart from the game's configuration that cedit edits
+"""The server process's own settings (PORT_HISTORY.md §8.22), apart from the game's configuration that cedit edits
 (etc/config): where it listens, its data folder, its log, its database, its web port.
 
 Each comes from, strongest first: the command line (net/server.py's read_options), a DBAT_* environment variable

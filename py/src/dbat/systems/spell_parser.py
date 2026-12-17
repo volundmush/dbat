@@ -1,5 +1,5 @@
 """Casting, as libs/dbat/src/systems/spell_parser.cpp: call_magic(), mag_objectmagic() for the magic items, and
-skill_name() for numbers from files. (The skills and spells themselves are dbat.skills' enums, PYTHON_PORT.md §8.7.)"""
+skill_name() for numbers from files. (The skills and spells themselves are dbat.skills' enums, PORT_HISTORY.md §8.7.)"""
 
 from __future__ import annotations
 

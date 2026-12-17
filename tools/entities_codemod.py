@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The entities plan's rewrites (PYTHON_PORT.md §8.8), stage by stage.
+"""The entities plan's rewrites (PORT_HISTORY.md §8.8), stage by stage.
 
     py/.venv/bin/python tools/entities_codemod.py rename      # E1: the classes renamed and moved to dbat.entities
     py/.venv/bin/python tools/entities_codemod.py accessors   # E3: the simple accessors made field reads and writes
@@ -130,7 +130,7 @@ def move_classes() -> None:
 
 
 def write_package_init() -> None:
-    lines = ['"""The game\'s entities: what has a vnum or an id (PYTHON_PORT.md §8.8). Each class lives in its own\n'
+    lines = ['"""The game\'s entities: what has a vnum or an id (PORT_HISTORY.md §8.8). Each class lives in its own\n'
              'module and is imported from here; the imports are lazy, so dbat.structs and the entities can name each\n'
              'other."""\n\nfrom __future__ import annotations\n\n']  # fmt: skip
     for own, mod in sorted(MODULES.items()):
@@ -346,7 +346,7 @@ def prune_accessors(table: dict[str, tuple[str, list[str], str]]) -> list[str]:
         head = source[:header_end].split('"""', 2)[2]  # without its docstring
         LEGACY.write_text(
             '"""The simple accessors the scene files (shared with the frozen C++) still call by their C++ names, moved '
-            "here as they were\nwhen the game's code took to reading and writing the fields themselves (PYTHON_PORT.md "
+            "here as they were\nwhen the game's code took to reading and writing the fields themselves (PORT_HISTORY.md "
             '§8.8). dbat.harness.scene_bindings\nfinds them; nothing else should use them."""' + head + "\n\n\n"
             + "\n\n".join(legacy)
         )

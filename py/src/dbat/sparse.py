@@ -1,4 +1,4 @@
-"""Dicts that hold only what is there (PYTHON_PORT.md §8.12): a key's absence means its empty value (nothing worn, no
+"""Dicts that hold only what is there (PORT_HISTORY.md §8.12): a key's absence means its empty value (nothing worn, no
 bonus, 0).
 
 Their order is never relied on: whatever shows goes through the keys' family (`for slot in WearSlot`), looking each up

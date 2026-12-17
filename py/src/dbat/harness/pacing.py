@@ -1,4 +1,4 @@
-"""The pacing check (PYTHON_PORT.md §9.2, S1): how steadily the driver runs the game's passes, on the fixture world,
+"""The pacing check (PORT_HISTORY.md §9.2, S1): how steadily the driver runs the game's passes, on the fixture world,
 with real clients over TCP. The runs are of the asyncio driver: on the standard event loop (async), on uvloop, on Weft
 with a web port (weft), that last with the players on WebSockets instead of telnet (web), and with the accounts in a
 database and clients logging in over the REST API all the time (rest); with the players on telnet through the Portal

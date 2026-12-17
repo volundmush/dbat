@@ -1,4 +1,4 @@
-"""dbat.v1, the messages a game session and its client exchange when they don't speak telnet (PYTHON_PORT.md §6.3,
+"""dbat.v1, the messages a game session and its client exchange when they don't speak telnet (PORT_HISTORY.md §6.3,
 §8.23): a model for each, the one place their shapes are written down. Each is a JSON object:
 
     {"t": "text", "id": 12, "text": "@RGoku@n punches you!\\n"}

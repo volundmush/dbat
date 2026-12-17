@@ -1,4 +1,4 @@
-"""The REST API (net/rest.py, PYTHON_PORT.md §9.2 S5): the real driver and web port, with the accounts in a database,
+"""The REST API (net/rest.py, PORT_HISTORY.md §9.2 S5): the real driver and web port, with the accounts in a database,
 and a client over real sockets."""
 
 from __future__ import annotations

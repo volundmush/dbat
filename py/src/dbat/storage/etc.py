@@ -1,5 +1,5 @@
 """The game's etc files: the config, the clock, the auction, the toplist, the bans and invalid names, the disabled
-commands, the assemblies, the house control file and the mail (PYTHON_PORT.md §8.15)."""
+commands, the assemblies, the house control file and the mail (PORT_HISTORY.md §8.15)."""
 
 from __future__ import annotations
 

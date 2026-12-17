@@ -5,7 +5,7 @@ Python's own reference, py/tests/reference/statedump/STOP.txt.zst (each statedum
     python -m dbat.harness.reference [STOP ...] [--real] [--record]
 
 --record writes what ran as the new reference; --real uses the world DBAT_REAL_DATA names (a copy of the real data),
-its reference beside it in DIR.reference, never committed. The C++'s (PYTHON_PORT.md §9.1, P2) can still be compared:
+its reference beside it in DIR.reference, never committed. The C++'s (PORT_HISTORY.md §9.1, P2) can still be compared:
 
     python -m dbat.harness.reference REF OUT
 

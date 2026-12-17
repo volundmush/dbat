@@ -1,4 +1,4 @@
-"""The REST API, /api/v1 on the web port (PYTHON_PORT.md §6.3, §9.2 S5): registering, logging in, what an account has,
+"""The REST API, /api/v1 on the web port (PORT_HISTORY.md §6.3, §9.2 S5): registering, logging in, what an account has,
 and play tickets. Its description, for programs, is at /api/v1/openapi.json.
 
 Nothing here touches the game. A request is checked, then what it needs of the game is asked of it

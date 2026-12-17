@@ -1,4 +1,4 @@
-"""dbat.v1's messages as a terminal shows them (PYTHON_PORT.md §6.3): the colour codes made ANSI or taken out, by
+"""dbat.v1's messages as a terminal shows them (PORT_HISTORY.md §6.3): the colour codes made ANSI or taken out, by
 net/colour.py, and the prompt put after each burst of text, as the game's own telnet (harness/telnet_link.py) has them.
 harness/both.py checks that the two are the same.
 

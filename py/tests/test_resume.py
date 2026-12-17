@@ -1,4 +1,4 @@
-"""Taking a session up again (net/resume.py, PYTHON_PORT.md §6.4): over real sockets, with the accounts in a database.
+"""Taking a session up again (net/resume.py, PORT_HISTORY.md §6.4): over real sockets, with the accounts in a database.
 A server that restarts or dies is harness/live.py's."""
 
 from __future__ import annotations

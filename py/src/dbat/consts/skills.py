@@ -1,4 +1,4 @@
-"""The C++'s dbat/consts/skills.hpp: the skills themselves are dbat.skills' Skill members (PYTHON_PORT.md §8.7).
+"""The C++'s dbat/consts/skills.hpp: the skills themselves are dbat.skills' Skill members (PORT_HISTORY.md §8.7).
 What's left is the range the files' numbers fall in."""
 
 from __future__ import annotations

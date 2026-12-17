@@ -1,4 +1,4 @@
-"""The races (PYTHON_PORT.md §8.6): a class each, `class Saiyan(Race)`, one shared instance each, reached as
+"""The races (PORT_HISTORY.md §8.6): a class each, `class Saiyan(Race)`, one shared instance each, reached as
 `Race.SAIYAN`, `Race.by_id(1)` (the legacy files' number), `Race.by_key("saiyan")` and `Race.all()`.
 
 A race's plain data are class attributes; where races behave differently, a method each overrides. The ids are only

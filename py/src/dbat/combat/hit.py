@@ -649,7 +649,7 @@ def stands(hit: Hit) -> None:
         CmdStand.run(vict)
 
 
-# ---- what a fight teaches (PYTHON_PORT.md §8.20) ----
+# ---- what a fight teaches (PORT_HISTORY.md §8.20) ----
 
 
 def spar_offered(hit: Hit) -> None:

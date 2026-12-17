@@ -1,4 +1,4 @@
-"""The link of a client that speaks dbat.v1 (net/protocol.py, PYTHON_PORT.md §8.23): the game's text goes with its
+"""The link of a client that speaks dbat.v1 (net/protocol.py, PORT_HISTORY.md §8.23): the game's text goes with its
 colour codes in it, for the client to show as it likes, and what the prompt, the colour preference and the next line
 are is said in messages of their own, when they change.
 

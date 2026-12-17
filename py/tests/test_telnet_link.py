@@ -1,5 +1,5 @@
-"""A telnet client's link (harness/telnet_link.py, PYTHON_PORT.md §8.23), where the login driver's journeys don't reach:
-what goes past the queue, and a client refused. The rest of it is the references'."""
+"""A telnet client's link (harness/telnet_link.py, PORT_HISTORY.md §8.23), where the login driver's journeys don't
+reach: what goes past the queue, and a client refused. The rest of it is the references'."""
 
 from __future__ import annotations
 

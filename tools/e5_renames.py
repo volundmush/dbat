@@ -1,4 +1,4 @@
-"""E5's rename table (PYTHON_PORT.md §8.8), for review before tools/entities_codemod.py applies it.
+"""E5's rename table (PORT_HISTORY.md §8.8), for review before tools/entities_codemod.py applies it.
 
 Each entry: old function -> new method. The receiver is the entity parameter (the first after any `g`, which goes:
 the entity has its world); the other arguments follow as they were. Computed values are methods, not properties

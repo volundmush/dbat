@@ -1,5 +1,5 @@
 """Every command, with awkward arguments, at several admin levels and in several states, each case run on its own, as
-libs/dbat/tests/test_commands.cpp runs them, and compared with the reference (PYTHON_PORT.md §8.3):
+libs/dbat/tests/test_commands.cpp runs them, and compared with the reference (PORT_HISTORY.md §8.3):
 
     python -m dbat.harness.commands [DIR] [--record] [COMMAND]
 

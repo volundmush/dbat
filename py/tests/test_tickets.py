@@ -1,4 +1,4 @@
-"""Play tickets (net/tickets.py, PYTHON_PORT.md §6.3): given over REST, and used in a dbat.v1 client's hello."""
+"""Play tickets (net/tickets.py, PORT_HISTORY.md §6.3): given over REST, and used in a dbat.v1 client's hello."""
 
 from __future__ import annotations
 

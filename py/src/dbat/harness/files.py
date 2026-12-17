@@ -1,5 +1,5 @@
 """The damaged-file driver: every kind of file the game reads, loaded as it is and damaged in a few ways, with what
-each load did recorded against Python's own reference, py/tests/reference/files (PYTHON_PORT.md §8.15).
+each load did recorded against Python's own reference, py/tests/reference/files (PORT_HISTORY.md §8.15).
 
 Each kind has a sample: the fixture world's files (libs/dbat/tests/fixtures/world and accounts) or the save/load
 samples (py/tests/fixtures/files). A case loads one sample, as it is or with one damage at one line:

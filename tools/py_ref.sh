@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# py_ref.sh [--boot [--resets N]] DATA OUT: the C++ reference for the Python port (PYTHON_PORT.md, milestones P2-P3).
+# py_ref.sh [--boot [--resets N]] DATA OUT: the C++ reference for the Python port (PORT_HISTORY.md, milestones P2-P3).
 #
 # Copies DATA to OUT/data, boots the C++ server on it under gdb with the RNG seed pinned (12345, as verify.sh does)
 # and the clock pinned (1800000000, as tools/roundtrip.cpp pins it, from the start of boot_db() on: the game's time

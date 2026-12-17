@@ -1,4 +1,4 @@
-"""Script fields (PYTHON_PORT.md §8.9): Character, Object and Room each have their table, entity.script_field() reads
+"""Script fields (PORT_HISTORY.md §8.9): Character, Object and Room each have their table, entity.script_field() reads
 it, and every field that is a path names a field the entity has."""
 
 from __future__ import annotations

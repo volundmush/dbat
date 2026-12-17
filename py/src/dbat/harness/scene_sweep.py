@@ -1,4 +1,4 @@
-"""The setups of py/tests/scenes/sweep_more.scenes (PYTHON_PORT.md §8.19): what the Pythonic sweep rewrites and no
+"""The setups of py/tests/scenes/sweep_more.scenes (PORT_HISTORY.md §8.19): what the Pythonic sweep rewrites and no
 other case reaches, run straight from a scene so each branch is in the techniques reference.
 
 Each is a sweep: one scene walks through many states, runs the code in each, and tells the tester what came of it under

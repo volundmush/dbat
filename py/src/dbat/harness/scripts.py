@@ -1,5 +1,5 @@
 """Every trigger in a world, each run on its own, as libs/dbat/tests/test_scripts.cpp runs them, and compared with its
-transcript (PYTHON_PORT.md §9.1, P4):
+transcript (PORT_HISTORY.md §9.1, P4):
 
     python -m dbat.harness.scripts SET [--record] [VNUM-PREFIX]
     python -m dbat.harness.scripts TRANSCRIPT [--world DIR | --synthetic] [--stubbed] [VNUM-PREFIX]

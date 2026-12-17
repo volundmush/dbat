@@ -1,5 +1,5 @@
 """Journeys through the login and chargen menus, each over a real connection, as libs/dbat/tests/test_login.cpp runs
-them, and compared with the reference (PYTHON_PORT.md §8.3):
+them, and compared with the reference (PORT_HISTORY.md §8.3):
 
     python -m dbat.harness.login [DIR] [--record] [PREFIX]
 

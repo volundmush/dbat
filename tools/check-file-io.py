@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-file-io.py [--update] [--list]: the game reaches its files only through dbat.storage (PYTHON_PORT.md §8.15).
+"""check-file-io.py [--update] [--list]: the game reaches its files only through dbat.storage (PORT_HISTORY.md §8.15).
 This counts, per file of the Python port (py/src/dbat), the places that don't: an import from dbat.db, dbat.io or
 dbat.legacy, and a direct file operation (open(), os.remove() and the like, shutil, os.path's checks, a path's
 read_text() and the like). The file layers themselves are left out (dbat/legacy and dbat/storage), and the test

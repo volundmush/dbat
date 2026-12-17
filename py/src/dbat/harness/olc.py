@@ -1,5 +1,5 @@
 """Journeys through the OLC editors, as libs/dbat/tests/test_olc.cpp runs them, and compared with its transcript
-(PYTHON_PORT.md §8.3):
+(PORT_HISTORY.md §8.3):
 
     python -m dbat.harness.olc [DIR] [--record] [PREFIX]
 
@@ -38,7 +38,7 @@ __all__ = ["main", "run_shard"]
 TRANSCRIPT_TIME = 1700000000  # the clock, stopped
 SHOWN_IN_FULL = 65536  # longer changed files are shown by their hash
 GRID = Path(__file__).resolve().parents[4] / "libs/dbat/tests/scenes/olc.grid"
-# journeys the port added (PYTHON_PORT.md §8.16), after the C++'s, so that theirs keep their places in the shards
+# journeys the port added (PORT_HISTORY.md §8.16), after the C++'s, so that theirs keep their places in the shards
 MORE_GRID = Path(__file__).resolve().parents[3] / "tests/scenes/olc_more.grid"
 MADE_BY_LOGIN = ("plrfiles/", "intro/", "sense/", "user/", "test.log")
 

@@ -1,4 +1,4 @@
-"""E6 (PYTHON_PORT.md §8.8): the pfile tags that read and write one field of the character, made declarative.
+"""E6 (PORT_HISTORY.md §8.8): the pfile tags that read and write one field of the character, made declarative.
 
     py/.venv/bin/python tools/e6_pfile.py
 

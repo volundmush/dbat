@@ -1,5 +1,5 @@
 """Whether a foe can threaten someone: hurt them back, now. A fight with one who can't teaches nothing (combat
-lessons, PYTHON_PORT.md §8.20).
+lessons, PORT_HISTORY.md §8.20).
 
 The rules are those by which a fighting mob loses its round (combat/mob_ai.py: mob_acts, _meets_flier, _gets_up),
 without their dice: what keeps a foe from fighting at all, and what keeps it from reaching who it fights."""

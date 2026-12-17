@@ -1,4 +1,4 @@
-"""The web port (net/web.py, PYTHON_PORT.md §9.2 S4): the real driver on Weft's event loop, and clients over real
+"""The web port (net/web.py, PORT_HISTORY.md §9.2 S4): the real driver on Weft's event loop, and clients over real
 WebSockets on a thread of their own."""
 
 from __future__ import annotations

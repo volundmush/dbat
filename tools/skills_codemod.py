@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-off (PYTHON_PORT.md §8.7): moves the code from SKILL_*/SPELL_* ints to dbat.skills' members.
+"""One-off (PORT_HISTORY.md §8.7): moves the code from SKILL_*/SPELL_* ints to dbat.skills' members.
 
     cd py && uv run python ../tools/skills_codemod.py FILE...
 

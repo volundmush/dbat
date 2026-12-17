@@ -1,5 +1,5 @@
 """What is left of libs/dbat/src/entities/object_utils.cpp once an object's own logic became its methods (Object,
-PYTHON_PORT.md §8.8): money, and the broken-object update."""
+PORT_HISTORY.md §8.8): money, and the broken-object update."""
 
 from __future__ import annotations
 

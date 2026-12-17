@@ -1,5 +1,5 @@
 """dbat.skills: the Skill and Spell enums. They were checked against the table mag_assign_spells() built, id by id,
-before it went (PYTHON_PORT.md §8.7); what find_skill_num() answered for these names is kept here."""
+before it went (PORT_HISTORY.md §8.7); what find_skill_num() answered for these names is kept here."""
 
 from __future__ import annotations
 

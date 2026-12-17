@@ -1,4 +1,4 @@
-"""The tokens that take a session up again (PYTHON_PORT.md §6.4). A client that comes in with a play ticket is given
+"""The tokens that take a session up again (PORT_HISTORY.md §6.4). A client that comes in with a play ticket is given
 one in its welcome (net/message_link.py). If its connection is lost, or the server restarts or dies, it says hello with
 the token and is back where it was (net/login.py's enter_again()): its character in its room, or its account's menu.
 

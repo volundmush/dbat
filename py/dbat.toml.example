@@ -1,4 +1,4 @@
-# The server process's own settings (PYTHON_PORT.md §8.22). Copy this file to dbat.toml in the folder the server
+# The server process's own settings (PORT_HISTORY.md §8.22). Copy this file to dbat.toml in the folder the server
 # starts in, or name another file with DBAT_SETTINGS=path. Every key is optional: one left out falls back as its
 # comment says. Each key can also be set by an environment variable, DBAT_ and the key in capitals (DBAT_WEB_PORT=4081),
 # which wins over this file; the command line wins over both. Paths are relative to the folder the server starts in.

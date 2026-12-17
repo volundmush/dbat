@@ -1,4 +1,4 @@
-"""Characters, as libs/dbat/include/dbat/characters.hpp's char_data, split in three (PYTHON_PORT.md §8.8):
+"""Characters, as libs/dbat/include/dbat/characters.hpp's char_data, split in three (PORT_HISTORY.md §8.8):
 
   MobTemplate   what a mob file stores and medit edits: the part a mob prototype and its copies share
   MobPrototype  a mob template the world loaded, by vnum, with what the C++ kept in its index (count, special)

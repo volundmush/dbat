@@ -1,4 +1,4 @@
-"""The C++'s dbat/spells.hpp: the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5), and the
+"""The C++'s dbat/spells.hpp: the flag families are dbat.flags.GameFlag classes (PORT_HISTORY.md §8.5), and the
 spells dbat.skills' Spell members (§8.7)."""
 
 from __future__ import annotations

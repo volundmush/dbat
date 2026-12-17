@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# golden.sh [--check]: writes the golden fixtures for the Python port (PYTHON_PORT.md, milestone P1) to
+# golden.sh [--check]: writes the golden fixtures for the Python port (PORT_HISTORY.md, milestone P1) to
 # py/tests/golden/, from tests/golden.cpp built in the debug tree (build/). With --check, writes them to a temporary
 # directory instead and fails if they differ from the ones checked in.
 set -euo pipefail

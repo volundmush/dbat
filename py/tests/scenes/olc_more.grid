@@ -1,4 +1,4 @@
-# The port's own OLC journeys (PYTHON_PORT.md §8.16), after test_olc's in libs/dbat/tests/scenes/olc.grid and in its
+# The port's own OLC journeys (PORT_HISTORY.md §8.16), after test_olc's in libs/dbat/tests/scenes/olc.grid and in its
 # format: they reach what those don't, so that the OLC can be rewritten against them. Recorded into
 # py/tests/reference/olc with the others.
 

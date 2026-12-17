@@ -1,4 +1,4 @@
-"""The OLC's field tables (dbat.olc.fields, PYTHON_PORT.md §8.16): what each kind's fields read, and their registry."""
+"""The OLC's field tables (dbat.olc.fields, PORT_HISTORY.md §8.16): what each kind's fields read, and their registry."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-off (PYTHON_PORT.md §8.6): writes py/src/dbat/races.py and py/src/dbat/senseis.py, a class per race and per
+"""One-off (PORT_HISTORY.md §8.6): writes py/src/dbat/races.py and py/src/dbat/senseis.py, a class per race and per
 sensei, their data read from the old tables and functions (which a test then checks them against).
 
     py/.venv/bin/python tools/gen_race_classes.py
@@ -43,7 +43,7 @@ SENSEIS = [  # (constant, class name, key) by id
     ("NPC_ARISTOCRAT", "Aristocrat", "aristocrat"), ("NPC_WARRIOR", "Warrior", "warrior"),
 ]  # fmt: skip
 
-RACE_HEAD = '''"""The races (PYTHON_PORT.md §8.6): a class each, `class Saiyan(Race)`, one shared instance each, reached as
+RACE_HEAD = '''"""The races (PORT_HISTORY.md §8.6): a class each, `class Saiyan(Race)`, one shared instance each, reached as
 `Race.SAIYAN`, `Race.by_id(1)` (the legacy files' number), `Race.by_key("saiyan")` and `Race.all()`.
 
 A race's plain data are class attributes; where races behave differently, a method each overrides. The ids are only
@@ -263,7 +263,7 @@ def races() -> str:
     return "".join(out)
 
 
-SENSEI_HEAD = '''"""The senseis (PYTHON_PORT.md §8.6): a class each, `class Roshi(Sensei)`, one shared instance each, reached as
+SENSEI_HEAD = '''"""The senseis (PORT_HISTORY.md §8.6): a class each, `class Roshi(Sensei)`, one shared instance each, reached as
 `Sensei.ROSHI`, `Sensei.by_id(0)` (the legacy files' number), `Sensei.by_key("roshi")` and `Sensei.all()`.
 
 Commoner is the catch-all for whoever has or needs no sensei: bland, and no player may choose it. The ids are only for

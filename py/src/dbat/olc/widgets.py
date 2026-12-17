@@ -1,4 +1,4 @@
-"""The questions several editors ask the same way (PYTHON_PORT.md §8.16): a menu of flags to toggle by number, and a
+"""The questions several editors ask the same way (PORT_HISTORY.md §8.16): a menu of flags to toggle by number, and a
 menu to choose one of by number, each laid out in columns by list_columns(). Each takes its texts, so every
 editor's output stays as it was."""
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replaces each call of the named one-argument functions with its argument (the C-math removal, PYTHON_PORT.md
+"""Replaces each call of the named one-argument functions with its argument (the C-math removal, PORT_HISTORY.md
 §8.4): int32(a + b) * 2 becomes (a + b) * 2.
 
     tools/unwrap_calls.py NAME[,NAME...] FILE...

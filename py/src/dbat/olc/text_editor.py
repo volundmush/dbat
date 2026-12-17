@@ -1,4 +1,4 @@
-"""The text editor, as libs/dbat/src/olc/modify.cpp's string_add() (PYTHON_PORT.md §8.16): a connection writing a text
+"""The text editor, as libs/dbat/src/olc/modify.cpp's string_add() (PORT_HISTORY.md §8.16): a connection writing a text
 (a room's description, a board post, a letter) has a TextEditor, which takes every line typed until "@", "/s" or "/a".
 Lines are added to the text, and lines starting with "/" are the editor's commands (dbat.olc.improved_edit).
 

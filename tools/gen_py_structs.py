@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_py_structs.py: writes py/src/dbat/structs.py, the Python port's data structs (PYTHON_PORT.md §9.1, P2b), from
+"""gen_py_structs.py: writes py/src/dbat/structs.py, the Python port's data structs (PORT_HISTORY.md §9.1, P2b), from
 the C++ headers.
 
 Every struct at global scope in libs/dbat/include/dbat becomes a dataclass with the same name, the same fields in
@@ -608,7 +608,7 @@ class Writer:
             "Each is the C++ struct of the same name, its fields in the same order with the same defaults.",
             "A field of a type not ported yet (the DG engine's internals, sockets and the like) is",
             "`object | None`, always None. Unlike the C++'s, these are references: copying one, as a mob is",
-            "copied from its prototype, needs code that copies it as the C++ does (PYTHON_PORT.md §0, \"Value",
+            "copied from its prototype, needs code that copies it as the C++ does (PORT_HISTORY.md §0, \"Value",
             'semantics")."""',
             "",
             "from __future__ import annotations",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-off (PYTHON_PORT.md §8.6): moves the code from race and sensei ints to the dbat.races / dbat.senseis classes.
+"""One-off (PORT_HISTORY.md §8.6): moves the code from race and sensei ints to the dbat.races / dbat.senseis classes.
 
     py/.venv/bin/python tools/races_codemod.py FILE...
 

@@ -1,4 +1,4 @@
-"""The DgScripts plan's rename table (PYTHON_PORT.md §8.9), for review before anything moves (stage G0).
+"""The DgScripts plan's rename table (PORT_HISTORY.md §8.9), for review before anything moves (stage G0).
 
 Names follow the entities plan's rules: spelled out, CapWords classes, methods where a thing acts on one entity,
 computed values as methods. "Owner" is whatever runs a script: a mob, an object or a room. The script language

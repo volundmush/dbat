@@ -1,4 +1,4 @@
-"""Records kept as "<tag>: <value>" lines, a field to a line (PYTHON_PORT.md §8.15): each field described once, as a
+"""Records kept as "<tag>: <value>" lines, a field to a line (PORT_HISTORY.md §8.15): each field described once, as a
 TagField, by how its value is read and written, so a kind's table is the whole of its format."""
 
 from __future__ import annotations

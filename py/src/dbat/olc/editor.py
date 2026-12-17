@@ -1,4 +1,4 @@
-"""The OLC's editors (PYTHON_PORT.md §8.16): an editor holds the connection it edits for, and keeps what the next line
+"""The OLC's editors (PORT_HISTORY.md §8.16): an editor holds the connection it edits for, and keeps what the next line
 typed goes to as a handler, asked for with ask(), with the context help for that question beside it:
 
     def main_choice(self, line: str) -> None:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-off (PYTHON_PORT.md §8.5): writes each flag family as a dbat.flags.GameFlag class, beside the old flag_family
+"""One-off (PORT_HISTORY.md §8.5): writes each flag family as a dbat.flags.GameFlag class, beside the old flag_family
 enum in its dbat.consts module, until every use has moved over.
 
     py/.venv/bin/python tools/gen_flag_classes.py

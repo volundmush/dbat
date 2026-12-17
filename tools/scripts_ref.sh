@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts_ref.sh OUT [dbat_test_scripts options...]: the test_scripts transcript with scripts stubbed, for the Python
-# port's driver (PYTHON_PORT.md P4a; dbat.harness.scripts --stubbed).
+# port's driver (PORT_HISTORY.md P4a; dbat.harness.scripts --stubbed).
 #
 # Runs build/bin/dbat_test_scripts (a debug build, where run_trigger() is a function of its own) under gdb, with
 # run_trigger()'s first bytes patched in memory to "mov eax, 1; ret", as tools/py_ref.sh does: every trigger that fires

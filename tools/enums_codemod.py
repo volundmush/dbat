@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-off (PYTHON_PORT.md §8.11): moves the code from a family's constants and tables to its GameEnum class.
+"""One-off (PORT_HISTORY.md §8.11): moves the code from a family's constants and tables to its GameEnum class.
 
 usage: enums_codemod.py direction|position|sex|size|adminlevel|sector|itemtype|wearslot|apply|
            material|liquid|weapontype|assemblytype|wieldease|eyecolor|hairlength|haircolor|

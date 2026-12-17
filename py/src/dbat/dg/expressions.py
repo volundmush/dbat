@@ -1,4 +1,4 @@
-"""Expressions and templates (PYTHON_PORT.md §8.9): compiled once from a script's text, as
+"""Expressions and templates (PORT_HISTORY.md §8.9): compiled once from a script's text, as
 libs/dbat/src/dg/expr.cpp, and evaluated, as dg_eval.cpp.
 
 The two parts follow in that order."""
@@ -283,7 +283,7 @@ def _is_num(arg: str) -> bool:
     return all(is_digit(c) for c in arg)
 
 
-# Script arithmetic is plain Python's: numbers of any size, floor division (PYTHON_PORT.md §8.4).
+# Script arithmetic is plain Python's: numbers of any size, floor division (PORT_HISTORY.md §8.4).
 def _div(a: int, b: int) -> int:
     """A script's a / b: floor division, and 0 for a divisor of 0 (a script can't raise)."""
     return a // b if b else 0

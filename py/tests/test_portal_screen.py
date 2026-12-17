@@ -1,4 +1,4 @@
-"""What the Portal puts on a terminal (portal/screen.py, PYTHON_PORT.md §6.3). That it is what the game's own telnet
+"""What the Portal puts on a terminal (portal/screen.py, PORT_HISTORY.md §6.3). That it is what the game's own telnet
 sends is harness/both.py's to check, over the login journeys; here are the parts of it one by one."""
 
 from __future__ import annotations

@@ -415,7 +415,7 @@ extern "C" long state_dump(GameWorld *g)
   return 0;
 }
 
-/* Resets every zone, in order, n times over (the reference for zone resets, PYTHON_PORT.md P3) */
+/* Resets every zone, in order, n times over (the reference for zone resets, PORT_HISTORY.md P3) */
 extern "C" long reset_every_zone(GameWorld *g, int n)
 {
   for (int i = 0; i < n; i++)

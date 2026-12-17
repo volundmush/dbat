@@ -1,4 +1,4 @@
-"""Slow work kept out of the tick (PYTHON_PORT.md §9.2), such as hashing a password: it is done on another thread, and
+"""Slow work kept out of the tick (PORT_HISTORY.md §9.2), such as hashing a password: it is done on another thread, and
 what's to come of it is done in a later pass, back on the game's. The work touches nothing of the game's."""
 
 from __future__ import annotations

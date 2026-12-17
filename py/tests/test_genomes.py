@@ -1,4 +1,4 @@
-"""Mutations and genomes (PYTHON_PORT.md §8.12): at most two, never the same twice, and only of the race having them."""
+"""Mutations and genomes (PORT_HISTORY.md §8.12): at most two, never one twice, and only of the race having them."""
 
 from __future__ import annotations
 

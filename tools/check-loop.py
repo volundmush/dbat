@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """check-loop.py [--update] [--list]: the main loop and the services its heartbeat runs are written as Python, not as
-the C++ they came from (PYTHON_PORT.md §8.18). This counts, per file, what the rewrite takes away:
+the C++ they came from (PORT_HISTORY.md §8.18). This counts, per file, what the rewrite takes away:
 
 - anywhere in the port and its tests: the C++'s names for the services (wishSYS, clearMemory, Crash_*), defined,
   called or imported;

@@ -1,5 +1,5 @@
 """The players' files: the player index, each player's file, aliases, script variables, introductions and sense
-memory, and the lockout file (PYTHON_PORT.md §8.15).
+memory, and the lockout file (PORT_HISTORY.md §8.15).
 
 Each kind of file is kept for a player in its directory, by the first letter of the name (dbat.storage.
 paths.player_file()); the formats are dbat.legacy's player_index, pfile, aliases, script_vars, intros, senses and

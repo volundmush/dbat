@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rewrites cdiv(a, b) as a // b and cmod(a, b) as a % b in Python files (the C-math removal, PYTHON_PORT.md):
+"""Rewrites cdiv(a, b) as a // b and cmod(a, b) as a % b in Python files (the C-math removal, PORT_HISTORY.md):
 
     tools/cdiv_to_floordiv.py [--ops NAME=OP,...] FILE...
 

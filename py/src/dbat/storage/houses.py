@@ -1,5 +1,5 @@
 """Houses' files: the objects left in each, house/<vnum>.house (dbat.legacy.houses), and booting the houses with
-their control records (PYTHON_PORT.md §8.15)."""
+their control records (PORT_HISTORY.md §8.15)."""
 
 from __future__ import annotations
 

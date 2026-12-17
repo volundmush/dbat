@@ -1,4 +1,4 @@
-"""Logging in and playing through the Portal (dbat/portal, PYTHON_PORT.md §6.2): the real driver and web port, the
+"""Logging in and playing through the Portal (dbat/portal, PORT_HISTORY.md §8.26): the real driver and web port, the
 Portal on its own event loop, and telnet clients over real sockets."""
 
 from __future__ import annotations

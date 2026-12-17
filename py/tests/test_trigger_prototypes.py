@@ -1,4 +1,4 @@
-"""TriggerPrototype and Trigger (PYTHON_PORT.md §8.9): spawn() makes an instance sharing the prototype's script, which
+"""TriggerPrototype and Trigger (PORT_HISTORY.md §8.9): spawn() makes an instance sharing the prototype's script, which
 counts it; an instance's vnum is its prototype's; and trigedit's copy quirk (instances_of)."""
 
 from __future__ import annotations

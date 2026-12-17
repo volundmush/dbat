@@ -1,4 +1,4 @@
-"""Flags on the game's entities, through one trio (PYTHON_PORT.md §8.5): has_flag(), set_flag() and toggle_flag().
+"""Flags on the game's entities, through one trio (PORT_HISTORY.md §8.5): has_flag(), set_flag() and toggle_flag().
 
     has_flag(ch, AffFlag.BLIND)
     set_flag(ch, AffFlag.BLIND)            # set_flag(ch, AffFlag.BLIND, False) clears it

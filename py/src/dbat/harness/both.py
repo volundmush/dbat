@@ -1,4 +1,4 @@
-"""The login journeys (harness/login.py) played over both kinds of link at once, telnet's and dbat.v1's (PYTHON_PORT.md
+"""The login journeys (harness/login.py) played over both kinds of link at once, telnet's and dbat.v1's (PORT_HISTORY.md
 §8.24): the same game must come of either.
 
     python -m dbat.harness.both [PREFIX]

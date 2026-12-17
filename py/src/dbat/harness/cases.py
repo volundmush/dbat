@@ -1,4 +1,4 @@
-"""What the drivers that compare transcripts share (PYTHON_PORT.md §8.1): running a case in a forked process, as the
+"""What the drivers that compare transcripts share (PORT_HISTORY.md §8.1): running a case in a forked process, as the
 C++ drivers do; reading and writing transcripts; and tallying how the cases compare.
 
 A transcript is cases, each `######## WHAT | OUTCOME` and then what the case wrote: OUTCOME is its exit status (0, or 3

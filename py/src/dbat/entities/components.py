@@ -1,4 +1,4 @@
-"""The entities' components (PYTHON_PORT.md §8.8): what holds things, and what can be somewhere.
+"""The entities' components (PORT_HISTORY.md §8.8): what holds things, and what can be somewhere.
 
   Inventory    what a character carries, a container holds, or lies in a room: iterated, added to, taken from
   Occupants    the characters in a room

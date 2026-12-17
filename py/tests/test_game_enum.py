@@ -1,4 +1,4 @@
-"""The game's enumerations (PYTHON_PORT.md §8.11), against enums.json, the C++'s constants as they were at E0."""
+"""The game's enumerations (PORT_HISTORY.md §8.11), against enums.json, the C++'s constants as they were at E0."""
 
 from __future__ import annotations
 

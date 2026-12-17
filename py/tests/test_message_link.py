@@ -1,4 +1,4 @@
-"""A client that speaks dbat.v1 (net/message_link.py, PYTHON_PORT.md §8.23), with no network: logging in and playing,
+"""A client that speaks dbat.v1 (net/message_link.py, PORT_HISTORY.md §8.23), with no network: logging in and playing,
 what it's told besides the text, what it may not do, and the same game over telnet (the parity test)."""
 
 from __future__ import annotations

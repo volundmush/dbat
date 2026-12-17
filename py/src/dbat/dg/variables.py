@@ -1,4 +1,4 @@
-"""Script variables (PYTHON_PORT.md §8.9): the store of named values, each with its context (as
+"""Script variables (PORT_HISTORY.md §8.9): the store of named values, each with its context (as
 libs/dbat/src/dg/vars.cpp), and %variable% substitution (as dg_variables.cpp).
 
 The two parts follow in that order."""

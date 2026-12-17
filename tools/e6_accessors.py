@@ -1,4 +1,4 @@
-"""E6 (PYTHON_PORT.md §8.8): the last uses of entities/accessors.py rewritten, so the module can go.
+"""E6 (PORT_HISTORY.md §8.8): the last uses of entities/accessors.py rewritten, so the module can go.
 
     py/.venv/bin/python tools/e6_accessors.py
 

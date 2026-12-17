@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """scenes_to_data.py PART [REF]: converts the scene list of libs/dbat/tests/scenes_PART.cpp, as it is at git REF
-(default 6b543189, the last commit before the conversion began, so the lists still exist there), to libs/dbat/tests/scenes/PART.scenes (PYTHON_PORT.md §8.1; the format is in tests/scene_lang.hpp).
+(default 6b543189, the last commit before the conversion began, so the lists still exist there), to libs/dbat/tests/scenes/PART.scenes (PORT_HISTORY.md §8.1; the format is in tests/scene_lang.hpp).
 
 It translates what is mechanical: the GameWorld argument dropped, cast.helper as helper, vnum{N} as N, a member
 pointer as its name in quotes, a field set through -> as one set with '.'. A setup it can't translate (a loop, a

@@ -1,4 +1,4 @@
-"""Combat lessons (PYTHON_PORT.md §8.20): who is people, who spars unasked, who can threaten whom, and what a fight
+"""Combat lessons (PORT_HISTORY.md §8.20): who is people, who spars unasked, who can threaten whom, and what a fight
 teaches as it goes."""
 
 from __future__ import annotations

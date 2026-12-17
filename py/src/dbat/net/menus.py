@@ -1,4 +1,4 @@
-"""The menus a session goes through when it isn't playing (PYTHON_PORT.md §8.17): the login and account menus
+"""The menus a session goes through when it isn't playing (PORT_HISTORY.md §8.17): the login and account menus
 (login.py), character creation's (chargen.py), the editors' and the equipment order's. Each state has a Menu: what
 runs a line typed in it, the prompt shown on entering it, and whether context help is answered first."""
 

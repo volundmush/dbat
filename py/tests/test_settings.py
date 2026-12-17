@@ -1,4 +1,4 @@
-"""The server's own settings (dbat/settings.py, PYTHON_PORT.md §8.22): the order they're taken in (the command line,
+"""The server's own settings (dbat/settings.py, PORT_HISTORY.md §8.22): the order they're taken in (the command line,
 then DBAT_*, then dbat.toml, then etc/config, then the default), DBAT_SETTINGS, the errors that stop the server before
 it boots, and that none of them reaches etc/config through a cedit save. Python's own checks."""
 

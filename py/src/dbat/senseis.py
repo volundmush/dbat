@@ -1,4 +1,4 @@
-"""The senseis (PYTHON_PORT.md §8.6): a class each, `class Roshi(Sensei)`, one shared instance each, reached as
+"""The senseis (PORT_HISTORY.md §8.6): a class each, `class Roshi(Sensei)`, one shared instance each, reached as
 `Sensei.ROSHI`, `Sensei.by_id(0)` (the legacy files' number), `Sensei.by_key("roshi")` and `Sensei.all()`.
 
 Commoner is the catch-all for whoever has or needs no sensei: bland, and no player may choose it. The ids are only for

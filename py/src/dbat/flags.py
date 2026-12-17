@@ -1,4 +1,4 @@
-"""Flag families as Python flags (PYTHON_PORT.md §8.5).
+"""Flag families as Python flags (PORT_HISTORY.md §8.5).
 
 A family is a `GameFlag` subclass whose members each name one bit, with its label (as players and builders see it)
 and a short description:

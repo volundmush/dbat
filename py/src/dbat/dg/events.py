@@ -1,5 +1,5 @@
 """What the game tells the scripts: one function per event (a greeting, a command, something dropped ...), which fires
-the triggers of every mob, object and room it concerns, in the order the game always has (PYTHON_PORT.md §8.9). The
+the triggers of every mob, object and room it concerns, in the order the game always has (PORT_HISTORY.md §8.9). The
 triggers of one kind are fired by dbat.dg.dispatch, which the scripts harness also calls one at a time.
 
 Where the game fires an event in different ways from different places, that is a parameter here (drop's to_floor),

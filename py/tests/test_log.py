@@ -1,4 +1,4 @@
-"""The game log on loguru (util/log.py, PYTHON_PORT.md §8.22): the game's lines byte for byte as before, the stream
+"""The game log on loguru (util/log.py, PORT_HISTORY.md §8.22): the game's lines byte for byte as before, the stream
 set_logfile() names, levels from the text, and the standard library's logging (asyncio's) in the same log."""
 
 from __future__ import annotations

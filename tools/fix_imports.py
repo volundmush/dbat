@@ -1,6 +1,6 @@
 """fix_imports.py FILE... (run from py/: uv run python ../tools/fix_imports.py FILE...): adds imports for the names a draft port uses but doesn't define (ruff's F821), from where
 the port defines them: dbat.consts for a constant, else the module of the port's function of that name (the generated
-accessors last, as dbat.harness.scene_bindings finds them). Prints what it couldn't find. (PYTHON_PORT.md P5, with
+accessors last, as dbat.harness.scene_bindings finds them). Prints what it couldn't find. (PORT_HISTORY.md P5, with
 tools/cpp2py.py.)"""
 
 from __future__ import annotations

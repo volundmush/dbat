@@ -1,9 +1,9 @@
-"""A telnet client's link, from when the game had a telnet port of its own (PYTHON_PORT.md §8.23, §8.26): the references
+"""A telnet client's link, from when the game had a telnet port (PORT_HISTORY.md §8.23, §8.26): the references
 are what it sends. The game's text has its colour codes made ANSI, or taken out, as it is queued; the prompt is put
 after it as it is sent; and the bytes that come are cut into lines. It is over a Transport, which may take only part of
 what it's given: the rest goes first next time.
 
-Buffer sizes count characters (PYTHON_PORT.md §0, "Characters, not bytes"); a socket takes the text as UTF-8, and what
+Buffer sizes count characters (PORT_HISTORY.md §0, "Characters, not bytes"); a socket takes the text as UTF-8, and what
 it took is counted back in characters. What comes is kept a character for each byte (as Latin-1 reads it), so the C++'s
 byte limits hold."""
 

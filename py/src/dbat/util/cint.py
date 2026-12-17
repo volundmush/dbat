@@ -1,4 +1,4 @@
-"""C integer semantics, for the few places that still need them (PYTHON_PORT.md §8.4): the RNG's own arithmetic,
+"""C integer semantics, for the few places that still need them (PORT_HISTORY.md §8.4): the RNG's own arithmetic,
 the 32-bit flag words and other bit layouts in the files, and the test harness's scene setups. The game's numbers are
 plain Python ones: `//` and `%`, no fixed widths (tests/test_no_c_math.py keeps it that way).
 """

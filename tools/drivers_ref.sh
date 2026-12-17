@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # drivers_ref.sh OUT [SHARDS]: the C++ transcripts of test_commands and test_techniques, for the Python port's twins
-# (PYTHON_PORT.md P5; dbat.harness.commands, dbat.harness.techniques).
+# (PORT_HISTORY.md P5; dbat.harness.commands, dbat.harness.techniques).
 #
 # Each driver runs as SHARDS processes (16 for the commands and 24 for the techniques unless given), each shard in a
 # directory of its own: the cases of a shard run in order and see what earlier ones saved, so the Python runs each

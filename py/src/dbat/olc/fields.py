@@ -1,4 +1,4 @@
-"""What the OLC edits, described once per field (PYTHON_PORT.md §8.16): each kind of thing has a table of its editable
+"""What the OLC edits, described once per field (PORT_HISTORY.md §8.16): each kind of thing has a table of its editable
 fields (fields_of(SocialMessages)), giving each one's attribute, kind, limits, label and help. The editors read and
 check what a builder types through them, and admin mode (§7.2) will build its generic list, show and set from the same
 tables.

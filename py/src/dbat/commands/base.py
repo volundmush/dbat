@@ -1,4 +1,4 @@
-"""Commands as classes (PYTHON_PORT.md §8.10): Command, the names it answers to, and the Match that says how it was
+"""Commands as classes (PORT_HISTORY.md §8.10): Command, the names it answers to, and the Match that says how it was
 picked.
 
 Each command is a subclass of Command with `names`, found when commands.load() imports every module of the

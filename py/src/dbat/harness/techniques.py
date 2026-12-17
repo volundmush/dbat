@@ -1,5 +1,5 @@
 """The attacks' grid and the scenes, each case run on its own, as libs/dbat/tests/test_techniques.cpp runs them, and
-compared with the reference (PYTHON_PORT.md §8.3):
+compared with the reference (PORT_HISTORY.md §8.3):
 
     python -m dbat.harness.techniques [DIR] [--record] [COMMAND]
 
@@ -41,9 +41,9 @@ __all__ = ["main", "run_shard"]
 
 TRANSCRIPT_TIME = 1800000000
 SCENES = Path(__file__).resolve().parents[4] / "libs/dbat/tests/scenes"
-# Python's own scenes (the main loop's services, PYTHON_PORT.md §8.18), after the C++'s, so no case of theirs moves
+# Python's own scenes (the main loop's services, PORT_HISTORY.md §8.18), after the C++'s, so no case of theirs moves
 MORE_SCENES = Path(__file__).resolve().parents[3] / "tests/scenes/loop_more.scenes"
-# and the Pythonic sweep's (PYTHON_PORT.md §8.19), after those
+# and the Pythonic sweep's (PORT_HISTORY.md §8.19), after those
 SWEEP_SCENES = Path(__file__).resolve().parents[3] / "tests/scenes/sweep_more.scenes"
 # the parts in order, as all_scenes() has them
 PARTS = ("offense", "dispatchers", "informative", "items_wizard", "other", "misc", "wizard", "items", "comm",

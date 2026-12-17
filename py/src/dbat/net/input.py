@@ -1,4 +1,4 @@
-"""The lines typed, whatever link they came by (PYTHON_PORT.md §8.17, §8.23): each cleaned to printable ASCII within an
+"""The lines typed, whatever link they came by (PORT_HISTORY.md §8.17, §8.23): each cleaned to printable ASCII within an
 input line's length, the history's shortcuts worked out, and queued to be run."""
 
 from __future__ import annotations

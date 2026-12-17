@@ -1,4 +1,4 @@
-"""The base of the game's enumerations (PYTHON_PORT.md §8.11).
+"""The base of the game's enumerations (PORT_HISTORY.md §8.11).
 
 A family is a GameEnum subclass whose members each have a number (the files', menus' and scripts'), a label (the name
 players and builders see) and whatever data the family adds:

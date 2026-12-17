@@ -1,4 +1,4 @@
-"""The command table (PYTHON_PORT.md §8.10): every command's names, in the order a typed word is matched against them,
+"""The command table (PORT_HISTORY.md §8.10): every command's names, in the order a typed word is matched against them,
 then the socials. Made at boot and remade whole when aedit saves the socials; never changed in place.
 
 A word picks the first entry whose name starts with it and whose level and admin level the character reaches.

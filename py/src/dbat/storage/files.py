@@ -1,4 +1,4 @@
-"""Reading and writing the game's files (PYTHON_PORT.md §0, "Text encoding"; libs/dbat/src/io/writer.cpp).
+"""Reading and writing the game's files (PORT_HISTORY.md §0, "Text encoding"; libs/dbat/src/io/writer.cpp).
 
 A file is read as bytes and decoded as UTF-8 with "surrogateescape": valid UTF-8 (all of today's data but six files'
 junk bytes) becomes characters, and any other byte is kept as a surrogate escape, which encoding writes back as the

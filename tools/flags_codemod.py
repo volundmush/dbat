@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Moves the code from flag_set to the dbat.flags.GameFlag families (PYTHON_PORT.md §8.5), in passes:
+"""Moves the code from flag_set to the dbat.flags.GameFlag families (PORT_HISTORY.md §8.5), in passes:
 
     py/.venv/bin/python tools/flags_codemod.py rename FILE...    # room_flag.dark -> RoomFlag.DARK, imports, types
     py/.venv/bin/python tools/flags_codemod.py calls FILE...     # flag_set(...), flag_names(...) and the like

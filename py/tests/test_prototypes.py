@@ -1,4 +1,4 @@
-"""ObjectPrototype and MobPrototype (PYTHON_PORT.md §8.8): a prototype holds only the template part, spawn() makes an
+"""ObjectPrototype and MobPrototype (PORT_HISTORY.md §8.8): a prototype holds only the template part, spawn() makes an
 entity of the template's fields and a fresh one's others, and the copies between them go by kind."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""dbat.v1's messages (net/protocol.py, PYTHON_PORT.md §8.23): each out and back, what a client may leave out or add,
+"""dbat.v1's messages (net/protocol.py, PORT_HISTORY.md §8.23): each out and back, what a client may leave out or add,
 what it can't send and the code it's answered with, the game's text made plain, and the schema kept for the clients."""
 
 from __future__ import annotations

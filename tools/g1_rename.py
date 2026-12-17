@@ -1,4 +1,4 @@
-"""G1 of the DgScripts plan (PYTHON_PORT.md §8.9): dbat.dg's modules moved to their new names (two pairs merged),
+"""G1 of the DgScripts plan (PORT_HISTORY.md §8.9): dbat.dg's modules moved to their new names (two pairs merged),
 its classes renamed, and the functions that stay module-level renamed, by tools/g_renames.py.
 
     py/.venv/bin/python tools/g1_rename.py
@@ -34,9 +34,9 @@ MOVES = {
 }  # fmt: skip
 MERGES = {"expressions": ("expr", "dg_eval"), "variables": ("vars", "dg_variables")}
 DOCS = {
-    "expressions": '"""Expressions and templates (PYTHON_PORT.md §8.9): compiled once from a script\'s text, as\n'
+    "expressions": '"""Expressions and templates (PORT_HISTORY.md §8.9): compiled once from a script\'s text, as\n'
     "libs/dbat/src/dg/expr.cpp, and evaluated, as dg_eval.cpp.\n\n",
-    "variables": '"""Script variables (PYTHON_PORT.md §8.9): the store of named values, each with its context (as\n'
+    "variables": '"""Script variables (PORT_HISTORY.md §8.9): the store of named values, each with its context (as\n'
     "libs/dbat/src/dg/vars.cpp), and %variable% substitution (as dg_variables.cpp).\n\n",
 }
 
@@ -101,7 +101,7 @@ def move_files() -> None:
     (DG / "commands").mkdir(exist_ok=True)
     (DG / "commands" / "__init__.py").write_text(
         '"""The script commands of mobs, objects and rooms (msend, osend, wsend ...): one module per kind until G4\n'
-        'groups them by what they do (PYTHON_PORT.md §8.9)."""\n'
+        'groups them by what they do (PORT_HISTORY.md §8.9)."""\n'
     )
     for new, parts in MERGES.items():
         merge(new, parts)

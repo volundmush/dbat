@@ -1,4 +1,4 @@
-"""Script UIDs (PYTHON_PORT.md §8.9): }C305, }O1300005 and }R300 say what they name; the old } and a bare number are
+"""Script UIDs (PORT_HISTORY.md §8.9): }C305, }O1300005 and }R300 say what they name; the old } and a bare number are
 still read, by the number's range."""
 
 from __future__ import annotations

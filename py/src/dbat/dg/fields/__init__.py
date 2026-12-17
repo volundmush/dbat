@@ -1,4 +1,4 @@
-"""The fields a script reads off a character, object or room, as in %actor.gold% or %self.room% (PYTHON_PORT.md §8.9;
+"""The fields a script reads off a character, object or room, as in %actor.gold% or %self.room% (PORT_HISTORY.md §8.9;
 libs/dbat/src/dg/fields_char.cpp, fields_obj.cpp and fields_room.cpp).
 
 Each of Character, Object and Room answers entity.script_field(name, arg, reader), the same on all three: the name is
