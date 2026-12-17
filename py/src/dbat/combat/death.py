@@ -21,15 +21,13 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import char_to_room, obj_to_room
-from dbat.entities.room_utils import room_get_dir_option
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum, vnum_range
 lazy from dbat.combat.fighting import stop_fighting, update_position
 lazy from dbat.combat.rewards import kill_points
 lazy from dbat.commands.informative.look import look_at_room
@@ -93,11 +91,7 @@ def die(ch: Character, killer: Character | None) -> None:
     if ch.in_arena():
         _out_of_the_arena(ch, killer)
         return
-    if (
-        not has_flag(ch, AffFlag.SPIRIT)
-        and not has_flag(ch.world.room(ch.in_room), RoomFlag.PAST)
-        and ch.total_level() > 8
-    ):
+    if not has_flag(ch, AffFlag.SPIRIT) and RoomFlag.PAST not in ch.location.room_flags and ch.total_level() > 8:
         _mark_death(ch, killer)
     raw_kill(ch, killer)
 
@@ -167,7 +161,7 @@ def _out_of_the_arena(ch: Character, killer: Character | None) -> None:
     else:
         g.send_to_all(f"@R{ch.display_name()}@r dies in the water of the Arena and is disqualified!@n\r\n")
     ch.leave()
-    char_to_room(ch, ARENA_LOBBY)
+    ch.put_at(g.at(ARENA_LOBBY))
     ch.lose_health_percent(1, 1)
     look_at_room(ch.location, ch, 0)
     _let_go(ch)
@@ -189,9 +183,9 @@ def _unwatch(ch: Character) -> None:
 
 def _mark_death(ch: Character, killer: Character | None) -> None:
     """How long until they can be brought back, by who killed them."""
-    room = ch.world.room(ch.in_room)
+    room = ch.location.room
     now = ch.world.now()
-    if room_vnum(2002) <= nn(ch.in_room) <= room_vnum(2011):
+    if ch.location.vnum in vnum_range(2002, 2011):
         ch.deathtime = now
     elif has_flag(room, RoomFlag.AL) or has_flag(room, RoomFlag.HELL):
         ch.send("Your soul is saved from destruction by King Yemma. Why? Who knows.\r\n")
@@ -210,8 +204,7 @@ def death_cry(ch: Character) -> None:
     g = ch.world
     for door in Direction:
         if ch.can_go(door):
-            g.send_to_room(
-                nn(room_get_dir_option(g, ch.in_room, door)).to_room,
+            g.at(nn(ch.location.exit(door)).to_room).send(
                 "Your blood freezes as you hear someone's death cry.\r\n",
             )
 
@@ -248,8 +241,8 @@ def _mob_dies(ch: Character, killer: Character | None) -> None:
     if dragon is not None:
         _, home, ball, vnum = dragon
         setattr(g, home, None)
-        g.send_to_room(ch.in_room, f"@YThe {ball} star dragon ball falls to the ground!@n\r\n")
-        obj_to_room(nn(g.read_object(vnum)), ch.in_room)
+        ch.location.send(f"@YThe {ball} star dragon ball falls to the ground!@n\r\n")
+        nn(g.read_object(vnum)).put_at(ch.location)
     make_corpse(ch, killer)
     ch.purge_homing()
     ch.extract()
@@ -268,8 +261,8 @@ def _player_dies(ch: Character) -> None:
     g = ch.world
     if (
         not has_flag(ch, AffFlag.SPIRIT)
-        and not has_flag(g.room(ch.in_room), RoomFlag.PAST)
-        and not room_vnum(17900) <= nn(ch.in_room) <= room_vnum(17999)
+        and RoomFlag.PAST not in ch.location.room_flags
+        and ch.location.vnum not in vnum_range(17900, 17999)
     ):
         if has_flag(ch, PlayerFlag.ABSORBED):
             set_flag(ch, PlayerFlag.ABSORBED, False)

@@ -12,12 +12,12 @@ from typing import TYPE_CHECKING
 from dbat.consts import Direction, WearSlot
 from dbat.dg import dispatch as d
 from dbat.entities import Character, Object
+from dbat.entities.location import Location
 from dbat.util.asserts import nn
 
 if TYPE_CHECKING:
     from dbat.consts import Consume
     from dbat.entities import Room
-    from dbat.vnum import room_vnum
 
 __all__ = [
     "act",
@@ -50,15 +50,14 @@ __all__ = [
 # ---- coming and going -----------------------------------------------------------------------------------------------
 
 
-def leave(actor: Character, direction: Direction | None, from_room: room_vnum | None) -> bool:
-    """actor about to leave from_room that way: the mobs there, the room, then the objects lying in it, any of which
-    can stop them. Leaving stops too if a trigger has moved them out of from_room."""
-    g = actor.world
-    if not d.mob_leave(actor, direction) or actor.in_room != from_room:
+def leave(actor: Character, direction: Direction | None, origin: Location) -> bool:
+    """actor about to leave origin that way: the mobs there, the room, then the objects lying in it, any of which
+    can stop them. Leaving stops too if a trigger has moved them out of it."""
+    if not d.mob_leave(actor, direction) or actor.location != origin:
         return False
-    if not d.room_leave(nn(g.room(actor.in_room)), actor, direction) or actor.in_room != from_room:
+    if not d.room_leave(nn(actor.location.room), actor, direction) or actor.location != origin:
         return False
-    return d.object_leave(g.room(actor.in_room), actor, direction) and actor.in_room == from_room
+    return d.object_leave(actor.location.room, actor, direction) and actor.location == origin
 
 
 def entry(mob: Character) -> bool:

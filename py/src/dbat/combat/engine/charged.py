@@ -10,7 +10,6 @@ from dbat.combat.damage import attack_damage
 from dbat.combat.defence import defender_intercepts
 from dbat.combat.engine.ki import KiAttack
 from dbat.consts import FindFlag
-from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import ActMessages, To, act
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -64,7 +63,7 @@ class ChargedBall(KiAttack):
         vict = get_char_vis(ch, SearchTarget(self.word), FindFlag.CHAR_ROOM) if self.word else None
         if vict is None:
             vict = ch.fighting
-            if vict is None or vict.in_room != ch.in_room:
+            if vict is None or vict.location != ch.location:
                 self.send("No one around here by that name.\r\n")
                 return False
         self.vict = vict
@@ -81,7 +80,7 @@ class ChargedBall(KiAttack):
         g, ch = self.g, self.ch
         self.gather()
         ball = nn(g.read_object(self.ball))
-        obj_to_room(ball, self.vict.in_room)
+        ball.put_at(self.vict.location)
         self.swell()
         ball.target = self.vict
         ball.kicharge = attack_damage(ch, self.kind, self.roll, self.uses)

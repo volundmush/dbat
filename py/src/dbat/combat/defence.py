@@ -166,7 +166,7 @@ def defender_intercepts(vict: Character, ch: Character) -> bool:
         return False
     luck = int((defender.speed() * 0.01) * rand_number(g, -10, 10))
     ch_luck = int((ch.speed() * 0.01) * rand_number(g, -5, 10))
-    if defender.in_room != vict.in_room or not defender.position > Position.SITTING:
+    if defender.location != vict.location or not defender.position > Position.SITTING:
         return False
     intercepts = defender.speed() + luck > ch.speed() + ch_luck
     act_triple(_INTERCEPTS if intercepts else _TOO_SLOW, defender, None, vict)

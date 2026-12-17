@@ -7,8 +7,6 @@ from typing import Final
 
 from dbat.consts import DeathType, RoomFlag, Sector
 from dbat.entities import Character
-from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_sect, room_sunken
 from dbat.net.messages import ActMessages, act_triple
 from dbat.util.rng import rand_number
 
@@ -24,15 +22,14 @@ class Terrain(Enum):
 
     @classmethod
     def around(cls, ch: Character) -> Terrain:
-        g = ch.world
-        sector = room_sect(g, ch.in_room)
+        sector = ch.location.sector_type
         if sector in (Sector.SHALLOWS, Sector.WATER):
             return cls.WATER
-        if has_flag(g.room(ch.in_room), RoomFlag.SPACE):
+        if RoomFlag.SPACE in ch.location.room_flags:
             return cls.SPACE
         if sector == Sector.FLYING:
             return cls.AIR
-        return cls.SUNKEN if room_sunken(g, ch.in_room) else cls.GROUND
+        return cls.SUNKEN if ch.location.is_sunken() else cls.GROUND
 
 
 def tell_death(ch: Character, vict: Character, *, ki: bool) -> None:

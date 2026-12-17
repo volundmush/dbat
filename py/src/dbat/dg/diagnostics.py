@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import AdminLevel, ConnectionState, LogLevel, ScriptType
+from dbat.entities.location import NOWHERE, Location
 from dbat.util.log import log_level_of, mud_log
 lazy from dbat.net.session import GameSession
 
@@ -19,22 +20,21 @@ if TYPE_CHECKING:
     from dbat.dg.triggers import Trigger, TriggerTemplate
     from dbat.entities import Character, Object, Room
     from dbat.structs import GameWorld
-    from dbat.vnum import room_vnum
 
 __all__ = ["at_line", "begin", "context_text", "obj_room", "report_compile_errors", "script_log"]
 
 
-def obj_room(obj: Object) -> room_vnum | None:
-    """(dg_objcmd.cpp) The room obj is in, or the room of whoever has it, or of what holds it."""
-    if obj.in_room is not None:
-        return obj.in_room
+def obj_room(obj: Object) -> Location:
+    """(dg_objcmd.cpp) Where obj is, or where whoever has it is, or what holds it."""
+    if obj.location:
+        return obj.location
     if obj.carried_by is not None:
-        return obj.carried_by.in_room
+        return obj.carried_by.location
     if obj.worn_by is not None:
-        return obj.worn_by.in_room
+        return obj.worn_by.location
     if obj.in_obj is not None:
         return obj_room(obj.in_obj)
-    return None
+    return NOWHERE
 
 
 def _find_actor(g: GameWorld, trig: Trigger) -> None:
@@ -74,13 +74,11 @@ def begin(go: Character | Object | Room, trig: Trigger) -> None:
 
     ctx.owner_name, ctx.owner_vnum = go.script_label()
     ctx.owner_uid = go.uid
-    room = go.script_room()
 
     if ctx.owner_type == ScriptType.ROOM:
         ctx.room_vnum = ctx.owner_vnum
-    elif g.room(room) is not None:
-        assert room is not None
-        ctx.room_vnum = room.value
+    elif (room := go.script_room().room) is not None:
+        ctx.room_vnum = room.number.value
 
 
 def at_line(g: GameWorld, ln: Line) -> None:

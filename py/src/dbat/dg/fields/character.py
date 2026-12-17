@@ -132,8 +132,8 @@ def _pos(q: FieldQuery, c: Character) -> str:
 
 
 def _prac(q: FieldQuery, c: Character) -> str:
-    if c.is_npc() and c.in_room is not None:
-        q.g.send_to_room(c.in_room, "Error!: Report this trigger error to the coding authorities!\r\n")
+    if c.is_npc() and c.location:
+        c.location.send("Error!: Report this trigger error to the coding authorities!\r\n")
     if q.has_arg():
         c.practice_points = max(0, c.practice_points + parse_int(q.subfield))
     return _number(c.practice_points)
@@ -194,8 +194,7 @@ def _canbeseen(q: FieldQuery, c: Character) -> str:
 
 
 def _next_in_room(q: FieldQuery, c: Character) -> str:
-    room = q.g.rooms.find(c.in_room) if c.in_room is not None else None
-    nxt = room.people.after(c.id) if room is not None else 0
+    nxt = c.location.people_ids.after(c.id)
     return _uid_or_none(q.g.characters.find(nxt) if nxt else None)
 
 
@@ -319,7 +318,7 @@ fields("pos", _pos)
 fields("prac", _prac)
 fields("pref", lambda q, c: _named_flag(q, PrefFlag, lambda f: has_flag(c, f)))
 fields("race", lambda q, c: c.race.pc_name)
-fields("room", lambda q, c: room_uid(c.in_room))
+fields("room", lambda q, c: room_uid(c.location.vnum))
 fields("rpp", _rpp)
 fields("sex", lambda q, c: c.sex.label)
 fields("size", _size)

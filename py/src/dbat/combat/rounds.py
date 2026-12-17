@@ -110,7 +110,7 @@ def idle(ch: Character) -> bool:
 
 def parted(ch: Character) -> None:
     foe = ch.fighting
-    if foe is not None and foe.in_room != ch.in_room:
+    if foe is not None and foe.location != ch.location:
         stop_fighting(foe)
         stop_fighting(ch)
 

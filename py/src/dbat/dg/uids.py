@@ -334,8 +334,7 @@ def get_char_near_obj(obj: Object, name: str) -> Character | None:
     g = obj.world
     if (uid := Uid.parse(name)) is not None:
         return targetable_character(g.character_by_uid(uid))
-    num = obj_room(obj)
-    return character_named(g, name, _people(g, g.room(num))) if num is not None else None
+    return character_named(g, name, list(obj_room(obj).people))
 
 
 def get_char_in_room(g: GameWorld, room: Room | None, name: str) -> Character | None:
@@ -363,13 +362,11 @@ def get_obj_near_obj(obj: Object, name: str) -> Object | None:
         return i
     elif obj.carried_by is not None and (i := find_in_list(g, name, obj.carried_by.carrying)) is not None:
         return i  # or carried ?
-    elif (rm := obj_room(obj)) is not None:
-        room = g.room(rm)
-        if room is not None:
-            i = find_in_list(g, name, room.contents)  # check the floor
-            if i is not None:
-                return i
-        for ch in _people(g, room):  # check peoples' inventory
+    elif here := obj_room(obj):
+        i = find_in_list(g, name, here.contents_ids)  # check the floor
+        if i is not None:
+            return i
+        for ch in here.people:  # check peoples' inventory
             i = get_object_in_equip(ch, name)
             if i is not None:
                 return i
@@ -411,9 +408,7 @@ def get_obj_by_obj(obj: Object, name: str) -> Object | None:
         return i
     if obj.carried_by is not None and (i := find_in_list(g, name, obj.carried_by.carrying)) is not None:
         return i
-    rm = obj_room(obj)
-    room = g.room(rm) if rm is not None else None
-    if room is not None and (i := find_in_list(g, name, room.contents)) is not None:
+    if (i := find_in_list(g, name, obj_room(obj).contents_ids)) is not None:
         return i
     return g.find_object(name)
 

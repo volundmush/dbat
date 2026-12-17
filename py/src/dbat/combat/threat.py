@@ -33,7 +33,7 @@ def can_reach(foe: Character, target: Character) -> bool:
 
 def can_threaten(foe: Character, target: Character) -> bool:
     """Whether foe, fighting target, could hurt target now."""
-    if foe.in_room != target.in_room:
+    if foe.location != target.location:
         return False
     if foe.is_npc() and has_flag(foe, MobFlag.DUMMY):
         return False

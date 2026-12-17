@@ -23,6 +23,7 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag
+from dbat.entities.location import NOWHERE, Location
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_get_zone
 from dbat.net.messages import To, act
@@ -59,8 +60,8 @@ __all__ = [
 ]
 
 
-def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
-    """The room a wizard command names: by number, or where a character or object of that name is; None, having
+def find_target_room(ch: Character, rawroomstr: str) -> Location | None:
+    """The place a wizard command names: by number, or where a character or object of that name is; None, having
     told ch why, if there's none they may go to."""
     g = ch.world
     roomstr, _ = take_arg(rawroomstr)
@@ -68,10 +69,10 @@ def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
         ch.send("You must supply a room number or name.\r\n")
         return None
 
-    location: room_vnum | None = None
+    location = NOWHERE
     if is_digit(roomstr[0]) and "." not in roomstr:
-        location = room_vnum(parse_int(roomstr))
-        if g.room(location) is None:
+        location = g.at(parse_int(roomstr))
+        if location.room is None:
             ch.send("No room exists with that number.\r\n")
             return None
     else:
@@ -79,30 +80,28 @@ def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
         t.number = get_number(t)
         target_mob = get_char_vis(ch, t, FindFlag.CHAR_WORLD)
         if target_mob is not None:
-            location = target_mob.in_room
-            if location is None:
+            location = target_mob.location
+            if not location:
                 ch.send("That character is currently lost.\r\n")
                 return None
         else:
             target_obj = get_obj_vis(ch, t)
             if target_obj is not None:
-                if target_obj.in_room is not None:
-                    location = target_obj.in_room
-                elif target_obj.carried_by is not None and target_obj.carried_by.in_room is not None:
-                    location = target_obj.carried_by.in_room
-                elif target_obj.worn_by is not None and target_obj.worn_by.in_room is not None:
-                    location = target_obj.worn_by.in_room
-                if location is None:
+                for thing in (target_obj, target_obj.carried_by, target_obj.worn_by):
+                    if thing is not None and thing.location:
+                        location = thing.location
+                        break
+                else:
                     ch.send("That object is currently not in a room.\r\n")
                     return None
-        if location is None:
+        if not location:
             ch.send("Nothing exists by that name.\r\n")
             return None
 
     # a location has been found -- if you're >= GRGOD, no restrictions.
     if ch.admlevel >= AdminLevel.VICE_ADMIN:
         return location
-    rm = g.room(location)
+    rm = location.room
     assert rm is not None
     zone = rm.zone
     assert zone is not None
@@ -112,7 +111,7 @@ def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
     if ch.admlevel < AdminLevel.VICE_ADMIN and ZoneFlag.NOIMMORT in zone.zone_flags:
         ch.send("This target is in a zone closed to all.\r\n")
         return None
-    if has_flag(g.room(location), RoomFlag.GODROOM):
+    if has_flag(location.room, RoomFlag.GODROOM):
         ch.send("You are not godly enough to use that room!\r\n")
         return None
     return location
@@ -225,13 +224,13 @@ class CmdAt(Command):
         if location is None:
             return
 
-        original_loc = ch.in_room
+        original_loc = ch.location
         ch.leave()
-        char_to_room(ch, location)
+        ch.put_at(location)
         ch.execute_command(command)
-        if ch.in_room == location:  # unless the command took them elsewhere
+        if ch.location == location:  # unless the command took them elsewhere
             ch.leave()
-            char_to_room(ch, original_loc)
+            ch.put_at(original_loc)
 
 
 class CmdGoto(Command):
@@ -251,7 +250,7 @@ class CmdGoto(Command):
 
         act(f"$n {ch.poofout or 'disappears in a puff of smoke.'}", ch)
         ch.leave()
-        char_to_room(ch, location)
+        ch.put_at(location)
         act(f"$n {ch.poofin or 'appears with an ear-splitting bang.'}", ch)
         look_at_room(ch.location, ch, 0)
         events.enter(nn(g.room(ch.in_room)), ch, None)
@@ -334,7 +333,7 @@ class CmdTeleport(Command):
         ch.send(g.config_info.play.OK)
         act("$n disappears in a puff of smoke.", victim, hide_invisible=False)
         victim.leave()
-        char_to_room(victim, target)
+        victim.put_at(target)
         act("$n arrives from a puff of smoke.", victim, hide_invisible=False)
         act("$n has teleported you!", ch, vict=victim, to=To.VICT)
         look_at_room(victim.location, victim, 0)

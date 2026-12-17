@@ -470,7 +470,7 @@ class OffHandBlow(WeaponBlow):
             if less is not None:
                 self.stcost = add_share(self.stcost, -less)
         foe = ch.fighting
-        here = foe is not None and foe.in_room == ch.in_room  # pyright: ignore[reportUnnecessaryComparison]
+        here = foe is not None and foe.location == ch.location  # pyright: ignore[reportUnnecessaryComparison]
         if self.gun:
             if ch.gold < 1:
                 self.send("You do not have enough zenni. You need 1 zenni per shot.\r\n")

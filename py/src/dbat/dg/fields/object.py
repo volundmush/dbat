@@ -84,9 +84,8 @@ def _shortdesc(q: FieldQuery, o: Object) -> str | None:
 
 
 def _next_in_list(q: FieldQuery, o: Object) -> str:
-    if o.in_room is not None:
-        room = q.g.rooms.find(o.in_room)
-        lst = room.contents if room is not None else None
+    if o.location:
+        lst = o.location.contents_ids
     elif o.carried_by is not None:
         lst = o.carried_by.carrying
     elif o.in_obj is not None:
@@ -158,13 +157,13 @@ fields("extra", lambda q, o: _has_flag(q, ExtraFlag, o.extra_flags))
 fields("has_in", lambda q, o: "1" if o.type_flag == ItemType.CONTAINER and _count_in(q, o) else "0")
 fields("health", _health)
 fields.path("id", "id")
-fields("is_inroom", lambda q, o: room_uid(o.in_room) if o.in_room is not None else "")
+fields("is_inroom", lambda q, o: room_uid(o.location.vnum) if o.location else "")
 fields("is_pc", lambda q, o: "-1")
 fields("itemflag", _itemflag)
 fields.path("level", "level")
 fields("name", _name_obj)
 fields("next_in_list", _next_in_list)
-fields("room", lambda q, o: room_uid(r) if (r := obj_room(o)) is not None else "")
+fields("room", lambda q, o: room_uid(here.vnum) if (here := obj_room(o)) else "")
 fields("setaffects", lambda q, o: _toggle_flag(q, AffFlag, o, "bitvector"))
 fields("setextra", lambda q, o: _toggle_flag(q, ExtraFlag, o, "extra_flags"))
 fields("shortdesc", _shortdesc)

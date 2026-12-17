@@ -8,7 +8,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.consts import AdminLevel, ConnectionState, LogLevel
-from dbat.entities.relocate import char_to_room
 from dbat.loop.heartbeat import HEARTBEAT
 from dbat.net.colour import finish_codes
 from dbat.net.messages import act
@@ -46,9 +45,9 @@ def _next_command(d: GameSession) -> QueuedLine | None:
         # Reset the idle timer & pull char back from void if necessary
         ch.timer = 0
         if d.state == ConnectionState.PLAYING and ch.was_in_room is not None:
-            if ch.in_room is not None:
+            if ch.location:
                 ch.leave()
-            char_to_room(ch, ch.was_in_room)
+            ch.put_at(ch.world.at(ch.was_in_room))
             ch.was_in_room = None
             act("$n has returned.", ch)
         ch.wait = 1

@@ -96,7 +96,6 @@ if TYPE_CHECKING:
     from dbat.dg.triggers import Trigger, owner_ptr
     from dbat.entities import Character, Object, Room
     from dbat.structs import GameWorld
-    from dbat.vnum import room_vnum
 
 
 # ---- the fields of any variable's text, as in %arg.car%, which work on the text and not on what it names ----------
@@ -192,10 +191,6 @@ def _find_variable(sc: ScriptData | None, trig: Trigger | None, var: str) -> Var
     return vd
 
 
-def _owner_room(g: GameWorld, go: owner_ptr) -> room_vnum | None:
-    return go.script_room()
-
-
 def _random_char(g: GameWorld, go: owner_ptr) -> str:
     """%random.char%: someone in the owner's room, a mob choosing only among those it sees."""
     from dbat.dg.uids import uid_text
@@ -203,11 +198,7 @@ def _random_char(g: GameWorld, go: owner_ptr) -> str:
 
     chosen: Character | None = None
     count = 0
-    room = g.rooms.find(r) if (r := _owner_room(g, go)) is not None else None
-    for id_ in room.people.ids() if room is not None else []:
-        who = g.characters.find(id_)
-        if who is None:
-            continue
+    for who in go.script_room().people:
         if not go.may_pick_randomly(who):
             continue
         if not rand_number(g, 0, count):
@@ -219,15 +210,12 @@ def _random_char(g: GameWorld, go: owner_ptr) -> str:
 def _random_dir(g: GameWorld, go: owner_ptr) -> str:
     """%random.dir%: an exit of the owner's room."""
 
-    r = _owner_room(g, go)
-    room = g.rooms.find(r) if r is not None else None
-    if room is None:
-        return ""
-    if not any(room.exit(i) is not None for i in Direction):
+    here = go.script_room()
+    if not any(here.exit(i) is not None for i in Direction):
         return ""
     while True:
         dir_ = Direction.random(g)
-        if room.exit(dir_) is not None:
+        if here.exit(dir_) is not None:
             return dir_.label
 
 

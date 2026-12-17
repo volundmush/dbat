@@ -34,7 +34,7 @@ from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import char_to_room
+from dbat.entities.location import Location
 from dbat.net.account_rules import email_problem, password_problem
 from dbat.net.account_service import (
     Refused,
@@ -114,7 +114,7 @@ def place_player(d: GameSession) -> int:
     # registered first, as rooms and inventories list their members by id
     ch.id = ch.idnum
     register_character(ch)
-    char_to_room(ch, load_room)
+    ch.put_at(g.at(load_room))
     load_result = load_rent(ch)
     assert ch.player_specials is not None
     ch.player_specials.host = d.host
@@ -388,9 +388,9 @@ def _sweep_linkless_bodies(
             how = _Takeover.RECONNECT
             continue
         # we've found a duplicate - blow him away, dumping his eq in limbo.
-        if ch.in_room is not None:
+        if ch.location:
             ch.leave()
-        char_to_room(ch, room_vnum(1))
+        ch.put_at(g.at(1))
         ch.extract()
     return target, how
 
@@ -471,8 +471,9 @@ def _perform_dupe_check(d: GameSession) -> bool:
     return True
 
 
-def _room_or_void(g: GameWorld, vnum: room_vnum | None) -> room_vnum:
-    return nn(vnum) if g.room(vnum) is not None else room_vnum(0)
+def _room_or_void(g: GameWorld, vnum: room_vnum | int) -> Location:
+    there = g.at(vnum)
+    return there if there.room is not None else g.at(0)
 
 
 _PAYOUT_WHY = (
@@ -1087,14 +1088,14 @@ def _settle_entered_player(ch: Character) -> None:
     """Where a player entering from the menu ends up: if they were put in the Void or room 1, their saved room (the
     Void if it's gone), else room 300; otherwise they look around where they are."""
     g = ch.world
-    here = ch.in_room
-    low = here is None or here <= room_vnum(1)  # (none counts as below everything, as an empty optional does)
+    here = ch.location
+    low = here.vnum is None or here.vnum <= room_vnum(1)  # (nowhere counts as below everything)
     if low and ch.load_room is not None:
         ch.leave()
-        char_to_room(ch, _room_or_void(g, ch.load_room))
+        ch.put_at(_room_or_void(g, ch.load_room))
     elif low:
         ch.leave()
-        char_to_room(ch, _room_or_void(g, room_vnum(300)))
+        ch.put_at(_room_or_void(g, 300))
     else:
         look_at_room(ch.location, ch, 0)
 

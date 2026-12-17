@@ -18,7 +18,6 @@ from dbat.combat.rewards import slay
 from dbat.consts import AffFlag, AttackType, BonusTrait, DeathType, Limb, WearSlot
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_dmg, room_set_dmg
 from dbat.net.messages import ActMessages, To, act
 from dbat.races import Race
 from dbat.skills import Skill
@@ -247,9 +246,9 @@ class KiAttack(Attack):
 
     def scatters(self, scatter: Scatter) -> None:
         """The room the attacker is in takes the stray blast's damage."""
-        here = self.ch.in_room
-        if room_get_dmg(self.g, here) <= scatter.cap:
-            room_set_dmg(self.g, here, room_get_dmg(self.g, here) + scatter.damage)
+        here = self.ch.location
+        if here.dmg <= scatter.cap and (r := here.room) is not None:
+            r.dmg += scatter.damage
 
     def blocked(self) -> None:
         self.tell(self.text.block)
@@ -266,7 +265,7 @@ class KiAttack(Attack):
         self.tell(self.text.dodge)
         if self.scatter is not None:
             if self.scatter.explosion:
-                self.g.send_to_room(self.vict.in_room, self.scatter.explosion)
+                self.vict.location.send(self.scatter.explosion)
             self.goes_on(self.dodge_flight)
             self.scatters(self.scatter)
             if self.dodge_improves:

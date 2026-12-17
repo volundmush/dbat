@@ -96,7 +96,7 @@ def _check(
             continue
         sc = ch.script
         if sc.types & mob_bits:
-            room = g.room(ch.in_room)
+            room = ch.location.room
             if not is_empty(g, room.zone if room is not None else None) or sc.types & global_bits:
                 run_mob(ch)
 
@@ -367,9 +367,9 @@ def _makeuid_var(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigg
             if o is not None:
                 uid = F.uid_text(o)
         elif is_abbrev(arg, "room"):
-            r = go.script_room()
-            if r is not None and g.rooms.find(r) is not None:
-                uid = F.room_uid(r)
+            here = go.script_room()
+            if here.room is not None:
+                uid = F.room_uid(here.vnum)
         else:
             _log_arg(g, trig, f"makeuid syntax error: '{cmd}'")
             return

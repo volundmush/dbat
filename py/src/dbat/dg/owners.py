@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
 from dbat.consts import AdminLevel, LogLevel, ScriptType
+from dbat.entities.location import Location
 lazy from dbat.util.log import mud_log, mudlog
 lazy from dbat.vnum import raw_or_none
 
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
     from dbat.dg.triggers import TriggerPrototype
     from dbat.dg.uids import OwnerKind
     from dbat.entities import Character, Object, ObjectTemplate, Room
-    from dbat.vnum import room_vnum, trig_vnum
+    from dbat.vnum import trig_vnum
 
 __all__ = ["CharacterOwner", "ObjectOwner", "RoomOwner", "ScriptOwner"]
 
@@ -33,7 +34,7 @@ class ScriptOwner(Protocol):
 
     def trigger_kind(self) -> ScriptType: ...
     def owner_kind(self) -> OwnerKind: ...
-    def script_room(self) -> room_vnum | None: ...
+    def script_room(self) -> Location: ...
     def script_label(self) -> tuple[str, int]: ...
     def execute_command(self, line: str) -> None: ...
     def find_for_script(self, name: str) -> Character | Object | Room | None: ...
@@ -79,9 +80,9 @@ class CharacterOwner(_HasScripts):
 
         return OwnerKind.mob
 
-    def script_room(self: Character) -> room_vnum | None:
-        """The room the script is in."""
-        return self.in_room
+    def script_room(self: Character) -> Location:
+        """Where the script is."""
+        return self.location
 
     def script_label(self: Character) -> tuple[str, int]:
         """The name and number a log gives the owner by."""
@@ -92,7 +93,7 @@ class CharacterOwner(_HasScripts):
 
         return (
             f"mob '{self.display_name()}' #{raw_or_none(self.mob_vnum())} uid {self.id} in room "
-            f"{raw_or_none(self.in_room)}"
+            f"{raw_or_none(self.location.vnum)}"
         )
 
     def execute_command(self: Character, line: str) -> None:
@@ -107,12 +108,12 @@ class CharacterOwner(_HasScripts):
         from dbat.dg import uids as F
 
         g = self.world
-        room = g.rooms.find(self.in_room) if self.in_room is not None else None
+        room = self.location.room
         for found in (
             lambda: F.get_object_in_equip(self, name),
             lambda: F.find_in_list(g, name, self.carrying),
-            lambda: F.get_char_in_room(g, room, name) if self.in_room is not None else None,
-            lambda: F.find_in_list(g, name, room.contents) if room is not None else None,
+            lambda: F.get_char_in_room(g, room, name) if self.location else None,
+            lambda: F.find_in_list(g, name, self.location.contents_ids),
             lambda: g.find_character(name),
             lambda: g.find_object(name),
             lambda: g.find_room(name),
@@ -133,13 +134,10 @@ class CharacterOwner(_HasScripts):
         left it)."""
         from dbat.systems.search import SearchTarget, get_obj_in_list_vis
 
-        g = self.world
         t = SearchTarget(name)
         o = get_obj_in_list_vis(self, t, self.carrying)
         if o is None:
-            room = g.rooms.find(self.in_room) if self.in_room is not None else None
-            if room is not None:
-                o = get_obj_in_list_vis(self, SearchTarget(t.name), room.contents)
+            o = get_obj_in_list_vis(self, SearchTarget(t.name), self.location.contents_ids)
         return o
 
     def may_pick_randomly(self: Character, who: Character) -> bool:
@@ -192,8 +190,8 @@ class ObjectOwner(_HasScripts):
 
         return OwnerKind.obj
 
-    def script_room(self: Object) -> room_vnum | None:
-        """The room it's in, or the room of whoever has it, or of what holds it."""
+    def script_room(self: Object) -> Location:
+        """Where it is, or where whoever has it is, or what holds it."""
         from dbat.dg.diagnostics import obj_room
 
         return obj_room(self)
@@ -205,7 +203,7 @@ class ObjectOwner(_HasScripts):
         from dbat.dg.diagnostics import obj_room
 
         vnum = raw_or_none(self.item_number)
-        return f"obj '{self.short_description}' #{vnum} uid {self.id} in room {raw_or_none(obj_room(self))}"
+        return f"obj '{self.short_description}' #{vnum} uid {self.id} in room {raw_or_none(obj_room(self).vnum)}"
 
     def execute_command(self: Object, line: str) -> None:
         """Runs a line as the object's script command (oecho, oforce, ...)."""
@@ -254,8 +252,7 @@ class ObjectOwner(_HasScripts):
         """A stand-in caster, made in the object's room."""
         from dbat.dg.diagnostics import obj_room
 
-        r = obj_room(self)
-        return None, self.world.rooms.find(r) if r is not None else None
+        return None, obj_room(self).room
 
     def stand_in_caster_name(self: Object) -> str | None:
         """The stand-in caster takes the object's name."""
@@ -279,8 +276,8 @@ class RoomOwner(_HasScripts):
 
         return OwnerKind.room
 
-    def script_room(self: Room) -> room_vnum | None:
-        return self.number
+    def script_room(self: Room) -> Location:
+        return self.location
 
     def script_label(self: Room) -> tuple[str, int]:
         return self.name, self.number.value

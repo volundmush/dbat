@@ -60,7 +60,7 @@ def player_of(d: GameSession) -> Character | None:
 
 def room_to_return_to(player: Character) -> room_vnum:
     """Where a player is to be when the game is back: where they are, or were before they idled into the void."""
-    here, was = player.in_room, player.was_in_room
+    here, was = player.location.vnum, player.was_in_room
     if here is not None and here > room_vnum(1):
         return here
     if was is not None and was > room_vnum(1):

@@ -10,7 +10,6 @@ from dbat.dg.scripts import ScriptData
 from dbat.dg.triggers import Trigger
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_name
 from dbat.skills import Spell
 from dbat.structs import GameWorld
 from dbat.util.log import mudlog
@@ -19,22 +18,7 @@ if TYPE_CHECKING:
     from dbat.dg.triggers import owner_ptr
 lazy from dbat.combat.death import die
 
-__all__ = ["affect", "cast", "change_door", "damage", "dg_room_of_obj"]
-
-
-def dg_room_of_obj(obj: Object) -> Room | None:
-    """The room obj is in, or that its carrier, wearer or container is in."""
-    g = obj.world
-
-    if obj.in_room is not None:
-        return g.room(obj.in_room)
-    if obj.carried_by is not None:
-        return g.room(obj.carried_by.in_room)
-    if obj.worn_by is not None:
-        return g.room(obj.worn_by.in_room)
-    if obj.in_obj is not None:
-        return dg_room_of_obj(obj.in_obj)
-    return None
+__all__ = ["affect", "cast", "change_door", "damage"]
 
 
 def _take_quote_piece(rest: str) -> tuple[str | None, str]:
@@ -130,7 +114,7 @@ def cast(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cmd:
             caster.short_descr = name
         assert caster_room is not None
         caster_room.people.add(caster.id)  # there, without char_to_room()'s side effects
-        caster.in_room = caster_room.number
+        caster.location = caster_room.location
         call_magic(caster, tch, tobj, sinfo, DG_SPELL_LEVEL, CastType.SPELL, arg)
         caster.extract()
     else:
@@ -234,7 +218,7 @@ def damage(vict: Character, dam: int) -> None:
                 LogLevel.BRIEF,
                 0,
                 True,
-                f"{vict.display_name()} killed by script at {room_get_name(g, vict.in_room)}",
+                f"{vict.display_name()} killed by script at {vict.location.name}",
             )
         die(vict, None)
 

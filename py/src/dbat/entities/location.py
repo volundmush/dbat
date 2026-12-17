@@ -221,7 +221,7 @@ class Location:
             if (
                 ch.player_specials is not None
                 and PrefFlag.ARENAWATCH in ch.player_specials.pref
-                and arena_watch(ch) == self.vnum
+                and arena_watch(ch) == self
             ):
                 d.send(f"@c-----@CArena@c-----@n\r\n{text}\r\n@c-----@CArena@c-----@n\r\n")
             if ch.listenroom is not None and ch.listenroom.value > 0:

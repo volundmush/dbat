@@ -43,17 +43,16 @@ def damage(r: AnyRunner, argument: str) -> None:
 
 def force(r: ObjectRunner | RoomRunner, argument: str) -> None:
     """oforce, wforce <who | all> <command>: they do it (gods excepted)."""
-    g = r.g
     arg1, line = take_arg(argument)  # the command, as it is, spaces and all
     if not arg1 or not line:
         r.log(f"{r.letter}force called with too few args")
         return
     if arg1.lower() == "all":
         room = r.room()
-        if room is None:
+        if not room:
             r.log("oforce called by object in NOWHERE")
             return
-        for tch in g.room_people(room):
+        for tch in room.people:
             if is_valid_target(tch, Gods.refuse):
                 tch.execute_command(line)
         return
@@ -91,7 +90,7 @@ def do_mforce(ch: Character, argument: str) -> None:
             if (
                 vch is not ch
                 and i.state is ConnectionState.PLAYING
-                and vch.in_room == ch.in_room
+                and vch.location == ch.location
                 and vch.total_level() < ch.total_level()
                 and ch.can_see(vch)
                 and is_valid_target(vch, Gods.refuse)

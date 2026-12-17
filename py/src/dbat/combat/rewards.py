@@ -13,13 +13,12 @@ from dbat.combat.threat import can_threaten
 from dbat.consts import AffFlag, BonusTrait, MobFlag, PlayerFlag, PrefFlag, RoomFlag, WearSlot
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_gravity
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.util.rng import large_rand, rand_number
 from dbat.util.stringutils import add_commas
-from dbat.vnum import obj_vnum, raw_or_none, room_vnum
+from dbat.vnum import obj_vnum, raw_or_none, vnum_range
 lazy from dbat.combat.death import die
 lazy from dbat.commands.objects import CmdGet
 lazy from dbat.systems.class_ import level_exp
@@ -235,11 +234,11 @@ def _group_gain(ch: Character, victim: Character) -> None:
     g = ch.world
     leader = ch.master or ch
     levels = members = 0
-    if has_flag(leader, AffFlag.GROUP) and leader.in_room == ch.in_room:
+    if has_flag(leader, AffFlag.GROUP) and leader.location == ch.location:
         levels = leader.total_level()
         members = 1
     for fol in leader.followers:
-        if has_flag(fol, AffFlag.GROUP) and fol.in_room == ch.in_room:
+        if has_flag(fol, AffFlag.GROUP) and fol.location == ch.location:
             levels += fol.total_level()
             members += 1
     if members == 1 or ch.in_arena():
@@ -253,11 +252,13 @@ def _group_gain(ch: Character, victim: Character) -> None:
         base = max(1, exp // levels)
         percent = 20 * members
         base += base // 100 * (60 if percent >= 80 else percent)
-    sharing = [who for who in (leader, *leader.followers) if has_flag(who, AffFlag.GROUP) and who.in_room == ch.in_room]
+    sharing = [
+        who for who in (leader, *leader.followers) if has_flag(who, AffFlag.GROUP) and who.location == ch.location
+    ]
     ratio = _threat_ratio(ch, [earner(who) for who in sharing], victim) if lessons_on(ch) else 1.0
     _share_gain(leader, base, victim, ratio)
     for fol in leader.followers:
-        if has_flag(fol, AffFlag.GROUP) and fol.in_room == ch.in_room:
+        if has_flag(fol, AffFlag.GROUP) and fol.location == ch.location:
             _share_gain(fol, base, victim, ratio)
 
 
@@ -382,7 +383,8 @@ def kill_points(ch: Character, killer: Character) -> None:
     g = killer.world
     if not ch.is_npc():
         g.send_to_imm(
-            f"[PK] {killer.display_name()} killed {ch.display_name()} at room [{raw_or_none(killer.in_room)}]\r\n",
+            f"[PK] {killer.display_name()} killed {ch.display_name()} at room "
+            f"[{raw_or_none(killer.location.vnum)}]\r\n",
         )
     if killer.race is not Race.SAIYAN or rand_number(g, 1, 2) == 2:
         _practice_points(ch, killer)
@@ -487,11 +489,11 @@ def _relaxed(ch: Character, chance: int) -> int:
 
 
 def _in_hbtc(ch: Character) -> bool:
-    return ch.in_room is not None and room_vnum(19100) <= ch.in_room <= room_vnum(19199)
+    return ch.location.vnum in vnum_range(19100, 19199)
 
 
 def _working_out(ch: Character) -> bool:
-    room = ch.world.room(ch.in_room)
+    room = ch.location.room
     return has_flag(room, RoomFlag.WORKOUT) or has_flag(room, RoomFlag.HBTC)
 
 
@@ -509,7 +511,7 @@ def _capped(ch: Character) -> bool:
 
 def _gravity(ch: Character, at: Character) -> int:
     """How much what ch trains gains by where at is."""
-    return ch.total_level() * (room_get_gravity(ch.world, at.in_room) // 5 + 6)
+    return ch.total_level() * (at.location.gravity // 5 + 6)
 
 
 TOO_DIFFERENT: Final = "The difference in your levels is too great for you to gain anything.\r\n"
@@ -596,7 +598,7 @@ def _defender_gain(ch: Character, vict: Character, dmg: int, cost: int, differen
     chance = _relaxed(vict, rand_number(g, 1, 100) if hard else rand_number(g, 1, 70))
     mult = _gravity(vict, ch)
     low, high = 0.4, 0.8
-    if has_flag(g.room(vict.in_room), RoomFlag.WORKOUT) or has_flag(g.room(ch.in_room), RoomFlag.HBTC):
+    if RoomFlag.WORKOUT in vict.location.room_flags or RoomFlag.HBTC in ch.location.room_flags:
         mult = int(mult * (1.75 if _in_hbtc(vict) else 1.25))
         low, high = 0.8, 1.2
     stamina = large_rand(g, int(mult * low), int(mult * high))

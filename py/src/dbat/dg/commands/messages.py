@@ -37,7 +37,7 @@ def echo(r: ObjectRunner | RoomRunner, argument: str) -> None:
         r.log(f"{r.letter}echo called with no args")
         return
     room = r.room()
-    if room is None:  # (only an object can be nowhere)
+    if not room:  # (only an object can be nowhere)
         r.log("oecho called by object in NOWHERE")
         return
     r.echo_to(room, text)
@@ -50,14 +50,13 @@ def asound(r: ObjectRunner | RoomRunner, argument: str) -> None:
         r.log(r.choose("", "oasound called with no args", "wasound called with no argument"))
         return
     room = r.room()
-    if room is None:
+    if not room:
         r.log("oasound called by object in NOWHERE")
         return
-    here = r.g.room(room)
     for door in Direction:
-        exit_ = here.exit(door) if here is not None else None
-        if exit_ is not None and exit_.to_room is not None and exit_.to_room != room:
-            r.echo_to(exit_.to_room, text)
+        exit_ = room.exit(door)
+        if exit_ is not None and (to := r.g.at(exit_.to_room)) and to != room:
+            r.echo_to(to, text)
 
 
 def send(r: ObjectRunner | RoomRunner, argument: str, around: bool = False) -> None:
@@ -129,14 +128,13 @@ def do_masound(ch: Character, argument: str) -> None:
         MobRunner(ch).log("masound called with no argument")
         return
     text = skip_spaces(argument)
-    was_in_room = ch.in_room
-    r = g.room(was_in_room)
+    here = ch.location
     for door in Direction:
-        newexit = r.exit(door) if r is not None else None
-        if newexit is not None and newexit.to_room is not None and newexit.to_room != was_in_room:
-            ch.in_room = newexit.to_room
+        exit_ = here.exit(door)
+        if exit_ is not None and (to := g.at(exit_.to_room)) and to != here:
+            ch.location = to  # (as if there, while it's said)
             write_with_names(text, ch, To.ROOM)
-    ch.in_room = was_in_room
+    ch.location = here
 
 
 def _named(ch: Character, argument: str, command: str) -> tuple[Character | None, str]:

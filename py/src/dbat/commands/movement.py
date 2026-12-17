@@ -628,7 +628,7 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
         return False
 
     # blocked by a leave trigger ? (and prevent teleport crashes)
-    if not events.leave(ch, dir_, was_in):
+    if not events.leave(ch, dir_, g.at(was_in)):
         return False
     # charmed?
     master = ch.master

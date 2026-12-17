@@ -85,14 +85,14 @@ class AreaAttack(KiAttack):
         pass
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         self.uses, self.minimum, self.rest = self.share, self.least, self.args
         if not self.able() or not self.body_ready() or not self.charged() or not self.at_war():
             return
         self.roll = ch.skill_for_attempt(self.skill)
         if self.perfection() == 2:
             self.roll += 5
-        self.count = sum(1 for vict in g.room_people(ch.in_room) if vict is not ch and self.worth(vict))
+        self.count = sum(1 for vict in ch.location.people if vict is not ch and self.worth(vict))
         if self.count <= 0:
             self.send("There is no one worth targeting around.\r\n")
             return
@@ -116,7 +116,7 @@ class AreaAttack(KiAttack):
             cool_down(ch, self.cooldown_last)
 
     def at_war(self) -> bool:
-        if has_flag(self.g.room(self.ch.in_room), RoomFlag.PEACEFUL):
+        if RoomFlag.PEACEFUL in self.ch.location.room_flags:
             self.send("This room just has such a peaceful, easy feeling...\r\n")
             return False
         return True
@@ -136,7 +136,7 @@ class AreaAttack(KiAttack):
         """Each it catches vanishes, escapes or is hit."""
         g, ch = self.g, self.ch
         caught = 0
-        for vict in g.room_people(ch.in_room):
+        for vict in ch.location.people:
             if vict is ch or not self.catches(vict) or (self.most and caught >= self.most):
                 continue
             caught += 1

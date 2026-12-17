@@ -73,14 +73,7 @@ def _detach_from(ch: Character, go: Character | Object | Room, trigger: str | No
 
 def _first_mob_numbered(ch: Character, num: int) -> Character | None:
     """The first in ch's room whose mob vnum is num."""
-    g = ch.world
-
-    room = g.rooms.find(ch.in_room) if ch.in_room is not None else None
-    for id_ in room.people.ids() if room is not None else []:
-        v = g.characters.find(id_)
-        if v is not None and (vn := v.mob_vnum()) is not None and vn.value == num:
-            return v
-    return None
+    return next((v for v in ch.location.people if (vn := v.mob_vnum()) is not None and vn.value == num), None)
 
 
 def _first_obj_numbered(g: GameWorld, ids: list[int], num: int) -> Object | None:
@@ -93,9 +86,7 @@ def _first_obj_numbered(g: GameWorld, ids: list[int], num: int) -> Object | None
 
 
 def _room_ids(ch: Character) -> list[int]:
-    g = ch.world
-    room = g.rooms.find(ch.in_room) if ch.in_room is not None else None
-    return room.contents.ids() if room is not None else []
+    return ch.location.contents_ids.ids()
 
 
 def _find_mob(ch: Character, name: str, number: int) -> Character | None:
@@ -114,7 +105,6 @@ def _find_obj(ch: Character, name: str, number: int) -> Object | None:
 
 
 def do_attach(ch: Character, argument: str) -> None:
-    g = ch.world
 
     arg, rest = take_arg(argument)
     trig_name, rest = take_arg(rest)
@@ -128,7 +118,7 @@ def do_attach(ch: Character, argument: str) -> None:
     num_arg = parse_int(targ_name)
     tn = trig_vnum(parse_int(trig_name))
     loc = parse_int(loc_name) if loc_name else -1
-    here = g.rooms.find(ch.in_room) if ch.in_room is not None else None
+    here = ch.location
 
     if is_abbrev(arg, "mobile") or is_abbrev(arg, "mtr"):
         victim = _find_mob(ch, targ_name, num_arg)
@@ -138,7 +128,7 @@ def do_attach(ch: Character, argument: str) -> None:
         if not victim.is_npc():
             ch.send("Players can't have scripts.\r\n")
             return
-        if not ch.can_edit_zone(here.zone if here is not None else None):
+        if not ch.can_edit_zone(here.zone):
             ch.send("You can only attach triggers in your own zone\r\n")
             return
         trig = _attach_new(ch, victim, tn, loc)
@@ -151,7 +141,7 @@ def do_attach(ch: Character, argument: str) -> None:
         if obj is None:
             ch.send("That object does not exist.\r\n")
             return
-        if not ch.can_edit_zone(here.zone if here is not None else None):
+        if not ch.can_edit_zone(here.zone):
             ch.send("You can only attach triggers in your own zone\r\n")
             return
         trig = _attach_new(ch, obj, tn, loc)
@@ -164,23 +154,23 @@ def do_attach(ch: Character, argument: str) -> None:
 
     elif is_abbrev(arg, "room") or is_abbrev(arg, "wtr"):
         if "." in targ_name:
-            rnum = ch.in_room
+            there = ch.location
         elif is_digit(targ_name[0]):
-            rnum = find_target_room(ch, targ_name)
+            there = find_target_room(ch, targ_name)
         else:
-            rnum = None
-        if rnum is None:
+            there = None
+        if not there:
             ch.send("You need to supply a room number or . for current room.\r\n")
             return
-        room = g.rooms.find(rnum)
-        if not ch.can_edit_zone(room.zone if room is not None else None):
+        room = there.room
+        if not ch.can_edit_zone(there.zone):
             ch.send("You can only attach triggers in your own zone\r\n")
             return
         assert room is not None
         trig = _attach_new(ch, room, tn, loc)
         if trig is None:
             return
-        ch.send(f"Trigger {tn} ({trig.name}) attached to room {rnum}.\r\n")
+        ch.send(f"Trigger {tn} ({trig.name}) attached to room {there.vnum}.\r\n")
 
     else:
         ch.send("Please specify 'mob', 'obj', or 'room'.\r\n")
@@ -203,7 +193,7 @@ def do_detach(ch: Character, argument: str) -> None:
     num_arg = parse_int(arg2)  # vnum of mob/obj, if given
 
     if arg1.lower() == "room" or arg1.lower() == "wtr":
-        room = g.rooms.find(ch.in_room) if ch.in_room is not None else None
+        room = ch.location.room
         if not ch.can_edit_zone(room.zone if room is not None else None):
             ch.send("You can only detach triggers in your own zone\r\n")
             return
@@ -233,15 +223,15 @@ def do_detach(ch: Character, argument: str) -> None:
         else:
             trigger = arg3
     else:
-        here = g.rooms.find(ch.in_room) if ch.in_room is not None else None
+        here = ch.location
         # Thanks to Carlos Myers for fixing the line below: the first of these that finds something
         obj = get_obj_in_equip_vis(ch, SearchTarget(arg1), ch.equipment)
         if obj is None:
             obj = get_obj_in_list_vis(ch, SearchTarget(arg1), ch.carrying)
         if obj is None:
             victim = get_char_room_vis(ch, SearchTarget(arg1))
-        if obj is None and victim is None and here is not None:
-            obj = get_obj_in_list_vis(ch, SearchTarget(arg1), here.contents)
+        if obj is None and victim is None:
+            obj = get_obj_in_list_vis(ch, SearchTarget(arg1), here.contents_ids)
         if obj is None and victim is None:
             victim = get_char_vis(ch, SearchTarget(arg1), FindFlag.CHAR_WORLD)
         if obj is None and victim is None:

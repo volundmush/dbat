@@ -19,7 +19,6 @@ from dbat.consts import (
 )
 from dbat.entities import Zone
 from dbat.entities.flags import set_flag
-from dbat.entities.room_utils import room_get_dir_option, room_get_name
 from dbat.name_table import NameTable
 from dbat.olc.editor import Answer, Editor
 from dbat.olc.fields import Field, FieldKind, fields
@@ -140,11 +139,11 @@ class HouseEditor(Editor):
             return
         text = ""
         for direction in Direction:
-            exit_ = room_get_dir_option(g, house.vnum, direction)
+            exit_ = g.at(house.vnum).exit(direction)
             to = exit_.to_room if exit_ is not None else None
             text += (
                 f"@g{direction.id + 1}@D)@g {_ATRIUM_DIRECTIONS[direction.id]}: "
-                f"@D(@c{'NO ROOM' if to is None else room_get_name(g, to)}@D)\r\n"
+                f"@D(@c{'NO ROOM' if to is None else g.at(to).name}@D)\r\n"
             )
         text += "@gQ@D)@g Back to main menu\r\n@gEnter atrium direction : @n"
         self.ask(self.dir_choice)
@@ -342,7 +341,7 @@ class HouseEditor(Editor):
             return
         exit_to: Direction | None = None  # the last direction leading there
         for direction in Direction:
-            exit_ = room_get_dir_option(g, house.vnum, direction)
+            exit_ = g.at(house.vnum).exit(direction)
             if exit_ is not None and exit_.to_room == room_vnum(number):
                 exit_to = direction
         if exit_to is None:
@@ -361,7 +360,7 @@ class HouseEditor(Editor):
         if direction is None:
             self.ch.send("Invalid choice, Please select a direction (1-12, Q to quit) : ")
             return
-        exit_ = room_get_dir_option(self.world, self.house.vnum, direction)
+        exit_ = self.world.at(self.house.vnum).exit(direction)
         if exit_ is None or exit_.to_room is None:
             self.ch.send("You cannot set the atrium to a room that doesn't exist!\r\n" if exit_ is None
                          else "You cannot set the atrium to nowhere!\r\n")  # fmt: skip

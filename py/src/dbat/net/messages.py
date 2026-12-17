@@ -24,6 +24,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import NOWHERE, Location
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.util.rng import rand_number
@@ -34,24 +35,22 @@ lazy from dbat.net.session import GameSession
 __all__ = ["ActMessages", "To", "act", "act_triple", "arena_watch", "receives"]
 
 
-def arena_watch(ch: Character) -> room_vnum | None:
-    """The room of the arena fighter ch watches, or None (and ch stops watching) if there is none."""
+def arena_watch(ch: Character) -> Location:
+    """Where the arena fighter ch watches is, or NOWHERE (and ch stops watching) if there is none."""
     g = ch.world
 
-    found = False
-    room: room_vnum | None = None
+    where: Location | None = None
     for d in g.each_connection():
         if d.state != ConnectionState.PLAYING:
             continue
         assert d.character is not None
         if d.character.in_arena() and ch.arenawatch == d.character.idnum:
-            found = True
-            room = d.character.in_room
-    if not found:
+            where = d.character.location
+    if where is None:
         set_flag(ch, PrefFlag.ARENAWATCH, False)
         ch.arenawatch = -1
-        return None
-    return room
+        return NOWHERE
+    return where
 
 
 class To(Enum):
@@ -274,7 +273,7 @@ def _act_to_game(g: GameWorld, text: str, ch: Character | None, obj: Object | st
             and c is not None
             and (c.is_npc() or not has_flag(c, PrefFlag.NOGOSS))  # someone switched
             and not (c.player_specials is not None and PlayerFlag.WRITING in c.player_specials.player_flags)
-            and not has_flag(g.room(c.in_room), RoomFlag.SOUNDPROOF)
+            and RoomFlag.SOUNDPROOF not in c.location.room_flags
         ):
             last = _perform_act(coloured, ch, obj, vict, c) or last
             add_history(c, f"{coloured}\r\n", History.GOSSIP)
@@ -286,14 +285,14 @@ def _act_to_room(g: GameWorld, text: str, ch: Character | None, obj: Object | st
                  difficulty: int | None) -> str | None:  # fmt: skip
     """To.ROOM and To.NOT_VICT: the message to those watching or overhearing the room, then to the others in it; the
     last one sent (None if neither ch nor obj is in a room)."""
-    if ch is not None and ch.in_room is not None:
-        room = ch.in_room
-    elif isinstance(obj, Object) and obj.in_room is not None:
-        room = obj.in_room
+    if ch is not None and ch.location:
+        room = ch.location
+    elif isinstance(obj, Object) and obj.location:
+        room = obj.location
     else:
         return None
     last = _act_from_afar(g, text, ch, obj, vict, difficulty)
-    for other in g.room_people(room):
+    for other in room.people:
         if not receives(other, even_asleep) or other is ch:
             continue
         if hide_invisible and ch is not None and not other.can_see(ch):
@@ -316,15 +315,15 @@ def _act_from_afar(g: GameWorld, text: str, ch: Character | None, obj: Object | 
             continue
         dc = d.character
         assert dc is not None
-        if ch is not None and ch.in_arena() and has_flag(dc, PrefFlag.ARENAWATCH) and arena_watch(dc) == ch.in_room:
+        if ch is not None and ch.in_arena() and has_flag(dc, PrefFlag.ARENAWATCH) and arena_watch(dc) == ch.location:
             arena = f"@c-----@CArena@c-----@n\r\n{text}\r\n@c-----@CArena@c-----@n\r\n"
             last = _perform_act(arena, ch, obj, vict, dc) or last
         if dc.listenroom is not None and dc.listenroom > room_vnum(0):
             roll = rand_number(g, 1, 101)
             if not _spots(dc, difficulty):
                 continue
-            near = (ch is not None and dc.listenroom == ch.in_room) or (
-                isinstance(obj, Object) and dc.listenroom == obj.in_room
+            near = (ch is not None and g.at(dc.listenroom) == ch.location) or (
+                isinstance(obj, Object) and g.at(dc.listenroom) == obj.location
             )
             if near and dc.skill(Skill.EAVESDROP) > roll:
                 overheard = f"-----Eavesdrop-----\r\n{text}\r\n-----Eavesdrop-----\r\n"

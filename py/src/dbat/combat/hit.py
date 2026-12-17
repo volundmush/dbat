@@ -32,7 +32,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_sunken
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -61,7 +60,6 @@ lazy from dbat.combat.threat import can_threaten
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.movement import CmdStand, carry_drop
 lazy from dbat.dg import events
-lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.systems.class_ import level_exp
 lazy from dbat.systems.local_limits import gain_exp
 
@@ -172,8 +170,7 @@ def ki_bonus(hit: Hit) -> None:
         hit.change(-0.1)
     if has_flag(ch, AffFlag.POTENT):
         hit.change(0.3)
-        hit.world.send_to_room(
-            ch.in_room,
+        ch.location.send(
             "@wThere is a bright flash of @Yyellow@w light in the wake of the attack!@n\r\n",
         )
 
@@ -188,7 +185,7 @@ def infused(hit: Hit) -> None:
         return
     if ch.current_ki() >= cost:
         ch.lose_ki(cost, 0)
-        hit.world.send_to_room(ch.in_room, "@CA swirl of ki explodes from the attack!@n\r\n")
+        ch.location.send("@CA swirl of ki explodes from the attack!@n\r\n")
         return
     _tell_self(
         ch,
@@ -202,7 +199,7 @@ def infused(hit: Hit) -> None:
 
 
 def arena_lobby(hit: Hit) -> None:
-    if hit.victim.in_room == ARENA_LOBBY:
+    if hit.victim.location == hit.victim.world.at(ARENA_LOBBY):
         hit.end()
 
 
@@ -314,7 +311,7 @@ def barrier(hit: Hit) -> None:
     if not has_flag(vict, AffFlag.SANCTUARY):
         return
     if vict.skill(Skill.AQUA_BARRIER):
-        hit.damage = int(hit.damage * (0.75 if room_sunken(hit.world, hit.attacker.in_room) else 0.85))
+        hit.damage = int(hit.damage * (0.75 if hit.attacker.location.is_sunken() else 0.85))
     if vict.barrier > hit.damage:
         absorbs = "@c$N's@C barrier absorbs the damage!@n"
         told = f"@CYour barrier absorbs the damage! @D[@B{add_commas(hit.damage)}@D]@n"
@@ -725,7 +722,7 @@ def _admits_defeat(hit: Hit) -> None:
     left = False
     for reward in vict.inventory:
         reward.leave()
-        obj_to_room(reward, vict.in_room)
+        reward.put_at(vict.location)
         left = True
     if left:
         act("@c$N@w leaves a reward behind out of respect.@n", ch, vict=vict, to=To.ACTOR)
@@ -752,10 +749,10 @@ def immortal(hit: Hit) -> None:
             f"@R{ch.display_name()}@r manages to defeat @R{vict.display_name()}@r in the Arena!@n\r\n",
         )
         ch.leave()
-        char_to_room(ch, ARENA_LOBBY)
+        ch.put_at(g.at(ARENA_LOBBY))
         look_at_room(ch.location, ch, 0)
         vict.leave()
-        char_to_room(vict, ARENA_LOBBY)
+        vict.put_at(g.at(ARENA_LOBBY))
         vict.set_current_health(1)
         look_at_room(vict.location, vict, 0)
         _stop_both(hit)
@@ -767,7 +764,7 @@ def immortal(hit: Hit) -> None:
     _stop_both(hit)
     vict.position = Position.SITTING
     vict.leave()
-    char_to_room(vict, vict.sensei.start_room())
+    vict.put_at(g.at(vict.sensei.start_room()))
 
 
 def holds(hit: Hit) -> None:

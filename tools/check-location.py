@@ -6,7 +6,8 @@ code asks that about a place. This counts, per file of the Python port (py/src/d
 - a call of one of entities/room_utils.py's functions, which take a room's number;
 - a call of char_to_room(), obj_to_room() or the two they end in, rather than put_at();
 - a call of the GameWorld's send_to_room(), room_people(), room_contents() or room_contents_slot(), which take one too;
-- a room's number read from a typed word, room_vnum(parse_int(...)), rather than by g.find_location().
+- a room's number read from a typed word, room_vnum(parse_int(...)) or g.at(parse_int(...)), rather than by
+  g.find_location().
 
 The port uses `lazy from`, so run it with the port's own Python: `py/.venv/bin/python -P tools/check-location.py`.
 check-location.baseline holds each file's count, and this fails if a file has more than its baseline (or any, if it
@@ -55,8 +56,8 @@ def find(f, tree, helper_names):
                 out.append((f, n.lineno, f'{called}()'))
             elif called in WORLD and isinstance(n.func, ast.Attribute):
                 out.append((f, n.lineno, f'{called}()'))
-            elif called == 'room_vnum' and n.args and isinstance(n.args[0], ast.Call) and _name(n.args[0].func) == 'parse_int':
-                out.append((f, n.lineno, 'room_vnum(parse_int())'))
+            elif called in ('room_vnum', 'at') and n.args and isinstance(n.args[0], ast.Call) and _name(n.args[0].func) == 'parse_int':
+                out.append((f, n.lineno, f'{called}(parse_int())'))
     return out
 
 

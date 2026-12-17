@@ -28,7 +28,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import obj_to_room, object_list_new_owner
+from dbat.entities.relocate import object_list_new_owner
 from dbat.net.messages import act
 from dbat.skills import Skill
 from dbat.systems.races import get_size
@@ -68,7 +68,6 @@ def leave_part(vict: Character, part: Severed) -> None:
     g = vict.world
     obj = g.create_object()
     obj.item_number = None
-    obj.in_room = None
     match part:
         case Severed.HEAD:
             obj.name = f"{vict.display_name()} bloody head"
@@ -92,7 +91,7 @@ def leave_part(vict: Character, part: Severed) -> None:
     obj.weight = rand_number(g, 4, 10)
     obj.cost_per_day = 0
     obj.add_unique_id()
-    obj_to_room(obj, vict.in_room)
+    obj.put_at(vict.location)
 
 
 # How a corpse looks by how its owner died: (keywords, long description, short description), each taking the name
@@ -127,7 +126,6 @@ def _body(ch: Character) -> Object:
     """A corpse that looks as ch died, without what they had."""
     corpse = ch.world.create_object()
     corpse.item_number = None
-    corpse.in_room = None
     name, description, short = _LOOKS[ch.death_type]
     corpse.name = name.format(ch.display_name())
     corpse.description = description.format(ch.display_name())
@@ -156,7 +154,7 @@ def _falls_to_ash(ch: Character) -> None:
     else:
         n = 1
     for _ in range(n):
-        obj_to_room(nn(g.read_object(ASHES)), ch.in_room)
+        nn(g.read_object(ASHES)).put_at(ch.location)
 
 
 def _as_container(corpse: Object, ch: Character) -> None:
@@ -206,7 +204,7 @@ def make_player_corpse(ch: Character) -> None:
             obj.leave()
             corpse.inventory.add(obj)
     _take_gold(corpse, ch)
-    obj_to_room(corpse, ch.in_room)
+    corpse.put_at(ch.location)
 
 
 def _carve(ch: Character, killer: Character | None) -> None:
@@ -259,4 +257,4 @@ def make_corpse(ch: Character, killer: Character | None) -> None:
         ch.carrying.clear()
         ch.carry_items = 0
         ch.carry_weight = 0
-    obj_to_room(corpse, ch.in_room)
+    corpse.put_at(ch.location)

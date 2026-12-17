@@ -719,7 +719,7 @@ class ObjectEditor(Editor):
         was = Object(g)
         obj_assign(was, live)
         obj_assign(live, self.obj)
-        live.in_room = was.in_room
+        live.location = was.location
         live.carried_by = was.carried_by
         live.worn_by = was.worn_by
         live.worn_on = was.worn_on

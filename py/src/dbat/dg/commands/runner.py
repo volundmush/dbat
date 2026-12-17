@@ -25,10 +25,11 @@ from dbat.dg.uids import (
     uid_text,
 )
 from dbat.entities.flags import has_flag
+from dbat.entities.location import Location
 from dbat.util.args import take_arg
 from dbat.util.ctype import is_digit
 from dbat.util.stringutils import parse_int
-from dbat.vnum import raw_or_none, room_vnum
+from dbat.vnum import raw_or_none
 lazy from dbat.net.messages import To
 lazy from dbat.systems.search import SearchTarget, get_char_room_vis, get_char_vis, get_obj_vis
 
@@ -70,7 +71,7 @@ class Runner[O: Character | Object | Room]:
         """text in the script log, saying who logs it."""
         raise NotImplementedError
 
-    def room(self) -> room_vnum | None:
+    def room(self) -> Location:
         """Where it is: the room it is in, or is."""
         raise NotImplementedError
 
@@ -137,8 +138,8 @@ class MobRunner(Runner["Character"]):
         ch = self.owner
         script_log(self.g, f"Mob ({ch.short_descr}, VNum {raw_or_none(ch.mob_vnum())}):: {text}")
 
-    def room(self) -> room_vnum | None:
-        return self.owner.in_room
+    def room(self) -> Location:
+        return self.owner.location
 
     def victim(self, t: SearchTarget, where: FindFlag | None = None) -> Character | None:
         """By UID, or as the mob sees them in its room (or where)."""
@@ -173,7 +174,7 @@ class ObjectRunner(Runner["Object"]):
         obj = self.owner
         script_log(self.g, f"Obj ({obj.short_description}, VNum {raw_or_none(obj.item_number)}):: {text}")
 
-    def room(self) -> room_vnum | None:
+    def room(self) -> Location:
         return obj_room(self.owner)
 
     def target(self, name: str) -> tuple[Character | None, str]:
@@ -189,11 +190,11 @@ class ObjectRunner(Runner["Object"]):
         who = get_char_by_obj(self.owner, name)
         return who if who is not None else get_obj_by_obj(self.owner, name)
 
-    def echo_to(self, room: room_vnum, text: str) -> None:
-        """text to everyone in room, as its first occupant sees it and the rest."""
+    def echo_to(self, where: Location, text: str) -> None:
+        """text to everyone there, as its first occupant sees it and the rest."""
         from dbat.dg.messages import write_with_names
 
-        r = self.g.room(room)
+        r = where.room
         if r is None or not r.people:
             return
         first = r.occupants.first()
@@ -206,35 +207,33 @@ class ObjectRunner(Runner["Object"]):
     def echo_around(self, msg: str, ch: Character) -> None:
         echo_around(msg, ch)
 
-    def destination(self, word: str) -> room_vnum | None:
+    def destination(self, word: str) -> Location | None:
         """The room a teleport names (a vnum, or where a character or object is), or None if not found, invalid, or a
         god's or private room."""
         g, obj = self.g, self.owner
         roomstr, _ = take_arg(word)
         if not roomstr:
             return None
-        location: room_vnum | None
         if is_digit(roomstr[0]) and "." not in roomstr:
-            location = room_vnum(parse_int(roomstr))
-            if g.room(location) is None:
+            location = g.at(parse_int(roomstr))
+            if location.room is None:
                 return None
         else:
             target_mob = get_char_by_obj(obj, roomstr)
             if target_mob is not None:
-                location = target_mob.in_room
+                location = target_mob.location
             else:
                 target_obj = get_obj_by_obj(obj, roomstr)
-                if target_obj is None or target_obj.in_room is None:
+                if target_obj is None or not target_obj.location:
                     return None
-                location = target_obj.in_room
+                location = target_obj.location
         # a room has been found.  Check for permission
-        if has_flag(g.room(location), RoomFlag.GODROOM) or has_flag(g.room(location), RoomFlag.PRIVATE):
+        if RoomFlag.GODROOM in location.room_flags or RoomFlag.PRIVATE in location.room_flags:
             return None
-        return location
+        return location or None
 
-    def run_at(self, loc: room_vnum, command: str) -> None:
-        """oat: a copy of the object, made in loc, runs the command there, and goes if it is still there."""
-        from dbat.entities.relocate import obj_to_room
+    def run_at(self, where: Location, command: str) -> None:
+        """oat: a copy of the object, made there, runs the command, and goes if it is still there."""
         from dbat.vnum import obj_vnum
 
         vnum = self.owner.item_number
@@ -242,9 +241,9 @@ class ObjectRunner(Runner["Object"]):
         if copy is None:
             return
         copy.add_unique_id()
-        obj_to_room(copy, loc)
+        copy.put_at(where)
         copy.execute_command(command)
-        if copy.in_room == loc:
+        if copy.location == where:
             copy.extract()
 
 
@@ -255,8 +254,8 @@ class RoomRunner(Runner["Room"]):
     def log(self, text: str) -> None:
         script_log(self.g, f"Room {self.owner.number} :: {text}")
 
-    def room(self) -> room_vnum | None:
-        return self.owner.number
+    def room(self) -> Location:
+        return self.owner.location
 
     def target(self, name: str) -> tuple[Character | None, str]:
         return get_char_by_room(self.owner, name), name
@@ -278,12 +277,12 @@ class RoomRunner(Runner["Room"]):
     def door_direction(self, word: str) -> Direction | None:
         return Direction.by_id(parse_int(word))
 
-    def echo_to(self, room: room_vnum, text: str) -> None:
-        """text to everyone in room: since you can't use act(..., to=To.ROOM) for a room, it goes to the room and the
+    def echo_to(self, where: Location, text: str) -> None:
+        """text to everyone there: since you can't use act(..., to=To.ROOM) for a room, it goes to the room and the
         actor for its first occupant. (just dont use $n or you might get strange results)"""
         from dbat.net.messages import act
 
-        r = self.g.room(room)
+        r = where.room
         assert r is not None
         if not r.people:  # no one is in the room
             return
@@ -296,15 +295,15 @@ class RoomRunner(Runner["Room"]):
 
         write_with_names(msg, ch, To.ROOM)
 
-    def destination(self, word: str) -> room_vnum | None:
+    def destination(self, word: str) -> Location | None:
         """The room a teleport numbers, None if there's none."""
-        nr = room_vnum(parse_int(word))
-        return nr if self.g.room(nr) is not None else None
+        to = self.g.at(parse_int(word))
+        return to if to.room is not None else None
 
-    def run_at(self, loc: room_vnum, command: str) -> None:
-        """wat: the room at loc runs the command."""
+    def run_at(self, where: Location, command: str) -> None:
+        """wat: the room there runs the command."""
 
-        at = self.g.room(loc)
+        at = where.room
         assert at is not None
         at.execute_command(command)
 

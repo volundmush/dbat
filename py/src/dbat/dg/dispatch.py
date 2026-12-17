@@ -186,7 +186,7 @@ def add_obj_uid_var(trig: Trigger, name: str, o: Object, context: int) -> None:
 def is_valid_target(ch: Character, gods: Gods) -> bool:
     """(dg_misc.cpp) Whether a script may act on ch: anyone in a room but the gods it isn't to force, and those with
     nohassle on."""
-    if ch.in_room is None:
+    if not ch.location:
         return False  # on the way out of the game, such as someone who has just quit
     if ch.is_npc():
         return True  # all npcs are allowed as targets
@@ -338,7 +338,7 @@ def mob_greet_remembered(actor: Character) -> None:
     g = actor.world
     if not is_valid_target(actor, Gods.allow):
         return
-    for id_ in _each(g.room(actor.in_room)):
+    for id_ in _each(actor.location.room):
         ch = _person(g, id_)
         if ch is None or not ch.memory or _inattentive(ch, actor):
             continue
@@ -371,7 +371,7 @@ def mob_greet(actor: Character, dir_: Direction | None) -> bool:
     if not is_valid_target(actor, Gods.allow):
         return True
     greet, greet_all = _bits(MobTrig.GREET), _bits(MobTrig.GREET_ALL)
-    for id_ in _each(g.room(actor.in_room)):
+    for id_ in _each(actor.location.room):
         ch = _person(g, id_)
         if ch is None or not _has_type(ch, greet | greet_all) or _inattentive(ch, actor):
             continue
@@ -404,7 +404,7 @@ def mob_entry_remembered(ch: Character) -> None:
     g = ch.world
     if not ch.memory or has_flag(ch, AffFlag.CHARM):
         return
-    for id_ in _each(g.room(ch.in_room)):
+    for id_ in _each(ch.location.room):
         actor = _person(g, id_)
         if actor is None:
             continue
@@ -452,7 +452,7 @@ def mob_command(actor: Character, cmd: str, argument: str) -> bool:
     g = actor.world
     if not is_valid_target(actor, Gods.refuse):
         return False
-    for id_ in _each(g.room(actor.in_room)):
+    for id_ in _each(actor.location.room):
         ch = _person(g, id_)
         if ch is None or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
@@ -472,7 +472,7 @@ def mob_command(actor: Character, cmd: str, argument: str) -> bool:
 
 def mob_speech(actor: Character, str_: str) -> None:
     g = actor.world
-    for id_ in _each(g.room(actor.in_room)):
+    for id_ in _each(actor.location.room):
         ch = _person(g, id_)
         if ch is None or not ch.is_awake() or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
@@ -626,7 +626,7 @@ def mob_leave(actor: Character, dir_: Direction | None) -> bool:
     g = actor.world
     if not is_valid_target(actor, Gods.allow):
         return True
-    for id_ in _each(g.room(actor.in_room)):
+    for id_ in _each(actor.location.room):
         ch = _person(g, id_)
         if ch is None or _inattentive(ch, actor):
             continue
@@ -643,7 +643,7 @@ def mob_leave(actor: Character, dir_: Direction | None) -> bool:
 
 def mob_door(actor: Character, subcmd: int, dir_: Direction | None) -> bool:
     g = actor.world
-    for id_ in _each(g.room(actor.in_room)):
+    for id_ in _each(actor.location.room):
         ch = _person(g, id_)
         if ch is None or _inattentive(ch, actor):
             continue
@@ -755,7 +755,6 @@ def _cmd_otrig_list(list_: IdList, actor: Character, cmd: str, argument: str, ty
 
 def object_command(actor: Character, cmd: str, argument: str) -> bool:
     # prevent people we like from becoming trapped :P
-    g = actor.world
     if not is_valid_target(actor, Gods.refuse):
         return False
     for i in WearSlot:
@@ -766,7 +765,7 @@ def object_command(actor: Character, cmd: str, argument: str) -> bool:
                 return True
     if _cmd_otrig_list(actor.carrying, actor, cmd, argument, OcmdWhere.INVEN):
         return True
-    room = g.room(actor.in_room)
+    room = actor.location.room
     return room is not None and _cmd_otrig_list(room.contents, actor, cmd, argument, OcmdWhere.ROOM)
 
 
@@ -946,7 +945,7 @@ def _actor_room_with(g: GameWorld, actor: Character | None, type_: WldTrig) -> R
     """The room the actor is in, if it has triggers of type and there is an actor."""
     if actor is None:
         return None
-    room = g.room(actor.in_room)
+    room = actor.location.room
     if room is None or not _has_type(room, _bits(type_)):
         return None
     return room

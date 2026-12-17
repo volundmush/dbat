@@ -24,7 +24,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
@@ -143,7 +142,7 @@ def disarm(ch: Character, vict: Character) -> None:
         perform_remove(ch, slot)
         if weapon.item_number != BOUND_SWORD:
             weapon.leave()
-            obj_to_room(weapon, ch.in_room)
+            weapon.put_at(ch.location)
 
 
 def headshot(ch: Character) -> bool:

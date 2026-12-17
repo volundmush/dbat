@@ -210,7 +210,7 @@ def mob_acts(ch: Character) -> bool:
         return True
     vict = nn(ch.fighting)
     if (
-        ch.in_room != vict.in_room
+        ch.location != vict.location
         or has_flag(ch, MobFlag.DUMMY)
         or has_flag(ch, AffFlag.KNOCKED)
         or ch.position in (Position.SITTING, Position.RESTING, Position.SLEEPING)
@@ -364,7 +364,7 @@ def _throws(ch: Character, target: str) -> bool:
     if rand_number(ch.world, 1, 20) < 18:
         return False
     most = ch.maximum_carry_weight() + ch.carry_weight
-    thing = next((obj for obj in ch.world.room_contents(ch.in_room) if obj.weight <= most), None)
+    thing = next((obj for obj in ch.location.contents if obj.weight <= most), None)
     if thing is None:
         return False
     name = thing.name

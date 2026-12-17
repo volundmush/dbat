@@ -22,7 +22,6 @@ __all__ = ["do_mjunk", "do_mload", "do_mpurge", "do_mtransform", "dupe", "load",
 def load(r: AnyRunner, argument: str) -> None:
     """mload, oload, wload <mob|obj> <vnum> [<room> | <who or container> [<wear position>]]: a mob loaded into the
     owner's room (or the room numbered), an object into it (or onto, or into, who or what is named)."""
-    from dbat.entities.relocate import char_to_room, obj_to_room
 
     g, room_runs = r.g, r.letter == "w"
     type_, target = take_arg(argument)
@@ -33,22 +32,22 @@ def load(r: AnyRunner, argument: str) -> None:
         r.log(f"{r.letter}load: bad syntax")
         return
     room = r.room()
-    if room is None and isinstance(r, ObjectRunner):
+    if not room and isinstance(r, ObjectRunner):
         r.log("oload: object in NOWHERE trying to load")
         return
 
     if is_abbrev(type_, "mob"):  # load mob to target room - Jamie Nelson, April 13 2004
-        rnum = room
+        to = room
         if target:
-            rnum = room_vnum(parse_int(target)) if is_digit(target[0]) else None
-            if rnum is None or g.room(rnum) is None:
+            to = g.at(room_vnum(parse_int(target)) if is_digit(target[0]) else None)
+            if to.room is None:
                 r.log(f"{r.letter}load: room target vnum doesn't exist (loading mob vnum {number} to room {target})")
                 return
         loaded = g.read_mobile(mob_vnum(number))
         if loaded is None:
             r.log(f"{r.letter}load: bad mob vnum")
             return
-        char_to_room(loaded, rnum)
+        loaded.put_at(to)
         r.set_lastloaded(loaded)
         events.load(loaded)
         return
@@ -70,7 +69,7 @@ def load(r: AnyRunner, argument: str) -> None:
         if isinstance(r, MobRunner) and WearFlag.TAKE in object_.wear_flags:  # a mob takes what can be taken
             r.owner.inventory.add(object_)
         else:
-            obj_to_room(object_, room)
+            object_.put_at(room)
         if room_runs:
             r.set_lastloaded(object_)
         events.load(object_)
@@ -94,7 +93,7 @@ def load(r: AnyRunner, argument: str) -> None:
         return
     # neither char nor container found - just dump it in room
     object_.add_unique_id()
-    obj_to_room(object_, room)
+    object_.put_at(room)
     events.load(object_)
 
 
@@ -104,14 +103,13 @@ def purge(r: AnyRunner, argument: str) -> None:
     g = r.g
     arg, _ = take_arg(argument)
     if not arg:  # purge all
-        rm = r.room()
-        if rm is not None:
-            for tch in g.room_people(rm):
-                if tch.is_npc() and tch is not r.owner:
-                    tch.extract()
-            for item in g.room_contents(rm):
-                if item is not r.owner:
-                    item.extract()
+        here = r.room()
+        for tch in here.people:
+            if tch.is_npc() and tch is not r.owner:
+                tch.extract()
+        for item in here.contents:
+            if item is not r.owner:
+                item.extract()
         return
 
     found = r.nearby(arg) if isinstance(r, MobRunner) else r.nearby_for_purge(arg)
@@ -177,7 +175,6 @@ def do_mtransform(ch: Character, argument: str) -> None:
     """Transforms into a different mobile."""
     g = ch.world
     from dbat.entities.characters import char_assign
-    from dbat.entities.relocate import char_to_room
 
     this_rnum = ch.nr
     if not mob_cmd_allowed(ch, True):
@@ -202,7 +199,7 @@ def do_mtransform(ch: Character, argument: str) -> None:
     was_worn = [(pos, ch.equipment.unequip(pos)) for pos in WearSlot if ch.equipment[pos] is not None]
 
     # put the mob in the same room as ch so extract will work
-    char_to_room(m, ch.in_room)
+    m.put_at(ch.location)
 
     tmpmob = Character(g)
     char_assign(tmpmob, m)
@@ -257,7 +254,7 @@ def otransform(r: ObjectRunner, argument: str) -> None:
     # move new obj info over to old object and delete new obj
     tmpobj = Object(g)
     obj_assign(tmpobj, o)
-    tmpobj.in_room = obj.in_room
+    tmpobj.location = obj.location
     tmpobj.carried_by = obj.carried_by
     tmpobj.worn_by = obj.worn_by
     tmpobj.worn_on = obj.worn_on

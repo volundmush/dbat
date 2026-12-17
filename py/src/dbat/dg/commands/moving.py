@@ -8,33 +8,31 @@ from dbat.consts import UID_CHAR, AffFlag, FindFlag
 from dbat.dg.commands.runner import MobRunner, ObjectRunner, RoomRunner, first_char, mob_cmd_allowed, search_again
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
+from dbat.entities.location import NOWHERE, Location
 from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.ctype import is_digit
 from dbat.util.stringutils import parse_int
-from dbat.vnum import mob_vnum, room_vnum
+from dbat.vnum import mob_vnum
 lazy from dbat.dg import events
 lazy from dbat.dg.dispatch import Gods, is_valid_target
-lazy from dbat.entities.relocate import char_to_room
 
 __all__ = ["at", "do_mat", "do_mfollow", "do_mgoto", "do_mteleport", "ogoto", "teleport"]
 
 _UID = chr(UID_CHAR)
 
 
-def _move(ch: Character, to: room_vnum) -> None:
-    """ch taken to the room to, which greets them."""
-    g = ch.world
+def _move(ch: Character, to: Location) -> None:
+    """ch taken to the place to, which greets them."""
     ch.leave()
-    char_to_room(ch, to)
-    there = g.room(ch.in_room)
+    ch.put_at(to)
+    there = ch.location.room
     assert there is not None
     events.enter(there, ch, None)
 
 
 def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:
     """oteleport, wteleport <who | all> <room>: the one named, or everyone in the owner's room, taken there."""
-    g = r.g
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     if not arg1 or not arg2:
@@ -44,11 +42,11 @@ def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:
     if target is None:
         r.log(f"{r.letter}teleport target is an invalid room")
     elif arg1.lower() == "all":
-        rm = r.room()
-        if target == rm:
+        here = r.room()
+        if target == here:
             r.log(r.choose("", "oteleport target is itself", "wteleport all target is itself"))
             return
-        for tch in g.room_people(rm):
+        for tch in here.people:
             if is_valid_target(tch, Gods.allow):
                 _move(tch, target)
     else:
@@ -70,14 +68,14 @@ def at(r: ObjectRunner | RoomRunner, argument: str) -> None:
     if not command:
         r.log(f"{r.letter}at called without a command")
         return
-    loc: room_vnum | None = None
+    loc = NOWHERE
     if is_digit(where[0]):
-        loc = room_vnum(parse_int(where))
+        loc = r.g.at(parse_int(where))
     else:
         ch, _ = r.target(where)
         if ch is not None:
-            loc = ch.in_room
-    if loc is None or r.g.room(loc) is None:
+            loc = ch.location
+    if loc.room is None:
         r.log(f"{r.letter}at: location not found ({where})")
         return
     r.run_at(loc, command)
@@ -85,7 +83,6 @@ def at(r: ObjectRunner | RoomRunner, argument: str) -> None:
 
 def ogoto(r: ObjectRunner, argument: str) -> None:
     """(ogoto) Written by Iovan -- 4/5/10. Allows objects to move into specific rooms on their own."""
-    from dbat.entities.relocate import obj_to_room
 
     obj = r.owner
     arg1, _ = take_arg(argument)
@@ -95,11 +92,11 @@ def ogoto(r: ObjectRunner, argument: str) -> None:
     target = r.destination(arg1)
     if target is None:
         r.log("ogoto target is an invalid room")
-    elif obj.in_room is None:
+    elif not obj.location:
         r.log("ogoto tried to leave nowhere")
     else:
         obj.leave()
-        obj_to_room(obj, target)
+        obj.put_at(target)
 
 
 # ---- a mob's --------------------------------------------------------------------------------------------------------
@@ -108,7 +105,6 @@ def ogoto(r: ObjectRunner, argument: str) -> None:
 def do_mteleport(ch: Character, argument: str) -> None:
     """Lets the mobile transfer people. The all argument transfers everyone in the current room to the specified
     location."""
-    g = ch.world
     from dbat.commands.wizard.world import find_target_room
 
     if not mob_cmd_allowed(ch, True):
@@ -124,10 +120,10 @@ def do_mteleport(ch: Character, argument: str) -> None:
         r.log("mteleport target is an invalid room")
         return
     if arg1.lower() == "all":
-        if target == ch.in_room:
+        if target == ch.location:
             r.log("mteleport all target is itself")
             return
-        for tch in g.room_people(ch.in_room):
+        for tch in ch.location.people:
             if is_valid_target(tch, Gods.allow):
                 _move(tch, target)
     else:
@@ -154,14 +150,14 @@ def do_mat(ch: Character, argument: str) -> None:
     if location is None:
         MobRunner(ch).log("mat: invalid location")
         return
-    original = ch.in_room
+    original = ch.location
     ch.leave()
-    char_to_room(ch, location)
+    ch.put_at(location)
     ch.execute_command(rest)
     # See if 'ch' still exists before continuing! Handles 'at XXXX quit' case.
-    if ch.in_room == location:
+    if ch.location == location:
         ch.leave()
-        char_to_room(ch, original)
+        ch.put_at(original)
 
 
 def do_mgoto(ch: Character, argument: str) -> None:

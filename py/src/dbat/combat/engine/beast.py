@@ -9,7 +9,6 @@ from dbat.combat.engine.strike import Strike
 from dbat.combat.kinds import AttackKind
 from dbat.consts import FindFlag
 from dbat.skills import Skill
-from dbat.structs import IdList
 lazy from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis
 
 __all__ = ["BeastAttack"]
@@ -53,16 +52,16 @@ class BeastAttack(Strike):
 
     def find_target(self) -> bool:
         """(saying nothing if there is none)"""
-        g, ch = self.g, self.ch
+        ch = self.ch
         self.obj = None
         vict = get_char_vis(ch, SearchTarget(self.word), FindFlag.CHAR_ROOM) if self.word else None
         if vict is None:
             foe = ch.fighting
-            vict = foe if foe is not None and foe.in_room == ch.in_room else None
+            vict = foe if foe is not None and foe.location == ch.location else None
         if vict is not None:
             self.vict = vict
             return True
-        self.obj = get_obj_in_list_vis(ch, SearchTarget(self.word), g.room_contents_slot(ch.in_room) or IdList())
+        self.obj = get_obj_in_list_vis(ch, SearchTarget(self.word), ch.location.contents_ids)
         return self.obj is not None
 
     # ---- at someone ----
