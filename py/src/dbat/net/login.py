@@ -235,7 +235,7 @@ def bring_back(d: GameSession, room: room_vnum | None) -> None:
     enter_player_game(d)
     ch.load_room = load_room
     d.state = ConnectionState.PLAYING
-    look_at_room(ch.in_room, ch, 0)
+    look_at_room(ch.location, ch, 0)
     if has_flag(ch, AffFlag.HAYASA):
         ch.speedboost = int(ch.situational_speed() * 0.5)
 
@@ -934,7 +934,7 @@ def enter_again(d: GameSession, token: str) -> None:
         nn(d.character).time.logon = g.now()
         bring_back(d, point.room)
     else:
-        look_at_room(nn(d.character).in_room, nn(d.character), 0)
+        look_at_room(nn(d.character).location, nn(d.character), 0)
     if point.editing:
         d.send("\r\nWhatever you were editing has been lost.\r\n")
 
@@ -1096,7 +1096,7 @@ def _settle_entered_player(ch: Character) -> None:
         ch.leave()
         char_to_room(ch, _room_or_void(g, room_vnum(300)))
     else:
-        look_at_room(ch.in_room, ch, 0)
+        look_at_room(ch.location, ch, 0)
 
 
 def _enter_game(d: GameSession) -> None:

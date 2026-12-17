@@ -25,7 +25,7 @@ from dbat.consts import (
     RoomFlag,
 )
 from dbat.entities import Character, Object
-from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.flags import set_flag
 from dbat.skills import UNUSED_LABEL, Ability, Skill, Spell, ability_by_id
 from dbat.util.args import take_arg
 from dbat.util.log import mud_log
@@ -65,7 +65,6 @@ def call_magic(caster: Character, cvict: Character | None, ovict: Object | None,
     """The very heart of the entire magic system: all invocations of all types of magic come through here. A magic
     item's number (an int, from its values) may be no spell: past the old table, nothing happens (0); within it, the
     cast triggers still fire, and then nothing (as for 0, legal but silently ignored, to make callers simpler)."""
-    g = caster.world
     from dbat.net.messages import act
     from dbat.systems import magic as m
 
@@ -81,7 +80,7 @@ def call_magic(caster: Character, cvict: Character | None, ovict: Object | None,
     if sinfo is None:  # no spell (an unfilled number, or a skill's): it has no routines
         return 1
     if (
-        has_flag(g.room(caster.in_room), RoomFlag.PEACEFUL)
+        RoomFlag.PEACEFUL in caster.location.room_flags
         and caster.admlevel < AdminLevel.IMPLEMENTOR
         and (sinfo.violent or MagRoutine.DAMAGE in sinfo.routines)
     ):
@@ -161,7 +160,6 @@ def mag_objectmagic(ch: Character, obj: Object, argument: str) -> None:
 
 def _use_staff(ch: Character, obj: Object) -> None:
     """A staff tapped: its spell on everyone else here (an area spell once for each)."""
-    g = ch.world
     act("You tap $p three times on the ground.", ch, obj, to=To.ACTOR)
     if obj.action_description:
         act(obj.action_description, ch, obj, hide_invisible=False)
@@ -182,12 +180,12 @@ def _use_staff(ch: Character, obj: Object) -> None:
         # Solution: We special case the area/mass spells here.
         staff_spell = Spell.by_id(obj.value[VAL_STAFF_SPELL])
         if staff_spell is not None and spell_has_routine(staff_spell, MagRoutine.MASSES | MagRoutine.AREAS):
-            i = sum(1 for _ in g.room_people(ch.in_room))
+            i = sum(1 for _ in ch.location.people)
             while i > 0:
                 i -= 1
                 call_magic(ch, None, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
         else:
-            for vict in g.room_people(ch.in_room):
+            for vict in ch.location.people:
                 if ch is not vict:
                     call_magic(ch, vict, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
 

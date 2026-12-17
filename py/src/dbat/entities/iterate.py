@@ -10,13 +10,13 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING
 
+from dbat.entities.location import Location
 from dbat.registry import IdList
 from dbat.structs import IdTable
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Object
     from dbat.structs import GameWorld
-    from dbat.vnum import room_vnum
 
 __all__ = [
     "char_list_from",
@@ -28,13 +28,13 @@ __all__ = [
     "walk",
 ]
 
-type obj_place = tuple[room_vnum | None, int, int, int]
+type obj_place = tuple[Location, int, int, int]
 
 
 def place_of(o: Object) -> obj_place:
     """Where an object is. An object is still in the list being walked if this hasn't changed."""
     return (
-        o.in_room,
+        o.location,
         o.carried_by.id if o.carried_by is not None else 0,
         o.worn_by.id if o.worn_by is not None else 0,
         o.in_obj.id if o.in_obj is not None else 0,
@@ -52,12 +52,12 @@ def walk[T, K](
 
 def chars_in_room_list(g: GameWorld, list_: IdList) -> Iterator[Character]:
     """The characters in list, which must be one room's people."""
-    entries: list[tuple[int, room_vnum | None]] = []
+    entries: list[tuple[int, Location]] = []
     for id_ in list_.ids():
         ch = g.characters.find(id_)
         if ch is not None:
-            entries.append((id_, ch.in_room))
-    return walk(entries, lambda id_: g.characters.find(id_), lambda ch: ch.in_room)
+            entries.append((id_, ch.location))
+    return walk(entries, lambda id_: g.characters.find(id_), lambda ch: ch.location)
 
 
 def objs_in_content_list(g: GameWorld, list_: IdList) -> Iterator[Object]:
@@ -90,7 +90,7 @@ def obj_list_from(g: GameWorld, list_: IdList, start: Object | None) -> Iterator
 
 def char_list_from(g: GameWorld, list_: IdList, start: Character | None) -> Iterator[Character]:
     """The same, for a room's people (empty if start isn't one of them)."""
-    entries: list[tuple[int, room_vnum | None]] = []
+    entries: list[tuple[int, Location]] = []
     if start is None:
         return iter(())
     on = False
@@ -98,8 +98,8 @@ def char_list_from(g: GameWorld, list_: IdList, start: Character | None) -> Iter
         on = on or id_ == start.id
         ch = g.characters.find(id_) if on else None
         if ch is not None:
-            entries.append((id_, ch.in_room))
-    return walk(entries, lambda id_: g.characters.find(id_), lambda ch: ch.in_room)
+            entries.append((id_, ch.location))
+    return walk(entries, lambda id_: g.characters.find(id_), lambda ch: ch.location)
 
 
 def each_member_of(list_: IdTable[Character]) -> Iterator[Character]:

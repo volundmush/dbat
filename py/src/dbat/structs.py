@@ -63,7 +63,6 @@ lazy from dbat.entities.object_utils import money_desc
 lazy from dbat.entities.objects import clear_object
 lazy from dbat.net.accounts import AccountStore
 lazy from dbat.net.link import Link
-lazy from dbat.net.messages import arena_watch
 lazy from dbat.net.session import GameSession
 lazy from dbat.net.tickets import PlayTickets
 lazy from dbat.storage.files import append as append_file
@@ -752,7 +751,7 @@ class GameWorld(WorldEdits):
     def vehicle(self, vnum: obj_vnum) -> Object | None:
         """(systems/vehicles.cpp) A vehicle of that vnum lying in a room, if there is one."""
         for _, i in self.objects.visit():
-            if i.type_flag == ItemType.VEHICLE and i.in_room is not None and i.item_number == vnum:
+            if i.type_flag == ItemType.VEHICLE and i.location and i.item_number == vnum:
                 return i
         return None
 
@@ -893,29 +892,6 @@ class GameWorld(WorldEdits):
         """The objects in list: any of the three lists above, for code that is handed one."""
         return objs_in_content_list(self, list_)
 
-    def players_in_room(self, room: room_vnum | None) -> int:
-        num_players = 0
-        for i in self.each_connection():
-            if i.state != ConnectionState.PLAYING:
-                continue
-            if i.character is None:
-                continue
-            if self.room(i.character.in_room) is None:
-                continue
-            if i.character.in_room != room:
-                continue
-            if i.character.admlevel >= AdminLevel.IMMORTAL and has_flag(i.character, PrefFlag.NOHASSLE):
-                continue  # Ignore Imms
-            num_players += 1
-        return num_players
-
-    def mob_in_room(self, mob: mob_vnum, room: room_vnum | None) -> bool:
-        found = False
-        for i in self.each_character():
-            if i.mob_vnum() == mob and i.in_room == room:
-                found = True
-        return found
-
     def read_object(self, nr: obj_vnum) -> Object | None:
         """A new object from the prototype nr, or None (logged) if there's no such prototype."""
         proto = self.obj_proto(nr)
@@ -988,29 +964,8 @@ class GameWorld(WorldEdits):
         return obj
 
     def send_to_room(self, room: room_vnum | None, text: str) -> None:
-        """text to everyone in room with a descriptor, and to the players watching it (the arena) or listening in."""
-        if room is None:
-            return
-        r = self.room(room)
-        if r is not None:
-            for id_ in r.people.ids():
-                i = self.characters.find(id_)
-                if i is not None and i.desc is not None:
-                    i.desc.send(text)
-        for _, d in self.descriptors.visit():
-            if d.state != ConnectionState.PLAYING or d.character is None:
-                continue
-            ch = d.character
-            if (
-                ch.player_specials is not None
-                and PrefFlag.ARENAWATCH in ch.player_specials.pref
-                and arena_watch(ch) == room
-            ):
-                d.send(f"@c-----@CArena@c-----@n\r\n{text}\r\n@c-----@CArena@c-----@n\r\n")
-            if ch.listenroom is not None and ch.listenroom.value > 0:
-                roll = rand_number(self, 1, 101)
-                if ch.listenroom == room and ch.skill(Skill.EAVESDROP) > roll:
-                    d.send(f"-----Eavesdrop-----\r\n{text}\r\n-----Eavesdrop-----\r\n")
+        """As its location's send()."""
+        self.at(room).send(text)
 
     def send_to_all(self, text: str) -> None:
         """text to everyone playing."""
@@ -1054,7 +1009,7 @@ class GameWorld(WorldEdits):
             tch = i.character
             if i.state != ConnectionState.PLAYING or tch is None:
                 continue
-            if not tch.is_awake() or not has_flag(self.room(tch.in_room), planet):
+            if not tch.is_awake() or planet not in tch.location.room_flags:
                 continue
             if type_ == 0 or (tch.is_outside() and tch.skill(Skill.SPOT) >= axion_dice(self, -5)):
                 i.send(text)
@@ -1068,7 +1023,7 @@ class GameWorld(WorldEdits):
             return
         for j in self.rooms.vnums():
             if start <= j <= finish:
-                for i in self.room_people(j):
+                for i in self.at(j).people:
                     if i.desc is not None:
                         i.desc.send(text)
 

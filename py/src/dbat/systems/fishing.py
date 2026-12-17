@@ -16,7 +16,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import To, act
 from dbat.structs import GameWorld, obj_vnum
 from dbat.systems.search import SearchTarget
@@ -57,11 +56,11 @@ _FISHING_WATERS = (
 
 def _catch_fish(ch: Character, quality: int) -> None:
     g = ch.world
-    here = ch.in_room
-    fresh = has_flag(g.room(here), RoomFlag.FISHFRESH)
+    here = ch.location
+    fresh = RoomFlag.FISHFRESH in here.room_flags
     num = 1000
     first = next(
-        (first for w_fresh, planet, first in _FISHING_WATERS if w_fresh == fresh and has_flag(g.room(here), planet)),
+        (first for w_fresh, planet, first in _FISHING_WATERS if w_fresh == fresh and planet in here.room_flags),
         None,
     )
     if first is not None:
@@ -100,7 +99,7 @@ def _catch_fish(ch: Character, quality: int) -> None:
     fish.weight = fish.weight + weight
 
     pole.value[0] = 0
-    obj_to_room(fish, ch.in_room)
+    fish.put_at(ch.location)
     fish_weight = fish.weight  # before the get, whose triggers may take the fish
     CmdGet.run(ch, "fish")
     ch.send(f"@D[@cFish Weight@D: @G{fish_weight}@D]@n\r\n")
@@ -152,8 +151,8 @@ def _fish_tick(ch: Character) -> None:
         act("@CYou feel as if the fish has stopped biting...@n", ch, to=To.ACTOR)
         ch.fishstate = FishState.NONE
     elif state not in (FishState.HOOKED, FishState.BITE) and (
-        (has_flag(g.room(ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 10) >= 8)
-        or (not has_flag(g.room(ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 20) >= 18)
+        (RoomFlag.FISHFRESH in ch.location.room_flags and rand_number(g, 1, 10) >= 8)
+        or (RoomFlag.FISHFRESH not in ch.location.room_flags and rand_number(g, 1, 20) >= 18)
     ):
         act("@CYou feel a fish biting on your line! Better @Ghook@C it!@n", ch, to=To.ACTOR)
         ch.fishstate = FishState.BITE
@@ -164,7 +163,7 @@ def fish_cast(ch: Character) -> None:
     if has_flag(ch, PlayerFlag.FISHING):
         ch.send("You are already fishing! Syntax: fish stop\r\n")
         return
-    if not has_flag(g.room(ch.in_room), RoomFlag.FISHING):
+    if RoomFlag.FISHING not in ch.location.room_flags:
         ch.send("This is not an area you can fish at.\r\n")
         return
     if has_flag(ch, AffFlag.FLYING):
@@ -276,7 +275,7 @@ def fish_update(g: GameWorld) -> None:
     for ch in g.each_character():
         if not has_flag(ch, PlayerFlag.FISHING):
             continue
-        if not has_flag(g.room(ch.in_room), RoomFlag.FISHING) or not _has_pole(ch):
+        if RoomFlag.FISHING not in ch.location.room_flags or not _has_pole(ch):
             _stop_fishing(ch)
         else:
             _fish_tick(ch)

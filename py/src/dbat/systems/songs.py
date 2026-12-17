@@ -15,10 +15,9 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import char_to_room
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.skills import Skill
-from dbat.structs import GameWorld, obj_vnum, room_vnum
+from dbat.structs import GameWorld, obj_vnum
 from dbat.util.rng import axion_dice
 
 __all__ = ["DESTINATIONS", "NO_KI", "TUNES", "UNSKILLED", "grouped_with", "handle_songs", "held_instrument"]
@@ -187,7 +186,7 @@ def _teleport_listener(ch: Character, vict: Character, to: _Destination) -> None
         vict,
     )
     vict.leave()
-    char_to_room(vict, room_vnum(to.room))
+    vict.put_at(vict.world.at(to.room))
 
 
 def _resolve_song(ch: Character) -> None:
@@ -211,7 +210,7 @@ def _resolve_song(ch: Character) -> None:
     act(f"@c$n@C continues playing @y'@Y{_song_name(song)}@y'@C.@n", ch)
 
     teleport = _destination_of(song)
-    for vict in g.room_people(ch.in_room):
+    for vict in ch.location.people:
         if song == Song.SAFETY:
             if vict is ch or grouped_with(ch, vict):
                 _play_safety(ch, vict, skill)
@@ -236,7 +235,7 @@ def _resolve_song(ch: Character) -> None:
     if teleport is None:
         return
     ch.leave()
-    char_to_room(ch, room_vnum(teleport.room))
+    ch.put_at(g.at(teleport.room))
     ch.song = None
     act(
         (

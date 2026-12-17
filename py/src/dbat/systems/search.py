@@ -12,11 +12,12 @@ from dataclasses import dataclass
 from dbat.consts import AdminLevel, FindDots, FindFlag, ItemType, WearSlot
 from dbat.entities import Character, Object
 from dbat.entities.components import Equipment
+from dbat.entities.location import Location
 from dbat.registry import IdList
 from dbat.structs import GameWorld
 from dbat.util.ctype import is_alpha, is_digit, to_lower
 from dbat.util.stringutils import CAP, is_abbrev, is_number, parse_int
-from dbat.vnum import obj_vnum, room_vnum
+from dbat.vnum import obj_vnum
 
 __all__ = [
     "SearchTarget",
@@ -134,11 +135,6 @@ def _goes_by(ch: Character, i: Character, name: str) -> bool:
     return True
 
 
-def _people(g: GameWorld, room: room_vnum | None) -> list[int]:
-    r = g.room(room)
-    return r.people.ids() if r is not None else []
-
-
 def get_player_vis(ch: Character, t: SearchTarget, inroom: FindFlag | None) -> Character | None:
     g = ch.world
     _count(t)
@@ -146,7 +142,7 @@ def get_player_vis(ch: Character, t: SearchTarget, inroom: FindFlag | None) -> C
     for _, i in list(g.characters.visit()):
         if i.is_npc():
             continue
-        if inroom == FindFlag.CHAR_ROOM and i.in_room != ch.in_room:
+        if inroom == FindFlag.CHAR_ROOM and i.location != ch.location:
             continue
         if not _goes_by(ch, i, t.name):
             continue
@@ -177,7 +173,7 @@ def get_char_room_vis(ch: Character, t: SearchTarget) -> Character | None:
         t.number -= 1
         return t.number == 0
 
-    for id_ in _people(g, ch.in_room):
+    for id_ in ch.location.people_ids.ids():
         i = g.characters.find(id_)
         if i is None:
             continue
@@ -242,7 +238,7 @@ def get_char_world_vis(ch: Character, t: SearchTarget) -> Character | None:
     for _, tch in list(g.characters.visit()):
         if not t.number:
             break
-        if ch.in_room == tch.in_room:
+        if ch.location == tch.location:
             continue
         if not _goes_by(ch, tch, t.name):
             continue
@@ -294,7 +290,7 @@ def get_obj_vis(ch: Character, t: SearchTarget) -> Object | None:
     i = get_obj_in_list_vis(ch, t, ch.carrying)  # scan items carried
     if i is not None:
         return i
-    room = g.room(ch.in_room)
+    room = ch.location.room
     if room is not None:
         i = get_obj_in_list_vis(ch, t, room.contents)  # scan room
         if i is not None:
@@ -373,7 +369,6 @@ def generic_find(arg: str, where: FindFlag, ch: Character
     """The first of what where allows that arg names (a person in the room or the world; an object worn, carried,
     in the room or anywhere), as (which it was, the person, the object). One count goes across all the searches, as
     the C++'s does."""
-    g = ch.world
     from dbat.util.args import take_arg
 
     name, _ = take_arg(arg)
@@ -404,7 +399,7 @@ def generic_find(arg: str, where: FindFlag, ch: Character
         if obj is not None:
             return FindFlag.OBJ_INV, None, obj
     if FindFlag.OBJ_ROOM in where:
-        room = g.room(ch.in_room)
+        room = ch.location.room
         obj = get_obj_in_list_vis(ch, t, room.contents) if room is not None else None
         if obj is not None:
             return FindFlag.OBJ_ROOM, None, obj
@@ -415,12 +410,12 @@ def generic_find(arg: str, where: FindFlag, ch: Character
     return None, None, None
 
 
-def get_char_room(g: GameWorld, t: SearchTarget, room: room_vnum | None) -> Character | None:
-    """The t.number-th character in room whose alias has t.name, seen or not."""
+def get_char_room(t: SearchTarget, where: Location) -> Character | None:
+    """The t.number-th character there whose alias has t.name, seen or not."""
     number = _count(t)
     if number == 0:
         return None
-    for i in g.room_people(room):
+    for i in where.people:
         if not t.number:
             break
         if isname(t.name, i.name):

@@ -19,10 +19,6 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import (
-    room_get_geffect,
-    room_set_geffect,
-)
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -43,7 +39,7 @@ __all__ = ["tick_players"]
 def _absorbing_moved_off(ch: Character) -> None:
     """ch stops absorbing someone who's left the room."""
     target = ch.absorbing
-    if target is not None and ch.in_room != target.in_room:
+    if target is not None and ch.location != target.location:
         ch.send(f"You stop absorbing {target.display_name()}!\r\n")
         target.absorbby = None
         ch.absorbing = None
@@ -277,18 +273,19 @@ _LAVA = (
 def _lava(ch: Character) -> None:
     """Lava in the room spreads, now and then."""
     g = ch.world
-    where = ch.in_room
-    if room_get_geffect(g, where) < 1 or rand_number(g, 1, 100) < 96:
+    where = ch.location
+    if where.geffect < 1 or rand_number(g, 1, 100) < 96:
         return
-    if room_get_geffect(g, where) <= 4:
+    if where.geffect <= 4:
         text = _LAVA[rand_number(g, 1, 4) - 1]
-    elif room_get_geffect(g, where) == 5:
+    elif where.geffect == 5:
         text = "@RLava covers the entire area now!@n"
     else:
         return
     act(text, ch, hide_invisible=False)
     act(text, ch, to=To.ACTOR)
-    room_set_geffect(g, where, room_get_geffect(g, where) + 1)
+    if (r := where.room) is not None:
+        r.geffect += 1
 
 
 def _ash(ch: Character) -> None:
@@ -329,14 +326,14 @@ def _concentration_cooldowns(ch: Character) -> None:
 def _carried_and_defended_elsewhere(ch: Character) -> None:
     """Whoever ch carries, defends or is defended by, if they're in another room now, is let go."""
     carrying = ch.carried_character()
-    if carrying is not None and carrying.in_room != ch.in_room:
+    if carrying is not None and carrying.location != ch.location:
         carry_drop(ch, 3)
     defender = ch.defender
-    if defender is not None and ch.in_room != defender.in_room:
+    if defender is not None and ch.location != defender.location:
         defender.defending = None
         ch.defender = None
     defending = ch.defending
-    if defending is not None and ch.in_room != defending.in_room:
+    if defending is not None and ch.location != defending.location:
         defending.defender = None
         ch.defending = None
 
@@ -348,7 +345,7 @@ def _stale_states(ch: Character) -> None:
     if ch.fighting is None and has_flag(ch, AffFlag.POSITION):
         set_flag(ch, AffFlag.POSITION, False)
     chair = ch.sits
-    if chair is not None and ch.in_room != chair.in_room:
+    if chair is not None and ch.location != chair.location:
         chair.sitting = None
         ch.sits = None
 
@@ -404,7 +401,7 @@ def _android_absorbing(ch: Character) -> None:
 
 def _blocking_elsewhere(ch: Character) -> None:
     vict = ch.blocks
-    if vict is not None and vict.in_room != ch.in_room:
+    if vict is not None and vict.location != ch.location:
         vict.blocked = None
         ch.blocks = None
 

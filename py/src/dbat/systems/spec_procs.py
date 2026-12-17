@@ -26,8 +26,9 @@ from dbat.consts import (
 from dbat.entities import Object
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import NOWHERE
 from dbat.races import Race
-from dbat.structs import IdList, mob_vnum, obj_vnum, room_vnum
+from dbat.structs import mob_vnum, obj_vnum, room_vnum
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
@@ -35,11 +36,6 @@ from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas, parse_int
 lazy from dbat.commands.objects import CmdDrop
 lazy from dbat.entities.characters import clear_char
-lazy from dbat.entities.relocate import char_to_room, obj_to_room
-lazy from dbat.entities.room_utils import (
-    room_get_gravity,
-    room_set_gravity,
-)
 lazy from dbat.net.messages import To, act
 lazy from dbat.storage.etc import save_auction
 lazy from dbat.storage.players import intro_name, load_player, save_player
@@ -75,7 +71,7 @@ type SPECIAL = Callable[[Character, object, Match | None, str], bool]
 
 def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     g = ch.world
-    while (k := g.first_obj(g.room_contents_slot(ch.in_room) or IdList())) is not None:
+    while (k := g.first_obj(ch.location.contents_ids)) is not None:
         act("$p vanishes in a puff of smoke!", None, k, hide_invisible=False)
         k.extract()
 
@@ -85,7 +81,7 @@ def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     CmdDrop.run(ch, argument, cmd)
 
     value = 0
-    while (k := g.first_obj(g.room_contents_slot(ch.in_room) or IdList())) is not None:
+    while (k := g.first_obj(ch.location.contents_ids)) is not None:
         act("$p vanishes in a puff of smoke!", None, k, hide_invisible=False)
         value += max(1, min(50, k.cost // 10))
         k.extract()
@@ -112,13 +108,12 @@ def _pet_price(pet: Character) -> int:
 def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     # The pets wait in the room after this one.
     g = ch.world
-    here = ch.in_room
-    following = g.rooms.after(here if here is not None else room_vnum(-1))  # nowhere, as -1: before every room
-    pet_room = following.number if following is not None else None
+    following = g.rooms.after(ch.location.vnum or room_vnum(-1))  # nowhere, as -1: before every room
+    pet_room = following.location if following is not None else NOWHERE
 
     if cmd_is(cmd, "list"):
         ch.send("Available pets are:\r\n")
-        for tch in g.room_people(pet_room):
+        for tch in pet_room.people:
             # No, you can't have the Implementor as a pet if he's in there.
             if not tch.is_npc():
                 continue
@@ -128,7 +123,7 @@ def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
         which, rest = take_arg(argument)
         pet_name, rest = take_arg(rest)
 
-        pet = get_char_room(g, SearchTarget(which), pet_room)
+        pet = get_char_room(SearchTarget(which), pet_room)
         if pet is None or not pet.is_npc():
             ch.send("There is no such pet!\r\n")
             return True
@@ -147,7 +142,7 @@ def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
             pet.description = (
                 f"{pet.description}A small sign on a chain around the neck says 'My name is {pet_name}'\r\n"
             )
-        char_to_room(pet, ch.in_room)
+        pet.put_at(ch.location)
         pet.follow(ch)
         pet.master_id = ch.idnum
 
@@ -203,7 +198,7 @@ def _auction_cancel(ch: Character) -> None:
     g = ch.world
     found = False
     auct_room = AUCTION_ROOM
-    for obj in g.room_contents(auct_room):
+    for obj in g.at(auct_room).contents:
         if obj.aucter != ch.id:
             continue
         found = True
@@ -238,7 +233,7 @@ def _auction_pickup(ch: Character) -> None:
     found = False
     auct_room = AUCTION_ROOM
     founded = False
-    for obj in g.room_contents(auct_room):
+    for obj in g.at(auct_room).contents:
         if obj.curBidder != ch.id:
             continue
         found = True
@@ -340,7 +335,7 @@ def _auction_place(ch: Character, argument: str) -> None:
     obj2.aucTime = g.now()
     obj2.curBidder = -1
     obj2.leave()
-    obj_to_room(obj2, auct_room)
+    obj2.put_at(g.at(auct_room))
     save_auction(g)
     ch.send(f"You place {obj2.short_description} on auction for {add_commas(obj2.bid)} zenni.\r\n")
     mud_log(f"AUCTION: {ch.display_name()} places {obj2.short_description} on auction for {add_commas(obj2.bid)}")
@@ -358,9 +353,8 @@ def _auction_place(ch: Character, argument: str) -> None:
 
 def _last_in_room(ch: Character, vnum: int) -> Object | None:
     """The last object of that vnum lying in ch's room."""
-    g = ch.world
     found: Object | None = None
-    for i in g.room_contents(ch.in_room):
+    for i in ch.location.contents:
         if i.item_number == obj_vnum(vnum):
             found = i
     return found
@@ -533,20 +527,19 @@ _GRAVITY_ROOM = "@W$n@w pushes some buttons on the gravity generator, and you fe
 
 
 def _gravity_set(ch: Character, obj: Object, how: str, gravity: int, weight: int, aura: bool) -> None:
-    g = ch.world
     ch.send("You punch in " + how + " gravity on the generator. " + _GRAVITY_HUM)
     act(_GRAVITY_ROOM, ch)
-    room = ch.in_room
-    if aura and has_flag(g.room(room), RoomFlag.AURA):
-        set_flag(g.room(room), RoomFlag.AURA, False)
-        g.send_to_room(room, "The increased gravity forces the aura to disappear.\r\n")
-    room_set_gravity(g, room, gravity)
+    room = ch.location
+    if aura and RoomFlag.AURA in room.room_flags:
+        set_flag(room.room, RoomFlag.AURA, False)
+        room.send("The increased gravity forces the aura to disappear.\r\n")
+    if (r := room.room) is not None:
+        r.gravity = gravity
     obj.weight = weight
 
 
 def gravity(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     """This controls gravity generator functions."""
-    g = ch.world
     arg, _ = take_arg(argument)
     found = _last_in_room(ch, 11)
     if not (cmd_is(cmd, "gravity") or cmd_is(cmd, "generator")):
@@ -560,8 +553,8 @@ def gravity(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
         ch.send("It's broken!\r\n")
         return True
 
-    room = ch.in_room
-    heavy_world = has_flag(g.room(room), RoomFlag.VEGETA) or has_flag(g.room(room), RoomFlag.GRAVITYX10)
+    room = ch.location
+    heavy_world = RoomFlag.VEGETA in room.room_flags or RoomFlag.GRAVITYX10 in room.room_flags
     if arg.lower() == "n" or arg.lower() == "n" or arg.lower() == "0":
         if obj.weight == 0:
             ch.send("The gravity generator is already set to that.\r\n")
@@ -572,7 +565,7 @@ def gravity(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
         if obj.weight == 10:
             ch.send("The gravity generator is already set to that.\r\n")
             return True
-        if room_get_gravity(g, room) == 10 and heavy_world:
+        if room.gravity == 10 and heavy_world:
             ch.send("The gravity around you is already at that.\r\n")
             return True
         if heavy_world:
@@ -754,7 +747,7 @@ def shop_keeper(ch: Character, me: object, cmd: Match | None, argument: str) -> 
         if cmd:
             shop.lastsort = 0  # Safety in case "drop all"
         return False
-    if ch.in_room not in shop.in_room:  # ok_shop_room()
+    if ch.location.vnum not in shop.in_room:  # ok_shop_room()
         return False
     if not keeper.is_awake():
         return False

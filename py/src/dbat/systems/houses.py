@@ -14,7 +14,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_get_dir_option
 from dbat.storage import houses
 from dbat.storage.etc import save_house_control
 from dbat.structs import House
@@ -126,7 +125,7 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
     if way is None:
         ch.send(f"'{arg1}' is not a valid direction.\r\n")
         return
-    exit_ = room_get_dir_option(g, real_house, way)
+    exit_ = g.at(real_house).exit(way)
     if exit_ is None or exit_.to_room is None:
         ch.send(f"There is no exit {way.label} from room {virt_house}.\r\n")
         return
@@ -237,10 +236,10 @@ def do_house(ch: Character, argument: str) -> None:
     g = ch.world
     arg, _ = take_arg(argument)
 
-    if not has_flag(g.room(ch.in_room), RoomFlag.HOUSE):
+    if RoomFlag.HOUSE not in ch.location.room_flags:
         ch.send("You must be in your house to set guests.\r\n")
         return
-    house = g.house(ch.in_room)
+    house = g.house(ch.location.vnum)
     if house is None:
         ch.send("Um.. this house seems to be screwed up.\r\n")
         return

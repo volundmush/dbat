@@ -58,8 +58,6 @@ def assemblyAddComponent(g: GameWorld, v: obj_vnum, component: obj_vnum, extract
 def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character | None, extract_yes: bool) -> bool:
     """Whether pCharacter has every part of the assembly (carried, or in the room where it may be); the parts used
     up are extracted if extract_yes and all are there, the rest put back where they were."""
-    from dbat.entities.relocate import obj_to_room
-    from dbat.registry import IdList
     from dbat.systems.search import get_obj_in_list_num
 
     if pCharacter is None:
@@ -80,9 +78,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
         if g.obj_proto(part.lVnum) is None:
             ok = False
         elif part.bInRoom:
-            found[i] = part_obj = get_obj_in_list_num(
-                g, part.lVnum, g.room_contents_slot(pCharacter.in_room) or IdList()
-            )
+            found[i] = part_obj = get_obj_in_list_num(g, part.lVnum, pCharacter.location.contents_ids)
             if part_obj is None:
                 ok = False
             else:
@@ -101,7 +97,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
         if part.bExtract and ok and extract_yes:
             obj.extract()
         elif part.bInRoom:
-            obj_to_room(obj, pCharacter.in_room)
+            obj.put_at(pCharacter.location)
         else:
             pCharacter.inventory.add(obj)
     return ok

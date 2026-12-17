@@ -12,7 +12,6 @@ from dbat.consts import AdminLevel, ConnectionState, Mutation
 lazy from dbat.consts import AffFlag, ExtraFlag, PlayerFlag, PrefFlag
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.flags import has_flag, set_flag
-lazy from dbat.entities.room_utils import room_get_zone, room_is_light
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
 
@@ -26,12 +25,11 @@ class Senses:
     __slots__ = ()
 
     def _light_ok(self: Character) -> bool:
-        g = self.world
         return (
             not has_flag(self, AffFlag.BLIND)
             and not has_flag(self, PlayerFlag.EYEC)
             and (
-                room_is_light(g, self.in_room)
+                self.location.is_light()
                 or has_flag(self, AffFlag.INFRAVISION)
                 or self.has_mutation(Mutation.INFRAVISION)
                 or has_flag(self, PlayerFlag.AURALIGHT)
@@ -81,15 +79,14 @@ class Senses:
 
     def sense_location(self: Character) -> str:
         """The name of the place where ch is, by its zone (and room), as a sense or a scouter tells it."""
-        g = self.world
-        room = self.in_room
-        zone = room_get_zone(g, room)
-        if zone is None or room is None:
+        room = self.location
+        zone = room.zone
+        if zone is None or room.vnum is None:
             return "Unknown."
         ranges = _PLACE_NAMES.get(zone.number.value)
         if ranges is None:
             return "Unknown."
-        return next(name for below, name in ranges if below is None or room.value < below)
+        return next(name for below, name in ranges if below is None or room.vnum.value < below)
 
     def introduced_name(self: Character, vict: Character | None) -> str:
         """What ch knows vict as, by their introductions file: the last whole line naming vict, or vict's apparent
@@ -208,7 +205,7 @@ class Senses:
                     continue
                 tch = d.character
                 assert tch is not None
-                if tch is self or tch.in_room != self.in_room:
+                if tch is self or tch.location != self.location:
                     continue
                 if tch.skill(Skill.SPOT) + rand1 >= self.skill(Skill.HIDE) + rand2:
                     set_flag(self, AffFlag.HIDE, False)
@@ -228,7 +225,7 @@ class Senses:
                     continue
                 tch = d.character
                 assert tch is not None
-                if tch is self or tch.in_room != self.in_room:
+                if tch is self or tch.location != self.location:
                     continue
                 if tch.skill(Skill.LISTEN) > axion_dice(g, 0):
                     act("@MYou notice some beeping sounds that sound really close by.@n", self, vict=tch, to=To.VICT)

@@ -85,10 +85,9 @@ class Combat:
 
     def _may_attack(self: Character, vict: Character, num: int) -> bool:
         """Whether nothing stops ch attacking vict (telling ch what does)."""
-        g = self.world
         if vict.current_power_level() <= 0 and vict.fighting:
             return False
-        if has_flag(g.room(self.in_room), RoomFlag.PEACEFUL):
+        if RoomFlag.PEACEFUL in self.location.room_flags:
             self.send("This room just has such a peaceful, easy feeling...\r\n")
             return False
         if vict is self:
@@ -204,9 +203,8 @@ class Combat:
 
     def _may_break(self: Character, obj: Object) -> bool:
         """Whether ch may attack obj, telling ch why not."""
-        g = self.world
 
-        if has_flag(g.room(self.in_room), RoomFlag.PEACEFUL):
+        if RoomFlag.PEACEFUL in self.location.room_flags:
             self.send("This room just has such a peaceful, easy feeling...\r\n")
             return False
         if has_flag(obj, ExtraFlag.UNBREAKABLE) and obj.item_number not in BREAKABLE_UNBREAKABLES:
@@ -360,9 +358,8 @@ class Combat:
         return figure >= chance
 
     def purge_homing(self: Character) -> None:
-        g = self.world
 
-        for obj in g.room_contents(self.in_room):
+        for obj in self.location.contents:
             if obj.item_number in (obj_vnum(80), obj_vnum(81)) and (obj.target is self or obj.user is self):
                 act("$p @wloses its target and flies off into the distance.@n", None, obj)
                 obj.extract()
@@ -371,7 +368,7 @@ class Combat:
         g = self.world
 
         ash = None
-        for obj in g.room_contents(self.in_room):
+        for obj in self.location.contents:
             if obj.item_number == obj_vnum(1306):
                 ash = obj
 
@@ -384,12 +381,10 @@ class Combat:
                 ash.extract()
 
     def gravity_cost(self: Character, num: int) -> bool:
-        g = self.world
-        from dbat.entities.room_utils import room_get_gravity
 
         cost = 0
-        if not self._can_tolerate_gravity(room_get_gravity(g, self.in_room)):
-            cost = room_get_gravity(g, self.in_room) ^ 2  # (exclusive or with 2, not a square: kept)
+        if not self._can_tolerate_gravity(self.location.gravity):
+            cost = self.location.gravity ^ 2  # (exclusive or with 2, not a square: kept)
 
         if not num:
             if cost:
@@ -403,10 +398,8 @@ class Combat:
 
     def can_bear_gravity(self: Character) -> bool:
         """Gravity Related"""
-        g = self.world
-        from dbat.entities.room_utils import room_get_gravity
 
-        grav = room_get_gravity(g, self.in_room)
+        grav = self.location.gravity
         need = GRAV_NEEDS.get(grav)
         if (
             need is not None

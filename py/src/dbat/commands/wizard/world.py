@@ -126,7 +126,7 @@ def _transfer(ch: Character, victim: Character) -> None:
     char_to_room(victim, ch.in_room)
     act("$n arrives from a puff of smoke.", victim, hide_invisible=False)
     act("$n has transferred you!", ch, vict=victim, to=To.VICT)
-    look_at_room(victim.in_room, victim, 0)
+    look_at_room(victim.location, victim, 0)
     events.enter(nn(g.room(victim.in_room)), victim, None)
 
 
@@ -201,7 +201,7 @@ class CmdRecall(Command):
             return
         ch.leave()
         char_to_room(ch, room_vnum(2))
-        look_at_room(ch.in_room, ch, 0)
+        look_at_room(ch.location, ch, 0)
         ch.load_room = ch.in_room
 
 
@@ -253,7 +253,7 @@ class CmdGoto(Command):
         ch.leave()
         char_to_room(ch, location)
         act(f"$n {ch.poofin or 'appears with an ear-splitting bang.'}", ch)
-        look_at_room(ch.in_room, ch, 0)
+        look_at_room(ch.location, ch, 0)
         events.enter(nn(g.room(ch.in_room)), ch, None)
 
 
@@ -337,7 +337,7 @@ class CmdTeleport(Command):
         char_to_room(victim, target)
         act("$n arrives from a puff of smoke.", victim, hide_invisible=False)
         act("$n has teleported you!", ch, vict=victim, to=To.VICT)
-        look_at_room(victim.in_room, victim, 0)
+        look_at_room(victim.location, victim, 0)
         events.enter(nn(g.room(victim.in_room)), victim, None)
 
 

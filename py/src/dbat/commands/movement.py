@@ -50,7 +50,6 @@ from dbat.consts import (
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
     roll_pursue,
-    room_planet_zenith,
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import (
@@ -675,7 +674,7 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
     if not events.greet(ch, dir_):
         ch.leave()
         char_to_room(ch, was_in)
-        look_at_room(ch.in_room, ch, 0)
+        look_at_room(ch.location, ch, 0)
     else:
         events.greet_remembered(ch)
     if willfall:
@@ -938,7 +937,7 @@ def _arrive(ch: Character, dir_: Direction, was_in: room_vnum | None) -> None:
             carrying.send("You feel your sleeping body being moved.\r\n")
 
     if ch.desc is not None:
-        look_at_room(ch.in_room, ch, 0)
+        look_at_room(ch.location, ch, 0)
         if (
             has_flag(ch, AffFlag.SNEAK)
             and not ch.is_npc()
@@ -1905,7 +1904,7 @@ def _do_simple_enter(ch: Character, obj: Object, need_specials_check: bool) -> b
     _bring_held(ch, True)
 
     if ch.desc is not None:
-        look_at_room(ch.in_room, ch, 0)
+        look_at_room(ch.location, ch, 0)
 
     if has_flag(g.room(ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         log_death_trap(ch)
@@ -2061,7 +2060,7 @@ def _do_simple_leave(ch: Character, obj: Object, need_specials_check: bool) -> b
 
     if ch.desc is not None:
         act(obj.action_description, ch, obj, to=To.ACTOR)  # empty sends nothing
-        look_at_room(ch.in_room, ch, 0)
+        look_at_room(ch.location, ch, 0)
 
     if has_flag(g.room(ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         log_death_trap(ch)
@@ -2140,7 +2139,7 @@ def _handle_fall(ch: Character) -> None:
             act("@r$n slams into the ground!@n", ch)
             ch.lose_health(ch.effective_maximum_power_level() // 20, 1)
             act("@rYou slam into the ground!@n", ch, to=To.ACTOR)
-            look_at_room(ch.in_room, ch, 0)
+            look_at_room(ch.location, ch, 0)
         else:
             act("@r$n pummets down toward the ground below!@n", ch)
     if (
@@ -2247,7 +2246,7 @@ def _fly_space(ch: Character) -> None:
         else:
             _fly_to_space(ch, space)
         return
-    if room_planet_zenith(g, here):
+    if g.at(here).on_zenith():
         _fly_to_space(ch, room_vnum(57))
         return
     ch.send("You are not on a planet.\r\n")

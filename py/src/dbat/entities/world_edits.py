@@ -25,7 +25,6 @@ lazy from dbat.consts import AdminLevel, Direction, LogLevel, ZoneFlag
 lazy from dbat.entities import Object, Room
 lazy from dbat.entities.extract import free_extracted_objects
 lazy from dbat.entities.objects import obj_assign
-lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.resets import (
     GiveObject,
     LoadMob,
@@ -186,12 +185,12 @@ class WorldEdits:
             self.r_frozen_start_room = room_vnum(0)  # The Void
 
         # Dump the contents of this room into the Void. We could also just extract the people, mobs, and objects here.
-        for obj in list(self.room_contents(vnum)):
+        for obj in list(self.at(vnum).contents):
             obj.leave()
-            obj_to_room(obj, room_vnum(0))
-        for ppl in list(self.room_people(vnum)):
+            obj.put_at(self.at(0))
+        for ppl in list(self.at(vnum).people):
             ppl.leave()
-            char_to_room(ppl, room_vnum(0))
+            ppl.put_at(self.at(0))
 
         room.exits = {}
         room.scripts.extract()
@@ -261,7 +260,7 @@ class WorldEdits:
             obj_assign(swap, obj)
             obj.from_prototype(refobj)
             # Copy game-time dependent variables over.
-            obj.in_room = swap.in_room
+            obj.location = swap.location
             obj.carried_by = swap.carried_by
             obj.worn_by = swap.worn_by
             obj.worn_on = swap.worn_on
@@ -294,8 +293,8 @@ class WorldEdits:
             while tmp.contains:
                 content = nn(tmp.inventory.first())
                 content.leave()
-                if tmp.in_room is not None:
-                    obj_to_room(content, tmp.in_room)
+                if tmp.location:
+                    content.put_at(tmp.location)
                 elif tmp.carried_by is not None:
                     tmp.carried_by.inventory.add(content)
                 elif tmp.worn_by is not None:

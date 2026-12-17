@@ -27,6 +27,7 @@ from dbat.vnum import obj_vnum, room_vnum, trig_vnum
 if TYPE_CHECKING:
     from dbat.dg.scripts import ScriptData
     from dbat.entities import Zone
+    from dbat.entities.location import Location
     from dbat.entities.resets import Reset
     from dbat.structs import ExtraDescription
 
@@ -80,6 +81,11 @@ class Room(Entity, RoomOwner):
     def uid(self) -> int:
         """The number DG Scripts know it by: ROOM_ID_BASE past its vnum."""
         return self.number.value + ROOM_ID_BASE
+
+    @property
+    def location(self) -> Location:
+        """The place this room is, for what takes one, or is sent there."""
+        return self.world.at(self.number)
 
     def move_to_zone(self, zone: Zone | None) -> None:
         """This room, which is in the world, made part of zone (or of none), and no longer of the one it was in."""

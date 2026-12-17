@@ -5,6 +5,7 @@ code asks that about a place. This counts, per file of the Python port (py/src/d
 - `in_room`, the number of the room something is in (a Shop's own list of its rooms, shop.in_room, is another thing);
 - a call of one of entities/room_utils.py's functions, which take a room's number;
 - a call of char_to_room(), obj_to_room() or the two they end in, rather than put_at();
+- a call of the GameWorld's send_to_room(), room_people(), room_contents() or room_contents_slot(), which take one too;
 - a room's number read from a typed word, room_vnum(parse_int(...)), rather than by g.find_location().
 
 The port uses `lazy from`, so run it with the port's own Python: `py/.venv/bin/python -P tools/check-location.py`.
@@ -25,6 +26,10 @@ ROOM_UTILS = os.path.join(SRC, 'entities', 'room_utils.py')
 # The tests' scenes are the C++'s, and go on calling what it had.
 SKIP = ('harness',)
 PLACING = {'char_to_room', 'obj_to_room', 'character_to_room', 'object_to_room'}
+# Where put_at() and what it calls are written.
+PUT_AT = {os.path.join('py', 'src', 'dbat', 'entities', *p) for p in
+          (('components.py',), ('object.py',), ('character', '__init__.py'))}
+WORLD = {'send_to_room', 'room_people', 'room_contents', 'room_contents_slot'}
 
 
 def helpers():
@@ -46,7 +51,9 @@ def find(f, tree, helper_names):
             out.append((f, n.lineno, 'in_room'))
         elif isinstance(n, ast.Call):
             called = _name(n.func)
-            if called in helper_names or called in PLACING:
+            if called in helper_names or called in PLACING and f not in PUT_AT:
+                out.append((f, n.lineno, f'{called}()'))
+            elif called in WORLD and isinstance(n.func, ast.Attribute):
                 out.append((f, n.lineno, f'{called}()'))
             elif called == 'room_vnum' and n.args and isinstance(n.args[0], ast.Call) and _name(n.args[0].func) == 'parse_int':
                 out.append((f, n.lineno, 'room_vnum(parse_int())'))

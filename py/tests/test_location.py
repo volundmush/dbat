@@ -6,14 +6,14 @@ import copy
 
 import pytest
 
-from dbat.consts import Direction, RoomFlag, Sector
+from dbat.consts import Direction, MobFlag, RoomFlag, Sector
 from dbat.entities import Character, Object, Room
 from dbat.entities.game_world import game_world_create
 from dbat.entities.location import NOWHERE, Location
 from dbat.entities.room import Exit
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.vnum import room_vnum, zone_vnum
+from dbat.vnum import mob_vnum, room_vnum, zone_vnum
 
 _MISSING = ["999", "#R999", "9" * 5000, "٣٠٠", "³", "bob", "}R300"]
 
@@ -77,6 +77,28 @@ def test_nowhere_and_a_missing_room_answer_harmlessly(missing: bool) -> None:
     assert not here.is_dark() and here.is_light() and not here.is_sunken()
     assert list(here.people) == [] and list(here.contents) == []
     here.send("Is anybody there?\r\n")
+
+
+def test_who_and_what_is_there() -> None:
+    g = _world()
+    ch, obj = _someone(g), _thing(g)
+    ch.put_at(g.at(301))
+    obj.put_at(g.at(301))
+    here = g.at(301)
+    assert here.people_ids.ids() == [ch.id] and here.contents_ids.ids() == [obj.id]
+    assert here == nn(here.room).location
+    assert here.playing_count() == 0  # nobody is playing them
+    ch.nr = mob_vnum(5)
+    ch.mob_flags = MobFlag.ISNPC
+    assert here.has_mob(mob_vnum(5)) and not here.has_mob(mob_vnum(6)) and not g.at(300).has_mob(mob_vnum(5))
+    assert not NOWHERE.people_ids and not NOWHERE.contents_ids and NOWHERE.playing_count() == 0
+
+
+def test_zenith() -> None:
+    g = _world()
+    on = [n for n in (3399, 3400, 3599, 3600, 19600, 62900, 62999, 63000) if g.at(n).on_zenith()]
+    assert on == [3400, 3599, 19600, 62900, 62999]
+    assert not NOWHERE.on_zenith()
 
 
 def test_put_at() -> None:

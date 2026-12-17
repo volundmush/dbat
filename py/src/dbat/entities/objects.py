@@ -105,14 +105,13 @@ def _log_dupe_objects(obj1: Object, obj2: Object) -> None:
         f"[{obj1.generation}:{obj1.unique_id}]",
     )
     for which, o in (("First", obj1), ("Newer", obj2)):
-        room = g.rooms.find(o.in_room) if o.in_room is not None else None
         mudlog(
             g,
             LogLevel.BRIEF,
             AdminLevel.GOD,
             True,
-            f"DUPE: {which}: In room: {raw_or_none(o.in_room)} "
-            f"({'Nowhere' if o.in_room is None else (room.name if room is not None else '')}), "
+            f"DUPE: {which}: In room: {raw_or_none(o.location.vnum)} "
+            f"({'Nowhere' if not o.location else o.location.name}), "
             f"In object: {o.in_obj.short_description if o.in_obj is not None else 'None'}, "
             f"Carried by: {o.carried_by.display_name() if o.carried_by is not None else 'Nobody'}, "
             f"Worn by: {o.worn_by.display_name() if o.worn_by is not None else 'Nobody'}",

@@ -22,7 +22,7 @@ from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice
-from dbat.vnum import obj_vnum, room_vnum
+from dbat.vnum import obj_vnum
 lazy from dbat.net.messages import To, act
 
 __all__ = [
@@ -51,7 +51,6 @@ __all__ = [
     "party_member",
     "planet_check",
     "roll_pursue",
-    "room_planet_zenith",
 ]
 
 
@@ -92,14 +91,6 @@ SPEEDNAR_STEPS = (
     0.05,
     0.01,
 )
-
-
-def room_planet_zenith(g: GameWorld, room: room_vnum | None) -> bool:
-    """(room_utils.cpp) Whether room is on Zenith."""
-    if room is None:
-        return False
-    v = room.value
-    return 3400 <= v <= 3599 or 62900 <= v <= 62999 or v == 19600
 
 
 def MOON_TIMECHECK(g: GameWorld) -> bool:
@@ -226,10 +217,9 @@ def planet_check(ch: Character | None, vict: Character | None) -> bool:
     if vict is None:
         mud_log("ERROR: planet_check called without vict!")
         return False
-    g = ch.world
     if vict.admlevel >= AdminLevel.IMMORTAL:
         return False
-    here, there = ch.in_room, vict.in_room
+    here, there = ch.location, vict.location
     for flag in (
         RoomFlag.EARTH,
         RoomFlag.FRIGID,
@@ -238,12 +228,12 @@ def planet_check(ch: Character | None, vict: Character | None) -> bool:
         RoomFlag.AETHER,
         RoomFlag.KONACK,
     ):
-        if has_flag(g.room(here), flag) and has_flag(g.room(there), flag):
+        if flag in here.room_flags and flag in there.room_flags:
             return True
-    if room_planet_zenith(g, here) and room_planet_zenith(g, there):
+    if here.on_zenith() and there.on_zenith():
         return True
     return any(
-        has_flag(g.room(here), flag) and has_flag(g.room(there), flag)
+        flag in here.room_flags and flag in there.room_flags
         for flag in (
             RoomFlag.KANASSA,
             RoomFlag.YARDRAT,
@@ -318,7 +308,6 @@ SENSEI_START_ROOMS: dict[Sensei, int] = {
 
 def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> bool:
     from dbat.combat.fighting import stop_fighting
-    from dbat.entities.relocate import char_to_room
 
     perc = axion_dice(g, 0)
 
@@ -329,7 +318,7 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
         skill = ch.skill(Skill.PURSUIT)
     elif ch.is_npc() and not has_flag(ch, MobFlag.SENTINEL):
         skill = ch.total_level()
-        if has_flag(g.room(vict.in_room), RoomFlag.NOMOB):
+        if RoomFlag.NOMOB in vict.location.room_flags:
             skill = -1
     else:
         skill = -1
@@ -338,10 +327,10 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
         skill = -1
 
     if skill > perc:
-        inroom = ch.in_room
+        inroom = ch.location
         act("@C$n@R pursues after the fleeing @c$N@R!@n", ch, vict=vict, to=To.NOT_VICT)
         ch.leave()
-        char_to_room(ch, vict.in_room)
+        ch.put_at(vict.location)
         act("@GYou pursue right after @c$N@G!@n", ch, vict=vict, to=To.ACTOR)
         act("@C$n@R pursues after you!@n", ch, vict=vict, to=To.VICT)
         act("@C$n@R pursues after the fleeing @c$N@R!@n", ch, vict=vict, to=To.NOT_VICT)
@@ -349,7 +338,7 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
         if ch.follower_ids:
             for fol in ch.followers:
                 if (
-                    fol.in_room == inroom
+                    fol.location == inroom
                     and fol.position >= Position.STANDING
                     and (
                         not has_flag(ch, AffFlag.ZANZOKEN)
@@ -360,7 +349,7 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
                     act("$n follows after $N.", fol, vict=ch, to=To.NOT_VICT)
                     act("$n follows after you.", fol, vict=ch, to=To.VICT)
                     fol.leave()
-                    char_to_room(fol, ch.in_room)
+                    fol.put_at(ch.location)
         set_flag(vict, AffFlag.PURSUIT, False)
         return True
     ch.send("@RYou fail to pursue after them!@n\r\n")

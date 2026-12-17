@@ -136,7 +136,7 @@ class CmdQuit(Command):
         if mind is not None and not ch.linker:
             ch.send("@RYou feel like the mind that is linked with yours is preventing you from quiting!@n\r\n")
             if mind.in_room is not None:
-                look_at_room(mind.in_room, ch, 0)
+                look_at_room(mind.location, ch, 0)
                 ch.send("You get an impression of where this interference is originating from.\r\n")
             return
         if ch.in_room == room_vnum(2070):

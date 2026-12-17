@@ -23,9 +23,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
-from dbat.entities.character_utils import (
-    room_planet_zenith,
-)
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name, room_get_zone
@@ -402,7 +399,7 @@ _PLANETS: tuple[tuple[str, Callable[[GameWorld, room_vnum | None], bool]], ...] 
     ("@gNamek@n", _flagged(RoomFlag.NAMEK)),
     ("@mAether@n", _flagged(RoomFlag.AETHER)),
     ("@mArlia@n", _flagged(RoomFlag.ARLIA)),
-    ("@CZenith@n", room_planet_zenith),
+    ("@CZenith@n", lambda g, room: g.at(room).on_zenith()),
     ("@YYardrat@n", _flagged(RoomFlag.YARDRAT)),
     ("@cKanassa@n", _flagged(RoomFlag.KANASSA)),
 )

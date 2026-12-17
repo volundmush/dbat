@@ -27,7 +27,7 @@ from dbat.dg import events
 from dbat.entities import Character, Object, Room, Zone
 from dbat.entities.extract import finish_extractions
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import char_to_room, obj_to_room
+from dbat.entities.location import NOWHERE
 from dbat.entities.resets import (
     AttachTrigger,
     DoorState,
@@ -41,7 +41,6 @@ from dbat.entities.resets import (
     SetVariable,
     WearObject,
 )
-from dbat.entities.room_utils import room_sect
 from dbat.structs import GameWorld
 from dbat.systems.search import get_obj_in_list_num
 from dbat.util.log import mud_log, mudlog
@@ -109,9 +108,9 @@ def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:
             continue
         ch = i.character
         assert ch is not None
-        if ch.in_room is None:
+        if not ch.location:
             continue
-        r = g.room(ch.in_room)
+        r = ch.location.room
         if (r.zone if r is not None else None) is not zone_nr:
             continue
         if ch.is_npc():
@@ -143,7 +142,7 @@ _GAUNTLET_MOBS = tuple((room_vnum(2403 + 2 * i), mob_vnum(2400 + i)) for i in ra
 def prereset_gauntlet_zone(g: GameWorld) -> int:
     """The Gauntlet: a normal reset if no player is in it; otherwise only its empty rooms' mobs come back."""
     mud_log(f"Special Reset: zone {RESET_GAUNTLET}: Resetting Gauntlet")
-    gauntlet_players = sum(g.players_in_room(vroom) for vroom, _ in _GAUNTLET_MOBS)
+    gauntlet_players = sum(g.at(vroom).playing_count() for vroom, _ in _GAUNTLET_MOBS)
     if gauntlet_players == 0:
         mud_log(f"Special Reset: zone {RESET_GAUNTLET}: No players in Gauntlet - executing normal reset")
         return PERFORM_NORMAL_RESET
@@ -152,14 +151,14 @@ def prereset_gauntlet_zone(g: GameWorld) -> int:
     for vroom, vmob in _GAUNTLET_MOBS:
         # its mob gone from a room with no players in it: the mob comes back
         if (
-            not g.mob_in_room(vmob, vroom)
-            and g.players_in_room(vroom) == 0
+            not g.at(vroom).has_mob(vmob)
+            and g.at(vroom).playing_count() == 0
             and vmob != mob_vnum(0)
             and vroom != room_vnum(0)
         ):
             mob = g.read_mobile(vmob)
             if mob is not None:
-                char_to_room(mob, vroom)
+                mob.put_at(g.at(vroom))
                 mud_log(f"Special Reset: zone {RESET_GAUNTLET}: Gauntlet mob reset ({vmob}, {mob.display_name()})")
     return BLOCK_NORMAL_RESET
 
@@ -221,7 +220,7 @@ def _load_mob(room: Room, reset: LoadMob) -> None:
     full = reset.room_limit > 0 and reset.room_limit <= sum(
         1 for _, i in g.characters.visit() if i.hometown == room.number and i.mob_vnum() == reset.mob
     )
-    char_to_room(mob, room.number)
+    mob.put_at(room.location)
     if full:
         mob.extract()
         finish_extractions(g)
@@ -250,7 +249,7 @@ def _load_object(room: Room, reset: LoadObject) -> None:
     assert obj is not None
     full = reset.room_limit > 0 and reset.room_limit <= sum(1 for k in room.inventory if k.item_number == reset.obj)
     obj.add_unique_id()
-    obj_to_room(obj, room.number)
+    obj.put_at(room.location)
     if full:
         obj.extract()
         return
@@ -308,12 +307,12 @@ def _wear_object(mob: Character, reset: WearObject) -> None:
     obj = _made(g, reset)
     if obj is None:
         return
-    obj.in_room = mob.in_room
+    obj.location = mob.location
     if not events.load(obj):
         return
     obj_id = obj.id
     if events.wear(obj, mob, reset.slot):
-        obj.in_room = None
+        obj.location = NOWHERE
         mob.equipment.equip(obj, reset.slot)
     elif (kept := g.object_by_id(obj_id)) is not None:  # the trigger can also have purged it
         mob.inventory.add(kept)
@@ -354,23 +353,22 @@ def _aura_fades(r: Room) -> None:
     """A regeneration aura has a 2 in 5 chance of fading."""
     g = r.world
     if RoomFlag.AURA in r.room_flags and rand_number(g, 1, 5) >= 4:
-        g.send_to_room(r.number, "The aura of regeneration covering the surrounding area disappears.\r\n")
+        r.location.send("The aura of regeneration covering the surrounding area disappears.\r\n")
         set_flag(r, RoomFlag.AURA, False)
 
 
 def _lava_flows(r: Room) -> None:
     """A lava room is always molten."""
-    if room_sect(r.world, r.number) == Sector.LAVA:
+    if r.sector_type == Sector.LAVA:
         r.geffect = 5
 
 
 def _flood_recedes(r: Room) -> None:
-    g = r.world
     if r.geffect < -1:
-        g.send_to_room(r.number, "The area loses some of the water flooding it.\r\n")
+        r.location.send("The area loses some of the water flooding it.\r\n")
         r.geffect += 1
     elif r.geffect == -1:
-        g.send_to_room(r.number, "The area loses the last of the water flooding it in one large rush.\r\n")
+        r.location.send("The area loses the last of the water flooding it in one large rush.\r\n")
         r.geffect = 0
 
 
@@ -379,7 +377,7 @@ def _rebuilt(r: Room) -> None:
     g = r.world
     if r.dmg <= 0:
         return
-    g.send_to_room(r.number, "The area gets rebuilt a little.\r\n")
+    r.location.send("The area gets rebuilt a little.\r\n")
     if r.dmg >= 100:
         r.dmg -= rand_number(g, 5, 10)
     elif r.dmg >= 50:
@@ -396,13 +394,13 @@ def _lava_cools(r: Room) -> None:
     """Lava left outside a lava room cools to rock: a 1 in 4 chance in the open; under water, a 1 in 2 chance (rolled
     only once the first chance is lost)."""
     g = r.world
-    lava_room = room_sect(g, r.number) == Sector.LAVA
-    sunken = r.geffect < 0 or room_sect(g, r.number) == Sector.UNDERWATER
+    lava_room = r.sector_type == Sector.LAVA
+    sunken = r.geffect < 0 or r.sector_type == Sector.UNDERWATER
     if r.geffect >= 1 and rand_number(g, 1, 4) == 4 and not sunken and not lava_room:
-        g.send_to_room(r.number, "The lava has cooled and become solid rock.\r\n")
+        r.location.send("The lava has cooled and become solid rock.\r\n")
         r.geffect = 0
     elif r.geffect >= 1 and rand_number(g, 1, 2) == 2 and sunken and not lava_room:
-        g.send_to_room(r.number, "The water has cooled the lava and it has become solid rock.\r\n")
+        r.location.send("The water has cooled the lava and it has become solid rock.\r\n")
         r.geffect = 0
 
 

@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 lazy from dbat.consts import AffFlag, PlayerFlag, RoomFlag
 lazy from dbat.entities import Character
-lazy from dbat.entities.character_utils import MOON_TIMECHECK, room_planet_zenith
+lazy from dbat.entities.character_utils import MOON_TIMECHECK
 lazy from dbat.entities.flags import has_flag
 lazy from dbat.net.messages import To, act
 lazy from dbat.races import Race
@@ -49,13 +49,12 @@ class Forms:
         )
 
     def has_moon(self: Character) -> bool:
-        g = self.world
-        r = self.in_room
+        r = self.location
         return (
-            has_flag(g.room(r), RoomFlag.VEGETA)
-            or has_flag(g.room(r), RoomFlag.EARTH)
-            or has_flag(g.room(r), RoomFlag.FRIGID)
-            or has_flag(g.room(r), RoomFlag.AETHER)
+            RoomFlag.VEGETA in r.room_flags
+            or RoomFlag.EARTH in r.room_flags
+            or RoomFlag.FRIGID in r.room_flags
+            or RoomFlag.AETHER in r.room_flags
         )
 
     def moon_ok(self: Character) -> bool:
@@ -205,16 +204,15 @@ class Forms:
 
     def in_ether_stream(self: Character) -> bool:
         """Whether ch is where the ether stream flows (Earth, Aether, Namek or Zenith)."""
-        g = self.world
         # race_current_form() gets here for characters not in a room, such as saving during logout
-        if self.in_room is None:
+        r = self.location
+        if not r:
             return False
-        r = self.in_room
         return (
-            has_flag(g.room(r), RoomFlag.EARTH)
-            or has_flag(g.room(r), RoomFlag.AETHER)
-            or has_flag(g.room(r), RoomFlag.NAMEK)
-            or room_planet_zenith(g, r)
+            RoomFlag.EARTH in r.room_flags
+            or RoomFlag.AETHER in r.room_flags
+            or RoomFlag.NAMEK in r.room_flags
+            or r.on_zenith()
         )
 
 

@@ -12,8 +12,6 @@ from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.vnum import obj_vnum
-lazy from dbat.entities.relocate import obj_to_room
-lazy from dbat.entities.room_utils import room_set_gravity
 
 __all__ = ["WEARABLE", "broken_update", "money_desc"]
 
@@ -77,7 +75,7 @@ def broken_update(g: GameWorld) -> None:
         if rand_number(g, 1, 2) == 2:
             continue
         health = k.value[VAL_ALL_HEALTH]  # Indicated the health of the object in question
-        here = k.in_room
+        here = k.location
 
         if k.item_number == obj_vnum(11):  # Gravity Generator
             grav_roll = rand_number(g, 0, 13)
@@ -87,25 +85,25 @@ def broken_update(g: GameWorld) -> None:
                 or (health <= 80 and dice <= 5)
                 or (health <= 99 and dice <= 3)
             )
-            if grav_change and here is not None:
-                room_set_gravity(g, here, _RAND_GRAVITY[grav_roll])
+            if grav_change and here:
+                if (r := here.room) is not None:
+                    r.gravity = _RAND_GRAVITY[grav_roll]
                 k.weight = _RAND_GRAVITY[grav_roll]
-                g.send_to_room(here, "@RThe gravity generator malfunctions! The gravity level has changed!@n\r\n")
+                here.send("@RThe gravity generator malfunctions! The gravity level has changed!@n\r\n")
 
-        if k.item_number == obj_vnum(3034) and here is not None:  # ATM
+        if k.item_number == obj_vnum(3034) and here:  # ATM
             if health <= 10:
-                g.send_to_room(
-                    here,
+                here.send(
                     "@RThe ATM machine shoots smoking bills from its money slot. The bills burn up as they float "
                     "through the air!@n\r\n",
                 )
             elif health <= 40 and dice <= 8:
-                g.send_to_room(here, "@RGibberish flashes across the cracked ATM info screen.@n\r\n")
+                here.send("@RGibberish flashes across the cracked ATM info screen.@n\r\n")
             elif health <= 80 and dice == 4:
-                g.send_to_room(here, "@GThe damaged ATM spits out some money while flashing ERROR on its screen!@n\r\n")
+                here.send("@GThe damaged ATM spits out some money while flashing ERROR on its screen!@n\r\n")
                 money = g.create_money(rand_number(g, 1, 30))
-                obj_to_room(nn(money), here)
+                nn(money).put_at(here)
             elif health <= 99 and dice < 4:
-                g.send_to_room(here, "@RThe ATM machine emits a loud grinding sound from inside.@n\r\n")
+                here.send("@RThe ATM machine emits a loud grinding sound from inside.@n\r\n")
 
         dice = rand_number(g, 2, 12)  # Reset the dice

@@ -277,7 +277,7 @@ class CmdArena(Command):
                 ch.send("You are not even watching anyone in the arena.\r\n")
                 return
             if arena_watch(ch) is not None:
-                look_at_room(arena_watch(ch), ch, 0)
+                look_at_room(ch.world.at(arena_watch(ch)), ch, 0)
             return
 
         if arg.lower() == "scan":

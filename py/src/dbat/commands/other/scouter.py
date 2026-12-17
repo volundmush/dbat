@@ -85,7 +85,7 @@ def _telepathy_far(ch: Character, target: str) -> None:
     if refusal:
         ch.send(refusal)
         return
-    look_at_room(vict.in_room, ch, 0)
+    look_at_room(vict.location, ch, 0)
     ch.send("You see all this through their eyes!\r\n")
     if vict.aff_abils.intel > ch.aff_abils.intel:
         ch.send("You feel like someone was using your mind for something...\r\n")
@@ -600,7 +600,7 @@ def _scouter_scan(ch: Character, obj: Object) -> None:
         ):
             continue
         pathway = ""
-        dir_ = find_first_step(g, ch.in_room, who.in_room)
+        dir_ = find_first_step(ch.location, who.location)
         if dir_ is SearchResult.ERROR:
             pathway = "@rERROR"
         elif dir_ is SearchResult.ALREADY_THERE:

@@ -7,14 +7,12 @@ from dbat.consts import ConnectionState, ExtraFlag, PlayerFlag, RoomFlag, WearSl
 from dbat.entities import Character, Object, Zone
 from dbat.entities.character_utils import (
     planet_check,
-    room_planet_zenith,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_zone
+from dbat.entities.location import Location
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.storage.players import intro_known
-from dbat.structs import GameWorld, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.stringutils import add_commas
 lazy from dbat.storage.players import sensed
@@ -40,8 +38,8 @@ def fly_zone(zone: Zone, messg: str, ch: Character) -> None:
             and tch is not None
             and tch.is_awake()
             and tch.is_outside()
-            and tch.in_room is not None
-            and room_get_zone(g, tch.in_room) is zone
+            and tch.location
+            and tch.location.zone is zone
             and tch is not ch
         ):
             if has_flag(tch, PlayerFlag.DISGUISED):
@@ -106,15 +104,15 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
             continue
         if not tch.skill(Skill.SENSE):
             continue
-        if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not tch.is_awake():
+        if (ch.location.zone is not tch.location.zone and type_ == 0) or not tch.is_awake():
             continue
-        if has_flag(g.room(ch.in_room), RoomFlag.SHIP):
+        if RoomFlag.SHIP in ch.location.room_flags:
             continue
         if obj is not None and type_ == 0:
             continue
         if ch.race is Race.ANDROID:
             continue
-        if ch.in_room == tch.in_room:
+        if ch.location == tch.location:
             continue
         if ch.current_power_level() < (tch.current_power_level() * 0.001) + 1:
             continue
@@ -161,12 +159,12 @@ _PLANET_FLAGS = (
 )  # None: zenith
 
 
-def _off_planet(g: GameWorld, here: room_vnum | None, there: room_vnum | None) -> bool:
+def _off_planet(here: Location, there: Location) -> bool:
     for flag in _PLANET_FLAGS:
         if flag is None:
-            if room_planet_zenith(g, here) and not room_planet_zenith(g, there):
+            if here.on_zenith() and not there.on_zenith():
                 return True
-        elif has_flag(g.room(here), flag) and not has_flag(g.room(there), flag):
+        elif flag in here.room_flags and flag not in there.room_flags:
             return True
     return False
 
@@ -195,19 +193,19 @@ def send_to_scouter(messg: str, ch: Character, num: int, type_: int) -> None:
         obj = tch.equipment[WearSlot.EYE]
         if tch is ch:
             continue
-        if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not tch.is_awake():
+        if (ch.location.zone is not tch.location.zone and type_ == 0) or not tch.is_awake():
             continue
-        if has_flag(g.room(ch.in_room), RoomFlag.SHIP):
+        if RoomFlag.SHIP in ch.location.room_flags:
             continue
         if ch.invis_level > tch.admlevel:
             continue
         if ch.race is Race.ANDROID:
             continue
-        if _off_planet(g, ch.in_room, tch.in_room):
+        if _off_planet(ch.location, tch.location):
             continue
         if obj is None:
             continue
-        if ch.in_room == tch.in_room:
+        if ch.location == tch.location:
             continue
         hidden = _hidden_power(obj, ch)
         if type_ == 0:
@@ -264,9 +262,9 @@ def send_to_worlds(ch: Character) -> None:
         who = nn(i.character)
         for planet in _QUAKE_PLANETS:
             if planet is None:  # zenith, which is a room's planet some other way
-                same = room_planet_zenith(g, who.in_room) and room_planet_zenith(g, ch.in_room)
+                same = who.location.on_zenith() and ch.location.on_zenith()
             else:
-                same = has_flag(g.room(who.in_room), planet) and has_flag(g.room(ch.in_room), planet)
+                same = planet in who.location.room_flags and planet in ch.location.room_flags
             if same:
                 who.send(message)
                 break

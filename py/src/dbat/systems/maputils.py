@@ -5,8 +5,6 @@ from __future__ import annotations
 
 from dbat.consts import MAP_COLS, MAP_ROWS, Direction, ItemType, RoomFlag
 from dbat.entities import Character
-from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_dir_option
 from dbat.storage.files import read as read_text
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log
@@ -33,14 +31,14 @@ def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> N
                 found = True
     if found:
         assert controls is not None
-        g.send_to_room(controls.in_room, "@D[@RALERT@D: @YAn unknown radar signal has been detected!@D]@n")
+        controls.location.send("@D[@RALERT@D: @YAn unknown radar signal has been detected!@D]@n")
 
 
 def _checkship(g: GameWorld, rnum: room_vnum | None, vnum: obj_vnum | None) -> bool:
     """Whether a ship is in rnum (none is seen in a nebula), pinging the first one's controls."""
-    if has_flag(g.room(rnum), RoomFlag.NEBULA):
+    if RoomFlag.NEBULA in g.at(rnum).room_flags:
         return False
-    ship = next((item for item in g.room_contents(rnum) if item.type_flag == ItemType.VEHICLE), None)
+    ship = next((item for item in g.at(rnum).contents if item.type_flag == ItemType.VEHICLE), None)
     if ship is None:
         return False
     _ping_ship(g, ship.item_number, vnum)
@@ -69,7 +67,7 @@ def _getmapchar(rnum: room_vnum | None, ch: Character, start: room_vnum | None, 
         (RoomFlag.KORBIT, "@mK"),
         (RoomFlag.NORBIT, "@gN"),
     ):
-        if has_flag(g.room(rnum), flag):
+        if flag in g.at(rnum).room_flags:
             return _marks(letter, there, enemy)
     if rnum == room_vnum(50772):
         return _marks("@cZ", there, enemy)  # Zenith
@@ -81,17 +79,17 @@ def _getmapchar(rnum: room_vnum | None, ch: Character, start: room_vnum | None, 
         (RoomFlag.ARLORB, "@mA"),
         (RoomFlag.NEBULA, "@m&"),
     ):
-        if has_flag(g.room(rnum), flag):
+        if flag in g.at(rnum).room_flags:
             return _marks(letter, there, enemy)
     if rnum == room_vnum(38028):
         return _marks("@yQ", there, enemy)
-    if has_flag(g.room(rnum), RoomFlag.ASTERO):
+    if RoomFlag.ASTERO in g.at(rnum).room_flags:
         return _marks("@y:", there, enemy)
-    if has_flag(g.room(rnum), RoomFlag.WORMHO):
+    if RoomFlag.WORMHO in g.at(rnum).room_flags:
         return "@b@1*@RX@n" if there else "@b@1*@r#@n" if enemy else "@b@1**@n"
-    if has_flag(g.room(rnum), RoomFlag.STATION):
+    if RoomFlag.STATION in g.at(rnum).room_flags:
         return _marks("@DS", there, enemy)
-    if has_flag(g.room(rnum), RoomFlag.STAR):
+    if RoomFlag.STAR in g.at(rnum).room_flags:
         return "@6 @RX@n" if there else "@6 @r#@n" if enemy else "@6  @n"
     if there:
         return "@w @RX"
@@ -145,7 +143,7 @@ def printmap(rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum |
     g = ch.world
 
     def has(door: Direction) -> bool:
-        return room_get_dir_option(g, rnum, door) is not None
+        return g.at(rnum).exit(door) is not None
 
     edge_shown = False  # the row's '?' for the map's side
     count = 0

@@ -609,7 +609,7 @@ class Character(
     @property
     def room(self) -> Room | None:
         """The room it's in."""
-        return self.world.rooms.find(self.in_room) if self.in_room is not None else None
+        return self.location.room
 
     def leave(self) -> None:
         """Out of its room, and then in none (char_from_room())."""
@@ -623,7 +623,7 @@ class Character(
     def clear(self) -> None:
         """Every field's initial value, then nowhere, standing and of no size (clear_char())."""
         reset(self)
-        self.in_room = None
+        self.location = NOWHERE
         self.pfilepos = -1
         self.nr = None
         self.was_in_room = None

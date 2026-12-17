@@ -38,13 +38,13 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate, Shop
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_name
+from dbat.entities.location import Location
 from dbat.name_table import NameTable
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, label_of
-from dbat.structs import GameWorld, IdList, room_vnum
+from dbat.structs import GameWorld, IdList
 from dbat.systems.search import SearchTarget, get_number, get_obj_in_list_num, get_obj_in_list_vis, isname
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -912,8 +912,8 @@ def _shopping_list(arg: str, ch: Character, keeper: Character, shop: Shop) -> No
         ch.send(buf)
 
 
-def ok_shop_room(shop: Shop, room: room_vnum | None) -> bool:
-    return room in shop.in_room
+def ok_shop_room(shop: Shop, where: Location) -> bool:
+    return where.vnum in shop.in_room
 
 
 def shop_command(ch: Character, keeper: Character, shop: Shop, cmd: Match | None, argument: str) -> bool:
@@ -1012,8 +1012,7 @@ def _list_detailed_shop(ch: Character, shop: Shop) -> None:
 
     ch.send("Rooms:      ")
     rooms = [
-        f"{room_get_name(g, temp)} (#{temp})" if g.room(temp) is not None else f"<UNKNOWN> (#{temp})"
-        for temp in shop.in_room
+        f"{g.at(temp).name} (#{temp})" if g.room(temp) is not None else f"<UNKNOWN> (#{temp})" for temp in shop.in_room
     ]
     if not _wrapped(ch, rooms, 12):
         return
@@ -1065,7 +1064,7 @@ def show_shops(ch: Character, arg: str) -> None:
         _list_all_shops(ch)
         return
     if arg == ".":
-        shop = next((s for s in g.shops.all() if ok_shop_room(s, ch.in_room)), None)
+        shop = next((s for s in g.shops.all() if ok_shop_room(s, ch.location)), None)
         if shop is None:
             ch.send("This isn't a shop!\r\n")
             return

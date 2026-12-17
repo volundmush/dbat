@@ -15,10 +15,9 @@ from dbat.consts import (
     SHADOW_DRAGON7_VNUM,
     RoomFlag,
 )
-from dbat.entities.flags import has_flag
-from dbat.entities.relocate import char_to_room
 from dbat.storage.etc import save_time
 from dbat.structs import GameWorld, room_vnum
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.vnum import mob_vnum
@@ -47,7 +46,7 @@ def _load_shadow_dragon(g: GameWorld, field: str, vnum: mob_vnum) -> None:
         mud_log(f"SYSERR: Can't put shadow dragon (mob {vnum}) back in room {room}: one of them doesn't exist.")
         setattr(g, field, None)
         return
-    char_to_room(g.read_mobile(vnum), room)
+    nn(g.read_mobile(vnum)).put_at(g.at(room))
 
 
 def load_shadow_dragons(g: GameWorld) -> None:
@@ -97,14 +96,14 @@ def shenron_tick(g: GameWorld) -> None:
     if g.SELFISHMETER < 10:
         count = g.DRAGONC
         if count in _SHENRON_ROOM:
-            g.send_to_room(g.DRAGONR, _SHENRON_ROOM[count])
+            g.at(g.DRAGONR).send(_SHENRON_ROOM[count])
         if count in _SHENRON_SKY:
             g.send_to_planet(0, RoomFlag.EARTH, _SHENRON_SKY[count])
         if count == 290:
             dragon = g.characters.find(g.EDRAGON_uid)
             if dragon is not None:
                 dragon.leave()
-                char_to_room(dragon, g.DRAGONR)
+                dragon.put_at(g.at(g.DRAGONR))
         elif count == 0:
             dragon = g.characters.find(g.EDRAGON_uid)
             if dragon is not None:
@@ -119,8 +118,7 @@ def shenron_tick(g: GameWorld) -> None:
             g.WISH[1] = 0
         return
 
-    g.send_to_room(
-        g.DRAGONR,
+    g.at(g.DRAGONR).send(
         "@RThe dragon balls suddenly begin to crack and darkness begins to pour out through the "
         "cracks! Shenron begins to turn pitch black slowly as the darkness escapes. Suddenly "
         "Shenron explodes out into the distance in seven parts. Each part taking a dragon ball "
@@ -132,13 +130,13 @@ def shenron_tick(g: GameWorld) -> None:
     g.WISH[1] = 0
     place = 0
     while place < len(_DRAGONS):
-        if g.room(num) is not None and any(has_flag(g.room(num), flag) for flag in _SCATTER_PLANETS):
+        if g.room(num) is not None and any(flag in g.at(num).room_flags for flag in _SCATTER_PLANETS):
             setattr(g, _DRAGONS[place][0], num)
             place += 1
         num = room_vnum(rand_number(g, 200, 20000))
         save_time(g, g.time_info)
     for field_, vnum in _DRAGONS:
-        char_to_room(g.read_mobile(vnum), getattr(g, field_))
+        nn(g.read_mobile(vnum)).put_at(g.at(getattr(g, field_)))
     dragon = g.characters.find(g.EDRAGON_uid)
     if dragon is not None:
         dragon.extract()

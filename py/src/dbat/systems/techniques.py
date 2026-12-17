@@ -14,10 +14,9 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_get_geffect, room_sect, room_set_geffect
+from dbat.entities.location import Location
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import IdList, room_vnum
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
 lazy from dbat.combat.balance import knock_down
@@ -110,13 +109,12 @@ def tech_handle_charge(ch: Character, arg: str, minimum: float, attperc: float) 
 def tech_handle_targeting(ch: Character, arg: str) -> tuple[bool, Character | None, Object | None]:
     """Who or what an attack is aimed at: someone here by that name, else whoever they're fighting, else something here
     by that name. (whether there is one, the victim, the object)"""
-    g = ch.world
     vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_ROOM) if arg else None
     if vict is None:
         foe = ch.fighting
-        if foe is not None and foe.in_room == ch.in_room:
+        if foe is not None and foe.location == ch.location:
             return True, foe, None
-        obj = get_obj_in_list_vis(ch, SearchTarget(arg), g.room_contents_slot(ch.in_room) or IdList())
+        obj = get_obj_in_list_vis(ch, SearchTarget(arg), ch.location.contents_ids)
         if obj is None:
             ch.send("Nothing around here by that name.\r\n")
             return False, None, None
@@ -178,7 +176,7 @@ _INSIDE = (
 
 
 def tech_impact_scenery(
-    ch: Character, vict: Character | None, where: room_vnum | None, lava: int, water_too: bool = False
+    ch: Character, vict: Character | None, where: Location, lava: int, water_too: bool = False
 ) -> None:
     g = ch.world
 
@@ -188,15 +186,16 @@ def tech_impact_scenery(
         act(sc[0], ch, vict=vict, to=To.ACTOR)
         act(sc[1] or sc[0], ch, vict=vict)
 
-    sect = room_sect(g, where)
+    sect = where.sector_type
 
     if sect != Sector.INSIDE and (water_too or sect not in (Sector.UNDERWATER, Sector.SHALLOWS, Sector.WATER)):
         impact_sound(ch, "@wA loud roar is heard nearby!@n\r\n")
         roll = rand_number(g, 1, 8)
         if roll != 2:
             show(_OUTDOORS[roll - 1])
-        elif rand_number(g, 1, 4) == 4 and room_get_geffect(g, where) == 0:
-            room_set_geffect(g, where, lava)
+        elif rand_number(g, 1, 4) == 4 and where.geffect == 0:
+            if (r := where.room) is not None:
+                r.geffect = lava
             show(_OUTDOORS[1])
     if sect == Sector.UNDERWATER:
         show(_UNDERWATER[rand_number(g, 1, 3) - 1])

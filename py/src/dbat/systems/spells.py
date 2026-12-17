@@ -49,8 +49,6 @@ from dbat.vnum import raw_or_none
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.objects import name_from_drinkcon, name_to_drinkcon, weight_change_object
 lazy from dbat.dg import events
-lazy from dbat.entities.relocate import char_to_room, obj_to_room
-lazy from dbat.entities.room_utils import room_get_name
 lazy from dbat.net.messages import To, act
 lazy from dbat.systems.magic import mag_newsaves
 lazy from dbat.systems.search import isname
@@ -145,7 +143,7 @@ def spell_create_water(level: int, ch: Character, victim: Character | None, obj:
 
 
 def _arrive(victim: Character) -> None:
-    look_at_room(victim.in_room, victim, 0)
+    look_at_room(victim.location, victim, 0)
     events.entry_remembered(victim)
     events.greet(victim, None)
     events.greet_remembered(victim)
@@ -157,7 +155,7 @@ def spell_recall(level: int, ch: Character, victim: Character | None, obj: Objec
         return
     act("$n disappears.", victim)
     victim.leave()
-    char_to_room(victim, g.r_mortal_start_room)
+    victim.put_at(g.at(g.r_mortal_start_room))
     act("$n appears in the middle of the room.", victim)
     _arrive(victim)
 
@@ -173,7 +171,7 @@ def spell_teleport(level: int, ch: Character, victim: Character | None, obj: Obj
             break
     act("$n slowly fades out of existence and is gone.", victim, hide_invisible=False)
     victim.leave()
-    char_to_room(victim, to_room)
+    victim.put_at(g.at(to_room))
     act("$n slowly fades into existence.", victim, hide_invisible=False)
     _arrive(victim)
 
@@ -206,7 +204,7 @@ def spell_summon(level: int, ch: Character, victim: Character | None, obj: Objec
             and not has_flag(victim, PlayerFlag.KILLER)
         ):
             victim.send(
-                f"{ch.display_name()} just tried to summon you to: {room_get_name(g, ch.in_room)}.\r\n"
+                f"{ch.display_name()} just tried to summon you to: {ch.location.name}.\r\n"
                 f"{'He' if ch.sex == Sex.MALE else 'She'} failed because you have summon protection on.\r\nType "
                 "NOSUMMON to allow other players to summon you.\r\n"
             )
@@ -216,7 +214,7 @@ def spell_summon(level: int, ch: Character, victim: Character | None, obj: Objec
                 LogLevel.BRIEF,
                 AdminLevel.IMMORTAL,
                 True,
-                f"{ch.display_name()} failed summoning {victim.display_name()} to {room_get_name(g, ch.in_room)}.",
+                f"{ch.display_name()} failed summoning {victim.display_name()} to {ch.location.name}.",
             )
             return
 
@@ -228,7 +226,7 @@ def spell_summon(level: int, ch: Character, victim: Character | None, obj: Objec
 
     act("$n disappears suddenly.", victim)
     victim.leave()
-    char_to_room(victim, ch.in_room)
+    victim.put_at(ch.location)
     act("$n arrives suddenly.", victim)
     act("$n has summoned you!", ch, vict=victim, to=To.VICT)
     _arrive(victim)
@@ -256,8 +254,8 @@ def spell_locate_object(level: int, ch: Character, victim: Character | None, obj
         inside = i.in_obj
         if carrier is not None:
             ch.send(f" is being carried by {carrier.name_seen_by(ch)}.\r\n")
-        elif i.in_room is not None:
-            ch.send(f" is in {room_get_name(g, i.in_room)}.\r\n")
+        elif i.location:
+            ch.send(f" is in {i.location.name}.\r\n")
         elif inside is not None:
             ch.send(f" is in {inside.short_description}.\r\n")
         elif worn is not None:
@@ -421,7 +419,7 @@ def spell_detect_poison(level: int, ch: Character, victim: Character | None, obj
 
 def spell_portal(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
     g = ch.world
-    rm = nn(g.room(nn(victim).in_room))  # read before the check, as the C++ does
+    rm = nn(nn(victim).location.room)  # read before the check, as the C++ does
     if victim is None:
         return
 
@@ -438,21 +436,21 @@ def spell_portal(level: int, ch: Character, victim: Character | None, obj: Objec
 
     # create the portal
     portal = nn(g.read_object(portal_object))
-    portal.value[VAL_PORTAL_DEST] = raw_or_none(victim.in_room)
+    portal.value[VAL_PORTAL_DEST] = raw_or_none(victim.location.vnum)
     portal.value[VAL_PORTAL_HEALTH] = 100
     portal.value[VAL_PORTAL_MAXHEALTH] = 100
     portal.timer = level // 10
     portal.add_unique_id()
-    obj_to_room(portal, ch.in_room)
+    portal.put_at(ch.location)
     act("$n opens a portal in thin air.", ch)
     act("You open a portal out of thin air.", ch, to=To.ACTOR)
     # create the portal at the other end
     tportal = nn(g.read_object(portal_object))
-    tportal.value[VAL_PORTAL_DEST] = raw_or_none(ch.in_room)
+    tportal.value[VAL_PORTAL_DEST] = raw_or_none(ch.location.vnum)
     tportal.value[VAL_PORTAL_HEALTH] = 100
     tportal.value[VAL_PORTAL_MAXHEALTH] = 100
     tportal.timer = level // 10
     tportal.add_unique_id()
-    obj_to_room(tportal, victim.in_room)
+    tportal.put_at(victim.location)
     act("A shimmering portal appears out of thin air.", victim)
     act("A shimmering portal opens here for you.", victim, to=To.ACTOR)

@@ -86,7 +86,7 @@ def mob_talk(ch: Character, speech: str) -> None:
     g = ch.world
     if ch.is_npc():
         return
-    for mob in g.room_people(ch.in_room):
+    for mob in ch.location.people:
         if not mob.is_npc() or not mob.is_humanoid():
             continue
         last_word = not _mob_respond(ch, mob, speech)
@@ -104,16 +104,16 @@ def _mob_respond(ch: Character, mob: Character, speech: str) -> bool:
     if ch.is_npc() or not mob.is_npc():
         return True
     if any(word in speech for word in ("hello", "greet", "Hello", "Greet")) and not mob.fighting:
-        mob.world.send_to_room(mob.in_room, "\r\n")
+        mob.location.send("\r\n")
         _hello(ch, mob)
     if ("spar" in speech or "Spar" in speech) and not mob.fighting:
-        mob.world.send_to_room(mob.in_room, "\r\n")
+        mob.location.send("\r\n")
         return _spar(ch, mob)
     if any(word in speech for word in ("goodbye", "Goodbye", "bye", "Bye")):
-        mob.world.send_to_room(mob.in_room, "\r\n")
+        mob.location.send("\r\n")
         _goodbye(ch, mob)
     if any(word in speech for word in ("train", "Train", "exercise", "Exercise")):
-        mob.world.send_to_room(mob.in_room, "\r\n")
+        mob.location.send("\r\n")
         _training(ch, mob)
     return True
 

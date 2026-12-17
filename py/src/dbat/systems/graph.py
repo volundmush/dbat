@@ -4,6 +4,7 @@ between two rooms. (The commands that use it, track and sradar, are ported with 
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Iterator
 
 from dbat.consts import (
     PULSE_2SEC,
@@ -19,20 +20,16 @@ from dbat.consts import (
     SearchResult,
     Sector,
 )
-from dbat.entities import Character, Object
+from dbat.entities import Character, Object, Room
 from dbat.entities.character_utils import (
     planet_check,
-    room_planet_zenith,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import (
-    room_get_dir_option,
-    room_sect,
-)
+from dbat.entities.location import Location
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, obj_vnum, room_vnum
+from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.maputils import printmap
 from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import take_arg
@@ -46,55 +43,51 @@ lazy from dbat.systems.vehicles import find_control
 __all__ = ["do_radar", "do_sradar", "do_track", "find_first_step"]
 
 
-def _exit_to_room(g: GameWorld, x: room_vnum | None, y: Direction) -> room_vnum | None:
-    """room_get_exit_to_room()"""
-    ex = room_get_dir_option(g, x, y)
-    return ex.to_room if ex is not None else None
+def _ways(room: Room) -> Iterator[tuple[Direction, Room]]:
+    """The exits a search can take from room, and where each leads: past no closed door (unless the game's settings say
+    so), nor into a room that can't be tracked through, nor one it has been to already (its BFS_MARK)."""
+    g = room.world
+    for d in Direction:
+        ex = room.exit(d)
+        to = g.room(ex.to_room) if ex is not None else None
+        if ex is None or to is None or RoomFlag.NOTRACK in to.room_flags or RoomFlag.BFS_MARK in to.room_flags:
+            continue
+        if g.config_info.play.track_through_doors or ExitFlag.CLOSED not in ex.exit_info:
+            yield d, to
 
 
-def _valid_edge(g: GameWorld, x: room_vnum | None, y: Direction) -> bool:
-    ex = room_get_dir_option(g, x, y)
-    if ex is None or ex.to_room is None:
-        return False
-    if not g.config_info.play.track_through_doors and has_flag(ex, ExitFlag.CLOSED):
-        return False
-    return not (has_flag(g.room(ex.to_room), RoomFlag.NOTRACK) or has_flag(g.room(ex.to_room), RoomFlag.BFS_MARK))
-
-
-def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | None) -> Direction | SearchResult:
+def find_first_step(src: Location, target: Location) -> Direction | SearchResult:
     """given a source room and a target room, find the first step on the shortest path from the source to the target.
 
     Intended usage: in mobile_activity, give a mob a dir to go if they're tracking another mob or a PC.  Or, a 'track'
     skill for PCs. (The rooms it passes through keep their bfs_mark, as the C++'s do.)"""
-    if g.room(src) is None or g.room(target) is None:
+    start, goal = src.room, target.room
+    if start is None or goal is None:
         mud_log(
-            f"SYSERR: Illegal value {raw_or_none(src)} or {raw_or_none(target)} passed to find_first_step. "
+            f"SYSERR: Illegal value {raw_or_none(src.vnum)} or {raw_or_none(target.vnum)} passed to find_first_step. "
             f"({'graph.cpp'})"
         )
         return SearchResult.ERROR
-    if src == target:
+    if start is goal:
         return SearchResult.ALREADY_THERE
 
     # clear marks first, some OLC systems will save the mark.
-    for _, room in g.rooms.visit():
+    for _, room in src.world.rooms.visit():
         set_flag(room, RoomFlag.BFS_MARK, False)
-    set_flag(g.room(src), RoomFlag.BFS_MARK, True)
+    set_flag(start, RoomFlag.BFS_MARK, True)
     # first, enqueue the first steps, saving which direction we're going.
-    queue: deque[tuple[room_vnum | None, Direction]] = deque()
-    for curr_dir in Direction:
-        if _valid_edge(g, src, curr_dir):
-            set_flag(g.room(_exit_to_room(g, src, curr_dir)), RoomFlag.BFS_MARK, True)
-            queue.append((_exit_to_room(g, src, curr_dir), curr_dir))
+    queue: deque[tuple[Room, Direction]] = deque()
+    for way, to in _ways(start):
+        set_flag(to, RoomFlag.BFS_MARK, True)
+        queue.append((to, way))
     # now, do the classic BFS.
     while queue:
-        room, first = queue[0]
-        if room == target:
+        room, first = queue.popleft()
+        if room is goal:
             return first
-        for curr_dir in Direction:
-            if _valid_edge(g, room, curr_dir):
-                set_flag(g.room(_exit_to_room(g, room, curr_dir)), RoomFlag.BFS_MARK, True)
-                queue.append((_exit_to_room(g, room, curr_dir), first))
-        queue.popleft()
+        for _, to in _ways(room):
+            set_flag(to, RoomFlag.BFS_MARK, True)
+            queue.append((to, first))
     return SearchResult.NO_PATH
 
 
@@ -138,30 +131,30 @@ def do_sradar(ch: Character, argument: str) -> None:
             ch.send("@wYou can't find anything to pilot.\r\n")
             return
 
-    if not noship and room_sect(g, nn(vehicle).in_room) != Sector.SPACE:
+    if not noship and nn(vehicle).location.sector_type != Sector.SPACE:
         ch.send("@wYour ship is not in space!\r\n")
         return
-    if noship and room_sect(g, ch.in_room) != Sector.SPACE:
+    if noship and ch.location.sector_type != Sector.SPACE:
         ch.send("@wYou are not even in space!\r\n")
         return
 
     if not arg:
         if ch.admlevel >= AdminLevel.IMMORTAL and noship:
-            printmap(ch.in_room, ch, 0, None)
+            printmap(ch.location.vnum, ch, 0, None)
         else:
-            printmap(nn(vehicle).in_room, ch, 0, nn(vehicle).item_number)
+            printmap(nn(vehicle).location.vnum, ch, 0, nn(vehicle).item_number)
         return
 
     if ch.ping > 0:
         ch.send("@wYou need to wait a few more seconds before pinging a destination again.\r\n")
         return
 
-    origin = ch.in_room if noship else nn(vehicle).in_room
+    origin = ch.location if noship else nn(vehicle).location
     planet = ""
     dir_: Direction | SearchResult = Direction.NORTH
     for typed, name, room in _PLANETS:
         if arg.lower() == typed.lower():
-            dir_ = find_first_step(g, origin, room_vnum(room))
+            dir_ = find_first_step(origin, g.at(room))
             planet = name
             break
     else:
@@ -171,7 +164,7 @@ def do_sradar(ch: Character, argument: str) -> None:
                 return
         for typed, name, n in _BUOYS:
             if arg.lower() == typed.lower() and _launched(ch.buoy(n)):
-                dir_ = find_first_step(g, origin, ch.buoy(n))
+                dir_ = find_first_step(origin, g.at(ch.buoy(n)))
                 planet = name
                 break
         else:
@@ -221,25 +214,25 @@ def do_radar(ch: Character, argument: str) -> None:
     found = False
     fcount = 0
     for num in range(20000):
-        room = room_vnum(num)
-        if g.room(room) is None:
+        there = g.at(num)
+        if there.room is None:
             continue
-        for obj in g.room_contents(room):
+        for obj in there.contents:
             if has_flag(obj, ExtraFlag.FORGED):
                 continue
             if obj.item_number in _DRAGONBALLS:
-                dir_ = find_first_step(g, ch.in_room, obj.in_room)
+                dir_ = find_first_step(ch.location, obj.location)
                 fcount += 1
                 _radar_report(ch, dir_, fcount)
                 found = True
-        for tch in g.room_people(room):
+        for tch in there.people:
             if tch is ch:
                 continue
             for obj in tch.inventory:
                 if has_flag(obj, ExtraFlag.FORGED):
                     continue
                 if obj.item_number in _DRAGONBALLS:
-                    dir_ = find_first_step(g, ch.in_room, tch.in_room)
+                    dir_ = find_first_step(ch.location, tch.location)
                     fcount += 1
                     _radar_report(ch, dir_, fcount)
                     found = True
@@ -371,7 +364,7 @@ def do_track(ch: Character, argument: str) -> None:
         return
 
     if float(vict.current_power_level()) < (ch.current_power_level() * 0.001) + 1:
-        if ch.in_room == vict.in_room and not sensed(ch, vict):
+        if ch.location == vict.location and not sensed(ch, vict):
             ch.send(
                 "Their powerlevel is too weak for you to sense properly, but you will recognise their ki signal from "
                 "now on.\r\n"
@@ -453,18 +446,17 @@ def _sense_scan(ch: Character) -> None:
 
 def _sensed_elsewhere(ch: Character, vict: Character, arg: str) -> bool:
     """Whether a master of sensing senses vict on another planet (or Zenith), and where."""
-    g = ch.world
     master = ch.skill_base(Skill.SENSE) == 100
-    here = ch.in_room
-    there = vict.in_room
+    here = ch.location
+    there = vict.location
     elsewhere: str | None = None
     if master:
         for flag, said in _SENSE_PLANETS:
-            if not has_flag(g.room(here), flag) and has_flag(g.room(there), flag):
+            if flag not in here.room_flags and flag in there.room_flags:
                 elsewhere = said
                 break
         else:
-            if not room_planet_zenith(g, here) and room_planet_zenith(g, there):
+            if not here.on_zenith() and there.on_zenith():
                 elsewhere = "@CZenith"
     if elsewhere is not None:
         ch.send("@WSense@D: " + elsewhere + "@n\r\n")
@@ -495,9 +487,8 @@ def _sense_unsure(ch: Character) -> None:
 
 def _sense_way(ch: Character, vict: Character) -> None:
     """ch sensing the first step toward vict, or vict if here."""
-    g = ch.world
     # They passed the skill check.
-    dir_ = find_first_step(g, ch.in_room, vict.in_room)
+    dir_ = find_first_step(ch.location, vict.location)
     if dir_ is SearchResult.ERROR:
         ch.send("Hmm.. something seems to be wrong.\r\n")
     elif dir_ is SearchResult.ALREADY_THERE:

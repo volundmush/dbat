@@ -37,7 +37,7 @@ class Following:
         leader.follower_ids.add(self.id)
 
         act("You now follow $N.", self, vict=leader, to=To.ACTOR)
-        if self.in_room is not None and leader.in_room is not None and leader.can_see(self):
+        if self.location and leader.location and leader.can_see(self):
             act("$n starts following you.", self, vict=leader, to=To.VICT)
             act("\r\n$n starts to follow $N.", self, vict=leader, to=To.NOT_VICT)
 

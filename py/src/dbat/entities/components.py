@@ -538,7 +538,7 @@ class Equipment:
         if obj.carried_by is not None:
             mud_log("SYSERR: EQUIP: Obj is carried_by when equip.")
             return
-        if obj.in_room is not None:
+        if obj.location:
             mud_log("SYSERR: EQUIP: Obj is in_room when equip.")
             return
         if obj.forbids_alignment_of(ch) or invalid_class(ch, obj) or invalid_race(ch, obj):

@@ -11,7 +11,7 @@ from dbat.consts import (
     RoomFlag,
 )
 from dbat.entities import Character, Object
-from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.flags import set_flag
 from dbat.net.messages import To, act
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
@@ -86,7 +86,7 @@ def _auc_send_to_all(g: GameWorld, messg: str, buyer: bool) -> None:
         if i.state != ConnectionState.PLAYING:
             continue
         tch = nn(i.character)
-        if has_flag(g.room(tch.in_room), RoomFlag.HBTC) or has_flag(g.room(tch.in_room), RoomFlag.PAST):
+        if RoomFlag.HBTC in tch.location.room_flags or RoomFlag.PAST in tch.location.room_flags:
             continue
         act(messg, auction_buyer(g) if buyer else auction_seller(g), auction_obj(g), tch, to=To.VICT, even_asleep=True)
 
@@ -200,7 +200,7 @@ def stop_auction(g: GameWorld, type_: AuctionState, ch: Character | None) -> Non
 
 def expire_auction_lots(g: GameWorld) -> None:
     """The lots whose time is up are gone."""
-    for obj in list(g.room_contents(AUCTION_ROOM)):
+    for obj in list(g.at(AUCTION_ROOM).contents):
         if obj.aucter > 0 and obj.aucTime + AUCTION_TIME <= g.now():
             set_flag(g.room(AUCTION_ROOM), RoomFlag.HOUSE_CRASH, False)
             obj.extract()

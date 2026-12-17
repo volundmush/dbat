@@ -31,6 +31,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import Location
 from dbat.entities.room import Exit
 from dbat.entities.room_utils import room_is_dark
 from dbat.game_enum import GameEnum
@@ -442,12 +443,11 @@ class CmdAutoexit(Command):
 def _places() -> tuple[tuple[RoomFlag | Callable[[GameWorld, room_vnum | None], bool], str], ...]:
     """Where a room is, the first that it's in: a room flag, or a test."""
     from dbat.consts import RoomFlag as rf
-    from dbat.entities.character_utils import room_planet_zenith
 
     return (
         (rf.EARTH, "Planet: @GEarth"),
         (rf.CERRIA, "Planet: @RCerria"),
-        (room_planet_zenith, "Planet: @BZenith"),
+        (lambda g, room: g.at(room).on_zenith(), "Planet: @BZenith"),
         (rf.AETHER, "Planet: @MAether"),
         (rf.FRIGID, "Planet: @CFrigid"),
         (rf.SPACE, "Planet: @DNone"),
@@ -648,8 +648,9 @@ def _room_description(ch: Character, target_room: room_vnum | None) -> None:
         ch.send("@cThe entire area is flooded with a @Cmystical@c cube of @Bwater!@n\r\n")
 
 
-def look_at_room(target_room: room_vnum | None, ch: Character, ignore_brief: int) -> None:
+def look_at_room(where: Location, ch: Character, ignore_brief: int) -> None:
     g = ch.world
+    target_room = where.vnum
     from dbat import consts as c
     from dbat.commands.informative.show import list_char_to_char, list_obj_to_char
     from dbat.commands.objects import check_saveroom_count
@@ -746,7 +747,7 @@ def _look_in_vehicle(ch: Character, obj: Object) -> None:
         ch.send("It is pitch black...\r\n")
     else:
         ch.send("You look inside and see:\r\n")
-        look_at_room(inside, ch, 0)
+        look_at_room(g.at(inside), ch, 0)
 
 
 # The containers whose looking in is seen
@@ -1052,7 +1053,7 @@ def look_out_window(ch: Character, arg: str) -> None:
     else:
         act("$n looks out the window.", ch)
     ch.send("You look outside and see:\r\n")
-    look_at_room(target_room, ch, 0)
+    look_at_room(g.at(target_room), ch, 0)
 
 
 class LookBase(Command):
@@ -1112,7 +1113,7 @@ class LookBase(Command):
             if search:
                 search_room(ch)
             else:
-                look_at_room(ch.in_room, ch, 1)
+                look_at_room(ch.location, ch, 1)
         elif is_abbrev(arg, "inside") and not arg2 and (ch.exit(Direction.INSIDE) is not None or search):
             toward(Direction.INSIDE)
         elif is_abbrev(arg, "inside") or is_abbrev(arg, "into") or is_abbrev(arg, "onto"):

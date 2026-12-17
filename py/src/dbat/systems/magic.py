@@ -306,7 +306,7 @@ def mag_groups(level: int, ch: Character | None, spellnum: Spell) -> None:
         return
     k = ch.master or ch
     for tch in k.followers:
-        if tch.in_room != ch.in_room:
+        if tch.location != ch.location:
             continue
         if not has_flag(tch, AffFlag.GROUP):
             continue
@@ -321,8 +321,7 @@ def mag_groups(level: int, ch: Character | None, spellnum: Spell) -> None:
 def mag_masses(level: int, ch: Character | None, spellnum: Spell) -> None:
     """Mass spells affect every creature in the room except the caster. No spells of this class currently
     implemented."""
-    g = nn(ch).world
-    for tch in g.room_people(nn(ch).in_room):
+    for tch in nn(ch).location.people:
         if tch is ch:
             continue
 
@@ -342,7 +341,7 @@ def mag_areas(level: int, ch: Character | None, spellnum: Spell) -> None:
     if to_room:
         act(to_room, ch, hide_invisible=False)
 
-    for tch in g.room_people(ch.in_room):
+    for tch in ch.location.people:
         # The skips: 1: the caster, 2: immortals, 3: if no pk on this mud, skips over all players, 4: pets (charmed
         # NPCs)
         if tch is ch:

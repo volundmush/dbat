@@ -27,7 +27,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object, Shop
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_get_zone, room_sunken
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -95,11 +94,7 @@ _SCAVENGE_LINES = (
 
 
 def _player_present(ch: Character) -> bool:
-    if ch.in_room:
-        for vict in ch.world.room_people(ch.in_room):
-            if not vict.is_npc():
-                return True
-    return False
+    return any(not vict.is_npc() for vict in ch.location.people)
 
 
 def _scavenge(ch: Character) -> None:
@@ -112,13 +107,13 @@ def _scavenge(ch: Character) -> None:
         and not has_flag(ch, MobFlag.NOSCAVENGER)
         and not has_flag(ch, MobFlag.NOKILL)
         and (not _player_present(ch) or axion_dice(g, 0) > 118)
-        and g.room_contents_slot(ch.in_room)
+        and ch.location.contents_ids
         and rand_number(g, 1, 100) >= 95
     ):
         return
     most = 1
     best: Object | None = None
-    for obj in g.room_contents(ch.in_room):
+    for obj in ch.location.contents:
         if ch.can_get_object(obj) and obj.cost > most:
             best = obj
             most = obj.cost
@@ -156,7 +151,7 @@ def _wander(ch: Character) -> None:
     if (
         not has_flag(room, RoomFlag.NOMOB)
         and not has_flag(room, RoomFlag.DEATH)
-        and (not has_flag(ch, MobFlag.STAY_ZONE) or room_get_zone(g, to) == room_get_zone(g, ch.in_room))
+        and (not has_flag(ch, MobFlag.STAY_ZONE) or g.at(to).zone == ch.location.zone)
         and rand_number(g, 1, 2) == 2
         and not has_flag(ch, AffFlag.PARALYZE)
         and ch.gets_past_blockers()
@@ -171,8 +166,7 @@ _HUGE_ATTACKS = (obj_vnum(82), obj_vnum(83))
 
 def _answer_huge_attack(ch: Character) -> None:
     """A huge attack being charged in the room: the mob leaps at whoever is charging it (each one there)."""
-    g = ch.world
-    for attack in g.room_contents(ch.in_room):
+    for attack in ch.location.contents:
         if ch.fighting or has_flag(ch, MobFlag.NOKILL) or attack.item_number not in _HUGE_ATTACKS:
             continue
         user = attack.user
@@ -266,7 +260,7 @@ def _aggression(ch: Character) -> None:
         return
     g = ch.world
     spot_roll = rand_number(g, 1, ch.total_level() + 10)
-    for vict in g.room_people(ch.in_room):
+    for vict in ch.location.people:
         if not _spots(ch, vict, spot_roll):
             continue
         if ch.aggtimer < 8:
@@ -329,7 +323,6 @@ def _purge_shop(ch: Character) -> None:
 
 def _avenge(ch: Character) -> None:
     """A humanoid that remembers attackers goes for the first it sees again (unless it's too weak to)."""
-    g = ch.world
     if (
         not ch.mob_specials.memory
         or not ch.is_humanoid()
@@ -337,7 +330,7 @@ def _avenge(ch: Character) -> None:
         or has_flag(ch, AffFlag.PARALYZE)
     ):
         return
-    for vict in g.room_people(ch.in_room):
+    for vict in ch.location.people:
         if (
             vict.is_npc()
             or not ch.can_see(vict)
@@ -360,10 +353,9 @@ def _taunt_foe(ch: Character) -> None:
 
 def _help(ch: Character) -> None:
     """A helper (who can see, and isn't charmed) jumps to the aid of the first humanoid mob a player is fighting."""
-    g = ch.world
     if not has_flag(ch, MobFlag.HELPER) or has_flag(ch, AffFlag.BLIND) or has_flag(ch, AffFlag.CHARM):
         return
-    for vict in g.room_people(ch.in_room):
+    for vict in ch.location.people:
         foe = vict.fighting
         if ch is vict or not vict.is_npc() or foe is None or foe.is_npc() or ch is foe:
             continue
@@ -376,10 +368,10 @@ def _help(ch: Character) -> None:
 def _guarded_shop(ch: Character) -> bool:
     """Whether a shopkeeper is here, in their shop, and the shop doesn't allow stealing."""
     g = ch.world
-    for vict in g.room_people(ch.in_room):
+    for vict in ch.location.people:
         if vict.special_procedure() is shop_keeper:
             shop = next((s for s in g.shops.all() if s.keeper == vict.nr), None)
-            if shop is not None and ok_shop_room(shop, vict.in_room) and ShopFlag.ALLOW_STEAL not in shop.bitvector:
+            if shop is not None and ok_shop_room(shop, vict.location) and ShopFlag.ALLOW_STEAL not in shop.bitvector:
                 return True
     return False
 
@@ -389,7 +381,7 @@ def _steal(ch: Character) -> None:
     sleight of hand gets into; never under a watching shopkeeper's nose."""
     if ch.sensei is not Sensei.KABITO or _guarded_shop(ch):
         return
-    for vict in ch.world.room_people(ch.in_room):
+    for vict in ch.location.people:
         if (
             vict is ch
             or (has_flag(ch, MobFlag.WIMPY) and vict.is_awake())
@@ -562,19 +554,19 @@ def _mob_taunt(ch: Character) -> None:
     """A mob taunting its foe, or reacting to the fight: an animal on land or under water, or a humanoid (not a
     training dummy) flying or standing. Nobody cares in space; and an intelligent mob under water says nothing."""
     g = ch.world
-    if has_flag(g.room(ch.in_room), RoomFlag.SPACE):
+    if RoomFlag.SPACE in ch.location.room_flags:
         return
     vict = ch.fighting
     if vict is None:
         return
 
-    if not ch.is_humanoid() and not room_sunken(g, ch.in_room):
+    if not ch.is_humanoid() and not ch.location.is_sunken():
         _taunt(ch, vict, _ANIMAL_TAUNTS[rand_number(g, 1, 12) - 1])
     elif not ch.is_humanoid():
         _taunt(ch, vict, _UNDERWATER_TAUNTS[rand_number(g, 1, 7) - 1])
     elif not has_flag(ch, MobFlag.DUMMY):
         message = rand_number(g, 1, 10)
-        if not room_sunken(g, ch.in_room):
+        if not ch.location.is_sunken():
             if has_flag(ch, AffFlag.FLYING):
                 _taunt(ch, vict, _FLYING_TAUNTS[message - 1])
             else:

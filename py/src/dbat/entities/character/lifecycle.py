@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import AdminLevel, Condition, ConnectionState, Position, WearSlot
+from dbat.entities.location import NOWHERE
 lazy from dbat.combat.fighting import stop_fighting
 lazy from dbat.commands.misc.techniques import handle_multi_merge
 lazy from dbat.commands.wizard.world import CmdReturn
@@ -24,7 +25,6 @@ lazy from dbat.entities import Character
 lazy from dbat.entities.character import PlayerSpecials
 lazy from dbat.entities.characters import desc_is_playing
 lazy from dbat.entities.flags import has_flag, set_flag
-lazy from dbat.entities.relocate import obj_to_room
 lazy from dbat.net.messages import To, act
 lazy from dbat.skills import Skill
 lazy from dbat.storage.players import save_player
@@ -78,7 +78,7 @@ class Lifecycle:
             if (
                 fol.is_npc()
                 and has_flag(fol, AffFlag.CHARM)
-                and (fol.in_room == self.in_room or self.in_room == room_vnum(1))
+                and (fol.location == self.location or self.location == g.at(1))
             ):
                 # transfer objects to char, if any
                 while (obj := fol.inventory.first()) is not None:
@@ -95,7 +95,7 @@ class Lifecycle:
     def extract_final(self: Character) -> None:
         """ch out of the world completely, leaving their things behind in their room."""
         g = self.world
-        if self.in_room is None:
+        if not self.location:
             mud_log(f"SYSERR: NOWHERE extracting char {self.display_name()}. ({'extract.cpp'}, extract_char_final)")
             raise SystemExit(1)
         self._return_switched()
@@ -244,12 +244,12 @@ class Lifecycle:
             obj = g.objects.find(self.carrying.newest())
             assert obj is not None
             obj.leave()
-            obj_to_room(obj, self.in_room)
+            obj.put_at(self.location)
 
         # transfer equipment to room, if any
         for i in WearSlot:
             if self.equipment[i] is not None:
-                obj_to_room(self.equipment.unequip(i), self.in_room)
+                self.equipment.unequip(i).put_at(self.location)
 
     def free(self: Character) -> None:
         """(characters.cpp) What is left of an extracted character, released."""
@@ -267,7 +267,7 @@ class Lifecycle:
     def _purge_homing_on_extract(self: Character) -> None:
         """(character_utils.cpp) The homing attacks in ch's room that were after ch, or ch's, fly off."""
         g = self.world
-        r = g.room(self.in_room)
+        r = self.location.room
         if r is None:
             return
         for id_ in r.contents.ids():
@@ -284,7 +284,7 @@ class Lifecycle:
         self.worn.clear()
         self.follower_ids.clear()
         self.master = None
-        self.in_room = None
+        self.location = NOWHERE
         self.carrying.clear()
         self.fighting = None
         self.position = Position.STANDING

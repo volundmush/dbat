@@ -18,14 +18,19 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Self, cast
 
-from dbat.consts import Direction, RoomFlag, Sector
-from dbat.vnum import room_vnum
+from dbat.consts import AdminLevel, ConnectionState, Direction, PrefFlag, RoomFlag, Sector
+from dbat.vnum import mob_vnum, room_vnum, vnum_range
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Object, Room, Zone
     from dbat.entities.room import Exit
     from dbat.structs import ExtraDescription, GameWorld
+lazy from dbat.entities.flags import has_flag
+lazy from dbat.net.messages import arena_watch
+lazy from dbat.registry import IdList
+lazy from dbat.skills import Skill
 lazy from dbat.util.log import mud_log
+lazy from dbat.util.rng import rand_number
 
 __all__ = ["NOWHERE", "Location", "read_place"]
 
@@ -139,6 +144,14 @@ class Location:
         r = self.room
         return r is not None and r.is_sunken()
 
+    def on_zenith(self) -> bool:
+        """Whether it's on Zenith, whose rooms have no flag to say so."""
+        return (
+            self.vnum in vnum_range(3400, 3599)
+            or self.vnum in vnum_range(62900, 62999)
+            or self.vnum == room_vnum(19600)
+        )
+
     def cooking_fire(self) -> int:
         r = self.room
         return r.cooking_fire() if r is not None else 0
@@ -148,21 +161,73 @@ class Location:
     @property
     def people(self) -> Iterator[Character]:
         """Who is there now, newest first; one who leaves before their turn is passed over."""
-        return self.world.room_people(self.vnum) if self.vnum is not None else iter(())
+        r = self.room
+        return iter(r.occupants) if r is not None else iter(())
 
     @property
     def contents(self) -> Iterator[Object]:
         """What lies there now, in the same way."""
-        return self.world.room_contents(self.vnum) if self.vnum is not None else iter(())
+        r = self.room
+        return iter(r.inventory) if r is not None else iter(())
+
+    @property
+    def people_ids(self) -> IdList:
+        """The ids of who is there (not to be changed), for code that is handed a list to look in."""
+        r = self.room
+        return r.people if r is not None else IdList()
+
+    @property
+    def contents_ids(self) -> IdList:
+        """The ids of what lies there (not to be changed)."""
+        r = self.room
+        return r.contents if r is not None else IdList()
 
     def player_count(self) -> int:
         r = self.room
         return r.player_count() if r is not None else 0
 
+    def playing_count(self) -> int:
+        """How many are being played here, without staff nobody is to notice (NOHASSLE)."""
+        if self.room is None:
+            return 0
+        return sum(
+            1
+            for d in self.world.each_connection()
+            if d.state == ConnectionState.PLAYING
+            and (ch := d.character) is not None
+            and ch.location == self
+            and not (ch.admlevel >= AdminLevel.IMMORTAL and has_flag(ch, PrefFlag.NOHASSLE))
+        )
+
+    def has_mob(self, mob: mob_vnum) -> bool:
+        """Whether one made from that prototype is here."""
+        return any(ch.mob_vnum() == mob for ch in self.people)
+
     def send(self, text: str) -> None:
-        """text to everyone there, and to the players watching the place or listening in."""
-        if self.vnum is not None:
-            self.world.send_to_room(self.vnum, text)
+        """text to everyone here with a connection, and to the players watching the place (the arena) or listening
+        in."""
+        if self.vnum is None:
+            return
+        g, r = self.world, self.room
+        if r is not None:
+            for id_ in r.people.ids():
+                i = g.characters.find(id_)
+                if i is not None and i.desc is not None:
+                    i.desc.send(text)
+        for _, d in g.descriptors.visit():
+            if d.state != ConnectionState.PLAYING or d.character is None:
+                continue
+            ch = d.character
+            if (
+                ch.player_specials is not None
+                and PrefFlag.ARENAWATCH in ch.player_specials.pref
+                and arena_watch(ch) == self.vnum
+            ):
+                d.send(f"@c-----@CArena@c-----@n\r\n{text}\r\n@c-----@CArena@c-----@n\r\n")
+            if ch.listenroom is not None and ch.listenroom.value > 0:
+                roll = rand_number(g, 1, 101)
+                if ch.listenroom == self.vnum and ch.skill(Skill.EAVESDROP) > roll:
+                    d.send(f"-----Eavesdrop-----\r\n{text}\r\n-----Eavesdrop-----\r\n")
 
 
 NOWHERE = Location(cast("GameWorld", None), None)  # (it never asks its world anything)

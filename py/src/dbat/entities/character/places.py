@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import Direction, ExitDisplay, Sector
+from dbat.vnum import vnum_range
 lazy from dbat.consts import AffFlag, PlayerFlag, PrefFlag, RoomFlag
 lazy from dbat.entities import Character
 lazy from dbat.entities.flags import has_flag, set_flag
@@ -28,19 +29,16 @@ class Places:
     __slots__ = ()
 
     def exit(self: Character, door: Direction) -> Exit | None:
-        g = self.world
-        from dbat.entities.room_utils import room_get_dir_option
 
-        return room_get_dir_option(g, self.in_room, door)
+        return self.location.exit(door)
 
     def exit_beyond(self: Character, door: Direction) -> Exit | None:
         """The exit the same way from the room past ch's exit that way."""
         g = self.world
-        from dbat.entities.room_utils import room_get_dir_option
 
         first = self.exit(door)
         assert first is not None
-        return room_get_dir_option(g, first.to_room, door)
+        return g.at(first.to_room).exit(door)
 
     def exit_display_level(self: Character) -> ExitDisplay:
         """(NA, the full exits alone, can't be set.)"""
@@ -58,46 +56,37 @@ class Places:
 
     def is_outside(self: Character) -> bool:
         """Under the open sky: no roof by the room's flags, nor by its sector."""
-        g = self.world
         from dbat.consts import RoomFlag
-        from dbat.entities.room_utils import room_sect
 
         roomflag = (
-            not has_flag(g.room(self.in_room), RoomFlag.INDOORS)
-            and not has_flag(g.room(self.in_room), RoomFlag.UNDERGROUND)
-            and not has_flag(g.room(self.in_room), RoomFlag.SPACE)
+            RoomFlag.INDOORS not in self.location.room_flags
+            and RoomFlag.UNDERGROUND not in self.location.room_flags
+            and RoomFlag.SPACE not in self.location.room_flags
         )
-        sect = room_sect(g, self.in_room)
+        sect = self.location.sector_type
         return roomflag and sect not in (Sector.INSIDE, Sector.UNDERWATER, Sector.IMPORTANT, Sector.SHOP, Sector.SPACE)
 
     def in_arena(self: Character) -> bool:
-        return self.in_room is not None and 17800 <= self.in_room.value <= 17874
+        return self.location.vnum in vnum_range(17800, 17874)
 
     def zone_number(self: Character) -> zone_vnum:
         """The number of the zone ch is in (who must be in a room)."""
-        g = self.world
-        from dbat.entities.room_utils import room_get_zone
 
-        return nn(room_get_zone(g, self.in_room)).number
+        return nn(self.location.zone).number
 
     def in_past(self: Character) -> bool:
-        g = self.world
-        return has_flag(g.room(self.in_room), RoomFlag.PAST)
+        return RoomFlag.PAST in self.location.room_flags
 
     def in_northran(self: Character) -> bool:
-        return self._in_room_range(17900, 17999)
-
-    def _in_room_range(self: Character, low_rnum: int, high_rnum: int) -> bool:
-        return self.in_room is not None and room_vnum(low_rnum) <= self.in_room <= room_vnum(high_rnum)
+        return self.location.vnum in vnum_range(17900, 17999)
 
     def teleport_to(self: Character, rnum: room_vnum | None) -> None:
         from dbat.combat.fighting import update_position
         from dbat.commands.informative.look import look_at_room
-        from dbat.entities.relocate import char_to_room
 
         self.leave()
-        char_to_room(self, rnum)
-        look_at_room(self.in_room, self, 0)
+        self.put_at(self.world.at(rnum))
+        look_at_room(self.location, self, 0)
         update_position(self)
 
     def ghostify(self: Character) -> None:
@@ -124,7 +113,6 @@ class Places:
         hours, 2 for 50, any other for 100)."""
         g = self.world
         from dbat.commands.informative.look import look_at_room
-        from dbat.entities.relocate import char_to_room
         from dbat.net.messages import act
 
         self.restore(True)
@@ -134,10 +122,10 @@ class Places:
         self.leave()
         droom = self.droom
         if droom is not None and droom != room_vnum(0) and droom != room_vnum(1):
-            char_to_room(self, droom)
+            self.put_at(g.at(droom))
         else:
-            char_to_room(self, self.sensei.start_room())
-        look_at_room(self.in_room, self, 0)
+            self.put_at(g.at(self.sensei.start_room()))
+        look_at_room(self.location, self, 0)
 
         dur = 100
         if mode == 1:

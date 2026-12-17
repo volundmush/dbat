@@ -753,11 +753,11 @@ def immortal(hit: Hit) -> None:
         )
         ch.leave()
         char_to_room(ch, ARENA_LOBBY)
-        look_at_room(ch.in_room, ch, 0)
+        look_at_room(ch.location, ch, 0)
         vict.leave()
         char_to_room(vict, ARENA_LOBBY)
         vict.set_current_health(1)
-        look_at_room(vict.in_room, vict, 0)
+        look_at_room(vict.location, vict, 0)
         _stop_both(hit)
         return
     hit.tell(_SAVED_BY_IMMORTALITY)

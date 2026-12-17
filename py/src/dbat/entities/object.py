@@ -60,7 +60,6 @@ lazy from dbat.entities.objects import (
     unique_hash_pools,
 )
 lazy from dbat.entities.room import Exit
-lazy from dbat.entities.room_utils import room_get_dir_option
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.rng import circle_random, rand_number
 
@@ -274,8 +273,8 @@ class Object(ObjectTemplate):
     @property
     def room(self) -> Room | None:
         """The room it's in, or its carrier's, wearer's or container's."""
-        if self.in_room is not None:
-            return self.world.rooms.find(self.in_room)
+        if self.location:
+            return self.location.room
         holder = self.carried_by or self.worn_by
         if holder is not None:
             return holder.room
@@ -303,7 +302,7 @@ class Object(ObjectTemplate):
         """Every field's initial value, then of no prototype, nowhere and worn nowhere (clear_object())."""
         reset(self)
         self.item_number = None
-        self.in_room = None
+        self.location = NOWHERE
         self.worn_on = None
 
     def from_prototype(self, proto: ObjectTemplate) -> None:
@@ -426,7 +425,7 @@ class Object(ObjectTemplate):
         g = self.world
         if self.worn_by is not None and self.worn_by.equipment.unequip(nn(self.worn_on)) is not self:
             mud_log("SYSERR: Inconsistent worn_by and worn_on pointers!!")
-        if self.in_room is not None or self.carried_by is not None or self.in_obj is not None:
+        if self.location or self.carried_by is not None or self.in_obj is not None:
             self.leave()
 
         # Get rid of the contents of the object, as well.
@@ -475,8 +474,7 @@ class Object(ObjectTemplate):
 
     def exit(self, door: Direction) -> Exit | None:
         """(object_utils.cpp)"""
-        g = self.world
-        return room_get_dir_option(g, self.in_room, door)
+        return self.location.exit(door)
 
     def weight_changed(self, change: int) -> None:
         top = self  # the outermost container, once each holding self has its weight changed

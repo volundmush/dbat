@@ -169,7 +169,7 @@ def _out_of_the_arena(ch: Character, killer: Character | None) -> None:
     ch.leave()
     char_to_room(ch, ARENA_LOBBY)
     ch.lose_health_percent(1, 1)
-    look_at_room(ch.in_room, ch, 0)
+    look_at_room(ch.location, ch, 0)
     _let_go(ch)
 
 

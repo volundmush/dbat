@@ -242,7 +242,7 @@ def _return_to_life(wch: Character) -> None:
         return
     wch.leave()
     char_to_room(wch, room_vnum(300) if (wch.droom is None or wch.droom <= room_vnum(0)) else wch.droom)
-    look_at_room(wch.in_room, wch, 0)
+    look_at_room(wch.location, wch, 0)
     wch.send(
         "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last "
         "died!@n\r\n"

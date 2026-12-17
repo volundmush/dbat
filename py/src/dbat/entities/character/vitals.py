@@ -383,10 +383,9 @@ class Vitals:
 
     def demon_refill_life_force(self: Character, num: int) -> None:
         """Each demon in ch's room short of life force draws some from ch's cursed body."""
-        g = self.world
         from dbat.net.messages import To, act
 
-        for tch in g.room_people(self.in_room):
+        for tch in self.location.people:
             if tch.race is not Race.DEMON:
                 continue
             if tch.current_life_force() >= tch.maximum_life_force():

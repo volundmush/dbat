@@ -236,18 +236,18 @@ def _phase_powerup(ch: Character, phase: int, bonus: int) -> None:
 def _grow_plants(g: GameWorld) -> None:
     """Plants lying in gardens: drying ones wither (to a husk at -10), watered ones drink and grow towards maturity."""
     for k in g.each_object():
-        where = k.in_room
-        if where is None or k.carried_by is not None or k.in_obj is not None:
+        where = k.location
+        if not where or k.carried_by is not None or k.in_obj is not None:
             continue
-        if not (has_flag(g.room(where), RoomFlag.GARDEN1) or has_flag(g.room(where), RoomFlag.GARDEN2)):
+        if not (RoomFlag.GARDEN1 in where.room_flags or RoomFlag.GARDEN2 in where.room_flags):
             continue
         v = k.value
         if -10 < v[VAL_WATERLEVEL] < 0:
             v[VAL_WATERLEVEL] -= 1
             if v[VAL_WATERLEVEL] > -10:
-                g.send_to_room(where, f"{k.short_description}@y withers a bit.\r\n")
+                where.send(f"{k.short_description}@y withers a bit.\r\n")
             else:
-                g.send_to_room(where, f"{k.short_description}@y has withered to a dried up dead husk.\r\n")
+                where.send(f"{k.short_description}@y has withered to a dried up dead husk.\r\n")
         elif v[VAL_WATERLEVEL] >= 0:
             v[VAL_WATERLEVEL] -= 1
             if v[VAL_GROWTH] < v[VAL_MATGOAL] and v[VAL_MATURITY] < v[VAL_MAXMATURE]:
@@ -256,7 +256,7 @@ def _grow_plants(g: GameWorld) -> None:
                     v[VAL_GROWTH] = 0
                     v[VAL_MATURITY] += 1
                 if v[VAL_MATURITY] >= v[VAL_MAXMATURE]:
-                    g.send_to_room(where, f"{k.short_description}@G is now fully grown!@n\r\n")
+                    where.send(f"{k.short_description}@G is now fully grown!@n\r\n")
 
 
 # ---- the weather ----
