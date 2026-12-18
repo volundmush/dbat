@@ -98,6 +98,38 @@ def test_an_import_that_fails_leaves_no_accounts(data: Path, monkeypatch: pytest
         import_accounts(data)
 
 
+def test_a_resume_tokens_room_becomes_a_place(tmp_path: Path) -> None:
+    """0003: the room's number a resume token held is its place, as a Location writes it."""
+    from alembic import command
+    from alembic.config import Config
+
+    from dbat.database.engine import make_engine
+
+    path = tmp_path / "dbat.sqlite3"
+    engine = make_engine(str(path))
+    with engine.begin() as connection:
+        config = Config()
+        config.set_main_option("script_location", str(Path(open_database.__code__.co_filename).parent / "migrations"))
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0002")
+    engine.dispose()
+    with sqlite3.connect(path) as raw:
+        raw.execute(
+            "INSERT INTO accounts (id, key, name, email, password_hash, password_any_case, total, rpp, level, rbank) "
+            "VALUES (1, 'probe', 'Probe', '', '', 0, 0, 0, 0, 0)"
+        )
+        raw.execute(
+            "INSERT INTO resume_tokens (account_id, token_hash, character, room, editing) VALUES "
+            "(1, 'a', 7, 300, 0), (1, 'b', NULL, NULL, 0)"
+        )
+    open_database(str(path)).dispose()
+    with sqlite3.connect(path) as raw:
+        assert raw.execute("SELECT token_hash, place FROM resume_tokens ORDER BY token_hash").fetchall() == [
+            ("a", "#R300"),
+            ("b", None),
+        ]
+
+
 def test_the_database(tmp_path: Path) -> None:
     path = tmp_path / "dbat.sqlite3"
     engine = open_database(str(path))

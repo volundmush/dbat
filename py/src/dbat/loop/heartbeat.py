@@ -116,4 +116,5 @@ HEARTBEAT = Heartbeat((
          lambda g: save_time(g, g.time_info)),
     Beat("timed death traps", _seconds(30), lambda g: timed_dt(g, None)),
     Beat("extractions", lambda g: 1, finish_extractions),  # Every pulse! Don't want them to stink the place up...
+    Beat("idle tiles forgotten", _seconds(60), lambda g: g.sweep_tiles()),  # (not the C++'s: it has no Areas)
 ))  # fmt: skip

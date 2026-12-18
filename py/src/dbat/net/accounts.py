@@ -14,7 +14,6 @@ from dbat.entities import Character
 from dbat.net.passwords import Passwords
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.vnum import room_vnum
 lazy from dbat.systems.player_index import remove_player
 
 __all__ = [
@@ -66,7 +65,7 @@ class ResumePoint:
 
     account: str = ""  # its name
     character: int | None = None  # who is being played, by id; None: the account is at its menus
-    room: room_vnum | None = None  # where they are
+    place: str | None = None  # where they are, as str() writes a Location: "#R300", "#A2:59:399:2"
     editing: bool = False  # they are writing or editing something, which will be lost
 
 

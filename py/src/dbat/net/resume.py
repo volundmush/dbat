@@ -62,7 +62,7 @@ def player_of(d: GameSession) -> Character | None:
 def place_to_return_to(player: Character) -> Location:
     """Where a player is to be when the game is back: where they are, or were before they idled into the void."""
     for place in (player.location, player.was_in_room):
-        if place.vnum not in (None, room_vnum(0), room_vnum(1)):
+        if place and place.vnum not in (room_vnum(0), room_vnum(1)):
             return place
     return player.world.at(300)
 
@@ -72,7 +72,7 @@ def _point_of(d: GameSession) -> ResumePoint:
     if player is None:
         return ResumePoint(d.account.user)
     editing = d.text_editor is not None or d.state != ConnectionState.PLAYING
-    return ResumePoint(d.account.user, player.idnum, place_to_return_to(player).vnum, editing)
+    return ResumePoint(d.account.user, player.idnum, str(place_to_return_to(player)), editing)
 
 
 def new_resume_token(d: GameSession) -> str:

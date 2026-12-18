@@ -34,8 +34,8 @@ from dbat.consts import (
     Sky,
     Sun,
 )
-from dbat.entities.areas import Area
-from dbat.entities.location import NOWHERE, Location, means_place, read_place
+from dbat.entities.areas import Area, Coordinates
+from dbat.entities.location import NOWHERE, Location, means_place, read_place, read_tile
 from dbat.entities.world_edits import WorldEdits
 from dbat.loop.jobs import Jobs, JobsAtOnce
 from dbat.registry import IdList, IdTable, VnumTable
@@ -715,11 +715,36 @@ class GameWorld(WorldEdits):
             made = self._places[n] = Location(self, room_vnum(n))
         return made
 
-    def find_location(self, word: str) -> Location | None:
-        """The place a whole word names, as someone typed it: a room, as "300" or "#R300". None if it names none, or
-        there is no such place. Everything that takes a place reads it with this."""
+    def tile_at(self, area: int, at: Coordinates) -> Location:
+        """The place that is the tile at those coordinates of that Area (whether or not there is one)."""
+        return Location(self, None, area, at)
+
+    def sweep_tiles(self) -> None:
+        """Forgets the tiles in play where nothing matters any more (Area.sweep())."""
+        for area in self.areas.values():
+            area.sweep()
+
+    def place_named(self, word: str) -> Location | None:
+        """The place a whole word names, as str() writes it, "#R300" (or "300"), "#A2:59:399:2" or "#A2", whether or
+        not there is one, for files; None if it names none ("#A2" also if there's no Area 2, to have a destination)."""
         vnum = read_place(word)
-        return self.at(vnum) if vnum is not None and self.rooms.find(vnum) is not None else None
+        if vnum is not None:
+            return self.at(vnum)
+        tile = read_tile(word)
+        if tile is None:
+            return None
+        number, at = tile
+        if at is not None:
+            return self.tile_at(number, Coordinates(*at))
+        area = self.areas.get(number)
+        return self.tile_at(number, area.destination) if area is not None else None
+
+    def find_location(self, word: str) -> Location | None:
+        """The place a whole word names, as someone typed it: a room, as "300" or "#R300", or a tile of an Area, as
+        "#A2:59:399:2", or "#A2" for its destination. None if it names none, or there is no such place. Everything that
+        takes a place reads it with this."""
+        where = self.place_named(word)
+        return where if where is not None and where.exists() else None
 
     def obj_proto(self, vnum: obj_vnum | None) -> ObjectPrototype | None:
         return self.object_prototypes.find(vnum) if vnum is not None else None

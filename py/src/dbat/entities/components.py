@@ -41,6 +41,7 @@ from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Object, Room
+    from dbat.entities.place import Place
     from dbat.registry import IdList
     from dbat.structs import GameWorld
 
@@ -306,17 +307,17 @@ class ContainerInventory(Inventory):
 
 
 class RoomInventory(Inventory):
-    """What lies in a room."""
+    """What lies in a place."""
 
     __slots__ = ("_owner",)
 
-    def __init__(self, owner: Room) -> None:
+    def __init__(self, owner: Place) -> None:
         super().__init__(owner.world, owner.contents)
         self._owner = owner
 
     def add(self, obj: Object | None) -> None:
         """obj_to_room()"""
-        object_to_room(obj, self._world.at(self._owner.number))
+        object_to_room(obj, self._owner.location)
 
     def remove(self, obj: Object) -> None:
         """obj_from_room()"""
@@ -353,7 +354,7 @@ def object_to_room(obj: Object | None, where: Location) -> None:
     from dbat.net.messages import act
     from dbat.storage.etc import load_auction
 
-    r = where.room if obj is not None else None
+    r = where.place if obj is not None else None
     if obj is None or r is None:
         mud_log(
             f"SYSERR: Illegal value(s) passed to obj_to_room. (Room #{raw_or_none(where.vnum)}, obj "
@@ -368,7 +369,7 @@ def object_to_room(obj: Object | None, where: Location) -> None:
         )
         obj.extract()
         return
-    if r.number == room_vnum(80):
+    if where.vnum == room_vnum(80):
         load_auction(obj)
     _check_registered(obj, "obj_to_room")
     r.contents.add(obj.id)
@@ -421,7 +422,7 @@ def object_to_room(obj: Object | None, where: Location) -> None:
     down = obj.exit(Direction.DOWN)
     if down is not None and obj.location.sector_type == Sector.FLYING and (vnum is None or not 80 <= vnum.value <= 83):
         act("$p @Cfalls down.@n", None, obj)
-        here = obj.location.room
+        here = obj.location.place
         assert here is not None
         here.inventory.remove(obj)
         object_to_room(obj, down.to_room)
@@ -432,11 +433,11 @@ def object_to_room(obj: Object | None, where: Location) -> None:
 
 
 class Occupants(_CharacterList):
-    """The characters in a room."""
+    """The characters in a place."""
 
     __slots__ = ("_owner",)
 
-    def __init__(self, owner: Room) -> None:
+    def __init__(self, owner: Place) -> None:
         super().__init__(owner.world, owner.people)
         self._owner = owner
 
@@ -445,7 +446,7 @@ class Occupants(_CharacterList):
 
     def add(self, ch: Character) -> None:
         """char_to_room(): ch, who is in no room, placed in this one."""
-        character_to_room(ch, self._world.at(self._owner.number))
+        character_to_room(ch, self._owner.location)
 
 
 def character_to_room(ch: Character | None, where: Location) -> None:
@@ -453,7 +454,7 @@ def character_to_room(ch: Character | None, where: Location) -> None:
     from dbat.combat.fighting import stop_fighting
     from dbat.entities.flags import has_flag, set_flag
 
-    r = where.room if ch is not None else None
+    r = where.place if ch is not None else None
     if ch is None or r is None:
         mud_log(f"SYSERR: Illegal value(s) passed to char_to_room. (Room: {raw_or_none(where.vnum)} Ch: {'ch'}")
         return
@@ -636,7 +637,7 @@ def character_leave(ch: Character) -> None:
         stop_fighting(ch)
     if has_flag(ch, AffFlag.PURSUIT) and ch.fighting is None:
         set_flag(ch, AffFlag.PURSUIT, False)
-    r = ch.location.room
+    r = ch.location.place
     assert r is not None
     for eq in ch.equipment:
         if eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS]:
@@ -655,7 +656,7 @@ def object_leave(obj: Object) -> None:
     elif obj.in_obj is not None:
         obj.in_obj.inventory.remove(obj)
     elif obj.location:
-        r = obj.location.room
+        r = obj.location.place
         assert r is not None
         r.inventory.remove(obj)
     else:

@@ -11,15 +11,13 @@ from dbat.consts import (
     ROOM_ID_BASE,
     Direction,
     ExitFlag,
-    ItemType,
     RoomFlag,
     Sector,
-    Sun,
 )
 from dbat.dg.owners import RoomOwner
-from dbat.entities.components import Occupants, RoomInventory
 from dbat.entities.entity import Entity
 from dbat.entities.location import NOWHERE, Location
+from dbat.entities.place import PlaceBehaviour
 from dbat.registry import IdList
 from dbat.skills import Skill
 from dbat.sparse import set_or_drop
@@ -54,7 +52,7 @@ class Exit:
 
 
 @dataclass(slots=True, eq=False)
-class Room(Entity, RoomOwner):
+class Room(Entity, PlaceBehaviour, RoomOwner):
     """dbat/rooms.hpp"""
 
     number: room_vnum = room_vnum(0)
@@ -121,53 +119,3 @@ class Room(Entity, RoomOwner):
         made = Exit(to_room=to, failroom=void, totalfailroom=void)
         self.set_exit(d, made)
         return made
-
-    @property
-    def inventory(self) -> RoomInventory:
-        """What lies here."""
-        return RoomInventory(self)
-
-    @property
-    def occupants(self) -> Occupants:
-        """Who is here."""
-        return Occupants(self)
-
-    def cooking_fire(self) -> int:
-        """A campfire here (1), or the grill (2, object 19093): the last of them found, newest first."""
-        found = 0
-        for id_ in self.contents.ids():
-            obj = self.world.objects.find(id_)
-            if obj is None:
-                continue
-            if obj.type_flag == ItemType.CAMPFIRE:
-                found = 1
-            elif obj.item_number == obj_vnum(19093):
-                found = 2
-        return found
-
-    def is_dark(self) -> bool:
-        if self.light:
-            return False
-        if self.cooking_fire():
-            return False
-        flags = self.room_flags
-        if RoomFlag.NOINSTANT in flags:
-            return RoomFlag.DARK in flags
-        if RoomFlag.DARK in flags:
-            return True
-        if RoomFlag.INDOORS in flags:
-            return False
-        if self.sector_type in (Sector.INSIDE, Sector.CITY, Sector.IMPORTANT, Sector.SHOP, Sector.SPACE):
-            return False
-        return self.world.weather_info.sunlight in (Sun.SET, Sun.DARK)
-
-    def is_light(self) -> bool:
-        return not self.is_dark()
-
-    def is_sunken(self) -> bool:
-        """Under water: a mystical cube of it, or the sector."""
-        return self.geffect < 0 or self.sector_type == Sector.UNDERWATER
-
-    def player_count(self) -> int:
-        """How many players are here."""
-        return sum(1 for ch in self.occupants if not ch.is_npc())

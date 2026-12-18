@@ -7,7 +7,7 @@ from sqlalchemy import Boolean, Column, ForeignKey, Integer, MetaData, String, T
 __all__ = ["HEAD", "account_customs", "account_slots", "accounts", "metadata", "refresh_tokens",
            "resume_tokens"]  # fmt: skip
 
-HEAD = "0002"  # the newest migration
+HEAD = "0003"  # the newest migration
 
 metadata = MetaData()
 
@@ -70,7 +70,7 @@ resume_tokens = Table(
     _account_id(index=True),
     Column("token_hash", String(64), nullable=False, unique=True),  # SHA-256, in hexadecimal
     Column("character", Integer),  # who was being played, by id; none: the account was at its menus
-    Column("room", Integer),  # where they were, by vnum
+    Column("place", String(32)),  # where they were, as str() writes a Location: "#R300", "#A2:59:399:2"
     Column("editing", Boolean, nullable=False),
     Column("expires", Integer),  # the time, in seconds; none while its session is there, or the server is away
 )

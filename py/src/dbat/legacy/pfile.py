@@ -156,6 +156,13 @@ class PfileWriter:
         if value != fallback:
             self.number(tag, value)
 
+    def place(self, tag: str, where: Location, fallback: room_vnum | None) -> None:
+        """A place: a room as its number (unless it's fallback), a tile of an Area as "#A2:59:399:2"."""
+        if where.area is not None:
+            self.text(tag, str(where))
+        else:
+            self.unless(tag, where.vnum, fallback)
+
     def text(self, tag: str, s: str) -> None:
         self.out.append(f"{tag}: {s}\n")
 
@@ -494,9 +501,18 @@ def limb_tag(tag: str, limb: Limb) -> PfileTag:
 
 
 def _place(r: PfileReader) -> Location:
-    """The room the line's number names; NOWHERE for 0 or -1."""
+    """The room the line's number names, NOWHERE for 0 or -1; or the tile it names, "#A2:59:399:2"."""
+    if r.value.startswith("#"):
+        return r.g.place_named(r.value.strip()) or NOWHERE
     n = r.as_int()
     return r.g.at(n) if n > 0 else NOWHERE
+
+
+def _load_room(r: PfileReader) -> Location:
+    """A player's load room: a room's number (-1 for nowhere), or a tile, "#A2:59:399:2"."""
+    if r.value.startswith("#"):
+        return r.g.place_named(r.value.strip()) or NOWHERE
+    return r.g.at(vnum_or_none(room_vnum, r.as_int()))
 
 
 def place_field(tag: str, path: str) -> PfileTag:
@@ -504,13 +520,13 @@ def place_field(tag: str, path: str) -> PfileTag:
     return PfileTag(
         tag,
         lambda r: set_path(r.ch, path, _place(r)),
-        lambda w, t: w.unless(t, get_path(w.ch, path).vnum, None),
+        lambda w, t: w.place(t, get_path(w.ch, path), None),
         path,
     )
 
 
 def buoy_tag(tag: str, n: int) -> PfileTag:
-    return PfileTag(tag, lambda r: r.ch.set_buoy(n, _place(r)), lambda w, t: w.unless(t, w.ch.buoy(n).vnum, None))
+    return PfileTag(tag, lambda r: r.ch.set_buoy(n, _place(r)), lambda w, t: w.place(t, w.ch.buoy(n), None))
 
 
 # In the order they are written
@@ -567,8 +583,8 @@ PFILE_TAGS: tuple[PfileTag, ...] = (
     field_tag(  # (-1 for nowhere: without a line it's room 300)
         "Room",
         "load_room",
-        lambda r: r.g.at(vnum_or_none(room_vnum, r.as_int())),
-        lambda w, t: w.unless(t, w.ch.load_room.vnum, PFDEF_LOADROOM),
+        lambda r: _load_room(r),
+        lambda w, t: w.place(t, w.ch.load_room, PFDEF_LOADROOM),
     ),
     int_field("Badp", "bad_pws", PFDEF_BADPWS),
     PfileTag("Tcos", _read_Tcos, _write_Tcos),

@@ -8,7 +8,10 @@ override. A tile's exits are worked out when asked for: one each of the ten ways
 override says otherwise (only an override has In and Out).
 
     area.look(Coordinates(3, 4, 0))        # what the tile there is like, or None if there's none
-    area.exits(Coordinates(3, 4, 0))       # its ways out"""
+    area.ways(Coordinates(3, 4, 0))        # its ways out
+
+A Tile is a tile in play: who and what is there, and what has been changed. It is made when first asked for
+(`location.place`), and forgotten by the sweep once nothing there matters, so an empty Area costs nothing."""
 
 from __future__ import annotations
 
@@ -17,14 +20,18 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import Direction, RoomFlag, Sector
+from dbat.entities.place import PlaceBehaviour
+from dbat.registry import IdList
 
 if TYPE_CHECKING:
     from dbat.entities import Zone
+    from dbat.entities.location import Location
     from dbat.entities.room import Exit
     from dbat.structs import ExtraDescription, GameWorld
     from dbat.vnum import zone_vnum
+lazy from dbat.entities.room import Exit
 
-__all__ = ["STEPS", "Area", "Coordinates", "Shape", "ShapeKind", "TileLook", "TileOverride"]
+__all__ = ["STEPS", "Area", "Coordinates", "Shape", "ShapeKind", "Tile", "TileLook", "TileOverride"]
 
 
 @dataclass(frozen=True, slots=True, order=True)
@@ -132,6 +139,7 @@ class Area:
     destination: Coordinates = Coordinates()  # where "#A<number>" leads
     shapes: list[Shape] = field(default_factory=lambda: [])  # in order: between equal priorities, the later wins
     overrides: dict[Coordinates, TileOverride] = field(default_factory=lambda: {})
+    tiles: dict[Coordinates, Tile] = field(default_factory=lambda: {}, repr=False, compare=False)  # those in play
 
     @property
     def zone(self) -> Zone | None:
@@ -172,17 +180,130 @@ class Area:
             extras = tuple(over.extra_descriptions or ())
         return TileLook(sector, name, description, flags, gravity, extras)
 
-    def ways(self, at: Coordinates) -> dict[Direction, Exit | Coordinates]:
-        """Its ways out: an override's exit, or the coordinates of the tile next door; a blocked one is left out."""
+    def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None:
+        """Its way out in one direction: an override's exit, or the coordinates of the tile next door; None if blocked
+        or there's none."""
         over = self.overrides.get(at)
-        out: dict[Direction, Exit | Coordinates] = {}
-        for way in Direction:
-            if over is not None and way in over.exits:
-                own = over.exits[way]
-                if own is not None:
-                    out[way] = own
-                continue
-            there = at.step(way)
-            if there is not None and self.has_tile(there):
-                out[way] = there
-        return out
+        if over is not None and way in over.exits:
+            return over.exits[way]
+        there = at.step(way)
+        return there if there is not None and self.has_tile(there) else None
+
+    def ways(self, at: Coordinates) -> dict[Direction, Exit | Coordinates]:
+        """Its ways out, as way() gives them; a blocked one is left out."""
+        return {way: out for way in Direction if (out := self.way(at, way)) is not None}
+
+    def tile(self, at: Coordinates) -> Tile | None:
+        """The tile there in play, made if it isn't yet; None if there's no tile there."""
+        made = self.tiles.get(at)
+        if made is None and self.has_tile(at):
+            made = self.tiles[at] = Tile(self, at)
+        return made
+
+    def sweep(self) -> int:
+        """Forgets the tiles where nothing matters any more; how many."""
+        idle = [at for at, t in self.tiles.items() if not t.matters()]
+        for at in idle:
+            del self.tiles[at]
+        return len(idle)
+
+
+_NO_TILE = TileLook(Sector.INSIDE, "", "", RoomFlag(0), 0)
+
+
+@dataclass(slots=True, eq=False)
+class Tile(PlaceBehaviour):
+    """A tile in play: a place in an Area, answering what a Room does (entities/place.py). What it is like comes from
+    its Area, unless changed here; who and what is there, its light and its damage are its own."""
+
+    area: Area
+    at: Coordinates
+    contents: IdList = field(default_factory=lambda: IdList())
+    people: IdList = field(default_factory=lambda: IdList())
+    light: int = 0
+    dmg: int = 0
+    timed: int = 0
+    geffect: int = 0
+    changed_sector: Sector | None = None  # these three: changed here, in play; None: as its Area has it
+    changed_flags: RoomFlag | None = None
+    changed_gravity: int | None = None
+    _exits: dict[Direction, Exit] = field(default_factory=lambda: {}, repr=False)  # the worked-out ones, made once
+
+    @property
+    def world(self) -> GameWorld:
+        return self.area.world
+
+    @property
+    def location(self) -> Location:
+        """The place this tile is, for what takes one, or is sent there."""
+        return self.area.world.tile_at(self.area.number, self.at)
+
+    def _look(self) -> TileLook:
+        """What its Area says it's like (if an edit took the tile away, a plain one)."""
+        return self.area.look(self.at) or _NO_TILE
+
+    def matters(self) -> bool:
+        """Whether it is to stay in play: someone or something is there, or it has been changed."""
+        return bool(
+            len(self.people)
+            or len(self.contents)
+            or self.light
+            or self.dmg
+            or self.timed
+            or self.geffect
+            or self.changed_sector is not None
+            or self.changed_flags is not None
+            or self.changed_gravity is not None
+        )
+
+    @property
+    def name(self) -> str:
+        return self._look().name
+
+    @property
+    def description(self) -> str:
+        return self._look().description
+
+    @property
+    def ex_description(self) -> list[ExtraDescription]:
+        """(A copy: a tile's are changed in its Area.)"""
+        return list(self._look().extra_descriptions)
+
+    @property
+    def zone(self) -> Zone | None:
+        return self.area.zone
+
+    @property
+    def sector_type(self) -> Sector:
+        return self.changed_sector if self.changed_sector is not None else self._look().sector
+
+    @sector_type.setter
+    def sector_type(self, v: Sector) -> None:
+        self.changed_sector = v
+
+    @property
+    def room_flags(self) -> RoomFlag:
+        return self.changed_flags if self.changed_flags is not None else self._look().flags
+
+    @room_flags.setter
+    def room_flags(self, v: RoomFlag) -> None:
+        self.changed_flags = v
+
+    @property
+    def gravity(self) -> int:
+        return self.changed_gravity if self.changed_gravity is not None else self._look().gravity
+
+    @gravity.setter
+    def gravity(self, v: int) -> None:
+        self.changed_gravity = v
+
+    def exit(self, d: Direction) -> Exit | None:
+        """Its exit that way: an override's own (its door's state kept there), or one worked out to the tile next
+        door."""
+        way = self.area.way(self.at, d)
+        if way is None or isinstance(way, Exit):
+            return way
+        made = self._exits.get(d)
+        if made is None or made.to_room.at != way:
+            made = self._exits[d] = Exit(to_room=self.area.world.tile_at(self.area.number, way))
+        return made

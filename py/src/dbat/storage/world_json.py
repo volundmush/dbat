@@ -19,6 +19,7 @@ from pydantic_core import from_json
 from dbat.consts import Direction, ExitFlag, RoomFlag, Sector, WearSlot, ZoneFlag
 from dbat.entities import Room, Zone
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileOverride
+from dbat.entities.location import Location
 from dbat.entities.resets import (
     AttachTrigger,
     DoorState,
@@ -124,7 +125,7 @@ type ResetFile = Annotated[
 
 
 class ExitFile(_Model):
-    to: int | None = None  # the room; none: it leads nowhere
+    to: int | str | None = None  # the room, or a tile as "#A2:59:399:2"; none: it leads nowhere
     description: str = ""
     keyword: str = ""
     door: bool = False
@@ -137,8 +138,8 @@ class ExitFile(_Model):
     move_dc: int = 0
     save_type: int = 0  # what a failed move is saved by, how hard that is, and where one who fails goes
     save_dc: int = 0
-    fail_room: int | None = 0
-    total_fail_room: int | None = 0
+    fail_room: int | str | None = 0
+    total_fail_room: int | str | None = 0
 
 
 class ExtraFile(_Model):
@@ -276,6 +277,16 @@ def _resets(files: list[ResetFile]) -> list[Reset]:
     return [_reset(f) for f in files]
 
 
+def _place(g: GameWorld, v: int | str | None) -> Location:
+    """A place as a file holds it: a room's number, or a tile as "#A2:59:399:2"; none, nowhere."""
+    if not isinstance(v, str):
+        return g.at(_vnum(room_vnum, v))
+    where = g.place_named(v)
+    if where is None or where.area is None:
+        raise _BadName(f"{v!r} isn't a tile's place (a room is written as its number)")
+    return where
+
+
 def _exit(g: GameWorld, f: ExitFile) -> Exit:
     door = ExitFlag(0)
     if f.door:
@@ -289,15 +300,15 @@ def _exit(g: GameWorld, f: ExitFile) -> Exit:
         keyword=f.keyword,
         exit_info=door,
         key=_vnum(obj_vnum, f.key),
-        to_room=g.at(_vnum(room_vnum, f.to)),
+        to_room=_place(g, f.to),
         dclock=f.lock_dc,
         dchide=f.hide_dc,
         dcskill=None if f.skill is None else _member(Skill, f.skill, "skill"),
         dcmove=f.move_dc,
         failsavetype=f.save_type,
         dcfailsave=f.save_dc,
-        failroom=g.at(_vnum(room_vnum, f.fail_room)),
-        totalfailroom=g.at(_vnum(room_vnum, f.total_fail_room)),
+        failroom=_place(g, f.fail_room),
+        totalfailroom=_place(g, f.total_fail_room),
     )
 
 
@@ -460,6 +471,11 @@ def _number(v: vnum | None) -> int | None:
     return None if v is None else v.value
 
 
+def _place_value(where: Location) -> int | str | None:
+    """A place as a file holds it (see _place())."""
+    return str(where) if where.area is not None else _number(where.vnum)
+
+
 def _plain(text: str) -> str:
     """Text as a file holds it. (A byte that was never text, kept as a lone surrogate, can't be in one.)"""
     if "\r" in text:
@@ -502,7 +518,7 @@ def _reset_files(resets: list[Reset]) -> list[ResetFile]:
 def _exit_file(e: Exit) -> ExitFile:
     door = ExitFlag.ISDOOR in e.exit_info  # (whether it's closed or locked is a reset's)
     return ExitFile(
-        to=_number(e.to_room.vnum),
+        to=_place_value(e.to_room),
         description=_plain(e.general_description),
         keyword=_plain(e.keyword),
         door=door,
@@ -515,8 +531,8 @@ def _exit_file(e: Exit) -> ExitFile:
         move_dc=e.dcmove,
         save_type=e.failsavetype,
         save_dc=e.dcfailsave,
-        fail_room=_number(e.failroom.vnum),
-        total_fail_room=_number(e.totalfailroom.vnum),
+        fail_room=_place_value(e.failroom),
+        total_fail_room=_place_value(e.totalfailroom),
     )
 
 

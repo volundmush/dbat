@@ -34,7 +34,7 @@ from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.location import Location
+from dbat.entities.location import NOWHERE, Location
 from dbat.net.account_rules import email_problem, password_problem
 from dbat.net.account_service import (
     Refused,
@@ -932,7 +932,7 @@ def enter_again(d: GameSession, token: str) -> None:
     _load_to_play(d, account, name)
     if not _perform_dupe_check(d):
         nn(d.character).time.logon = g.now()
-        bring_back(d, g.at(point.room))
+        bring_back(d, (g.place_named(point.place) if point.place is not None else None) or NOWHERE)
     else:
         look_at_room(nn(d.character).location, nn(d.character), 0)
     if point.editing:

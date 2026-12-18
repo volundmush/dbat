@@ -3,13 +3,16 @@ tests false, for what is carried, worn, inside something, or on its way.
 
 A Location is a plain value, to keep, compare or use as a key. It only says which place: what there is to know about the
 place is looked up when asked. Nowhere, or a room that doesn't exist, gives harmless answers: indoors, no name, no
-exits, nobody there. Changing a place is done to its room (`here.room`).
+exits, nobody there. Changing a place is done to it
+(`here.place`, a Room or a Tile; `here.room` only for a room).
 
     here = ch.location
     if here.sector_type is Sector.WATER and here.exit(Direction.DOWN) is not None:
         here.send("The water churns.\\r\\n")
 
-`g.at(300)` is the Location of a room by its number, `g.find_location("#R300")` by what someone typed."""
+A place is a room, by its number, or a tile of an Area, at Coordinates. `g.at(300)` is the Location of a room,
+`g.tile_at(2, Coordinates(59, 399, 2))` of a tile; `g.find_location()` reads what someone typed, "300", "#R300", "#A2"
+(the Area's destination) or "#A2:59:399:2", and `str()` writes it back that way."""
 
 from __future__ import annotations
 
@@ -23,6 +26,8 @@ from dbat.vnum import mob_vnum, room_vnum, vnum_range
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Object, Room, Zone
+    from dbat.entities.areas import Coordinates
+    from dbat.entities.place import Place
     from dbat.entities.room import Exit
     from dbat.structs import ExtraDescription, GameWorld
 lazy from dbat.entities.flags import has_flag
@@ -32,15 +37,25 @@ lazy from dbat.skills import Skill
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.rng import rand_number
 
-__all__ = ["NOWHERE", "Location", "means_place", "read_place"]
+__all__ = ["NOWHERE", "Location", "means_place", "read_place", "read_tile"]
 
 _ROOM = re.compile(r"(?:#[Rr])?([0-9]{1,9})")
+_TILE = re.compile(r"#[Aa]([0-9]{1,9})(?::(-?[0-9]{1,9}):(-?[0-9]{1,9}):(-?[0-9]{1,9}))?")
 
 
 def read_place(word: str) -> room_vnum | None:
     """The room a whole word names, "300" or "#R300", whether or not there is one; None if it names none."""
     m = _ROOM.fullmatch(word)
     return room_vnum(int(m[1])) if m is not None else None
+
+
+def read_tile(word: str) -> tuple[int, tuple[int, int, int] | None] | None:
+    """The Area and coordinates a whole word names, "#A2:59:399:2", or only the Area, "#A2" (its destination),
+    whether or not there is one; None if it names none."""
+    m = _TILE.fullmatch(word)
+    if m is None:
+        return None
+    return int(m[1]), None if m[2] is None else (int(m[2]), int(m[3]), int(m[4]))
 
 
 def means_place(word: str) -> bool:
@@ -52,21 +67,33 @@ def means_place(word: str) -> bool:
 @dataclass(frozen=True, slots=True)
 class Location:
     world: GameWorld = field(repr=False, compare=False)
-    vnum: room_vnum | None  # the room's number; None: nowhere
+    vnum: room_vnum | None  # the room's number; None: a tile, or nowhere
+    area: int | None = None  # a tile's Area, by number
+    at: Coordinates | None = None  # a tile's place in its Area
 
     def __bool__(self) -> bool:
         """Whether it is somewhere."""
-        return self.vnum is not None
+        return self.vnum is not None or self.area is not None
 
     def __eq__(self, other: object) -> bool:
-        """The same place (which is usually the very same Location: see g.at())."""
-        return self is other or (isinstance(other, Location) and self.vnum == other.vnum)
+        """The same place (which, for a room, is usually the very same Location: see g.at())."""
+        return self is other or (
+            isinstance(other, Location) and self.vnum == other.vnum and self.area == other.area and self.at == other.at
+        )
 
     def __hash__(self) -> int:
-        return hash(self.vnum)
+        return hash(self.vnum) if self.area is None else hash((self.area, self.at))
+
+    def __repr__(self) -> str:
+        """Its number, or its Area and coordinates: not its world."""
+        if self.area is not None:
+            return f"Location(area={self.area}, at={self.at!r})"
+        return f"Location(vnum={self.vnum!r})"
 
     def __str__(self) -> str:
         """As g.find_location() reads it."""
+        if self.area is not None:
+            return f"#A{self.area}:{self.at}"
         return "nowhere" if self.vnum is None else f"#R{self.vnum}"
 
     def __copy__(self) -> Self:
@@ -78,73 +105,93 @@ class Location:
 
     @property
     def room(self) -> Room | None:
-        """The room itself, to change it; None for nowhere, or if there is no such room."""
+        """The room itself, to change it; None for a tile, nowhere, or if there is no such room."""
         return None if self.vnum is None else self.world.rooms.find(self.vnum)
+
+    @property
+    def place(self) -> Place | None:
+        """The Room or the Tile itself, to change it (a tile is made when first asked for); None for nowhere, or if
+        there is no such place."""
+        if self.vnum is not None:
+            return self.world.rooms.find(self.vnum)
+        if self.area is None or self.at is None:
+            return None
+        area = self.world.areas.get(self.area)
+        return area.tile(self.at) if area is not None else None
+
+    def exists(self) -> bool:
+        """Whether there is such a place (without making its tile)."""
+        if self.vnum is not None:
+            return self.world.rooms.find(self.vnum) is not None
+        if self.area is None or self.at is None:
+            return False
+        area = self.world.areas.get(self.area)
+        return area is not None and area.has_tile(self.at)
 
     # ---- what the place is like ----
 
     @property
     def name(self) -> str:
-        r = self.room
+        r = self.place
         return r.name if r is not None else ""
 
     @property
     def description(self) -> str:
-        r = self.room
+        r = self.place
         return r.description if r is not None else ""
 
     @property
     def ex_description(self) -> list[ExtraDescription]:
-        r = self.room
+        r = self.place
         return r.ex_description if r is not None else []
 
     @property
     def zone(self) -> Zone | None:
-        r = self.room
+        r = self.place
         return r.zone if r is not None else None
 
     @property
     def sector_type(self) -> Sector:
-        r = self.room
+        r = self.place
         return r.sector_type if r is not None else Sector.INSIDE
 
     @property
     def room_flags(self) -> RoomFlag:
-        r = self.room
+        r = self.place
         return r.room_flags if r is not None else RoomFlag(0)
 
     @property
     def gravity(self) -> int:
-        r = self.room
+        r = self.place
         return r.gravity if r is not None else 0
 
     @property
     def geffect(self) -> int:
-        r = self.room
+        r = self.place
         return r.geffect if r is not None else 0
 
     @property
     def light(self) -> int:
-        r = self.room
+        r = self.place
         return r.light if r is not None else 0
 
     @property
     def dmg(self) -> int:
-        r = self.room
+        r = self.place
         return r.dmg if r is not None else 0
 
     @property
     def timed(self) -> int:
-        r = self.room
+        r = self.place
         return r.timed if r is not None else 0
 
     def exit(self, d: Direction) -> Exit | None:
-        r = self.room
+        r = self.place
         return r.exit(d) if r is not None else None
 
     def is_dark(self) -> bool:
         """Room.is_dark(); nowhere is logged, and lit."""
-        r = self.room
+        r = self.place
         if r is None:
             mud_log(f"room_is_dark: Invalid room {-1 if self.vnum is None else self.vnum.value}.")
             return False
@@ -154,7 +201,7 @@ class Location:
         return not self.is_dark()
 
     def is_sunken(self) -> bool:
-        r = self.room
+        r = self.place
         return r is not None and r.is_sunken()
 
     def on_zenith(self) -> bool:
@@ -166,7 +213,7 @@ class Location:
         )
 
     def cooking_fire(self) -> int:
-        r = self.room
+        r = self.place
         return r.cooking_fire() if r is not None else 0
 
     # ---- who and what is there ----
@@ -174,34 +221,34 @@ class Location:
     @property
     def people(self) -> Iterator[Character]:
         """Who is there now, newest first; one who leaves before their turn is passed over."""
-        r = self.room
+        r = self.place
         return iter(r.occupants) if r is not None else iter(())
 
     @property
     def contents(self) -> Iterator[Object]:
         """What lies there now, in the same way."""
-        r = self.room
+        r = self.place
         return iter(r.inventory) if r is not None else iter(())
 
     @property
     def people_ids(self) -> IdList:
         """The ids of who is there (not to be changed), for code that is handed a list to look in."""
-        r = self.room
+        r = self.place
         return r.people if r is not None else IdList()
 
     @property
     def contents_ids(self) -> IdList:
         """The ids of what lies there (not to be changed)."""
-        r = self.room
+        r = self.place
         return r.contents if r is not None else IdList()
 
     def player_count(self) -> int:
-        r = self.room
+        r = self.place
         return r.player_count() if r is not None else 0
 
     def playing_count(self) -> int:
         """How many are being played here, without staff nobody is to notice (NOHASSLE)."""
-        if self.room is None:
+        if self.place is None:
             return 0
         return sum(
             1
@@ -219,9 +266,9 @@ class Location:
     def send(self, text: str) -> None:
         """text to everyone here with a connection, and to the players watching the place (the arena) or listening
         in."""
-        if self.vnum is None:
+        if not self:
             return
-        g, r = self.world, self.room
+        g, r = self.world, self.place
         if r is not None:
             for id_ in r.people.ids():
                 i = g.characters.find(id_)

@@ -20,7 +20,6 @@ from dbat.net.accounts import (
     customs_shown,
     reward_offline_user,
 )
-from dbat.vnum import room_vnum
 
 
 @pytest.fixture(params=["files", "sql"])
@@ -112,7 +111,7 @@ def test_reward(store: AccountStore) -> None:
 
 def test_resume_tokens(store: AccountStore) -> None:
     a = _made(store)
-    at_menu, playing = ResumePoint("Probe"), ResumePoint("Probe", 7, room_vnum(300), True)
+    at_menu, playing = ResumePoint("Probe"), ResumePoint("Probe", 7, "#R300", True)
     store.add_resume_token("menu", at_menu)
     assert store.use_resume_token("menu", 10**9) == at_menu  # (it doesn't expire while its session is there)
     assert store.use_resume_token("menu", 0) is None  # but is good once

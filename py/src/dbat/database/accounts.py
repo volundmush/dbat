@@ -10,7 +10,6 @@ from dbat.net.accounts import MAX_REFRESH_TOKENS, Account, ResumePoint
 from dbat.net.passwords import Argon2Passwords
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP
-from dbat.vnum import room_vnum
 
 __all__ = ["SqlAccounts", "add_account", "find_account"]
 
@@ -222,13 +221,13 @@ class SqlAccounts:
     def use_resume_token(self, token_hash: str, now: int) -> ResumePoint | None:
         t = resume_tokens.c
         mine = t.token_hash == token_hash
-        wanted = select(accounts.c.name, t.character, t.room, t.editing, t.expires).join(accounts).where(mine)
+        wanted = select(accounts.c.name, t.character, t.place, t.editing, t.expires).join(accounts).where(mine)
         with self._engine.begin() as connection:
             row = connection.execute(wanted).first()
             connection.execute(delete(resume_tokens).where(mine))
         if row is None or (row.expires is not None and row.expires <= now):
             return None
-        return ResumePoint(row.name, row.character, None if row.room is None else room_vnum(row.room), row.editing)
+        return ResumePoint(row.name, row.character, row.place, row.editing)
 
     # ---- customs ----
 
@@ -255,8 +254,7 @@ class SqlAccounts:
 
 def _place(point: ResumePoint) -> dict[str, object]:
     """A resume token's columns that say where its session was."""
-    room = None if point.room is None else point.room.value
-    return {"character": point.character, "room": room, "editing": point.editing}
+    return {"character": point.character, "place": point.place, "editing": point.editing}
 
 
 def _log_failure(doing: str, name: str, problem: SQLAlchemyError) -> None:
