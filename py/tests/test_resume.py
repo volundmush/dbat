@@ -108,7 +108,7 @@ def test_the_body_has_left_the_game(site: Site) -> None:
         body.inventory.add(proto.spawn())
         carried = [obj.item_number for obj in body.inventory]
         player.say(f"goto {there}")
-        assert body.in_room == there
+        assert body.location.vnum == there
         g.mins_since_crashsave = 10**6
         autosave(g)
         token = _lose(player)
@@ -119,7 +119,7 @@ def test_the_body_has_left_the_game(site: Site) -> None:
         player = WebClient(_port(c), resume=token)
         player.say("say back again", "back again")
         back = _builder(site)
-        assert back is not body and back.in_room == there
+        assert back is not body and back.location.vnum == there
         assert [obj.item_number for obj in back.inventory] == carried
         said = _had(player)
         assert "Welcome" not in said and "lost" not in said and "un-renting" not in said

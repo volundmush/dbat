@@ -182,7 +182,7 @@ class Driver:
     """One booted game, the cast in the arena, and the grid."""
 
     def __init__(self, gr: grid) -> None:
-        from dbat.entities.relocate import char_to_room, obj_to_room
+        from dbat.harness.legacy_api import char_to_room, obj_to_room
         from dbat.harness.scene_kit import ARENA, cast
         from dbat.vnum import obj_vnum, room_vnum
 
@@ -218,7 +218,7 @@ class Driver:
     def play(self, out: list[str], a: int, att: Character, level: int, perf: int, defence: int, target: str,
              charge: str, sit: situation | None, seed: int) -> None:  # fmt: skip
         """sit is a situation, or None for the grid's plain setup."""
-        from dbat.entities.relocate import char_to_room
+        from dbat.harness.legacy_api import char_to_room
         from dbat.harness.scene_kit import ARENA
         from dbat.systems.search import SearchTarget, get_char_room_vis
         from dbat.util.rng import circle_srandom
@@ -269,7 +269,7 @@ class Driver:
         out.append(th.th_write_case_record(g, chars, False))
 
     def play_scene(self, out: list[str], part: str, att: Character, sc: Scene, seed: int) -> None:
-        from dbat.entities.relocate import char_to_room
+        from dbat.harness.legacy_api import char_to_room
         from dbat.harness.scene_kit import ARENA, cast
         from dbat.systems.search import SearchTarget, get_char_room_vis
         from dbat.util.rng import circle_srandom

@@ -14,12 +14,14 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import read_place
 from dbat.storage import houses
 from dbat.storage.etc import save_house_control
 from dbat.structs import House
 from dbat.util.args import skip_spaces, take_arg, take_word
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
-from dbat.util.stringutils import CAP, asctime_text, is_abbrev, parse_int, upper_first
+from dbat.util.stringutils import CAP, asctime_text, is_abbrev, upper_first
 from dbat.vnum import raw_or_none, room_vnum
 
 __all__ = [
@@ -107,11 +109,11 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
     if not arg1:
         ch.send(HCONTROL_FORMAT)
         return
-    virt_house = room_vnum(parse_int(arg1))
-    real_house = virt_house
-    if g.room(real_house) is None:
+    there = g.find_location(arg1)
+    if there is None:
         ch.send("No such room exists.\r\n")
         return
+    virt_house = real_house = nn(there.vnum)
     if g.house(virt_house) is not None:
         ch.send("House already exists.\r\n")
         return
@@ -162,19 +164,19 @@ def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
     if not arg:
         ch.send(HCONTROL_FORMAT)
         return
-    house = g.house(room_vnum(parse_int(arg)))
+    house = g.house(read_place(arg.strip()))
     if house is None:
         ch.send("Unknown house.\r\n")
         return
     real_atrium = house.atrium
     if real_atrium.room is None:
-        mud_log(f"SYSERR: House {parse_int(arg)} had invalid atrium {raw_or_none(real_atrium.vnum)}!")
+        mud_log(f"SYSERR: House {house.vnum} had invalid atrium {raw_or_none(real_atrium.vnum)}!")
     else:
         set_flag(real_atrium.room, RoomFlag.ATRIUM, False)
 
     real_house = house.vnum
     if g.room(real_house) is None:
-        mud_log(f"SYSERR: House {parse_int(arg)} had invalid vnum {raw_or_none(real_house)}!")
+        mud_log(f"SYSERR: House {house.vnum} had invalid vnum {raw_or_none(real_house)}!")
     else:
         set_flag(g.room(real_house), RoomFlag.HOUSE, False)
         set_flag(g.room(real_house), RoomFlag.HOUSE_CRASH, False)
@@ -199,7 +201,7 @@ def _hcontrol_pay_house(ch: Character, arg: str) -> None:
     if not arg:
         ch.send(HCONTROL_FORMAT)
         return
-    house = g.house(room_vnum(parse_int(arg)))
+    house = g.house(read_place(arg.strip()))
     if house is None:
         ch.send("Unknown house.\r\n")
         return

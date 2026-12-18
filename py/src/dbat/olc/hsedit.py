@@ -333,12 +333,12 @@ class HouseEditor(Editor):
     def set_atrium(self, line: str) -> None:
         g = self.world
         house = self.house
-        number = parse_int(line)
-        if number == 0:
+        word = line.strip()
+        if word in ("", "0"):
             self.menu()
             return
-        there = g.at(number)
-        if there.room is None:
+        there = g.find_location(word)
+        if there is None:
             self.ch.send("Room VNUM does not exist.\r\nEnter a valid room VNUM for this atrium (0 to exit) : ")
             return
         exit_to: Direction | None = None  # the last direction leading there

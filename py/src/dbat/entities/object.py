@@ -39,7 +39,7 @@ from dbat.registry import IdList
 from dbat.skills import Skill
 from dbat.util.asserts import nn
 from dbat.value_semantics import assign, reset
-from dbat.vnum import obj_vnum, room_vnum, trig_vnum
+from dbat.vnum import obj_vnum, trig_vnum
 lazy from dbat.consts import (
     MAX_OBJ_AFFECT,
     SPELLBOOK_SIZE,
@@ -244,15 +244,6 @@ class Object(ObjectTemplate):
     fellow_wall = object_ref()
     target = character_ref()
     user = character_ref()
-
-    @property
-    def in_room(self) -> room_vnum | None:
-        """The number of its location's room (what is left of the old way: see tools/check-location.py)."""
-        return self.location.vnum
-
-    @in_room.setter
-    def in_room(self, v: room_vnum | None) -> None:
-        self.location = self.world.at(v)
 
     def put_at(self, where: Location) -> None:
         """Puts the object, which is nowhere, at a place (that isn't there: logged, and nothing is done)."""

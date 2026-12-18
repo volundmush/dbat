@@ -130,14 +130,6 @@ def test_put_at_a_place_that_isnt_there_does_nothing() -> None:
         assert obj.location is NOWHERE and ch.location is NOWHERE
 
 
-def test_in_room_is_its_number() -> None:
-    g = _world()
-    obj = _thing(g)
-    assert obj.in_room is None
-    obj.in_room = room_vnum(301)
-    assert obj.location == g.at(301) and obj.in_room == room_vnum(301)
-
-
 @pytest.mark.parametrize("word", ["300", "#R300", "#r300", "0300"])
 def test_find_location(word: str) -> None:
     g = _world()

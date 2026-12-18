@@ -32,7 +32,7 @@ lazy from dbat.skills import Skill
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.rng import rand_number
 
-__all__ = ["NOWHERE", "Location", "read_place"]
+__all__ = ["NOWHERE", "Location", "means_place", "read_place"]
 
 _ROOM = re.compile(r"(?:#[Rr])?([0-9]{1,9})")
 
@@ -43,6 +43,12 @@ def read_place(word: str) -> room_vnum | None:
     return room_vnum(int(m[1])) if m is not None else None
 
 
+def means_place(word: str) -> bool:
+    """Whether a word can only be meant as a place, right or wrong, where a name would do too: it starts with a digit or
+    a # (but "2.guard" is the second guard)."""
+    return word[:1] == "#" or ("0" <= word[:1] <= "9" and "." not in word)
+
+
 @dataclass(frozen=True, slots=True)
 class Location:
     world: GameWorld = field(repr=False, compare=False)
@@ -51,6 +57,13 @@ class Location:
     def __bool__(self) -> bool:
         """Whether it is somewhere."""
         return self.vnum is not None
+
+    def __eq__(self, other: object) -> bool:
+        """The same place (which is usually the very same Location: see g.at())."""
+        return self is other or (isinstance(other, Location) and self.vnum == other.vnum)
+
+    def __hash__(self) -> int:
+        return hash(self.vnum)
 
     def __str__(self) -> str:
         """As g.find_location() reads it."""

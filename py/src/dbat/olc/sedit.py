@@ -24,7 +24,7 @@ from dbat.olc.editor import Editor, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import smash_tilde
 from dbat.storage.world import save_shops
-from dbat.structs import mob_vnum, obj_vnum, room_vnum, shop_vnum
+from dbat.structs import mob_vnum, obj_vnum, shop_vnum
 from dbat.systems.spec_procs import shop_keeper
 from dbat.util.asserts import nn
 from dbat.util.cscan import scan_float
@@ -351,12 +351,11 @@ class ShopEditor(Editor):
                 self.done()
 
     def new_room(self, line: str) -> None:
-        n = parse_int(line)
-        if n != -1 and self.world.room(room_vnum(n)) is None:  # -1 adds no room
-            self.send("That room does not exist, try again : ")
+        there = self.read_room(line)
+        if there is None:
             return
-        if n >= 0:
-            self.shop.rooms.append(self.world.at(n))
+        if there:  # -1 adds no room
+            self.shop.rooms.append(there)
         self.rooms_menu()
 
     def delete_room(self, line: str) -> None:

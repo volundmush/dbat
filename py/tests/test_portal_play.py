@@ -250,7 +250,7 @@ def test_a_client_that_hangs_up(site: Site) -> None:
             player.writer.close()
         while portal.listener.clients or _sessions(site):
             await asyncio.sleep(0.05)
-        assert body.desc is None and body.in_room is not None  # left in the game, as any is
+        assert body.desc is None and body.location.vnum is not None  # left in the game, as any is
 
     _through(site, talk)
 

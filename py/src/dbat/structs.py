@@ -34,7 +34,7 @@ from dbat.consts import (
     Sky,
     Sun,
 )
-from dbat.entities.location import NOWHERE, Location, read_place
+from dbat.entities.location import NOWHERE, Location, means_place, read_place
 from dbat.entities.world_edits import WorldEdits
 from dbat.loop.jobs import Jobs, JobsAtOnce
 from dbat.registry import IdList, IdTable, VnumTable
@@ -70,7 +70,7 @@ lazy from dbat.storage.paths import file_size
 lazy from dbat.systems.search import isname
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.rng import rand_number
-lazy from dbat.util.stringutils import CAP, asctime_text, parse_int
+lazy from dbat.util.stringutils import CAP, asctime_text
 lazy from dbat.vnum import raw_or_none, vnum_range
 
 __all__ = [
@@ -600,6 +600,7 @@ class GameWorld(WorldEdits):
     BOARDNEWMORT: int = 0
     mail: list[MailLetter] = field(default_factory=lambda: [])
     houses: list[House] = field(default_factory=lambda: [])  # up to MAX_HOUSES
+    _places: dict[int, Location] = field(default_factory=lambda: {}, repr=False)  # at()'s, made once each
     ban_list: list[BanEntry] = field(default_factory=lambda: [])  # newest first
     invalid_list: list[str] = field(default_factory=lambda: [])
     assemblies: list[Assembly] = field(default_factory=lambda: [])  # in vnum order
@@ -705,7 +706,11 @@ class GameWorld(WorldEdits):
         """The place that is the room of that number (whether or not there is one); NOWHERE for None."""
         if room is None:
             return NOWHERE
-        return Location(self, room_vnum(room) if isinstance(room, int) else room)
+        n = room if isinstance(room, int) else room.value
+        made = self._places.get(n)
+        if made is None:  # (a Location can't change, so each room's is made once: boot asks for millions)
+            made = self._places[n] = Location(self, room_vnum(n))
+        return made
 
     def find_location(self, word: str) -> Location | None:
         """The place a whole word names, as someone typed it: a room, as "300" or "#R300". None if it names none, or
@@ -802,10 +807,15 @@ class GameWorld(WorldEdits):
         return next((o for _, o in list(self.objects.visit()) if isname(name, o.name)), None)
 
     def find_room(self, name: str) -> Room | None:
-        """A room by UID or vnum."""
+        """A room by UID, or as find_location() reads it."""
         if (uid := Uid.parse(name)) is not None:
             return self.room_by_uid(uid)
-        return self.room(room_vnum(parse_int(name)))
+        there = self.find_location(name)
+        if there is None and not means_place(name) and not name.startswith("-"):
+            # a word that isn't a number is 0, the void, as atoi() read it (kept: what a script asks of a text that has
+            # no such field, %text.strlen%, is the void's, its global variables)
+            there = self.at(0)
+        return there.room if there is not None else None
 
     def player_index(self, name: str) -> int:
         for i in range(self.top_of_p_table + 1):
@@ -858,24 +868,6 @@ class GameWorld(WorldEdits):
 
     def guild_count(self, range_: vnum_range) -> int:
         return sum(1 for guild in self.guilds.all() if range_.holds(guild.vnum))
-
-    def room_people(self, room: room_vnum | Room | None) -> Iterator[Character]:
-        """The characters in a room (by its vnum, or the room itself)."""
-        from dbat.entities import Room
-
-        r = room if isinstance(room, Room) else self.room(room)
-        return iter(r.occupants) if r is not None else iter(())
-
-    def room_contents(self, room: room_vnum | Room | None) -> Iterator[Object]:
-        """The objects lying in a room."""
-        from dbat.entities import Room
-
-        r = room if isinstance(room, Room) else self.room(room)
-        return iter(r.inventory) if r is not None else iter(())
-
-    def room_contents_slot(self, room: room_vnum | None) -> IdList | None:
-        r = self.room(room)
-        return r.contents if r is not None else None
 
     def first_char(self, list_: IdList) -> Character | None:
         return self.characters.find(list_.newest()) if list_ else None
@@ -962,10 +954,6 @@ class GameWorld(WorldEdits):
         obj.cost = amount
         obj.item_number = None
         return obj
-
-    def send_to_room(self, room: room_vnum | None, text: str) -> None:
-        """As its location's send()."""
-        self.at(room).send(text)
 
     def send_to_all(self, text: str) -> None:
         """text to everyone playing."""

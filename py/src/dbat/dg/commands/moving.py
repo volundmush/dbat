@@ -8,11 +8,9 @@ from dbat.consts import UID_CHAR, AffFlag, FindFlag
 from dbat.dg.commands.runner import MobRunner, ObjectRunner, RoomRunner, first_char, mob_cmd_allowed, search_again
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.location import NOWHERE, Location
+from dbat.entities.location import Location, means_place
 from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.ctype import is_digit
-from dbat.util.stringutils import parse_int
 from dbat.vnum import mob_vnum
 lazy from dbat.dg import events
 lazy from dbat.dg.dispatch import Gods, is_valid_target
@@ -68,14 +66,12 @@ def at(r: ObjectRunner | RoomRunner, argument: str) -> None:
     if not command:
         r.log(f"{r.letter}at called without a command")
         return
-    loc = NOWHERE
-    if is_digit(where[0]):
-        loc = r.g.at(parse_int(where))
-    else:
+    loc = r.g.find_location(where)
+    if loc is None and not means_place(where):
         ch, _ = r.target(where)
         if ch is not None:
             loc = ch.location
-    if loc.room is None:
+    if not loc:
         r.log(f"{r.letter}at: location not found ({where})")
         return
     r.run_at(loc, command)

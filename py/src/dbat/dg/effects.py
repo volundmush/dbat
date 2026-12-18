@@ -225,7 +225,7 @@ def damage(vict: Character, dam: int) -> None:
 
 def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
     """Sets field (an index into dg_door_fields) of exit dir_ of room rm to value, creating the exit first if needed;
-    "purge" removes the exit. False if field is "room" and value is not a room vnum, so the caller can log it."""
+    "purge" removes the exit. False if field is "room" and value names no room, so the caller can log it."""
     g = rm.world
     from dbat.util.cscan import ascii_flags
     from dbat.util.stringutils import parse_int
@@ -249,8 +249,8 @@ def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
     elif field == 4:  # name
         newexit.keyword = value
     elif field == 5:  # room
-        there = g.at(parse_int(value))
-        if there.room is None:
+        there = g.find_location(value.strip())
+        if there is None:
             return False
         newexit.to_room = there
     return True

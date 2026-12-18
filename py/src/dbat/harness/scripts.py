@@ -53,10 +53,9 @@ from dbat.dg import dispatch as T
 from dbat.dg import interpreter as dg_run
 from dbat.dg.language import check_hour_triggers, check_random_triggers
 from dbat.entities import Character, Object
-from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
-from dbat.harness.legacy_api import player_path
+from dbat.harness.legacy_api import char_to_room, obj_to_room, player_path
 from dbat.storage.players import save_variables
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn

@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dbat.consts import AdminLevel, ConnectionState, ContextHelp, LogLevel, PlayerFlag, PrefFlag, StringAdd
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import NOWHERE, Location
 from dbat.net.messages import act
 from dbat.olc.text_editor import TextEditor, TextSlot
 from dbat.structs import GameWorld
@@ -104,6 +105,14 @@ class Editor:
             answer(line)
 
         self.ask(checked, prompt, help)
+
+    def read_room(self, line: str) -> Location | None:
+        """The place typed, NOWHERE for -1 (or any negative number); or None, having asked again, if it isn't there."""
+        word = line.strip()
+        there = NOWHERE if word[:1] == "-" and word[1:].isdigit() else self.world.find_location(word)
+        if there is None:
+            self.send("That room does not exist, try again : ")
+        return there
 
     def npc_message(self, message: str, text: str, allow_int: bool) -> str:
         """A builder's shopkeeper or guildmaster message, "%s " put before it if it doesn't start with a code; or,

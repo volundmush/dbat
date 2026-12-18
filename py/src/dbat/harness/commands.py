@@ -80,8 +80,8 @@ def seed_for(command: str, player: int, state: int, argument: int) -> int:
 
 def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tally:
     """Shard `shard` of `shards`, as the C++ ran it, compared with that part's transcript."""
-    from dbat.entities.relocate import char_to_room
     from dbat.entities.world_audit import world_audit
+    from dbat.harness.legacy_api import char_to_room
     from dbat.util.rng import circle_srandom
     from dbat.vnum import obj_vnum, room_vnum
 

@@ -235,7 +235,7 @@ def _equip_bot(ch: Character, kit: int) -> None:
     """A low-level character fails most commands at the first check, so give them the means to get further."""
     g = ch.world
     from dbat.consts import SKILL_TABLE_SIZE, AffFlag, PrefFlag
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
 
     state = [kit]
     ch.level = 1 + _roll(state, 100)

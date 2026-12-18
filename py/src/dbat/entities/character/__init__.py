@@ -70,7 +70,7 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.util.asserts import nn
 from dbat.value_semantics import assign, reset
-from dbat.vnum import mob_vnum, room_vnum, trig_vnum, zone_vnum
+from dbat.vnum import mob_vnum, trig_vnum, zone_vnum
 lazy from dbat.systems.aliases import Alias
 
 if TYPE_CHECKING:
@@ -570,15 +570,6 @@ class Character(
         ps = self.player_data("feat_points")
         if ps is not None:
             ps.feat_points = v
-
-    @property
-    def in_room(self) -> room_vnum | None:
-        """The number of its location's room (what is left of the old way: see tools/check-location.py)."""
-        return self.location.vnum
-
-    @in_room.setter
-    def in_room(self, v: room_vnum | None) -> None:
-        self.location = self.world.at(v)
 
     def put_at(self, where: Location) -> None:
         """Puts the character, who is nowhere, at a place (that isn't there: logged, and nothing is done)."""

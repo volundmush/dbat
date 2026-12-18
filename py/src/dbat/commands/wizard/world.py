@@ -23,7 +23,7 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag
-from dbat.entities.location import NOWHERE, Location
+from dbat.entities.location import NOWHERE, Location, means_place
 from dbat.net.messages import To, act
 from dbat.storage.rent import delete_backup
 from dbat.structs import mob_vnum, obj_vnum, zone_vnum
@@ -67,13 +67,12 @@ def find_target_room(ch: Character, rawroomstr: str) -> Location | None:
         ch.send("You must supply a room number or name.\r\n")
         return None
 
-    location = NOWHERE
-    if is_digit(roomstr[0]) and "." not in roomstr:
-        location = g.at(parse_int(roomstr))
-        if location.room is None:
-            ch.send("No room exists with that number.\r\n")
-            return None
-    else:
+    location = g.find_location(roomstr)
+    if location is None and means_place(roomstr):
+        ch.send("No room exists with that number.\r\n")
+        return None
+    if location is None:
+        location = NOWHERE
         t = SearchTarget(roomstr)
         t.number = get_number(t)
         target_mob = get_char_vis(ch, t, FindFlag.CHAR_WORLD)

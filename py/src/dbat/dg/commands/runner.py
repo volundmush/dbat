@@ -25,9 +25,8 @@ from dbat.dg.uids import (
     uid_text,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.location import Location
+from dbat.entities.location import Location, means_place
 from dbat.util.args import take_arg
-from dbat.util.ctype import is_digit
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.net.messages import To
@@ -214,11 +213,10 @@ class ObjectRunner(Runner["Object"]):
         roomstr, _ = take_arg(word)
         if not roomstr:
             return None
-        if is_digit(roomstr[0]) and "." not in roomstr:
-            location = g.at(parse_int(roomstr))
-            if location.room is None:
+        location = g.find_location(roomstr)
+        if location is None:
+            if means_place(roomstr):
                 return None
-        else:
             target_mob = get_char_by_obj(obj, roomstr)
             if target_mob is not None:
                 location = target_mob.location
@@ -297,8 +295,7 @@ class RoomRunner(Runner["Room"]):
 
     def destination(self, word: str) -> Location | None:
         """The room a teleport numbers, None if there's none."""
-        to = self.g.at(parse_int(word))
-        return to if to.room is not None else None
+        return self.g.find_location(word)
 
     def run_at(self, where: Location, command: str) -> None:
         """wat: the room there runs the command."""

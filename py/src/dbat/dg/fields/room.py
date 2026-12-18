@@ -14,6 +14,7 @@ from dbat.dg.fields import FieldQuery, FieldTable
 from dbat.dg.fields import number as _number
 from dbat.dg.uids import character_uid, object_uid, room_uid, uid_text
 from dbat.entities import Room
+from dbat.entities.location import read_place
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, room_vnum
 
@@ -65,7 +66,7 @@ def _roomflag(q: FieldQuery, r: Room) -> str:
 
 def _vnum_room(q: FieldQuery, r: Room) -> str:
     if q.has_arg():
-        return _number(int(r.number == room_vnum(parse_int(q.subfield))))
+        return _number(int(r.number == read_place(q.subfield)))
     return _number(r.number.value)
 
 

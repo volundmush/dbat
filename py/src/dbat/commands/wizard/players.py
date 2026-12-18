@@ -39,7 +39,7 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.field_paths import set_path, setter
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.location import NOWHERE
+from dbat.entities.location import NOWHERE, means_place
 from dbat.game_enum import GameEnum
 from dbat.net.accounts import reward_offline_user
 from dbat.net.messages import To, act
@@ -62,7 +62,7 @@ from dbat.util.stringutils import (
     is_number,
     parse_int,
 )
-from dbat.vnum import vnum_or_none, zone_vnum
+from dbat.vnum import raw_or_none, vnum_or_none, zone_vnum
 lazy from dbat.systems.guild import print_skills_by_type
 
 __all__ = [
@@ -658,7 +658,7 @@ class CmdUnaffect(WizUtil):
 # ***************** The do_set function ***********************************
 
 _PC, _NPC, _BOTH = 1, 2, 3
-_MISC, _BINARY, _NUMBER = 0, 1, 2
+_MISC, _BINARY, _NUMBER, _PLACE = 0, 1, 2, 3  # (a place says what it was set to itself)
 
 
 @dataclass(slots=True)
@@ -827,7 +827,11 @@ def _set_class(s: _Setting) -> bool:
 
 def _set_droom(s: _Setting) -> bool:
     """(0: none)"""
-    s.vict.droom = s.g.at(s.clamp(0, 20000) or None)
+    there = NOWHERE if s.val == "0" else s.g.find_location(s.val)
+    if there is None:
+        return s.says("That room does not exist!\r\n", False)
+    s.vict.droom = there
+    s.ch.send(f"{s.vict.display_name()}'s droom set to {raw_or_none(there.vnum) if there else 0}.\r\n")
     return True
 
 
@@ -836,10 +840,10 @@ def _set_loadroom(s: _Setting) -> bool:
         set_flag(s.vict, PlayerFlag.LOADROOM, False)
         s.vict.load_room = NOWHERE
         return True
-    if not is_number(s.val):
+    if not means_place(s.val):
         return s.says("Must be 'off' or a room's virtual number.\r\n", False)
-    there = s.g.at(parse_int(s.val))
-    if there.room is None:
+    there = s.g.find_location(s.val)
+    if there is None:
         return s.says("That room does not exist!\r\n", False)
     set_flag(s.vict, PlayerFlag.LOADROOM, True)
     s.vict.load_room = there
@@ -1069,7 +1073,7 @@ _SET_FIELDS = (
     _SetField("basepl", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basepl"), "basepl")),
     _SetField("baseki", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("baseki"), "baseki")),
     _SetField("basest", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basest"), "basest")),
-    _SetField("droom", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _set_droom),
+    _SetField("droom", AdminLevel.GREATER_GOD, _BOTH, _PLACE, _set_droom),
     _SetField("absorbs", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _logged_set(setter("absorbs"), "absorbs", 0, 3)),
     _SetField(
         "ugp",
@@ -1142,7 +1146,7 @@ def _perform_set(ch: Character, vict: Character, f: _SetField, val_arg: str) -> 
     elif f.type == _NUMBER:
         s.value = _strtoll(val_arg)
         ch.send(f"{vict.display_name()}'s {f.name} set to {s.value}.\r\n")
-    else:
+    elif f.type == _MISC:
         ch.send(g.config_info.play.OK)
 
     return f.apply(s)

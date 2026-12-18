@@ -8,10 +8,9 @@ from __future__ import annotations
 from dbat.consts import Direction
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, echo_around, mob_cmd_allowed
 from dbat.entities import Character
+from dbat.entities.location import read_place
 from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
-from dbat.util.stringutils import is_number, parse_int
-from dbat.vnum import room_vnum
 lazy from dbat.dg.messages import send_to_zone, write_with_names
 lazy from dbat.net.messages import To
 
@@ -87,7 +86,8 @@ def zoneecho(r: AnyRunner, argument: str) -> None:
     if not room_number or not msg:
         r.log(f"{r.letter}zoneecho called with too few args")
         return
-    zone = r.g.zone_for_room(room_vnum(parse_int(room_number)))
+    number = read_place(room_number)  # (any in a zone's range will do, whether or not there is such a room)
+    zone = r.g.zone_for_room(number) if number is not None else None
     if zone is None:
         r.log(f"{r.letter}zoneecho called for nonexistent zone")
     else:
@@ -100,10 +100,11 @@ def recho(r: AnyRunner, argument: str) -> None:
     start, msg = take_arg(argument)
     finish, msg = take_arg(msg)
     msg = skip_spaces(msg)
-    if not msg or not start or not finish or not is_number(start) or not is_number(finish):
+    first, last = read_place(start), read_place(finish)  # (the rooms needn't be there)
+    if not msg or first is None or last is None:
         r.log(r.choose("mrecho called with too few args", "orecho: too few args", "wrecho: too few args"))
     else:
-        r.g.send_to_range(room_vnum(parse_int(start)), room_vnum(parse_int(finish)), f"{msg}\r\n")
+        r.g.send_to_range(first, last, f"{msg}\r\n")
 
 
 # ---- a mob's --------------------------------------------------------------------------------------------------------

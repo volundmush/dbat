@@ -29,6 +29,7 @@ from dbat.dg.wizard import type_names
 from dbat.entities import Character, Room, Zone
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy
 from dbat.entities.flags import has_flag
+from dbat.entities.location import read_place
 from dbat.net.messages import To, act
 from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.editor import text_or_undefined
@@ -48,7 +49,7 @@ from dbat.util.stringutils import (
     pad_coloured,
     parse_int,
 )
-from dbat.vnum import raw_or_none, vnum, vnum_or_none, vnum_range
+from dbat.vnum import raw_or_none, vnum, vnum_range
 lazy from dbat.dg.olc import TriggerEditor, start_trigger_editor
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.aedit import start_social_editor
@@ -173,7 +174,12 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
     if not buf1 or not builder:
         here = ch.location.vnum
         chosen = here.value if here is not None else None
-    elif not buf1[0].isdigit():
+    elif (room := read_place(buf1)) is not None:  # (one that isn't there yet is made)
+        chosen = room.value
+    elif buf1[0].isdigit():  # too big to be a room's
+        ch.send("Sorry, there is no zone for that number!\r\n")
+        return
+    else:
         if buf1.lower() != "save":
             ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return
@@ -181,7 +187,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         chosen = zone_to_save(ch, buf2, zone_vnum(0))
         if chosen is None:
             return
-    number = chosen if chosen is not None else parse_int(buf1)
+    number = chosen if chosen is not None else 0
 
     for dd in g.each_connection():
         session = dd.olc
@@ -312,7 +318,12 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
     if not buf1:  # the zone the builder is standing in
         here = ch.location.vnum
         chosen = here.value if here is not None else None
-    elif not buf1[0].isdigit():
+    elif (room := read_place(buf1)) is not None:
+        chosen = room.value
+    elif buf1[0].isdigit():  # too big to be a room's
+        ch.send("Sorry, there is no zone for that number!\r\n")
+        return
+    else:
         if buf1.lower() == "save":
             save = True
             chosen = zone_to_save(ch, buf2)
@@ -325,13 +336,12 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
                 bottom, rest = take_arg(rest)
                 top, rest = take_arg(rest)
                 zone_number = parse_int(buf2)
+                lowest, highest = read_place(bottom), read_place(top)
+                if lowest is None or highest is None:
+                    ch.send("Format: zedit new <zone number> <bottom-room> <upper-room>\r\n")
+                    return
                 # any negative, refused as -1
-                new_zone(
-                    ch,
-                    zone_vnum(-1 if zone_number < 0 else zone_number),
-                    room_vnum(parse_int(bottom)),
-                    room_vnum(parse_int(top)),
-                )
+                new_zone(ch, zone_vnum(-1 if zone_number < 0 else zone_number), lowest, highest)
             return
         else:
             ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
@@ -491,7 +501,12 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
     if not buf1:
         here = ch.location.vnum
         chosen = here.value if here is not None else None
-    elif not buf1[0].isdigit():
+    elif (room := read_place(buf1)) is not None:
+        chosen = room.value
+    elif buf1[0].isdigit():  # too big to be a room's
+        ch.send("Sorry, there is no zone for that number!\r\n")
+        return
+    else:
         if buf1.lower() != "save":
             ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return
@@ -499,7 +514,7 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
         chosen = zone_to_save(ch, buf2)
         if chosen is None:
             return
-    number = chosen if chosen is not None else parse_int(buf1)
+    number = chosen if chosen is not None else 0
 
     # Check that whatever it is isn't already being edited.
     for dd in g.each_connection():
@@ -1117,8 +1132,7 @@ def do_dig(ch: Character, argument: str) -> None:
         )
         return
 
-    rawvnum = parse_int(sroom)
-    rvnum = vnum_or_none(room_vnum, rawvnum)  # -1 removes the exit
+    rvnum = read_place(sroom)  # (one that isn't there yet is made)
     dir_ = Direction.find(sdir)
     here = ch.location
     zone = here.zone
@@ -1129,6 +1143,9 @@ def do_dig(ch: Character, argument: str) -> None:
     # Make sure that the builder has access to the zone he's in.
     if zone is None or not ch.can_edit_zone(zone):
         send_cannot_edit(ch, zone.number if zone is not None else None)
+        return
+    if rvnum is None and sroom != "-1":  # which removes the exit
+        ch.send("That isn't a room's number.\r\n")
         return
     # Lets not allow digging to limbo. After all, it'd just get us more errors on 'show errors'
     if rvnum == room_vnum(0):
@@ -1184,6 +1201,12 @@ def do_dig(ch: Character, argument: str) -> None:
         save_zone(g, there.zone)
 
 
+def _not_found(which: str, word: str) -> str:
+    """rclone's word for a room that isn't there (not echoed if it isn't a number: it may hold colour codes)"""
+    number = read_place(word) or (int(word) if word.lstrip("-").isdigit() else None)  # (-1, or too big)
+    return f"Could not find {which} room: {number}\r\n" if number is not None else "That isn't a room's number.\r\n"
+
+
 def do_rcopy(ch: Character, argument: str) -> None:
     g = ch.world
 
@@ -1197,27 +1220,21 @@ def do_rcopy(ch: Character, argument: str) -> None:
         )
         return
 
-    if not arg2:
-        tvnum = room_vnum(parse_int(arg))
-        rvnum = ch.location.vnum
-    else:
-        rvnum = room_vnum(parse_int(arg2))
-        tvnum = room_vnum(parse_int(arg))
-
-    if rvnum == room_vnum(0) or tvnum == room_vnum(0):
+    source = g.find_location(arg)
+    to = g.find_location(arg2) if arg2 else ch.location
+    if g.at(0) in (source, to):
         ch.send("The void is fine as it is, try again.\r\n")
         return
-    if rvnum == tvnum:
+    if source is not None and source == to:
         ch.send("Don't copy a room to its self!\r\n")
         return
-
-    base = g.room(tvnum)
+    base = source.room if source is not None else None
     if base is None:
-        ch.send(f"Could not find base room: {tvnum}\r\n")
+        ch.send(_not_found("base", arg))
         return
-    target = g.room(rvnum)
+    target = to.room if to is not None else None
     if target is None:
-        ch.send(f"Could not find target room: {raw_or_none(rvnum)}\r\n")
+        ch.send(_not_found("target", arg2) if arg2 else "Could not find target room: -1\r\n")
         return
 
     zone = target.zone
@@ -1235,10 +1252,10 @@ def do_rcopy(ch: Character, argument: str) -> None:
     target.ex_description = [copy.copy(e) for e in base.ex_description]
     # Finally copy over room flags
     target.room_flags = base.room_flags
-    g.send_to_imm(f"Log: {ch.display_name()} has copied room [{tvnum}] to room [{raw_or_none(rvnum)}].")
+    g.send_to_imm(f"Log: {ch.display_name()} has copied room [{base.number}] to room [{target.number}].")
     g.mark_unsaved(zone.number, SaveKind.WLD)
     save_zone(g, zone)
-    ch.send(f"Room [{tvnum}] copied to room [{raw_or_none(rvnum)}].\r\n")
+    ch.send(f"Room [{base.number}] copied to room [{target.number}].\r\n")
 
 
 class OasisCommand(Command):

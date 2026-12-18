@@ -39,6 +39,7 @@ from dbat.entities.field_paths import setter
 from dbat.entities.flags import set_flag
 from dbat.entities.object import ObjectAffect
 from dbat.entities.room import Exit
+from dbat.harness.legacy_api import room_people
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
@@ -61,7 +62,7 @@ cast = scene_cast()
 
 def _people(g: GameWorld, room: room_vnum | None) -> Iterator[Character]:
 
-    return g.room_people(room)
+    return room_people(g, room)
 
 
 def _obj(g: GameWorld, vnum: int) -> Object:
@@ -72,7 +73,7 @@ def _obj(g: GameWorld, vnum: int) -> Object:
 
 
 def clear_arena(g: GameWorld, a: Character | None, b: Character | None, c: Character | None = None) -> None:
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
 
     for who in _people(g, ARENA):
         if who is not a and who is not b and who is not c:
@@ -177,7 +178,7 @@ def trains(att: Character, share: float = 0.3) -> None:
     """att trains at level 70 with every stat at 30, carrying 1 in gravity that makes the training about this share of
     their power level."""
     g = att.world
-    from dbat.entities.room_utils import room_set_gravity
+    from dbat.harness.legacy_api import room_set_gravity
 
     obj = _obj(g, 70)
     obj.weight = 1
@@ -186,12 +187,12 @@ def trains(att: Character, share: float = 0.3) -> None:
     for set_ in (setter("real_abils.str"), setter("real_abils.cha"), setter("real_abils.con"),
                  setter("real_abils.intel"), setter("real_abils.wis"), setter("real_abils.dex")):  # fmt: skip
         set_(att, 30)
-    room_set_gravity(g, att.in_room, int(att.effective_maximum_power_level() * share))
+    room_set_gravity(g, att.location.vnum, int(att.effective_maximum_power_level() * share))
 
 
 def with_sensei(att: Character, paid: bool = True) -> None:
     """... with their sensei (a commoner's is in the town square), who is paid."""
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
 
     att.sensei = Sensei.COMMONER  # (it was an Assassin, now a Commoner like every old d20 class)
     att.leave()
@@ -203,10 +204,10 @@ def with_sensei(att: Character, paid: bool = True) -> None:
 def exercises(att: Character, gravity: int, vigor: int = 0) -> None:
     """att exercises at level 50 in this gravity, with this much more stamina, ki and power."""
     g = att.world
-    from dbat.entities.room_utils import room_set_gravity
+    from dbat.harness.legacy_api import room_set_gravity
 
     att.level = 50
-    room_set_gravity(g, att.in_room, gravity)
+    room_set_gravity(g, att.location.vnum, gravity)
     att.gain_base_stamina(vigor, True)
     att.gain_base_ki(vigor, True)
     att.gain_base_power_level(vigor, True)
@@ -216,11 +217,11 @@ def exercises(att: Character, gravity: int, vigor: int = 0) -> None:
 def to_lift(att: Character, weight: int = 1) -> Object:
     """... sitting by item70, of this weight, to meditate on."""
     g = att.world
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     obj = _obj(g, 70)
     obj.weight = weight
-    obj_to_room(obj, att.in_room)
+    obj_to_room(obj, att.location.vnum)
     att.position = Position.SITTING
     return obj
 
@@ -254,7 +255,7 @@ def the_dead(att: Character, alive: str = "") -> None:
     """... and every player there dead, but `alive`."""
     g = att.world
 
-    for c in _people(g, att.in_room):
+    for c in _people(g, att.location.vnum):
         if not c.is_npc():
             set_flag(c, AffFlag.SPIRIT, c.display_name() != alive)
 
@@ -262,7 +263,7 @@ def the_dead(att: Character, alive: str = "") -> None:
 def _snooped(att: Character) -> Iterator[Character]:
     """... with the first other player there snooping them: each snooper, as it is set."""
     g = att.world
-    for c in _people(g, att.in_room):
+    for c in _people(g, att.location.vnum):
         if c is not att and c.desc is not None and att.desc is not None and att.desc.snoop_by is None:
             c.desc.snooping = att.desc
             att.desc.snoop_by = c.desc
@@ -271,7 +272,7 @@ def _snooped(att: Character) -> Iterator[Character]:
 
 def exit_to(g: GameWorld, dir_: Direction, to: room_vnum | None, description: str = "") -> None:
     """... with an exit from room 301 in `dir` to `to`."""
-    from dbat.entities.room_utils import room_set_dir_option
+    from dbat.harness.legacy_api import room_set_dir_option
 
     exit_ = Exit()
     exit_.to_room = g.at(to)
@@ -310,7 +311,7 @@ def carries_as(att: Character, vnum: obj_vnum, name: str = "item70 tool") -> Obj
 def gardening(att: Character, skill: int, seedling: obj_vnum = obj_vnum(250)) -> Object | None:
     """... a gardener of this skill, in a garden of the arena, by a seedling of this vnum planted there."""
     g = att.world
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     att.set_skill_base(Skill.GARDENING, skill)
     room_set_flag(g, ARENA, RoomFlag.GARDEN1, True)
@@ -326,7 +327,7 @@ def gardening(att: Character, skill: int, seedling: obj_vnum = obj_vnum(250)) ->
 
 def planters(g: GameWorld, count: int) -> None:
     """... with `count` more plants growing there."""
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     for _ in range(count):
         plant = _obj(g, 70)
@@ -352,7 +353,7 @@ def player_named(att: Character, name: str) -> Character | None:
     """... another player there, by name."""
     g = att.world
 
-    for c in _people(g, att.in_room):
+    for c in _people(g, att.location.vnum):
         if not c.is_npc() and c.display_name() == name:
             return c
     return None
@@ -374,18 +375,18 @@ def holding(att: Character, name: str, type_: ItemType | None = None) -> Object:
 def at_duel_table(att: Character, cards: int) -> Object:
     """... sitting at an official duel table (vnum 604), its own table (600) in the room, with a case of cards."""
     g = att.world
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     seat = _obj(g, 70)
     renumber(seat, obj_vnum(604))
-    obj_to_room(seat, att.in_room)
+    obj_to_room(seat, att.location.vnum)
     att.sits = seat
     seat.sitting = att
     att.position = Position.SITTING
     table = _obj(g, 70)
     renumber(table, obj_vnum(600))
     table.name = "table"
-    obj_to_room(table, att.in_room)
+    obj_to_room(table, att.location.vnum)
     box = holding(att, "case")
     for _ in range(cards):
         card = _obj(g, 70)
@@ -422,7 +423,7 @@ _AROUND = (51, 52, 53, 54, 55, 56, 81, 82, 83, 84, 85, 86)
 def surrounded(g: GameWorld, sect: Sector, geffect: int = 0, exit_info: ExitFlag | None = None,
                keyword: str = "door") -> None:  # fmt: skip
     """... with a room in every direction from the arena, of this sector and ground effect, through exits like so."""
-    from dbat.entities.room_utils import room_get_dir_option, room_set_dir_option, room_set_geffect
+    from dbat.harness.legacy_api import room_get_dir_option, room_set_dir_option, room_set_geffect
 
     info = exit_info if exit_info is not None else ExitFlag(0)
     for dir_ in Direction:
@@ -444,7 +445,7 @@ def surrounded(g: GameWorld, sect: Sector, geffect: int = 0, exit_info: ExitFlag
 
 def thing_here(g: GameWorld, name: str, type_: ItemType, values: list[tuple[int, int]] | None = None) -> Object:
     """... and a thing in the room by that name, of this type, with these values."""
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     obj = _obj(g, 70)
     obj.name = name
@@ -474,7 +475,7 @@ def scouter_on(ch: Character, flag: ExtraFlag | None = None, freq: int = 0) -> O
 
 def away(ch: Character, freq: int = -1) -> None:
     """... moved to room 300, by the arena, wearing a scouter on freq unless it's -1."""
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
 
     ch.leave()
     char_to_room(ch, room_vnum(300))
@@ -611,7 +612,7 @@ def room_stock(g: GameWorld, vnum: room_vnum) -> None:
 
 def moved(ch: Character, to: room_vnum) -> None:
     g = ch.world
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
 
     room_stock(g, to)
     ch.leave()
@@ -641,7 +642,7 @@ def crowded(att: Character) -> None:
 def others_of(att: Character) -> Iterator[Character]:
     """Everyone in att's room but att, walked as room_people() is."""
     g = att.world
-    return (c for c in _people(g, att.in_room) if c is not att)
+    return (c for c in _people(g, att.location.vnum) if c is not att)
 
 
 def snoop_first(att: Character) -> Character | None:

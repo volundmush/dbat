@@ -50,8 +50,10 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import set_flag
+from dbat.entities.location import NOWHERE
 from dbat.entities.room import Exit
 from dbat.harness import scene_kit as kit
+from dbat.harness.legacy_api import room_contents, room_people
 from dbat.harness.scene_kit import ARENA, cast
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -154,7 +156,7 @@ def held(ch: Character, name: str, type_: ItemType) -> Object:
 
 
 def board_here(g: GameWorld) -> None:
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     obj = _obj(g, 70)
     obj.name = "board"
@@ -215,7 +217,7 @@ def carry(ch: Character, m: made) -> Object:
 
 def here(g: GameWorld, m: made, room: room_vnum = ARENA) -> Object:
     """... by it, in the arena or the room asked."""
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     obj = make(g, m)
     obj_to_room(obj, room)
@@ -264,14 +266,14 @@ def bare(ch: Character) -> None:
 def swept(g: GameWorld) -> None:
     """... the arena's floor swept of everything."""
 
-    for obj in g.room_contents(ARENA):
+    for obj in room_contents(g, ARENA):
         obj.extract()
 
 
 def _dummy_here(g: GameWorld) -> Character | None:
     from dbat.systems.search import isname
 
-    for c in g.room_people(ARENA):
+    for c in room_people(g, ARENA):
         if c.is_npc() and isname("dummy", c.name):
             return c
     return None
@@ -288,7 +290,7 @@ def dummy(g: GameWorld) -> Character | None:
 
 
 def zenni_here(g: GameWorld, amount: int) -> None:
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     obj_to_room(g.create_money(amount), ARENA)
 
@@ -680,7 +682,7 @@ _COOK_STOCK = tuple(range(1220, 1238))
 def cook(att: Character, ingredients: list[obj_vnum], stove: bool = False, skill: int = 100) -> None:
     """... a cook by a campfire, or a stove, with the ingredients of these vnums and the meals in stock."""
     g = att.world
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     _skill(att, Skill.COOKING, skill)
     if stove:
@@ -697,7 +699,7 @@ def cook(att: Character, ingredients: list[obj_vnum], stove: bool = False, skill
 def ruby_ready(att: Character, hot: bool = False) -> None:
     """... dressed as a demon, at a lava flow, with a blood ruby."""
     g = att.world
-    from dbat.entities.room_utils import room_set_geffect
+    from dbat.harness.legacy_api import room_set_geffect
 
     att.race = Race.DEMON
     _skill(att, Skill.FIGHTING_ARTS, 100)
@@ -737,7 +739,7 @@ def door_south(g: GameWorld, flags: ExitFlag, keyword: str = "door", key: int = 
                back: bool = True) -> Exit:  # fmt: skip
     """... the way south, to room 300, a door of these flags (and the way back too), named so, opened by this
     key."""
-    from dbat.entities.room_utils import room_get_dir_option, room_set_dir_option
+    from dbat.harness.legacy_api import room_get_dir_option, room_set_dir_option
 
     exit_ = room_get_dir_option(g, ARENA, Direction.SOUTH)
     assert exit_ is not None
@@ -832,7 +834,7 @@ def ship_at(att: Character, vnum: obj_vnum, aboard: bool, in_space: bool = False
     """... a ship of this vnum by the arena (in space if asked), with a hatch inside it in room 81, closed and locked
     as asked; att aboard by the hatch, or by the ship."""
     g = att.world
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
     from dbat.harness.scene_kit import room_set_flag
 
     flags = (kit.cont_value(ContainerFlag.CLOSEABLE) | (kit.cont_value(ContainerFlag.CLOSED) if closed else 0)
@@ -949,7 +951,7 @@ def one_of_a_kind(att: Character) -> Object:
 
     obj = g.create_object()
     obj.item_number = None
-    obj.in_room = None
+    obj.location = NOWHERE
     obj.name = "head"
     obj.short_description = "a bloody head"
     obj.type_flag = ItemType.OTHER
@@ -986,7 +988,7 @@ def flag_zone(g: GameWorld, room: room_vnum, flag: ZoneFlag) -> None:
 
 
 def key_exit(g: GameWorld, key: int) -> None:
-    from dbat.entities.room_utils import room_get_dir_option
+    from dbat.harness.legacy_api import room_get_dir_option
 
     kit.exit_to(g, Direction.NORTH, room_vnum(300))
     exit_ = room_get_dir_option(g, ARENA, Direction.NORTH)
@@ -1114,7 +1116,7 @@ def second_player(g: GameWorld) -> None:
 
 def pulled_into_void(ch: Character) -> None:
     """(Python's own) Ch idled into the void, as _check_idling() pulls a player there: in room 1, its room kept."""
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
 
     ch.was_in_room = ch.location
     ch.leave()
@@ -1326,7 +1328,7 @@ def remodelable(ch: Character) -> None:
     from dbat.consts import RoomFlag
     from dbat.harness.scene_kit import room_set_flag
 
-    room_set_flag(g, ch.in_room, RoomFlag.CANREMODEL, True)
+    room_set_flag(g, ch.location.vnum, RoomFlag.CANREMODEL, True)
 
 
 def with_droid(ch: Character) -> None:
@@ -1352,12 +1354,12 @@ def no_autosave(ch: Character) -> None:
 
 def board_by(ch: Character) -> None:
     """A message board where the builder stands"""
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     obj = _obj(ch.world, 70)
     obj.name = "board"
     obj.type_flag = ItemType.BOARD
-    obj_to_room(obj, ch.in_room)
+    obj_to_room(obj, ch.location.vnum)
 
 
 _PARTS["olc"] = {"board_by": board_by, "droid_only": droid_only, "full_of_houses": full_of_houses,

@@ -12,6 +12,7 @@ from dbat.consts import AffFlag, BonusTrait, Condition, PlayerFlag, Position, Ro
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.harness import scene_kit as kit
+from dbat.harness.legacy_api import room_contents, room_people
 from dbat.harness.scene_kit import ARENA, cast
 from dbat.races import Race
 from dbat.skills import Skill
@@ -49,9 +50,9 @@ def _sit_on(ch: Character, vnum: int) -> Object:
     kit.stock(g, [obj_vnum(vnum)])
     seat = g.read_object(obj_vnum(vnum))
     assert seat is not None
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
-    obj_to_room(seat, ch.in_room)
+    obj_to_room(seat, ch.location.vnum)
     ch.sits = seat
     seat.sitting = ch
     return seat
@@ -355,7 +356,7 @@ def gains(att: Character) -> None:
 def upkeep_hazards(att: Character) -> None:
     """point_update()'s hazards of the room: deep water, no air, space, lava; and a house, which relaxes."""
     g = att.world
-    from dbat.entities.room_utils import room_set_geffect, room_set_sector_type
+    from dbat.harness.legacy_api import room_set_geffect, room_set_sector_type
 
     room = g.room(ARENA)
     assert room is not None
@@ -431,7 +432,7 @@ def upkeep_idling(att: Character) -> None:
     idler.timer = play.idle_rent_time
     idler.was_in_room = idler.location  # in the void already
     point_update(g)
-    att.send(f"after the void: in {att.in_room!s}; Idler {'gone' if idler.desc is None else 'here'}\r\n")
+    att.send(f"after the void: in {att.location.vnum!s}; Idler {'gone' if idler.desc is None else 'here'}\r\n")
 
 
 def upkeep_characters(att: Character) -> None:
@@ -478,8 +479,7 @@ def upkeep_objects(att: Character) -> None:
     rent-free things left lying about, a hatch following its ship, and a healing tank recharging."""
     g = att.world
     from dbat.consts import VAL_HATCH_DEST, ExtraFlag, ItemType
-    from dbat.entities.relocate import obj_to_room
-    from dbat.entities.room_utils import room_set_geffect
+    from dbat.harness.legacy_api import obj_to_room, room_set_geffect
 
     def made(vnum: int, name: str = "thing") -> Object:
         kit.stock(g, [obj_vnum(vnum)])
@@ -606,7 +606,7 @@ def weather_plants(att: Character) -> None:
     """Plants in a garden as the hours pass: watered and growing, ripening, drying, withering, dead."""
     g = att.world
     from dbat.consts import VAL_GROWTH, VAL_MATGOAL, VAL_MATURITY, VAL_MAXMATURE, VAL_WATERLEVEL, ItemType
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
     from dbat.systems.weather import weather_and_time
 
     kit.room_set_flag(g, ARENA, RoomFlag.GARDEN1, True)
@@ -642,7 +642,7 @@ def soil_growth(att: Character) -> None:
     g = att.world
     from dbat.commands.interpreter import command_interpreter
     from dbat.consts import VAL_MATGOAL, VAL_MATURITY, VAL_MAXMATURE, VAL_WATERLEVEL
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
     from dbat.systems.weather import _grow_plants  # pyright: ignore[reportPrivateUsage]
 
     for quality in (0, 1, 7):
@@ -651,7 +651,7 @@ def soil_growth(att: Character) -> None:
         assert plant is not None
         plant.leave()
         att.inventory.add(plant)  # (planted from the inventory)
-        if att.in_room != ARENA:
+        if att.location.vnum != ARENA:
             att.leave()
             char_to_room(att, ARENA)
         kit.carries_as(att, obj_vnum(254), "item70 shovel")
@@ -660,7 +660,7 @@ def soil_growth(att: Character) -> None:
             att.wait = 0
             att.restore_stamina(False)  # (each dig tires: rested before the next)
             command_interpreter(att, "garden seedling plant")
-            if plant.in_room == ARENA:
+            if plant.location.vnum == ARENA:
                 break
         checks = 0
         while plant.value[VAL_MATURITY] < plant.value[VAL_MAXMATURE] and checks < 5000:
@@ -681,7 +681,7 @@ def zone_resets(att: Character) -> None:
     damage rebuilt)."""
     g = att.world
     from dbat.consts import ScriptType, Sector
-    from dbat.entities.room_utils import room_set_geffect, room_set_sector_type
+    from dbat.harness.legacy_api import room_set_geffect, room_set_sector_type
     from dbat.legacy.reset_commands import ResetCommand, give_commands
     from dbat.vnum import zone_vnum
 
@@ -797,7 +797,7 @@ def mob_behaviours(att: Character) -> None:
     def mob(*flags: MobFlag) -> Character:
         m = g.read_mobile(mob_vnum(310))
         assert m is not None
-        from dbat.entities.relocate import char_to_room
+        from dbat.harness.legacy_api import char_to_room
 
         char_to_room(m, ARENA)
         for f in flags:
@@ -865,7 +865,7 @@ def forged_summons(att: Character) -> None:
     g = att.world
     from dbat.commands.interpreter import command_interpreter
     from dbat.consts import ExtraFlag
-    from dbat.entities.room_utils import room_set_sector_type
+    from dbat.harness.legacy_api import room_set_sector_type
 
     kit.room_set_flag(g, ARENA, RoomFlag.EARTH, True)
     room_set_sector_type(g, ARENA, Sector.FIELD)
@@ -887,12 +887,12 @@ def forged_summons(att: Character) -> None:
 def flex_the_clumsy(att: Character, victim: Character) -> None:
     """Flex on a clumsy victim whose agility (affected) is 60 to 69: refused once it would pass 70."""
     from dbat.commands.interpreter import command_interpreter
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
 
     kit.focuses(att, 100)
-    if victim.in_room != att.in_room:
+    if victim.location.vnum != att.location.vnum:
         victim.leave()
-        char_to_room(victim, att.in_room)
+        char_to_room(victim, att.location.vnum)
     victim.set_bonus(BonusTrait.CLUMSY, 1)
     for dex in (60, 63, 65, 69):
         victim.remove_affects_setting(AffFlag.FLEX)
@@ -938,7 +938,7 @@ def multiform_clone(att: Character) -> None:
     att.transclass = 2
     att.wait = 0
     command_interpreter(att, "multiform split")
-    for clone in att.world.room_people(att.in_room):
+    for clone in room_people(att.world, att.location.vnum):
         if clone.original is att:
             limbs = " ".join(str(clone.limb(limb)) for limb in Limb)
             att.send(f"clone: limbs {limbs}, transclass {clone.transclass}; original's {att.transclass}\r\n")
@@ -962,7 +962,7 @@ def broken_machines(att: Character) -> None:
     g = att.world
     from dbat.consts import VAL_ALL_HEALTH
     from dbat.entities.object_utils import broken_update
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     kit.stock(g, [obj_vnum(11), obj_vnum(3034)])
     for vnum in (11, 3034):
@@ -1005,7 +1005,7 @@ def affects_wearing_off(att: Character) -> None:
 def auction_lots(att: Character) -> None:
     """The auction room's lots: one whose time is up taken away, one still running left."""
     g = att.world
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
     from dbat.systems.auction import expire_auction_lots
     from dbat.systems.spec_procs import AUCTION_ROOM, AUCTION_TIME
 
@@ -1018,7 +1018,7 @@ def auction_lots(att: Character) -> None:
         lot.aucTime = started
         obj_to_room(lot, AUCTION_ROOM)
     expire_auction_lots(g)
-    att.send(f"lots left: {len(list(g.room_contents(AUCTION_ROOM)))}\r\n")
+    att.send(f"lots left: {len(list(room_contents(g, AUCTION_ROOM)))}\r\n")
 
 
 def player_ticks(att: Character) -> None:
@@ -1063,7 +1063,7 @@ def player_ticks(att: Character) -> None:
 def _switched_absorbing(att: Character, tick: Callable[[str], None]) -> None:
     """The tester switched into an android mob that is absorbing the helper: the tick's NPC branch."""
     g = att.world
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
     from dbat.vnum import mob_vnum
 
     d, helper = att.desc, cast.helper

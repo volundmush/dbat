@@ -21,7 +21,7 @@ from dbat.consts import (
     SaveKind,
 )
 from dbat.entities import Zone
-from dbat.entities.location import Location
+from dbat.entities.location import Location, means_place
 from dbat.game_enum import member_or
 from dbat.olc.editor import Editor, text_or_undefined, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
@@ -1160,7 +1160,15 @@ class ConfigEditor(Editor):
             if real is not None:
                 o.set(c, real)
                 return True
-        elif o.type in (CT_INT, CT_ROOM, CT_METHOD, CT_PORT):  # the integer types
+        elif o.type == CT_ROOM and (means_place(line) or _whole_number(line) is not None):
+            there = g.find_location(line.strip())
+            if there is None:
+                self.send("That room doesn't exist!\r\n")
+                self.ask_option(o)
+                return False
+            o.set(c, there)
+            return True
+        elif o.type in (CT_INT, CT_METHOD, CT_PORT):  # the integer types
             read = _whole_number(line)
             if read is not None:
                 if o.range and (read < o.min or read > o.max):
@@ -1170,14 +1178,8 @@ class ConfigEditor(Editor):
                         self.send(f"Please enter a number between {o.min} - {o.max}.\r\n")
                     self.ask_option(o)
                     return False
-                if o.type == CT_ROOM and g.room(room_vnum(read)) is None:
-                    self.send("That room doesn't exist!\r\n")
-                    self.ask_option(o)
-                    return False
                 if o.type == CT_PORT:
                     o.set(c, read & 0xFFFF)
-                elif o.type == CT_ROOM:
-                    o.set_room(g, c, read)
                 else:
                     o.set(c, read)
                 return True

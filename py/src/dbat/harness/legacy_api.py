@@ -67,14 +67,16 @@ from dbat.consts import (
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectPrototype, ObjectTemplate, Room, Zone
 from dbat.entities.affect import Affect
 from dbat.entities.character import PlayerSpecials
+from dbat.entities.components import character_to_room, object_to_room
 from dbat.entities.location import NOWHERE, Location
+from dbat.entities.room import Exit
 from dbat.game_enum import GameEnum
 from dbat.races import Race, genome_by_id
 from dbat.senseis import Sensei
 from dbat.skills import Ability, Skill
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.log import mud_log
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum
 lazy from dbat.net.session import GameSession
 lazy from dbat.storage.players import remember_sensed
 
@@ -84,7 +86,7 @@ def desc_set_connected(d: GameSession, v: ConnectionState) -> None:
 
 
 def char_get_in_room(ch: Character) -> room_vnum | None:
-    return ch.in_room
+    return ch.location.vnum
 
 
 def char_get_weight(ch: MobTemplate) -> int:
@@ -287,8 +289,10 @@ def obj_set_short_description(obj: ObjectTemplate, v: str) -> None:
     obj.short_description = v
 
 
-def room_set_sector_type(room: Room, v: Sector) -> None:
-    room.sector_type = v
+def room_set_sector_type(g: GameWorld, room: room_vnum | None, v: Sector) -> None:
+    r = g.room(room)
+    if r is not None:
+        r.sector_type = v
 
 
 def char_set_sits(ch: Character, v: Object | None) -> None:
@@ -904,12 +908,15 @@ def obj_set_action_description(obj: ObjectTemplate, v: str) -> None:
     obj.action_description = v
 
 
-def room_set_description(room: Room, v: str) -> None:
-    room.description = v
+def room_set_description(g: GameWorld, room: room_vnum | None, v: str) -> None:
+    r = g.room(room)
+    if r is not None:
+        r.description = v
 
 
-def room_get_zone(room: Room) -> Zone | None:
-    return room.zone
+def room_get_zone(g: GameWorld, room: room_vnum | None) -> Zone | None:
+    r = g.room(room)
+    return r.zone if r is not None else None
 
 
 # ---- commands: the C++'s functions, and the subcommands the scenes pass them
@@ -1155,11 +1162,15 @@ def mob_proto_of(g: GameWorld, vnum: mob_vnum | None) -> MobPrototype | None:
 
 
 def room_people(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Character]:
-    return g.room_people(room)
+    """The characters in a room (by its vnum, or the room itself)."""
+    r = room if isinstance(room, Room) else g.room(room)
+    return iter(r.occupants) if r is not None else iter(())
 
 
 def room_contents(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Object]:
-    return g.room_contents(room)
+    """The objects lying in a room."""
+    r = room if isinstance(room, Room) else g.room(room)
+    return iter(r.inventory) if r is not None else iter(())
 
 
 def read_object(g: GameWorld, nr: obj_vnum) -> Object | None:
@@ -1221,3 +1232,77 @@ def handle_teleport(ch: Character, tar: Character | None, location: room_vnum) -
         mud_log("ERROR: handle_teleport called without a destination.")
         return
     appear_at(ch, ch.world.at(location) if tar is None or location != room_vnum(0) else tar.location)
+
+
+# ---- rooms by their numbers: the game asks a Location (entities/location.py) ----
+
+
+def obj_to_room(object_: Object | None, room: room_vnum | None) -> None:
+    """Puts an object in a room."""
+    if object_ is not None:
+        object_.put_at(object_.world.at(room))
+    else:
+        object_to_room(None, NOWHERE)
+
+
+def obj_to_char(object_: Object | None, ch: Character | None) -> None:
+    """Gives an object to a character."""
+    if ch is None:
+        mud_log(f"SYSERR: NULL obj ({'obj'}) or char ({'ch'}) passed to obj_to_char.")
+        return
+    ch.inventory.add(object_)
+
+
+def char_to_room(ch: Character | None, room: room_vnum | None) -> None:
+    """Places a character in a room."""
+    if ch is not None:
+        ch.put_at(ch.world.at(room))
+    else:
+        character_to_room(None, NOWHERE)
+
+
+def room_set_light(g: GameWorld, room: room_vnum | None, v: int) -> None:
+    r = g.room(room)
+    if r is not None:
+        r.light = v
+
+
+def room_get_dir_option(g: GameWorld, room: room_vnum | None, d: Direction) -> Exit | None:
+    r = g.room(room)
+    return r.exit(d) if r is not None else None
+
+
+def room_is_dark(g: GameWorld, room: room_vnum | None) -> bool:
+    """Room.is_dark(); no such room is logged and lit."""
+    r = g.room(room)
+    if r is None:
+        from dbat.util.log import mud_log
+
+        mud_log(f"room_is_dark: Invalid room {raw_or_none(room)}.")
+        return False
+    return r.is_dark()
+
+
+def room_set_geffect(g: GameWorld, room: room_vnum | None, v: int) -> None:
+    r = g.room(room)
+    if r is not None:
+        r.geffect = v
+
+
+def room_set_gravity(g: GameWorld, room: room_vnum | None, v: int) -> None:
+    r = g.room(room)
+    if r is not None:
+        r.gravity = v
+
+
+def room_set_dir_option(g: GameWorld, room: room_vnum | None, d: Direction, v: Exit | None) -> None:
+    """The exit, which the room now owns (in place of any it had)."""
+    r = g.room(room)
+    if r is not None:
+        r.set_exit(d, v)
+
+
+def room_set_dmg(g: GameWorld, room: room_vnum | None, v: int) -> None:
+    r = g.room(room)
+    if r is not None:
+        r.dmg = v

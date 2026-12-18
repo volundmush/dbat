@@ -45,7 +45,7 @@ def _label(ch: Character, text: str) -> None:
 
 
 def _mob(g: GameWorld, vnum: mob_vnum = _TALKER) -> Character:
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
 
     m = g.read_mobile(vnum)
     assert m is not None
@@ -60,7 +60,7 @@ def _room_people_list(g: GameWorld) -> IdList:
 
 
 def _gone(ch: Character) -> None:
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
     from dbat.vnum import room_vnum
 
     ch.leave()
@@ -212,7 +212,7 @@ def show_objects(att: Character) -> None:
     """show_obj_to_char() for every object of the world, then for objects in each state it shows: closed, locked,
     buried, sheathed, thrown, duplicated, sat on, posted, of each quality, growing, eaten, lit and fuelled."""
     g = att.world
-    from dbat.entities.relocate import obj_to_room
+    from dbat.harness.legacy_api import obj_to_room
 
     old_spot = att.skill(Skill.SPOT)
     att.set_skill_base(Skill.SPOT, 0)
@@ -620,7 +620,7 @@ def sense_track(att: Character) -> None:
     g = att.world
     from dbat.consts import Direction
     from dbat.entities.room import Exit
-    from dbat.entities.room_utils import room_set_dir_option
+    from dbat.harness.legacy_api import room_set_dir_option
     from dbat.systems.graph import do_track
     from dbat.vnum import room_vnum
 

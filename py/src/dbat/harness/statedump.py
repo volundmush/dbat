@@ -323,7 +323,7 @@ def object_instances(g: GameWorld, out: TextIO) -> None:
     """Every object, newest first: where it is and what it is now."""
     for id_, o in g.objects.visit():
         out.write(
-            f"object {id_} vnum {raw_or_none(o.item_number)} room {raw_or_none(o.in_room)} in "
+            f"object {id_} vnum {raw_or_none(o.item_number)} room {raw_or_none(o.location.vnum)} in "
             f"{o.in_obj.id if o.in_obj is not None else 0} carried "
             f"{o.carried_by.id if o.carried_by is not None else 0} worn {o.worn_by.id if o.worn_by is not None else 0} "
             f"on {o.worn_on.id if o.worn_on is not None else -1} loaded {raw_or_none(o.room_loaded.vnum)} "
@@ -352,8 +352,9 @@ def char_instances(g: GameWorld, out: TextIO) -> None:
     """Every character, newest first."""
     for id_, c in g.characters.visit():
         out.write(
-            f"char {id_} vnum {raw_or_none(c.nr)} room {raw_or_none(c.in_room)} home {raw_or_none(c.hometown.vnum)} "
-            f"pos {c.position.id} level {c.level} race {c.race.id} class {c.sensei.id} sex {c.sex.id} size "
+            f"char {id_} vnum {raw_or_none(c.nr)} room {raw_or_none(c.location.vnum)} "
+            f"home {raw_or_none(c.hometown.vnum)} pos {c.position.id} level {c.level} race {c.race.id} "
+            f"class {c.sensei.id} sex {c.sex.id} size "
             f"{c.size.id if c.size is not None else -1} "
             f"align {c.alignment} {text(c.short_descr)}\n"
         )

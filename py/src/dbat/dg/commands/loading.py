@@ -9,11 +9,11 @@ from dbat.dg.uids import can_wear_on_pos, wear_position
 from dbat.entities import Character, Object
 from dbat.entities.flags import set_flag
 from dbat.systems.search import SearchTarget, get_obj_in_list_vis, get_obj_pos_in_equip_vis, isname
-from dbat.util.args import skip_spaces, take_arg
+from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
 from dbat.util.stringutils import is_abbrev, is_number, parse_int
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+from dbat.vnum import mob_vnum, obj_vnum
 lazy from dbat.dg import events
 
 __all__ = ["do_mjunk", "do_mload", "do_mpurge", "do_mtransform", "dupe", "load", "otransform", "purge"]
@@ -39,8 +39,8 @@ def load(r: AnyRunner, argument: str) -> None:
     if is_abbrev(type_, "mob"):  # load mob to target room - Jamie Nelson, April 13 2004
         to = room
         if target:
-            to = g.at(room_vnum(parse_int(target)) if is_digit(target[0]) else None)
-            if to.room is None:
+            to = g.find_location(take_word(target)[0])
+            if to is None:
                 r.log(f"{r.letter}load: room target vnum doesn't exist (loading mob vnum {number} to room {target})")
                 return
         loaded = g.read_mobile(mob_vnum(number))

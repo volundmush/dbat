@@ -1,15 +1,1 @@
 # check-location.py's counts: <what is left of the old way to say where something is> <file>. Lower it with tools/check-location.py --update.
-5 py/src/dbat/commands/olc.py
-1 py/src/dbat/commands/wizard/players.py
-1 py/src/dbat/commands/wizard/world.py
-1 py/src/dbat/dg/commands/loading.py
-3 py/src/dbat/dg/commands/messages.py
-1 py/src/dbat/dg/commands/moving.py
-2 py/src/dbat/dg/commands/runner.py
-1 py/src/dbat/dg/effects.py
-1 py/src/dbat/dg/fields/room.py
-1 py/src/dbat/dg/variables.py
-2 py/src/dbat/entities/relocate.py
-1 py/src/dbat/entities/room_utils.py
-1 py/src/dbat/structs.py
-3 py/src/dbat/systems/houses.py

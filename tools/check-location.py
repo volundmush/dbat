@@ -3,9 +3,7 @@
 code asks that about a place. This counts, per file of the Python port (py/src/dbat), what is left of the old way:
 
 - `in_room`, the number of the room something is in;
-- a call of one of entities/room_utils.py's functions, which take a room's number;
-- a call of char_to_room(), obj_to_room() or the two they end in, rather than put_at();
-- a call of the GameWorld's send_to_room(), room_people(), room_contents() or room_contents_slot(), which take one too;
+- a call of character_to_room() or object_to_room(), rather than put_at();
 - a room's number read from a typed word, room_vnum(parse_int(...)) or g.at(parse_int(...)), rather than by
   g.find_location().
 
@@ -22,39 +20,27 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'py', 'src', 'dbat')
 BASELINE = os.path.join(ROOT, 'tools', 'check-location.baseline')
-ROOM_UTILS = os.path.join(SRC, 'entities', 'room_utils.py')
 
 # The tests' scenes are the C++'s, and go on calling what it had.
 SKIP = ('harness',)
-PLACING = {'char_to_room', 'obj_to_room', 'character_to_room', 'object_to_room'}
+PLACING = {'character_to_room', 'object_to_room'}
 # Where put_at() and what it calls are written.
 PUT_AT = {os.path.join('py', 'src', 'dbat', 'entities', *p) for p in
           (('components.py',), ('object.py',), ('character', '__init__.py'))}
-WORLD = {'send_to_room', 'room_people', 'room_contents', 'room_contents_slot'}
-
-
-def helpers():
-    """the names of room_utils.py's functions, while there is one"""
-    if not os.path.exists(ROOM_UTILS):
-        return set()
-    tree = ast.parse(open(ROOM_UTILS, encoding='utf-8').read())
-    return {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
 
 
 def _name(node):
     return node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else ''
 
 
-def find(f, tree, helper_names):
+def find(f, tree):
     out = []
     for n in ast.walk(tree):
         if isinstance(n, ast.Attribute) and n.attr == 'in_room':
             out.append((f, n.lineno, 'in_room'))
         elif isinstance(n, ast.Call):
             called = _name(n.func)
-            if called in helper_names or called in PLACING and f not in PUT_AT:
-                out.append((f, n.lineno, f'{called}()'))
-            elif called in WORLD and isinstance(n.func, ast.Attribute):
+            if called in PLACING and f not in PUT_AT:
                 out.append((f, n.lineno, f'{called}()'))
             elif called in ('room_vnum', 'at') and n.args and isinstance(n.args[0], ast.Call) and _name(n.args[0].func) == 'parse_int':
                 out.append((f, n.lineno, f'{called}(parse_int())'))
@@ -63,14 +49,13 @@ def find(f, tree, helper_names):
 
 def main():
     found = []
-    names = helpers()
     for dirpath, dirs, files in os.walk(SRC):
         if dirpath == SRC:
             dirs[:] = [d for d in dirs if d not in SKIP]
         for name in files:
             if name.endswith('.py'):
                 path = os.path.join(dirpath, name)
-                found += find(os.path.relpath(path, ROOT), ast.parse(open(path, encoding='utf-8').read()), names)
+                found += find(os.path.relpath(path, ROOT), ast.parse(open(path, encoding='utf-8').read()))
     found.sort()
     if '--list' in sys.argv:
         for f, line, what in found:

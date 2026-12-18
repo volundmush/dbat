@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from dbat.consts import MAX_DG_VAR_LENGTH, Direction, ScriptType
+from dbat.entities.location import read_place
 from dbat.util.log import mud_log
 
 __all__ = ["Variable", "Variables", "plain_value", "render", "replacement", "substitute"]
@@ -238,8 +239,8 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
         vd = thescript.global_vars.find(field)
         return vd.value if vd is not None else ""
     if name.lower() == "people":
-        num = parse_int(field)
-        return str(players_in_room(g, room_vnum(num)) if num > 0 else 0)
+        number = read_place(field)
+        return str(players_in_room(g, number) if number is not None and number != room_vnum(0) else 0)
     if name.lower() == "time":
         t = g.time_info
         for what, value in (("hour", t.hours), ("day", t.day + 1), ("month", t.month + 1), ("year", t.year)):
@@ -251,10 +252,9 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
         if not subfield:
             script_log(g, "findmob.vnum(mvnum) - illegal syntax" if mob else "findobj.vnum(ovnum) - illegal syntax")
             return "0"
-        rrnum = room_vnum(parse_int(field))
-        room = g.rooms.find(rrnum)
+        room = there.room if (there := g.find_location(field)) is not None else None
         if room is None:
-            script_log(g, f"{'findmob' if mob else 'findobj'}.vnum(ovnum): No room with vnum {rrnum}")
+            script_log(g, f"{'findmob' if mob else 'findobj'}.vnum(ovnum): No room with vnum {field}")
             return "0"
         if not mob:  # item_in_list looks within containers as well
             return str(count_items(g, subfield, room.contents))

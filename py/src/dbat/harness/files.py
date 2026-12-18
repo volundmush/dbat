@@ -108,7 +108,7 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
         out[path] = repr(x) if type(x).__repr__ is not object.__repr__ else type(x).__name__
         return
     for name in names:
-        if name in ("world", "room_vnums"):  # (a zone's rooms: told with their zones)
+        if name in ("world", "room_vnums", "_places"):  # (a zone's rooms: told with their zones; g.at()'s, a cache)
             continue
         try:
             v = getattr(x, name)
@@ -675,7 +675,7 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
             create_entry(g, k.player.lower())
         if k.base == "protos":
             from dbat.dg.registry import register_character
-            from dbat.entities.relocate import char_to_room
+            from dbat.harness.legacy_api import char_to_room
 
             register_character(c.ch)
             char_to_room(c.ch, next(iter(g.rooms.vnums())))

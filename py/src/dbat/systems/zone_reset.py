@@ -218,8 +218,8 @@ def _load_mob(room: Room, reset: LoadMob) -> None:
     mob = g.read_mobile(reset.mob)
     assert mob is not None
     here = room.location
-    full = reset.room_limit > 0 and reset.room_limit <= sum(
-        1 for _, i in g.characters.visit() if i.hometown == here and i.mob_vnum() == reset.mob
+    full = reset.room_limit > 0 and reset.room_limit <= sum(  # (by number: this asks it of everyone, often)
+        1 for _, i in g.characters.visit() if i.hometown.vnum == room.number and i.mob_vnum() == reset.mob
     )
     mob.put_at(here)
     if full:

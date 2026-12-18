@@ -33,12 +33,12 @@ from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import ChoiceMenu, FlagMenu
 from dbat.skills import Skill
 from dbat.storage.world import save_zone
-from dbat.structs import ExtraDescription, GameWorld, obj_vnum, room_vnum, trig_vnum
+from dbat.structs import ExtraDescription, obj_vnum, room_vnum, trig_vnum
 from dbat.systems.maputils import update_space
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
-from dbat.vnum import raw_or_none, vnum_or_none, zone_vnum
+from dbat.vnum import raw_or_none, zone_vnum
 lazy from dbat.commands.wizard.comm import CmdWiznet
 lazy from dbat.net.session import GameSession
 
@@ -73,19 +73,15 @@ _EXITS = (
 )
 
 
-type _SetExit = Callable[[GameWorld, Exit, int], None]
+type _SetExit = Callable[[Exit, int], None]
 
 
 def _set_int(name: str) -> _SetExit:
     """Stores a number into one of an exit's int fields, any negative one as -1"""
-    return lambda g, e, n: setattr(e, name, max(n, -1))
+    return lambda e, n: setattr(e, name, max(n, -1))
 
 
-def _set_room(name: str) -> _SetExit:
-    return lambda g, e, n: setattr(e, name, NOWHERE if n < 0 else g.at(n))
-
-
-def _set_key(g: GameWorld, e: Exit, n: int) -> None:
+def _set_key(e: Exit, n: int) -> None:
     e.key = None if n < 0 else obj_vnum(n)
 
 
@@ -106,8 +102,6 @@ _EXIT_FIELDS = (
     _ExitField("a", "Enter DC for skill required to pass through exit : ", _set_int("dcmove"), None),
     _ExitField("b", "Enter the SAVE TYPE for failed skill checks : ", _set_int("failsavetype"), None),
     _ExitField("c", "Enter the DC to beat for SAVE from failed skill checks : ", _set_int("dcfailsave"), None),
-    _ExitField("d", "Enter the room to send play to for minor save failure : ", _set_room("failroom"), None),
-    _ExitField("e", "Enter the room to send play to for major save failure : ", _set_room("totalfailroom"), None),
 )
 
 # The main menu's choices only builders have: a mortal remodeling with a droid has the others
@@ -448,25 +442,36 @@ class RoomEditor(Editor):
             case "6":
                 self.room.set_exit(self.exit_dir, None)
                 self.done()
+            case "d":
+                self.ask(lambda typed: self.set_fail_room(False, typed),
+                         "Enter the room to send play to for minor save failure : ")  # fmt: skip
+            case "e":
+                self.ask(lambda typed: self.set_fail_room(True, typed),
+                         "Enter the room to send play to for major save failure : ")  # fmt: skip
             case "9":
                 self.ask(self.set_exit_skill, "Enter skill to be checked to pass through exit : ")
             case _:
                 self.send("Try again : ")
 
     def set_exit_to(self, line: str) -> None:
-        number = parse_int(line)
-        if number != -1 and self.world.room(room_vnum(number)) is None:
-            self.send("That room does not exist, try again : ")
-            return
-        self.exit().to_room = self.world.at(vnum_or_none(room_vnum, number))
-        self.exit_menu()
+        there = self.read_room(line)
+        if there is not None:
+            self.exit().to_room = there
+            self.exit_menu()
+
+    def set_fail_room(self, total: bool, line: str) -> None:
+        """Where whoever fails to get through is sent, for a major failure (total) or a minor one"""
+        there = self.read_room(line)
+        if there is not None:
+            setattr(self.exit(), "totalfailroom" if total else "failroom", there)
+            self.exit_menu()
 
     def set_exit_keyword(self, line: str) -> None:
         self.exit().keyword = text_or_undefined(line)
         self.exit_menu()
 
     def set_exit_number(self, f: _ExitField, line: str) -> None:
-        f.set(self.world, self.exit(), parse_int(line))
+        f.set(self.exit(), parse_int(line))
         self.exit_menu()
 
     def set_exit_skill(self, line: str) -> None:

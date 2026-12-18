@@ -41,6 +41,7 @@ from dbat.consts import (
 from dbat.entities import Object, ObjectPrototype, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag
+from dbat.entities.location import read_place
 from dbat.entities.objects import clear_object, obj_assign
 from dbat.net.messages import act
 from dbat.olc.editor import Editor, clear_screen, text_or_undefined, wiznet_text, yes_or_no
@@ -769,7 +770,8 @@ class ObjectEditor(Editor):
             self.send(q.prompt)
 
     def value_typed(self, line: str) -> None:
-        n = parse_int(line)
+        room = read_place(line.strip())  # (a portal's, a hatch's or a vehicle's value is a room's number)
+        n = room.value if room is not None else parse_int(line)
         if self.value_number == 2:
             self.second_value_answer(n)
         else:

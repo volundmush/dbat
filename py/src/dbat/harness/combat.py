@@ -49,10 +49,10 @@ from dbat.consts import (
 from dbat.entities import Character, Object
 from dbat.entities.field_paths import setter
 from dbat.entities.flags import set_flag
-from dbat.entities.room_utils import room_set_dmg, room_set_gravity
 from dbat.harness import scene_kit as kit
 from dbat.harness import th
 from dbat.harness.cases import Tally, fork_case, read_transcripts
+from dbat.harness.legacy_api import room_set_dmg, room_set_gravity
 from dbat.races import GENOMES, Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -270,7 +270,7 @@ class Fight:
         ch.charge = int(ch.maximum_ki() * r.choice((0, 0.02, 0.2, 0.5, 1, 1)))
 
     def mob(self, vnum: int | None = None, power: int | None = None) -> Character:
-        from dbat.entities.relocate import char_to_room
+        from dbat.harness.legacy_api import char_to_room
 
         r = self.r
         ch = self.g.read_mobile(mob_vnum(vnum if vnum is not None else r.choice((310, 311, 312, 320))))
@@ -370,7 +370,7 @@ class Fight:
         return obj
 
     def thing(self, vnum: int) -> Object:
-        from dbat.entities.relocate import obj_to_room
+        from dbat.harness.legacy_api import obj_to_room
 
         obj = self.g.read_object(obj_vnum(vnum))
         assert obj is not None
@@ -416,7 +416,7 @@ class Fight:
 
     def elsewhere(self, vnum: int) -> None:
         """Everyone moved to this room, made if it isn't there."""
-        from dbat.entities.relocate import char_to_room
+        from dbat.harness.legacy_api import char_to_room
 
         here = self.g.room(ARENA)
         assert here is not None
@@ -428,7 +428,7 @@ class Fight:
             room.name = "Elsewhere"
         room.sector_type = here.sector_type
         for ch in (*self.players, *self.mobs):
-            if self.alive(ch) and ch.in_room == ARENA:
+            if self.alive(ch) and ch.location.vnum == ARENA:
                 ch.leave()
                 char_to_room(ch, room_vnum(vnum))
 
@@ -496,8 +496,9 @@ class Fight:
                 f"{o.worn_on.id if o.worn_on is not None else -1}:{o.value[VAL_ALL_HEALTH]}" for o in ch.equipment
             )
             out.append(
-                f"-- {ch.name} in {ch.in_room!r} pl {ch.current_health()}/{ch.maximum_health()} ki {ch.current_ki()} "
-                f"st {ch.current_stamina()} lf {ch.current_life_force()} charge {ch.charge} barrier {ch.barrier} "
+                f"-- {ch.name} in {ch.location.vnum!r} pl {ch.current_health()}/{ch.maximum_health()} "
+                f"ki {ch.current_ki()} st {ch.current_stamina()} lf {ch.current_life_force()} "
+                f"charge {ch.charge} barrier {ch.barrier} "
                 f"exp {ch.exp} gold {ch.gold} level {ch.level} ps {ch.practice_points} up {ch.upgrade} wait {ch.wait} "
                 f"fury {ch.fury} rage {ch.rage_meter} cool {ch.cooldown} mobcharge {ch.mobcharge} alt {ch.altitude} "
                 f"grap {hold} hits {ch.combhits} sup {ch.suppressed()} limbs {[ch.limb(x) for x in Limb]} "
@@ -505,10 +506,10 @@ class Fight:
                 f"death {ch.death_type.id}\n"
             )  # fmt: skip
         for _, obj in g.objects.visit():
-            if obj.kicharge or obj.target is not None or obj.fellow_wall is not None or obj.in_room == ARENA:
+            if obj.kicharge or obj.target is not None or obj.fellow_wall is not None or obj.location.vnum == ARENA:
                 out.append(
-                    f"++ {obj.short_description} in {obj.in_room!r} ki {obj.kicharge} distance {obj.distance} weight "
-                    f"{obj.weight} values {[obj.value[i] for i in range(8)]} flags {obj.extra_flags.value:x}\n"
+                    f"++ {obj.short_description} in {obj.location.vnum!r} ki {obj.kicharge} distance {obj.distance} "
+                    f"weight {obj.weight} values {[obj.value[i] for i in range(8)]} flags {obj.extra_flags.value:x}\n"
                 )
         room = g.room(ARENA)
         assert room is not None
@@ -1090,7 +1091,7 @@ def death(f: Fight) -> None:
         dies.set_carrier(f.att)
     killer.charge = killer.maximum_ki()
     for _ in range(4):
-        if not f.alive(dies) or dies.in_room != ARENA:
+        if not f.alive(dies) or dies.location.vnum != ARENA:
             break
         f.type(killer, f.attack_line(f.name_of(dies)))
         f.beats(1)
@@ -1490,7 +1491,7 @@ def plain(f: Fight) -> None:
 
 def kit_mob(f: Fight) -> Character:
     """A plain mob, as strong as the player."""
-    from dbat.entities.relocate import char_to_room
+    from dbat.harness.legacy_api import char_to_room
 
     m = f.g.read_mobile(mob_vnum(310))
     assert m is not None
@@ -1577,7 +1578,7 @@ class Driver:
     """One booted game, and four players in the arena: two who fight, a third, and one who watches."""
 
     def __init__(self) -> None:
-        from dbat.entities.relocate import char_to_room
+        from dbat.harness.legacy_api import char_to_room
 
         self.g = g = th.th_boot_at(TRANSCRIPT_TIME)
         self.players: list[Character] = []
@@ -1600,7 +1601,7 @@ class Driver:
         circle_srandom(self.g, seed_for(what))
         kit.clear_arena(self.g, *self.players[:3])
         self.players[3].leave()
-        from dbat.entities.relocate import char_to_room
+        from dbat.harness.legacy_api import char_to_room
 
         char_to_room(self.players[3], ARENA)
         f = Fight(self, rng, n)

@@ -28,9 +28,9 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import object_list_new_owner
 from dbat.net.messages import act
 from dbat.skills import Skill
+from dbat.structs import GameWorld, IdList
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
@@ -258,3 +258,12 @@ def make_corpse(ch: Character, killer: Character | None) -> None:
         ch.carry_items = 0
         ch.carry_weight = 0
     corpse.put_at(ch.location)
+
+
+def object_list_new_owner(g: GameWorld, list_: IdList, ch: Character | None) -> None:
+    """Set all carried_by to point to new owner"""
+    for id_ in list_.ids():
+        obj = g.objects.find(id_)
+        if obj is not None:
+            object_list_new_owner(g, obj.contains, ch)
+            obj.carried_by = ch
