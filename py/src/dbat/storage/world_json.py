@@ -1,5 +1,6 @@
 """The zone files, world/zones/<number>.json: a zone, its rooms, and what each reset puts back in them. Every .json file
-there is a zone, so there is no index (but index.mini lists the few a mini-mud loads).
+there is a zone, so there is no index (but index.mini lists the few a mini-mud loads). And the Areas' files,
+world/areas/<number>.json (entities/areas.py), with world/areas/index.json holding the next Area's number.
 
 The models below are the files' format. A field at its default isn't written; one the models don't know, or of the wrong
 type, stops the load with where it is. Flags, directions, sectors, skills and places to wear things go by their names in
@@ -17,6 +18,7 @@ from pydantic_core import from_json
 
 from dbat.consts import Direction, ExitFlag, RoomFlag, Sector, WearSlot, ZoneFlag
 from dbat.entities import Room, Zone
+from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileOverride
 from dbat.entities.resets import (
     AttachTrigger,
     DoorState,
@@ -39,7 +41,7 @@ from dbat.skills import Skill
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum, zone_vnum
 
-__all__ = ["ZoneFile", "dumps", "loads"]
+__all__ = ["AreaFile", "ZoneFile", "area_dumps", "area_loads", "dumps", "index_dumps", "index_loads", "loads"]
 
 
 # ---- the format --------------------------------------------------------------------------------------------------
@@ -169,6 +171,50 @@ class ZoneFile(_Model):
     min_level: int = 0
     max_level: int = 0
     rooms: list[RoomFile] = []
+
+
+type Triple = tuple[int, int, int]
+
+
+class ShapeFile(_Model):
+    kind: Literal["box", "round"] = "box"
+    centre: Triple = (0, 0, 0)
+    reach: dict[str, int] = {}  # north, east, south, west, up, down
+    priority: int = 0
+    sector: str
+    name: str = ""
+    description: str = ""
+    flags: list[str] | None = None
+    gravity: int | None = None
+
+
+class OverrideFile(_Model):
+    at: Triple
+    sector: str | None = None
+    name: str | None = None
+    description: str | None = None
+    flags: list[str] | None = None
+    gravity: int | None = None
+    extra_descriptions: list[ExtraFile] | None = None
+    exits: dict[str, ExitFile | None] = {}  # null: blocked
+
+
+class AreaFile(_Model):
+    format: Literal[1]
+    number: int
+    name: str
+    zone: int | None = None
+    description: str = ""
+    tile_name: str = ""
+    sector: str | None = None  # with one, every coordinate is a tile
+    flags: list[str] = []
+    destination: Triple = (0, 0, 0)
+    shapes: list[ShapeFile] = []
+    overrides: list[OverrideFile] = []
+
+
+class AreaIndex(_Model):
+    next: int  # the next Area's number: one is never used again
 
 
 # ---- reading -----------------------------------------------------------------------------------------------------
@@ -326,6 +372,78 @@ def loads(g: GameWorld, path: str, text: str) -> Zone:
     return zone
 
 
+def _at(t: Triple) -> Coordinates:
+    return Coordinates(*t)
+
+
+def _shape(f: ShapeFile) -> Shape:
+    return Shape(
+        kind=ShapeKind(f.kind),
+        centre=_at(f.centre),
+        reach={_member(Direction, way, "direction"): n for way, n in f.reach.items()},
+        priority=f.priority,
+        sector=_member(Sector, f.sector, "sector"),
+        name=f.name,
+        description=_text(f.description),
+        flags=None if f.flags is None else _flags(RoomFlag, f.flags, "room flag"),
+        gravity=f.gravity,
+    )
+
+
+def _override(g: GameWorld, f: OverrideFile) -> TileOverride:
+    extras = None
+    if f.extra_descriptions is not None:
+        extras = [ExtraDescription(x.keyword, _text(x.description)) for x in f.extra_descriptions]
+    return TileOverride(
+        sector=None if f.sector is None else _member(Sector, f.sector, "sector"),
+        name=f.name,
+        description=None if f.description is None else _text(f.description),
+        flags=None if f.flags is None else _flags(RoomFlag, f.flags, "room flag"),
+        gravity=f.gravity,
+        extra_descriptions=extras,
+        exits={_member(Direction, way, "direction"): None if e is None else _exit(g, e) for way, e in f.exits.items()},
+    )
+
+
+def area_loads(g: GameWorld, path: str, text: str) -> Area:
+    """An Area's file's Area, put into g.areas; LoadError if it can't be read."""
+    try:
+        f = AreaFile.model_validate_json(text)
+    except ValidationError as e:
+        raise LoadError(path, 0, _problem(text, e)) from None
+    if f.number in g.areas:
+        raise LoadError(path, 0, f"Area #{f.number} is defined twice")
+    try:
+        area = Area(
+            g,
+            number=f.number,
+            name=f.name,
+            zone_number=_vnum(zone_vnum, f.zone),
+            description=_text(f.description),
+            tile_name=f.tile_name,
+            sector=None if f.sector is None else _member(Sector, f.sector, "sector"),
+            flags=_flags(RoomFlag, f.flags, "room flag"),
+            destination=_at(f.destination),
+            shapes=[_shape(s) for s in f.shapes],
+        )
+        for o in f.overrides:
+            if _at(o.at) in area.overrides:
+                raise _BadName(f"the tile at {_at(o.at)} is overridden twice")
+            area.overrides[_at(o.at)] = _override(g, o)
+    except _BadName as e:
+        raise LoadError(path, 0, str(e)) from None
+    g.areas[area.number] = area
+    return area
+
+
+def index_loads(path: str, text: str) -> int:
+    """The next Area's number, from the index; LoadError if it can't be read."""
+    try:
+        return AreaIndex.model_validate_json(text).next
+    except ValidationError as e:
+        raise LoadError(path, 0, _problem(text, e)) from None
+
+
 # ---- writing -----------------------------------------------------------------------------------------------------
 
 
@@ -436,3 +554,61 @@ def dumps(zone: Zone) -> str:
         rooms=[_room_file(room) for room in zone.rooms()],
     )
     return f.model_dump_json(indent=2, exclude_defaults=True) + "\n"
+
+
+def _triple(at: Coordinates) -> Triple:
+    return (at.x, at.y, at.z)
+
+
+def _shape_file(s: Shape) -> ShapeFile:
+    return ShapeFile(
+        kind=s.kind.value,
+        centre=_triple(s.centre),
+        reach={_name(way): s.reach[way] for way in Direction if s.reach.get(way)},
+        priority=s.priority,
+        sector=_name(s.sector),
+        name=_plain(s.name),
+        description=_plain(s.description),
+        flags=None if s.flags is None else _flag_names(s.flags),
+        gravity=s.gravity,
+    )
+
+
+def _override_file(at: Coordinates, o: TileOverride) -> OverrideFile:
+    extras = None
+    if o.extra_descriptions is not None:
+        extras = [ExtraFile(keyword=_plain(x.keyword), description=_plain(x.description)) for x in o.extra_descriptions]
+    return OverrideFile(
+        at=_triple(at),
+        sector=None if o.sector is None else _name(o.sector),
+        name=None if o.name is None else _plain(o.name),
+        description=None if o.description is None else _plain(o.description),
+        flags=None if o.flags is None else _flag_names(o.flags),
+        gravity=o.gravity,
+        extra_descriptions=extras,
+        exits={
+            _name(way): None if (e := o.exits[way]) is None else _exit_file(e) for way in Direction if way in o.exits
+        },
+    )
+
+
+def area_dumps(area: Area) -> str:
+    """The Area's file, its overrides in order of their coordinates."""
+    f = AreaFile(
+        format=1,
+        number=area.number,
+        name=_plain(area.name),
+        zone=_number(area.zone_number),
+        description=_plain(area.description),
+        tile_name=_plain(area.tile_name),
+        sector=None if area.sector is None else _name(area.sector),
+        flags=_flag_names(area.flags),
+        destination=_triple(area.destination),
+        shapes=[_shape_file(s) for s in area.shapes],
+        overrides=[_override_file(at, area.overrides[at]) for at in sorted(area.overrides)],
+    )
+    return f.model_dump_json(indent=2, exclude_defaults=True) + "\n"
+
+
+def index_dumps(next_number: int) -> str:
+    return AreaIndex(next=next_number).model_dump_json(indent=2) + "\n"

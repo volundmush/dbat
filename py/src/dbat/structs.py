@@ -34,6 +34,7 @@ from dbat.consts import (
     Sky,
     Sun,
 )
+from dbat.entities.areas import Area
 from dbat.entities.location import NOWHERE, Location, means_place, read_place
 from dbat.entities.world_edits import WorldEdits
 from dbat.loop.jobs import Jobs, JobsAtOnce
@@ -600,6 +601,8 @@ class GameWorld(WorldEdits):
     BOARDNEWMORT: int = 0
     mail: list[MailLetter] = field(default_factory=lambda: [])
     houses: list[House] = field(default_factory=lambda: [])  # up to MAX_HOUSES
+    areas: dict[int, Area] = field(default_factory=lambda: {})  # by number (entities/areas.py)
+    next_area: int = 1  # the next new Area's number: one is never used again
     _places: dict[int, Location] = field(default_factory=lambda: {}, repr=False)  # at()'s, made once each
     ban_list: list[BanEntry] = field(default_factory=lambda: [])  # newest first
     invalid_list: list[str] = field(default_factory=lambda: [])

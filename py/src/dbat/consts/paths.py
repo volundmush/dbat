@@ -9,6 +9,7 @@ from dbat.game_enum import GameEnum
 
 __all__ = [
     "ALIAS_FILE",
+    "AREA_FILES",
     "ASSEMBLIES_FILE",
     "AUCTION_FILE",
     "BACKGROUND_FILE",
@@ -123,6 +124,7 @@ MOB_PREFIX: Final = "world/mob/"
 OBJ_PREFIX: Final = "world/obj/"
 ZON_PREFIX: Final = "world/zon/"  # (these two are the old files: see dbat.convert_world)
 ZONE_FILES: Final = "world/zones/"
+AREA_FILES: Final = "world/areas/"  # an Area a file, <number>.json, and index.json for the next number
 SHP_PREFIX: Final = "world/shp/"
 HLP_PREFIX: Final = "text/help/"
 TRG_PREFIX: Final = "world/trg/"

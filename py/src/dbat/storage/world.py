@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
+    AREA_FILES,
     GLD_PREFIX,
     HLP_PREFIX,
     INDEX_FILE,
@@ -33,6 +34,7 @@ from dbat.consts import (
     SaveKind,
 )
 from dbat.entities import Zone
+from dbat.entities.areas import Area
 from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
 from dbat.legacy.text import TextReader, count_hash_records, index_entries, index_with
 from dbat.load_error import LoadError
@@ -47,8 +49,11 @@ __all__ = [
     "boot_index",
     "create_zone_files",
     "index_boot",
+    "load_areas",
     "load_zones",
+    "new_area",
     "read_index",
+    "save_area",
     "save_guilds",
     "save_mobiles",
     "save_objects",
@@ -178,6 +183,49 @@ def load_zones(g: GameWorld, folder: str = ZONE_FILES) -> None:
         if zone.number.value != n:
             raise LoadError(path, 0, f"holds zone #{zone.number}: its name and its number must agree")
     mud_log(f"   {len(g.zones)} zones, {len(g.rooms)} rooms.")
+
+
+def load_areas(g: GameWorld, folder: str = AREA_FILES) -> None:
+    """Every Area, and the next one's number; LoadError if one can't be read. A world with no folder for them has
+    none."""
+    if not os.path.isdir(folder):
+        return
+    index = f"{folder}index.json"
+    if os.path.exists(index):
+        g.next_area = world_json.index_loads(index, files.read(index))
+    numbers = sorted(int(name[:-5]) for name in os.listdir(folder) if name.endswith(".json") and name[:-5].isdecimal())
+    for n in numbers:
+        path = f"{folder}{n:d}.json"
+        try:
+            text = files.read(path)
+        except OSError:
+            raise LoadError(path, 0, "can't be opened") from None
+        area = world_json.area_loads(g, path, text)
+        if area.number != n:
+            raise LoadError(path, 0, f"holds Area #{area.number}: its name and its number must agree")
+    g.next_area = max([g.next_area, *(n + 1 for n in g.areas)])
+    if g.areas:
+        mud_log(f"   {len(g.areas)} Areas.")
+
+
+def new_area(g: GameWorld, zone: Zone) -> Area:
+    """A new Area, empty, in the zone, with the next number, which is used up (and saved) at once."""
+    area = Area(g, number=g.next_area, name=f"New Area {g.next_area}", zone_number=zone.number)
+    g.areas[area.number] = area
+    g.next_area += 1
+    save_area(g, area)
+    return area
+
+
+def save_area(g: GameWorld, area: Area) -> bool:
+    """Writes the Area's file, and the index with the next number; False, having logged why, if it couldn't."""
+    os.makedirs(AREA_FILES, exist_ok=True)
+    if not files.replace(f"{AREA_FILES}{area.number:d}.json", world_json.area_dumps(area)) or not files.replace(
+        f"{AREA_FILES}index.json", world_json.index_dumps(g.next_area)
+    ):
+        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: OLC: Can't write Area {area.number}.")
+        return False
+    return True
 
 
 def _zone_path(zone: zone_vnum) -> str:

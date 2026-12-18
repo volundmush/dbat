@@ -108,7 +108,8 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
         out[path] = repr(x) if type(x).__repr__ is not object.__repr__ else type(x).__name__
         return
     for name in names:
-        if name in ("world", "room_vnums", "_places"):  # (a zone's rooms: told with their zones; g.at()'s, a cache)
+        if name in ("world", "room_vnums", "_places", "areas", "next_area"):  # (a zone's rooms: told with their zones;
+            # g.at()'s, a cache; Areas, which the C++ hasn't)
             continue
         try:
             v = getattr(x, name)
