@@ -1,7 +1,8 @@
 """The web port (PORT_HISTORY.md §9.2, S4): a WebSocket at /play for clients that speak dbat.v1 (net/protocol.py), the
-REST API under /api/v1 (net/rest.py), and GET /health for whatever watches the server. It is a FastAPI application
-served by Weft inside the game's own event loop, and the only way in: the Portal is a client of it. Nothing but the
-server's boot imports this module, and so FastAPI or Weft.
+REST API under /api/v1 (net/rest.py), the admin page at /admin/ (web/admin/, a static page that uses the admin API), and
+GET /health for whatever watches the server. It is a FastAPI application served by Weft inside the game's own event
+loop, and the only way in: the Portal is a client of it. Nothing but the server's boot imports this module, and so
+FastAPI or Weft.
 
 A client's messages go into its MessageLink as they come, and what the link's outbox has is sent as it fills. Nothing
 here touches the world: the driver admits the client and reads and flushes its link in the pass, like any other's.
@@ -11,27 +12,103 @@ The application is plain ASGI. Weft is known only to WebServer.loop_factory(), o
 from __future__ import annotations
 
 import asyncio
+import json
 import socket
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, cast
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.staticfiles import StaticFiles
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from weft.config import Config
 from weft.loop import WeftEventLoop
 
 from dbat.net.message_link import MessageLink
 from dbat.net.protocol import MAX_MESSAGE, PROTOCOL, Bye, encode
-from dbat.net.rest import OPENAPI, RestApi, plain_address
+from dbat.net.rest import API, OPENAPI, RestApi, plain_address
 from dbat.net.web_port import GameSide, WebOptions, WebPortError
 from dbat.util.log import mud_log
 
-__all__ = ["GOODBYE_TIME", "STALL_TIME", "WebServer"]
+__all__ = ["ADMIN_PAGE", "GOODBYE_TIME", "MAX_ADMIN_BODY", "MAX_BODY", "STALL_TIME", "WebServer"]
 
 STALL_TIME = 5.0  # the seconds one message may take to go before the client is cut off: it has stopped reading
-MAX_BODY = 16 * 1024  # the bytes a request may send: far more than any the API takes
+MAX_BODY = 16 * 1024  # the bytes a request may send: far more than any the API takes...
+MAX_ADMIN_BODY = 8 * 1024 * 1024  # ... but for the admin panel's, which may send a whole Area (Space's is 1.2 MB)
+ADMIN_API = f"{API}/admin/"
+ADMIN_PAGE = Path(__file__).parent.parent / "web" / "admin"
+# The admin page runs only its own scripts, and json-editor styles what it draws
+_PAGE_POLICY = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
 GOODBYE_TIME = 2.0  # the seconds the last messages have to go out when the server closes
+
+
+class _TooLarge(Exception):
+    pass
+
+
+async def _too_large(send: Send) -> None:
+    body = json.dumps({"error": "too_large", "message": "The request is too large."}).encode()
+    headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
+    await send({"type": "http.response.start", "status": 413, "headers": headers})
+    await send({"type": "http.response.body", "body": body})
+
+
+def _limiting_bodies(app: ASGIApp) -> ASGIApp:
+    """app, refusing a request body over MAX_BODY but to the admin API (the server's own limit is MAX_ADMIN_BODY)."""
+
+    async def limited(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or str(scope["path"]).startswith(ADMIN_API):
+            await app(scope, receive, send)
+            return
+        length = dict(scope["headers"]).get(b"content-length", b"")
+        if length.isdigit() and int(length) > MAX_BODY:
+            await _too_large(send)
+            return
+        seen, started = 0, False
+
+        async def counted() -> Message:
+            nonlocal seen
+            message = await receive()
+            if message["type"] == "http.request":
+                seen += len(message.get("body", b""))
+                if seen > MAX_BODY:
+                    raise _TooLarge
+            return message
+
+        async def noted(message: Message) -> None:
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await app(scope, counted, noted)
+        except _TooLarge:
+            if not started:
+                await _too_large(send)
+
+    return limited
+
+
+def _page_policy(app: ASGIApp) -> ASGIApp:
+    """app (the admin page's files), its answers sent with the page's security policy."""
+
+    async def with_policy(scope: Scope, receive: Receive, send: Send) -> None:
+        # Weft's pathsend (sending a file itself) stops after 64 KB, so the files are sent as bodies
+        offered = cast("dict[str, Any]", scope.get("extensions") or {})
+        extensions = {k: v for k, v in offered.items() if k != "http.response.pathsend"}
+        scope = {**scope, "extensions": extensions}
+
+        async def sending(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = [*message.get("headers", []), (b"content-security-policy", _PAGE_POLICY.encode()),
+                           (b"x-content-type-options", b"nosniff"), (b"cache-control", b"no-cache")]  # fmt: skip
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await app(scope, receive, sending)
+
+    return with_policy
 
 
 def _report(problem: BaseException) -> None:
@@ -105,11 +182,11 @@ class WebServer:
         try:
             listener.listen(socket.SOMAXCONN)
             listener.setblocking(False)
-            app = self._noting_requests(self._application(game))
+            app = self._noting_requests(_limiting_bodies(self._application(game)))
             config = Config(
                 app=app,
                 ws_max_message=MAX_MESSAGE,
-                max_body=MAX_BODY,
+                max_body=MAX_ADMIN_BODY,
                 forwarded_allow_ips=options.trusted_proxies,
                 tls_certs=[options.tls_cert] if options.tls_cert else [],
                 tls_keys=[options.tls_key] if options.tls_key else [],
@@ -171,6 +248,7 @@ class WebServer:
         RestApi(game).add_to(app)
         app.add_api_route("/health", self._health)
         app.add_api_websocket_route("/play", self._play)
+        app.mount("/admin", _page_policy(StaticFiles(directory=ADMIN_PAGE, html=True)), name="admin")
         return app
 
     async def _health(self) -> dict[str, str]:

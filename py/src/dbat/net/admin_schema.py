@@ -11,7 +11,7 @@ import copy
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel
 
@@ -21,7 +21,7 @@ from dbat.entities.areas import Area, Shape, TileOverride
 from dbat.entities.room import Exit
 from dbat.net.colour import colourize
 from dbat.olc import areaedit, redit, zedit
-from dbat.olc.fields import Field, fields_of
+from dbat.olc.fields import Field, FieldKind, fields_of
 from dbat.skills import Skill
 from dbat.storage.text import NO_HELP
 from dbat.storage.world_json import AreaFile, RoomDocument, ZoneSettings
@@ -51,6 +51,8 @@ class _As:
     one_of: type[Enum] | None = None  # one name of the family
     flags: type[Enum] | None = None  # a list of them
     by_way: bool = False  # a dict by direction
+    block: bool = False  # lines of text (as an editor's TEXT_BLOCK field is)
+    fixed: bool = False  # not to be changed here
 
 
 _EXIT_FLAGS = _As(Exit, "exit_info")
@@ -58,7 +60,7 @@ _EXIT_FLAGS = _As(Exit, "exit_info")
 # By model, then property. (A property not here keeps only what the model says of it.)
 _PROPERTIES: dict[str, dict[str, _As]] = {
     "RoomDocument": {
-        "number": _As(title="Number"),
+        "number": _As(title="Number", fixed=True),
         "zone": _As(Room, "zone"),
         "name": _As(Room, "name"),
         "description": _As(Room, "description"),
@@ -86,10 +88,10 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "fail_room": _As(Exit, "failroom"),
         "total_fail_room": _As(Exit, "totalfailroom"),
     },
-    "ExtraFile": {"keyword": _As(title="Keywords"), "description": _As(title="Description")},
+    "ExtraFile": {"keyword": _As(title="Keywords"), "description": _As(title="Description", block=True)},
     "ZoneSettings": {
-        "format": _As(title="Format"),
-        "number": _As(title="Number"),
+        "format": _As(title="Format", fixed=True),
+        "number": _As(title="Number", fixed=True),
         "name": _As(Zone, "name"),
         "builders": _As(Zone, "builders"),
         "lowest": _As(Zone, "bot"),
@@ -101,8 +103,8 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "max_level": _As(Zone, "max_level"),
     },
     "AreaFile": {
-        "format": _As(title="Format"),
-        "number": _As(title="Number"),
+        "format": _As(title="Format", fixed=True),
+        "number": _As(title="Number", fixed=True),
         "name": _As(Area, "name"),
         "zone": _As(Area, "zone_number"),
         "description": _As(Area, "description"),
@@ -139,8 +141,15 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
     "DoorFile": {"way": _As(title="Direction", one_of=Direction)},
 }
 
-# What each kind of reset is called, in a list of them
-_RESETS = {
+# What each model is called, in the form (each kind of reset, in a list of them)
+_TITLES = {
+    "RoomDocument": "Room",
+    "ZoneSettings": "Zone",
+    "AreaFile": "Area",
+    "ExitFile": "Exit",
+    "ExtraFile": "Extra description",
+    "ShapeFile": "Shape",
+    "OverrideFile": "Override",
     "MobFile": "Load a mob",
     "ObjectFile": "Load an object",
     "GiveFile": "Give an object",
@@ -212,18 +221,31 @@ def _by_way(prop: Json) -> None:
                 way.name.lower(): {"title": way.label.capitalize(), **copy.deepcopy(each)} for way in Direction
             }
             branch["additionalProperties"] = False
+            branch["options"] = {"disable_properties": False}  # (its button adds a way)
+
+
+_KIND_TITLES = {"null": "None", "integer": "A number", "string": "Set", "array": "Set"}
 
 
 def _draft_7(node: Any) -> Any:
-    """Pydantic's 2020-12 forms in draft 7's: a tuple's items as a list."""
+    """Pydantic's 2020-12 forms in draft 7's (a tuple's items as a list), and what json-editor needs."""
     if isinstance(node, dict):
         out: Json = {k: _draft_7(v) for k, v in node.items()}  # pyright: ignore[reportUnknownVariableType]
+        if "const" in out:  # (json-editor fills in a default, or the one choice of an enum, not a const)
+            out.setdefault("enum", [out["const"]])
+            out.setdefault("default", out["const"])
         if "prefixItems" in out:
-            out["items"] = out.pop("prefixItems")
-            out.pop("maxItems", None)
-            out.pop("minItems", None)
-            out["minItems"] = out["maxItems"] = len(out["items"])
+            items: list[Json] = out.pop("prefixItems")
+            if len(items) == 3:  # coordinates
+                items = [{**item, "title": axis} for item, axis in zip(items, "xyz", strict=True)]
+            out["items"] = items
+            out["minItems"] = out["maxItems"] = len(items)
             out["additionalItems"] = False
+            out["options"] = {"disable_array_add": True, "disable_array_delete": True, "disable_array_reorder": True}
+        if "anyOf" in out:  # what json-editor's choice of them shows
+            for branch in cast("list[Json]", out["anyOf"]):
+                if "title" not in branch and "$ref" not in branch:
+                    branch["title"] = _KIND_TITLES.get(str(branch.get("type")), "Set")
         return out
     if isinstance(node, list):
         return [_draft_7(v) for v in node]  # pyright: ignore[reportUnknownVariableType]
@@ -248,8 +270,9 @@ def _inline(node: Any, definitions: Json) -> Any:
 
 
 def _describe(g: GameWorld, name: str, model: Json) -> None:
-    if name in _RESETS:
-        model["title"] = _RESETS[name]
+    model.pop("description", None)  # (the model's docstring, for programmers)
+    if name in _TITLES:
+        model["title"] = _TITLES[name]
     for prop_name, prop in model.get("properties", {}).items():
         as_ = _PROPERTIES.get(name, {}).get(prop_name)
         if as_ is None:
@@ -265,6 +288,12 @@ def _describe(g: GameWorld, name: str, model: Json) -> None:
             _choose_flags(prop, as_.flags)
         if as_.by_way:
             _by_way(prop)
+        if as_.block or (field is not None and field.kind is FieldKind.TEXT_BLOCK):
+            for branch in _branches(prop):
+                if branch.get("type") == "string":
+                    branch["format"] = "textarea"
+        if as_.fixed:
+            prop["readOnly"] = True
 
 
 def schema(g: GameWorld, kind: DocumentKind) -> Json:

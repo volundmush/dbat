@@ -1,0 +1,187 @@
+"""The admin page in a browser: headless Firefox, driven through geckodriver's WebDriver API (plain HTTP, so nothing
+more to install). Signing in, the zones, a zone, a room changed and saved, its history and undo, an Area's form, the
+whole history, and an account that isn't staff turned away. Skipped where Firefox or geckodriver isn't installed.
+
+Screenshots of each step are left in the test's own temporary directory."""
+
+from __future__ import annotations
+
+import base64
+import contextlib
+import json
+import shutil
+import socket
+import subprocess
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from admin_serving import PASSWORD, AdminSite, admin_site_fixture
+
+from dbat.storage import world_json
+from dbat.util.asserts import nn
+from dbat.vnum import room_vnum
+
+_FIXTURES = (admin_site_fixture,)
+EL = "element-6066-11e4-a52e-4f735466cecf"  # (WebDriver's key for an element)
+
+pytestmark = [
+    pytest.mark.slow,
+    pytest.mark.skipif(not (shutil.which("geckodriver") and shutil.which("firefox")), reason="no Firefox to drive"),
+]
+
+AREA = {"format": 1, "number": 2, "name": "The Test Plains", "zone": 4, "destination": [1, 1, 0],
+        "shapes": [{"kind": "round", "centre": [0, 1, 0], "reach": {"north": 3, "east": 2}, "sector": "forest"}],
+        "overrides": [{"at": [1, 1, 0], "name": "A rock", "exits": {"north": None}}]}  # fmt: skip
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Browser:
+    def __init__(self, shots: Path) -> None:
+        self.shots = shots
+        self.port = _free_port()
+        self.driver = subprocess.Popen(
+            ["geckodriver", "--port", str(self.port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        self.http = httpx.Client(base_url=f"http://127.0.0.1:{self.port}", timeout=60, trust_env=False)
+        for _ in range(100):
+            try:
+                self.http.get("/status")
+                break
+            except httpx.HTTPError:
+                time.sleep(0.1)
+        made = self.http.post(
+            "/session",
+            json={
+                "capabilities": {
+                    "alwaysMatch": {"moz:firefoxOptions": {"args": ["-headless", "-width", "1280", "-height", "1000"]}}
+                }
+            },
+        ).json()
+        self.session = made["value"]["sessionId"]
+
+    def cmd(self, method: str, path: str, body: Any = None) -> Any:
+        r = self.http.request(method, f"/session/{self.session}{path}", json=body)
+        value = r.json()["value"]
+        if r.status_code != 200:
+            raise RuntimeError(f"{path}: {value}")
+        return value
+
+    def go(self, url: str) -> None:
+        self.cmd("POST", "/url", {"url": url})
+
+    def find(self, css: str, wait: float = 10) -> str:
+        until = time.time() + wait
+        while True:
+            try:
+                v = self.cmd("POST", "/element", {"using": "css selector", "value": css})
+                return v[EL]
+            except RuntimeError:
+                if time.time() > until:
+                    raise
+                time.sleep(0.2)
+
+    def type(self, css: str, text: str) -> None:
+        self.cmd("POST", f"/element/{self.find(css)}/value", {"text": text})
+
+    def click(self, css: str) -> None:
+        self.cmd("POST", f"/element/{self.find(css)}/click", {})
+
+    def js(self, script: str, *args: Any) -> Any:
+        return self.cmd("POST", "/execute/sync", {"script": script, "args": list(args)})
+
+    def text_of(self, css: str) -> str:
+        return self.js("const e = document.querySelector(arguments[0]); return e ? e.textContent : null;", css)
+
+    def wait_text(self, css: str, want: str, wait: float = 10) -> str:
+        until = time.time() + wait
+        while True:
+            got = self.text_of(css) or ""
+            if want in got or time.time() > until:
+                return got
+            time.sleep(0.2)
+
+    def shot(self, name: str) -> None:
+        (self.shots / f"{name}.png").write_bytes(base64.b64decode(self.cmd("GET", "/screenshot")))
+
+    def close(self) -> None:
+        try:
+            self.http.delete(f"/session/{self.session}")
+        finally:
+            with contextlib.suppress(OSError):
+                self.driver.terminate()
+            with contextlib.suppress(Exception):
+                self.driver.wait(10)
+
+
+def test_the_page_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
+    g = admin_site.served.g
+    world_json.area_loads(g, "areas/2.json", json.dumps(AREA))
+    g.next_area = 3
+    original = nn(g.room(room_vnum(409))).name
+
+    def client(c: httpx.Client) -> None:
+        root = str(c.base_url).removesuffix("/api/v1/")
+        b = Browser(tmp_path)
+        try:
+            b.go(f"{root}/admin/")
+            b.type("input[name=name]", "Player")
+            b.type("input[name=password]", PASSWORD)
+            b.click("button[type=submit]")
+            assert "isn't staff" in b.wait_text("main", "isn't staff")
+
+            b.type("input[name=name]", "Boss")
+            b.type("input[name=password]", PASSWORD)
+            b.click("button[type=submit]")
+            assert b.wait_text("main h1", "Zones") == "Zones"
+            assert "Fixture Elsewhere" in b.wait_text("main table", "Fixture Elsewhere")
+            assert "Boss (Implementor)" in nn(b.text_of("#who"))
+            b.shot("1-zones")
+
+            b.go(f"{root}/admin/#/zone/4")
+            assert b.wait_text("main h1", "Zone 4").startswith("Zone 4: ")
+            b.find("input[name='root[name]']")
+            assert "Hard-coded Room 409" in b.wait_text("main", "Hard-coded Room 409")
+            b.shot("2-zone")
+
+            b.go(f"{root}/admin/#/room/409")
+            assert b.wait_text("main h1", "Room 409").startswith("Room 409: ")
+            name = b.find("input[name='root[name]']")
+            assert b.js("return document.querySelector(\"textarea[name='root[description]']\") !== null")
+            b.cmd("POST", f"/element/{name}/clear", {})
+            b.cmd("POST", f"/element/{name}/value", {"text": "Renamed in Firefox"})
+            b.js("document.querySelector(\"input[name='root[name]']\").dispatchEvent(new Event('change'))")
+            b.shot("3-room")
+            b.click("button.primary")
+            assert b.wait_text("#notice", "Saved") == "Saved."
+            assert nn(g.room(room_vnum(409))).name == "Renamed in Firefox"
+
+            b.go(f"{root}/admin/#/zone/4")
+            b.go(f"{root}/admin/#/room/409")
+            entry = b.wait_text(".history", "change room #R409")
+            assert "Boss — change room #R409 name" in entry  # (only the name: the rest as it was)
+            b.click(".history button")
+            assert b.wait_text("#notice", "Undone").startswith("Undone")
+            assert nn(g.room(room_vnum(409))).name == original
+
+            b.go(f"{root}/admin/#/area/2")
+            assert b.wait_text("main h1", "Area 2") == "Area 2: The Test Plains"
+            b.find("input[name='root[name]']")
+            b.shot("4-area")
+
+            b.go(f"{root}/admin/#/history")
+            assert "undo room #R409" in b.wait_text("main", "undo room")
+            assert not b.text_of("#notice")  # nothing went wrong on the way
+            b.click("#sign-out")
+            assert b.wait_text("main h1", "Sign in") == "Sign in"
+        finally:
+            b.close()
+
+    admin_site.run(client)

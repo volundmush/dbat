@@ -71,4 +71,4 @@ typeCheckingMode = "strict"
 testpaths = ["tests"]
 addopts = "-q -m 'not slow'"
 pythonpath = ["tests"]
-markers = ["slow: takes minutes (the commands, techniques and bot drivers): run with -m slow, or -m '' for everything"]
+markers = ["slow: takes minutes (the commands, techniques and bot drivers), or a browser (the admin page): run with -m slow, or -m '' for everything"]
