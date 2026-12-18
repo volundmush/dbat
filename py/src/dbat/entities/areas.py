@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from dbat.entities.location import Location
     from dbat.entities.room import Exit
     from dbat.structs import ExtraDescription, GameWorld
-    from dbat.vnum import zone_vnum
+    from dbat.vnum import room_vnum, zone_vnum
 lazy from dbat.entities.room import Exit
 
 __all__ = ["STEPS", "Area", "Coordinates", "Shape", "ShapeKind", "Tile", "TileLook", "TileOverride"]
@@ -139,6 +139,8 @@ class Area:
     destination: Coordinates = Coordinates()  # where "#A<number>" leads
     shapes: list[Shape] = field(default_factory=lambda: [])  # in order: between equal priorities, the later wins
     overrides: dict[Coordinates, TileOverride] = field(default_factory=lambda: {})
+    # the room each tile was, where it was made from rooms (dbat.convert_space): kept for when the rooms go, unused till
+    old_rooms: dict[Coordinates, room_vnum] = field(default_factory=lambda: {})
     tiles: dict[Coordinates, Tile] = field(default_factory=lambda: {}, repr=False, compare=False)  # those in play
 
     @property

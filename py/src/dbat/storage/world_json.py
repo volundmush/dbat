@@ -212,6 +212,7 @@ class AreaFile(_Model):
     destination: Triple = (0, 0, 0)
     shapes: list[ShapeFile] = []
     overrides: list[OverrideFile] = []
+    old_rooms: dict[str, int] = {}  # "x:y:z": the room the tile was made from
 
 
 class AreaIndex(_Model):
@@ -387,6 +388,13 @@ def _at(t: Triple) -> Coordinates:
     return Coordinates(*t)
 
 
+def _old_at(text: str) -> Coordinates:
+    words = text.split(":")
+    if len(words) != 3 or not all(w.lstrip("-").isdecimal() for w in words):
+        raise _BadName(f"{text!r} isn't a tile's coordinates (x:y:z)")
+    return Coordinates(*map(int, words))
+
+
 def _shape(f: ShapeFile) -> Shape:
     return Shape(
         kind=ShapeKind(f.kind),
@@ -441,6 +449,7 @@ def area_loads(g: GameWorld, path: str, text: str) -> Area:
             if _at(o.at) in area.overrides:
                 raise _BadName(f"the tile at {_at(o.at)} is overridden twice")
             area.overrides[_at(o.at)] = _override(g, o)
+        area.old_rooms = {_old_at(at): room_vnum(n) for at, n in f.old_rooms.items()}
     except _BadName as e:
         raise LoadError(path, 0, str(e)) from None
     g.areas[area.number] = area
@@ -622,6 +631,7 @@ def area_dumps(area: Area) -> str:
         destination=_triple(area.destination),
         shapes=[_shape_file(s) for s in area.shapes],
         overrides=[_override_file(at, area.overrides[at]) for at in sorted(area.overrides)],
+        old_rooms={str(at): area.old_rooms[at].value for at in sorted(area.old_rooms)},
     )
     return f.model_dump_json(indent=2, exclude_defaults=True) + "\n"
 
