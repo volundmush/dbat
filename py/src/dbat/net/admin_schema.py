@@ -22,13 +22,14 @@ from dbat.entities.room import Exit
 from dbat.net.colour import colourize
 from dbat.olc import areaedit, redit, zedit
 from dbat.olc.fields import Field, FieldKind, fields_of
+from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.skills import Skill
 from dbat.storage.text import NO_HELP
 from dbat.storage.world_json import AreaFile, RoomDocument, ZoneSettings
 from dbat.structs import GameWorld
 lazy from dbat.commands.informative.help import search_help
 
-__all__ = ["DOCUMENTS", "DocumentKind", "schema"]
+__all__ = ["DOCUMENTS", "DocumentKind", "Limits", "limits", "schema"]
 
 type DocumentKind = Literal["zones", "rooms", "areas"]
 type Json = dict[str, Any]
@@ -53,6 +54,21 @@ class _As:
     by_way: bool = False  # a dict by direction
     block: bool = False  # lines of text (as an editor's TEXT_BLOCK field is)
     fixed: bool = False  # not to be changed here
+    least: int | None = None  # a number's least, and most, where the editors' field doesn't say (zedit's resets')
+    most: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    """What the editors refuse of a property (net/admin_rules.py refuses it too; the form says it): a number below
+    least or above most (each of a dict's, by direction), a text longer than longest."""
+
+    least: int | None = None
+    most: int | None = None
+    longest: int | None = None
+
+
+_NONE = Limits()
 
 
 _EXIT_FLAGS = _As(Exit, "exit_info")
@@ -119,7 +135,7 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
     "ShapeFile": {
         "kind": _As(Shape, "kind"),
         "centre": _As(Shape, "centre"),
-        "reach": _As(Shape, "reach", by_way=True),
+        "reach": _As(Shape, "reach", by_way=True, least=0),
         "priority": _As(Shape, "priority"),
         "sector": _As(Shape, "sector", one_of=Sector),
         "name": _As(Shape, "name"),
@@ -137,7 +153,34 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "extra_descriptions": _As(TileOverride, "extra_descriptions"),
         "exits": _As(TileOverride, "exits", by_way=True),
     },
-    "WearFile": {"slot": _As(title="Worn", one_of=WearSlot)},
+    "MobFile": {
+        "mob": _As(title="Mob"),
+        "limit": _As(title="How many may exist", least=0, most=MAX_DUPLICATES),
+        "room_limit": _As(title="How many may be here (0: any)", least=0, most=MAX_FROM_ROOM),
+        "miss": _As(title="Chance it doesn't happen (%)", least=0, most=100),
+    },
+    "ObjectFile": {
+        "obj": _As(title="Object"),
+        "limit": _As(title="How many may exist", least=0, most=MAX_DUPLICATES),
+        "room_limit": _As(title="How many may be here (0: any)", least=0, most=MAX_FROM_ROOM),
+        "miss": _As(title="Chance it doesn't happen (%)", least=0, most=100),
+    },
+    "GiveFile": {
+        "obj": _As(title="Object"),
+        "limit": _As(title="How many may exist", least=0, most=MAX_DUPLICATES),
+        "miss": _As(title="Chance it doesn't happen (%)", least=0, most=100),
+    },
+    "WearFile": {
+        "obj": _As(title="Object"),
+        "slot": _As(title="Worn", one_of=WearSlot),
+        "limit": _As(title="How many may exist", least=0, most=MAX_DUPLICATES),
+        "miss": _As(title="Chance it doesn't happen (%)", least=0, most=100),
+    },
+    "PutFile": {
+        "obj": _As(title="Object"),
+        "limit": _As(title="How many may exist", least=0, most=MAX_DUPLICATES),
+        "miss": _As(title="Chance it doesn't happen (%)", least=0, most=100),
+    },
     "DoorFile": {"way": _As(title="Direction", one_of=Direction)},
 }
 
@@ -164,6 +207,36 @@ _TITLES = {
 
 def _field(thing: type, attr: str) -> Field | None:
     return next((f for f in fields_of(thing) if f.attr == attr), None)
+
+
+def limits(model: str, prop: str) -> Limits:
+    """What the editors refuse of a model's property: its _As's least and most, or else its field's."""
+    as_ = _PROPERTIES.get(model, {}).get(prop)
+    if as_ is None:
+        return _NONE
+    field = _field(as_.thing, as_.attr) if as_.thing is not None else None
+    least = as_.least if as_.least is not None else field.low if field is not None else None
+    most = as_.most if as_.most is not None else field.high if field is not None else None
+    longest = field.limit if field is not None else None
+    return _NONE if least is None and most is None and longest is None else Limits(least, most, longest)
+
+
+def _limit(prop: Json, limit: Limits) -> None:
+    """The limits put into the schema (each way's, of a dict by direction), for the form to check."""
+    for branch in _branches(prop):
+        match branch.get("type"):
+            case "string" if limit.longest is not None:
+                branch["maxLength"] = limit.longest
+            case "integer":
+                if limit.least is not None:
+                    branch["minimum"] = limit.least
+                if limit.most is not None:
+                    branch["maximum"] = limit.most
+            case "object":
+                for each in cast("dict[str, Json]", branch.get("properties", {})).values():
+                    _limit(each, limit)
+            case _:
+                pass
 
 
 def _plain(g: GameWorld, text: str) -> str:
@@ -237,7 +310,10 @@ def _draft_7(node: Any) -> Any:
         if "prefixItems" in out:
             items: list[Json] = out.pop("prefixItems")
             if len(items) == 3:  # coordinates
-                items = [{**item, "title": axis} for item, axis in zip(items, "xyz", strict=True)]
+                # (json-editor heads an array's item with its title and number, "x 1", but for a template)
+                items = [
+                    {**item, "title": axis, "headerTemplate": axis} for item, axis in zip(items, "xyz", strict=True)
+                ]
             out["items"] = items
             out["minItems"] = out["maxItems"] = len(items)
             out["additionalItems"] = False
@@ -294,6 +370,7 @@ def _describe(g: GameWorld, name: str, model: Json) -> None:
                     branch["format"] = "textarea"
         if as_.fixed:
             prop["readOnly"] = True
+        _limit(prop, limits(name, prop_name))
 
 
 def schema(g: GameWorld, kind: DocumentKind) -> Json:

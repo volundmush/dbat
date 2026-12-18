@@ -30,7 +30,7 @@ def test_the_page_names_what_it_vendors() -> None:
     assert '@version "2.17.4"' in (kept / "jsoneditor.js.LICENSE.txt").read_text()
     assert "2.17.4" in (VENDOR / "README.md").read_text()
     # nothing from outside: every script and style is the page's own
-    for name in ("index.html", "admin.js", "admin.css"):
+    for name in ("index.html", "admin.js", "map.js", "admin.css"):
         assert not re.search(r"https?://", (web.ADMIN_PAGE / name).read_text().replace("http://json-schema.org", "")), (
             name
         )

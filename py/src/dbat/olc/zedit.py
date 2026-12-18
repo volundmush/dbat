@@ -35,7 +35,7 @@ from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, room_vnum, sh
 lazy from dbat.commands.wizard.comm import CmdWiznet
 lazy from dbat.net.session import GameSession
 
-__all__ = ["ZoneEditor", "new_zone", "start_zone_editor"]
+__all__ = ["ZoneEditor", "left_outside", "new_zone", "start_zone_editor"]
 
 
 def _limit(n: int, lo: int, hi: int) -> int:
@@ -424,27 +424,12 @@ class ZoneEditor(Editor):
         g.mark_unsaved(nn(room.zone).number, SaveKind.ZON)  # it may have been moved to another since
 
     def range_loses_something(self, bot: int, top: int) -> bool:
-        """Saving a zone writes its rooms wherever their numbers are, but only the mobs, objects and the rest that are
-        inside its range, so one left outside would be gone for good after the next save, along with every copy of it
-        that players have. Says so if a new range would do that."""
-        g = self.world
-        zone = nn(self.zone)
-        for vnum in range(zone.bot, zone.top + 1):
-            if bot <= vnum <= top:
-                continue
-            what = ("mob" if g.mob_proto(mob_vnum(vnum)) is not None
-                    else "object" if g.obj_proto(obj_vnum(vnum)) is not None
-                    else "trigger" if g.trigger_prototypes.find(trig_vnum(vnum)) is not None
-                    else "shop" if g.shop(shop_vnum(vnum)) is not None
-                    else "guild" if g.guild(guild_vnum(vnum)) is not None
-                    else "")  # fmt: skip
-            if what:
-                self.send(
-                    f"That would leave {what} {vnum} outside the zone, and the next save would destroy it. "
-                    "Range not changed.\r\n"
-                )
-                return True
-        return False
+        """Says so if a new range would leave something outside the zone (left_outside)."""
+        what = left_outside(nn(self.zone), bot, top)
+        if what:
+            self.send(f"That would leave {what} outside the zone, and the next save would destroy it. "
+                      "Range not changed.\r\n")  # fmt: skip
+        return bool(what)
 
     def main_choice(self, line: str) -> None:
         ch = self.ch
@@ -616,6 +601,25 @@ class ZoneEditor(Editor):
                 self.menu()
 
         return answer
+
+
+def left_outside(zone: Zone, bot: int, top: int) -> str:
+    """Saving a zone writes its rooms wherever their numbers are, but only the mobs, objects and the rest that are
+    inside its range, so one left outside would be gone for good after the next save, along with every copy of it that
+    players have. The first a new range would leave outside ("mob 405"); empty if none."""
+    g = zone.world
+    for vnum in range(zone.bot, zone.top + 1):
+        if bot <= vnum <= top:
+            continue
+        what = ("mob" if g.mob_proto(mob_vnum(vnum)) is not None
+                else "object" if g.obj_proto(obj_vnum(vnum)) is not None
+                else "trigger" if g.trigger_prototypes.find(trig_vnum(vnum)) is not None
+                else "shop" if g.shop(shop_vnum(vnum)) is not None
+                else "guild" if g.guild(guild_vnum(vnum)) is not None
+                else "")  # fmt: skip
+        if what:
+            return f"{what} {vnum}"
+    return ""
 
 
 def new_zone(ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> None:

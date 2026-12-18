@@ -1,7 +1,7 @@
 """Writing in the admin panel (net/admin_writes.py, net/admin.py): rooms, zones and Areas put, made and deleted, as
 the telnet editors put them (the same files for the same edit), saved and recorded; refused when another has it open,
 when it has changed since it was read, or when the account may not; and undone. The telnet editors' saves are recorded
-too."""
+too. What the editors refuse is refused here too (net/admin_rules.py), and each change is logged to staff."""
 
 from __future__ import annotations
 
@@ -14,17 +14,25 @@ import httpx
 import pytest
 from admin_serving import AdminSite, admin_site_fixture, bearer_for
 
-from dbat.consts import AdminLevel, ConnectionState, Direction
+from dbat.consts import AdminLevel, ConnectionState, Direction, LogLevel
 from dbat.entities import Character
 from dbat.entities.areas import Coordinates
 from dbat.harness import th
-from dbat.net import admin_writes
+from dbat.net import admin_schema, admin_writes
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.net.admin_writes import etag
 from dbat.storage import world_json
 from dbat.storage.history import document_of
-from dbat.storage.world_json import AreaFile, RoomDocument, ZoneSettings, room_document, zone_document
+from dbat.storage.world_json import (
+    AreaFile,
+    ExitFile,
+    MobFile,
+    RoomDocument,
+    ZoneSettings,
+    room_document,
+    zone_document,
+)
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import room_vnum, trig_vnum, zone_vnum
@@ -381,3 +389,137 @@ def test_writing_through_the_panel(admin_site: AdminSite) -> None:
 
     admin_site.run(client)
     assert nn(g.room(room_vnum(409))).name == "Renamed"
+
+
+# ---- what the editors refuse (net/admin_rules.py) ----
+
+
+def _refused_with(code: str, work: Any, *args: Any, **changes: Any) -> str:
+    return _refused(code, lambda: work(*args, **changes))
+
+
+def _put_room(g: GameWorld, n: int, **changes: Any) -> None:
+    admin_writes.put_room(g, BOSS, n, _room(g, n).model_copy(update=changes), _tag(g, "room", n))
+
+
+def _zone(g: GameWorld, n: int, **changes: Any) -> ZoneSettings:
+    return zone_document(nn(g.zone(zone_vnum(n)))).model_copy(update=changes)
+
+
+def test_a_room_beyond_what_redit_and_zedit_allow(world: GameWorld) -> None:
+    g = world
+    assert _refused_with("bad_document", _put_room, g, 304, name="x" * 101) == "Name is longer than 100 characters."
+    away = {"north": ExitFile(to=98765)}
+    assert _refused_with("bad_document", _put_room, g, 304, exits=away) == "Exits.north.to: there is no room 98765."
+    long_way = {"north": ExitFile(to=300, description="y" * 257)}
+    assert "256 characters" in _refused_with("bad_document", _put_room, g, 304, exits=long_way)
+    assert _refused_with("bad_document", _put_room, g, 304, exits={"north": ExitFile(to=300, lock_dc=-2)}) == (
+        "Exits.north.lock_dc is below -1."
+    )
+    resets = _room(g, 304).resets
+    no_mob = [MobFile(do="load_mob", mob=98765)]
+    assert _refused_with("bad_document", _put_room, g, 304, resets=no_mob) == "Resets.0: there is no mob 98765."
+    too_likely = [resets[0].model_copy(update={"miss": 101})]
+    assert _refused_with("bad_document", _put_room, g, 304, resets=too_likely) == "Resets.0.miss is above 100."
+    crowded = [MobFile(do="load_mob", mob=312, then=[resets[4].model_copy(update={"room_limit": 51})])]
+    assert "50" in _refused_with("bad_document", _put_room, g, 304, resets=crowded)
+    assert g.changes.history() == []
+    _put_room(g, 304, name="x" * 100, exits={"north": ExitFile(to=300, lock_dc=-1)})  # (at the limits)
+    assert nn(g.room(room_vnum(304))).name == "x" * 100
+
+
+def test_what_a_thing_has_already_is_let_be(world: GameWorld) -> None:
+    """A room loaded with more than redit allows can be saved as it is, and changed (that field too, still beyond its
+    limit); a problem it hasn't got is still refused."""
+    g = world
+    room = nn(g.room(room_vnum(409)))
+    room.description = "z" * 5000 + "\n"
+    _put_room(g, 409, name="Still too long a description")
+    assert nn(g.room(room_vnum(409))).description.startswith("z" * 5000)
+    _put_room(g, 409, description="w" * 4500 + "\n")
+    assert _refused_with("bad_document", _put_room, g, 409, name="n" * 101) == "Name is longer than 100 characters."
+
+
+def test_a_zone_beyond_what_zedit_allows(world: GameWorld) -> None:
+    g = world
+    put = admin_writes.put_zone
+    assert _refused_with("bad_document", put, g, BOSS, 3, _zone(g, 3, lifespan=241), _tag(g, "zone", 3)) == (
+        "Lifespan is above 240."
+    )
+    assert "Reset_mode is above 2" in _refused_with(
+        "bad_document", put, g, BOSS, 3, _zone(g, 3, reset_mode=3), _tag(g, "zone", 3)
+    )
+    assert "below min_level" in _refused_with("bad_document", put, g, BOSS, 3, _zone(g, 3, min_level=50, max_level=40),
+                                         _tag(g, "zone", 3))  # fmt: skip
+    assert "level cap, 101" in _refused_with("bad_document", put, g, BOSS, 3, _zone(g, 3, max_level=102),
+                                        _tag(g, "zone", 3))  # fmt: skip
+
+    # a zone's range: an Implementor's to change, within its neighbours', keeping what's in it
+    assert "zone 4" in _refused_with("bad_document", put, g, BOSS, 3, _zone(g, 3, highest=400), _tag(g, "zone", 3))
+    assert "zone 0" in _refused_with("bad_document", put, g, BOSS, 3, _zone(g, 3, lowest=299), _tag(g, "zone", 3))
+    lost = _refused_with("bad_document", put, g, BOSS, 3, _zone(g, 3, highest=305), _tag(g, "zone", 3))
+    assert "outside the zone" in lost and "destroy" in lost
+    assert g.changes.history() == []
+    put(g, BOSS, 4, _zone(g, 4, highest=99998), _tag(g, "zone", 4))
+    assert nn(g.zone(zone_vnum(4))).top == 99998
+
+    # a Builder of zone 4 may change its name, not its builders or range
+    assert "builders" in _refused_with("not_allowed", put, g, BUILDER, 4, _zone(g, 4, builders="Builder Friend"),
+                                  _tag(g, "zone", 4))  # fmt: skip
+    assert "range" in _refused_with("not_allowed", put, g, BUILDER, 4, _zone(g, 4, highest=99990), _tag(g, "zone", 4))
+    put(g, BUILDER, 4, _zone(g, 4, name="Renamed by its builder"), _tag(g, "zone", 4))
+    assert nn(g.zone(zone_vnum(4))).name == "Renamed by its builder"
+    put(g, BOSS, 0, _zone(g, 0, min_level=30), _tag(g, "zone", 0))  # (above a maximum of 0, as zedit allows)
+
+
+def test_an_area_beyond_what_areaedit_allows(world: GameWorld) -> None:
+    g = world
+
+    def put(**changes: Any) -> None:
+        document = AreaFile.model_validate({**AREA, **changes})
+        admin_writes.put_area(g, BOSS, 2, document, _tag(g, "area", 2))
+
+    shape = AREA["shapes"][0]
+    assert _refused_with("bad_document", put, shapes=[{**shape, "reach": {"north": -1}}]) == (
+        "Shapes.0.reach.north is below 0."
+    )
+    assert "gravity is below 0" in _refused_with("bad_document", put, shapes=[{**shape, "gravity": -5}])
+    over = AREA["overrides"][0]
+    assert _refused_with("bad_document", put, overrides=[{**over, "exits": {"east": {"to": 98765}}}]) == (
+        "Overrides.0.exits.east.to: there is no room 98765."
+    )
+    assert "100 characters" in _refused_with("bad_document", put, tile_name="t" * 101)
+    put(overrides=[{**over, "exits": {"east": {"to": 300}}}])
+    assert g.changes.history()[0].key == "#A2"
+
+
+def test_the_forms_show_the_limits(world: GameWorld) -> None:
+    room = admin_schema.schema(world, "rooms")
+    assert room["properties"]["name"]["maxLength"] == 100
+    definitions = room["definitions"]
+    assert definitions["ExitFile"]["properties"]["description"]["maxLength"] == 256
+    miss = definitions["MobFile"]["properties"]["miss"]
+    assert (miss["minimum"], miss["maximum"]) == (0, 100)
+    zone = admin_schema.schema(world, "zones")
+    assert (zone["properties"]["lifespan"]["minimum"], zone["properties"]["lifespan"]["maximum"]) == (0, 240)
+    reach = admin_schema.schema(world, "areas")["definitions"]["ShapeFile"]["properties"]["reach"]
+    assert all(way["minimum"] == 0 for way in reach["properties"].values())
+
+
+def test_each_change_is_logged_to_staff(world: GameWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    g = world
+    said: list[str] = []
+
+    def mudlog(_g: GameWorld, _type: LogLevel, _level: int, _file: bool, text: str) -> None:
+        said.append(text)
+
+    monkeypatch.setattr(admin_writes, "mudlog", mudlog)
+    _put_room(g, 409, name="Logged")
+    admin_writes.create_room(g, BOSS, RoomDocument.model_validate({**_room(g, 409).model_dump(), "number": 450}))
+    change = g.changes.history()[0]
+    admin_writes.undo(g, BOSS, change.id)
+    assert said == [
+        "Admin panel: Boss (change) room #R409.",
+        "Admin panel: Boss (create) room #R450.",
+        "Admin panel: Boss (undo) room #R450.",
+    ]

@@ -106,7 +106,7 @@ def test_the_schemas_are_valid_and_every_document_meets_them(world: GameWorld) -
     assert rooms["properties"]["exits"]["properties"]["northwest"]["title"] == "Northwest"
     assert rooms["definitions"]["ExitFile"]["properties"]["keyword"]["title"] == "Door name"
     destination = made["areas"]["properties"]["destination"]["items"]
-    assert destination == [{"type": "integer", "title": axis} for axis in "xyz"]
+    assert destination == [{"type": "integer", "title": axis, "headerTemplate": axis} for axis in "xyz"]
 
     def meets(kind: str, document: Any) -> None:
         problems = _problems(made[kind], document)

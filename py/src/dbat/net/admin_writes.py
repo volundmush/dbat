@@ -4,20 +4,21 @@ use (put_room, delete_room, create_zone, put_area), is saved to its file at once
 (storage/history.py).
 
 A change is refused while the thing is open in a telnet editor (as a second editor is), when the document has changed
-since it was read (If-Match, the ETag it was read with), and for a zone the account may not edit (net/staff.py)."""
+since it was read (If-Match, the ETag it was read with), for a zone the account may not edit (net/staff.py), and for
+what the editors would refuse (net/admin_rules.py). Each is logged to staff, as an editor's save is."""
 
 from __future__ import annotations
 
 import hashlib
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import BaseModel, ValidationError
 
-from dbat.consts import ConnectionState
+from dbat.consts import AdminLevel, ConnectionState, LogLevel
 from dbat.entities import Room, Zone
 from dbat.entities import areas as area_edits
 from dbat.entities.areas import Area
-from dbat.net import staff
+from dbat.net import admin_rules, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.olc.areaedit import AreaEditor
@@ -36,9 +37,11 @@ from dbat.storage.world_json import (
     fill_room,
     fill_zone,
     new_room_rules,
+    zone_document,
 )
 from dbat.structs import GameWorld
 from dbat.systems.maputils import update_space
+from dbat.util.log import mudlog
 from dbat.vnum import room_vnum, zone_vnum
 
 __all__ = [
@@ -119,6 +122,16 @@ def _unchanged(g: GameWorld, kind: Thing, number: int, if_match: str | None) -> 
         raise Refused("changed", "It has changed since it was read: read it again.")
 
 
+def _record(g: GameWorld, account: Account, kind: Thing, number: int, before: str | None,
+            action: Literal["undo"] | None = None) -> Change | None:  # fmt: skip
+    """The change recorded in the history, and logged to staff (as the editors' "OLC: ... edits room 300")."""
+    change = history.record(g, account.user, kind, number, before, action)
+    if change is not None:
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.BUILDER, True,
+               f"Admin panel: {account.user} ({change.action}) {kind} {change.key}.")  # fmt: skip
+    return change
+
+
 def _bad(e: BadDocument) -> Refused:
     return Refused("bad_document", str(e)[:1].upper() + str(e)[1:] + ".")
 
@@ -128,6 +141,11 @@ def _bad(e: BadDocument) -> Refused:
 
 def _write_room(g: GameWorld, edited: Room, document: RoomDocument, zone: Zone, new: bool) -> Room:
     """The document put into a copy of the room (or a new one), and that into the world as redit puts one; saved."""
+    now = history.document_of(g, "room", document.number)
+    admin_rules.must_be_better(
+        admin_rules.room_problems(g, cast("RoomDocument", now)) if now is not None else set(),
+        admin_rules.room_problems(g, document),
+    )
     try:
         triggers = fill_room(g, edited, document)
     except BadDocument as e:
@@ -181,7 +199,7 @@ def put_room(
     _unchanged(g, "room", number, if_match)
     before = history.snapshot(g, "room", number)
     _write_room(g, room.copy(), document, zone, new=False)
-    return history.record(g, account.user, "room", number, before)
+    return _record(g, account, "room", number, before)
 
 
 def _make_room(g: GameWorld, account: Account, document: RoomDocument) -> None:
@@ -196,7 +214,7 @@ def _make_room(g: GameWorld, account: Account, document: RoomDocument) -> None:
 
 def create_room(g: GameWorld, account: Account, document: RoomDocument) -> Change | None:
     _make_room(g, account, document)
-    return history.record(g, account.user, "room", document.number, None)
+    return _record(g, account, "room", document.number, None)
 
 
 def _remove_room(g: GameWorld, account: Account, number: int) -> None:
@@ -219,7 +237,7 @@ def delete_room(g: GameWorld, account: Account, number: int, if_match: str | Non
     _unchanged(g, "room", number, if_match)
     before = history.snapshot(g, "room", number)
     _remove_room(g, account, number)
-    return history.record(g, account.user, "room", number, before)
+    return _record(g, account, "room", number, before)
 
 
 # ---- zones ----
@@ -238,6 +256,10 @@ def _write_zone(g: GameWorld, account: Account, number: int, document: ZoneSetti
     if document.number != number:
         raise Refused("bad_document", "A zone's number can't be changed.")
     _not_open(g, "zone", number)
+    admin_rules.zone_refusal(g, account, document)
+    admin_rules.must_be_better(
+        admin_rules.zone_problems(g, zone_document(zone)), admin_rules.zone_problems(g, document)
+    )
     try:
         fill_zone(zone, document)
     except BadDocument as e:
@@ -252,7 +274,7 @@ def put_zone(
     _unchanged(g, "zone", number, if_match)
     before = history.snapshot(g, "zone", number)
     _write_zone(g, account, number, document)
-    return history.record(g, account.user, "zone", number, before)
+    return _record(g, account, "zone", number, before)
 
 
 def create_zone(g: GameWorld, account: Account, document: ZoneSettings) -> Change | None:
@@ -261,6 +283,7 @@ def create_zone(g: GameWorld, account: Account, document: ZoneSettings) -> Chang
         raise Refused("not_allowed", "Only an Implementor may make a zone.")
     if _zone_named(g, document.number) is not None:
         raise Refused("exists", f"There is a zone {document.number} already.")
+    admin_rules.must_be_better(set(), admin_rules.zone_problems(g, document))
     try:
         fill_zone(Zone(g), document)  # (only to see that it can be)
     except BadDocument as e:
@@ -273,8 +296,8 @@ def create_zone(g: GameWorld, account: Account, document: ZoneSettings) -> Chang
     fill_zone(made, document)
     save_zone(g, made)
     if not had_first and g.room(first) is not None:
-        history.record(g, account.user, "room", first.value, None)
-    return history.record(g, account.user, "zone", document.number, None)
+        _record(g, account, "room", first.value, None)
+    return _record(g, account, "zone", document.number, None)
 
 
 # ---- Areas ----
@@ -291,6 +314,11 @@ def _write_area(g: GameWorld, account: Account, document: AreaFile) -> None:
     """The document put into the world as the Area of its number (made, if there's none), as areaedit puts one, and
     saved."""
     _must_edit(account, _zone_named(g, document.zone), document.zone)
+    now = history.document_of(g, "area", document.number)
+    admin_rules.must_be_better(
+        admin_rules.area_problems(g, cast("AreaFile", now)) if now is not None else set(),
+        admin_rules.area_problems(g, document),
+    )
     try:
         edited = area_from_document(g, document)
     except BadDocument as e:
@@ -308,7 +336,7 @@ def put_area(g: GameWorld, account: Account, number: int, document: AreaFile, if
     _unchanged(g, "area", number, if_match)
     before = history.snapshot(g, "area", number)
     _write_area(g, account, document)
-    return history.record(g, account.user, "area", number, before)
+    return _record(g, account, "area", number, before)
 
 
 def create_area(g: GameWorld, account: Account, document: AreaFile) -> tuple[int, Change | None]:
@@ -322,7 +350,7 @@ def create_area(g: GameWorld, account: Account, document: AreaFile) -> tuple[int
         raise _bad(e) from None
     g.next_area += 1
     _write_area(g, account, made)
-    return number, history.record(g, account.user, "area", number, None)
+    return number, _record(g, account, "area", number, None)
 
 
 def _remove_area(g: GameWorld, account: Account, number: int) -> None:
@@ -345,7 +373,7 @@ def delete_area(g: GameWorld, account: Account, number: int, if_match: str | Non
     _unchanged(g, "area", number, if_match)
     before = history.snapshot(g, "area", number)
     _remove_area(g, account, number)
-    return history.record(g, account.user, "area", number, before)
+    return _record(g, account, "area", number, before)
 
 
 # ---- undoing ----
@@ -405,4 +433,4 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
             _write_area(g, account, target)
         case _:
             raise Refused("cannot_undo", "That change can't be undone.")
-    return history.record(g, account.user, kind, number, now, action)
+    return _record(g, account, kind, number, now, action)

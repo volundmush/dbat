@@ -1,6 +1,8 @@
 """The admin page in a browser: headless Firefox, driven through geckodriver's WebDriver API (plain HTTP, so nothing
-more to install). Signing in, the zones, a zone, a room changed and saved, its history and undo, an Area's form, the
-whole history, and an account that isn't staff turned away. Skipped where Firefox or geckodriver isn't installed.
+more to install). Signing in, the zones, a zone, a room changed and saved, its history and undo, an Area's form and
+map (an override changed, made and removed from its tile), the whole history, and an account that isn't staff turned
+away; and that the map (map.js) puts the same tiles where the game does. Skipped where Firefox or geckodriver isn't
+installed.
 
 Screenshots of each step are left in the test's own temporary directory."""
 
@@ -14,12 +16,13 @@ import socket
 import subprocess
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
 from admin_serving import PASSWORD, AdminSite, admin_site_fixture
 
+from dbat.entities.areas import Coordinates
 from dbat.storage import world_json
 from dbat.util.asserts import nn
 from dbat.vnum import room_vnum
@@ -97,6 +100,16 @@ class Browser:
     def js(self, script: str, *args: Any) -> Any:
         return self.cmd("POST", "/execute/sync", {"script": script, "args": list(args)})
 
+    def js_async(self, script: str, *args: Any) -> Any:
+        return self.cmd("POST", "/execute/async", {"script": script, "args": list(args)})
+
+    def click_at(self, css: str, dx: int, dy: int) -> None:
+        """A click (dx, dy) pixels from the middle of an element."""
+        here = {"type": "pointerMove", "origin": {EL: self.find(css)}, "x": dx, "y": dy}
+        presses = [here, {"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}]
+        mouse = {"type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"}, "actions": presses}
+        self.cmd("POST", "/actions", {"actions": [mouse]})
+
     def text_of(self, css: str) -> str:
         return self.js("const e = document.querySelector(arguments[0]); return e ? e.textContent : null;", css)
 
@@ -163,24 +176,143 @@ def test_the_page_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
             assert b.wait_text("#notice", "Saved") == "Saved."
             assert nn(g.room(room_vnum(409))).name == "Renamed in Firefox"
 
-            b.go(f"{root}/admin/#/zone/4")
-            b.go(f"{root}/admin/#/room/409")
-            entry = b.wait_text(".history", "change room #R409")
+            entry = b.wait_text(".history", "change room #R409")  # (shown again after the save)
             assert "Boss — change room #R409 name" in entry  # (only the name: the rest as it was)
             b.click(".history button")
             assert b.wait_text("#notice", "Undone").startswith("Undone")
             assert nn(g.room(room_vnum(409))).name == original
 
+            # copied to a new number (redit's Copy Room), without its resets
+            b.click("button.copy")
+            b.cmd("POST", "/alert/text", {"text": "450"})
+            b.cmd("POST", "/alert/accept", {})
+            assert b.wait_text("main h1", "Room 450").startswith("Room 450: ")
+            copy = nn(g.room(room_vnum(450)))
+            assert (copy.name, copy.resets) == (original, [])
+
             b.go(f"{root}/admin/#/area/2")
             assert b.wait_text("main h1", "Area 2") == "Area 2: The Test Plains"
             b.find("input[name='root[name]']")
+            assert b.js("return document.querySelector(\"[name^='root[overrides]']\") === null")  # (on the map)
+            headers = b.js("return [...document.querySelectorAll('.form *')].filter((e) => !e.children.length)"
+                           ".map((e) => e.textContent.trim())")  # fmt: skip
+            assert "x" in headers and "x 1" not in headers  # (a coordinate's)
+
+            # the destination's tile, 1, 1, 0: its override
+            def click_tile(x: int, y: int) -> None:
+                b.js("document.querySelector('canvas.area-map').scrollIntoView({block: 'center'})")
+                view = b.js("const c = document.querySelector('canvas.area-map');"
+                            "return {...c.dataset, shown: c.getBoundingClientRect().width / c.width}")  # fmt: skip
+                pixels = float(view["scale"]) * view["shown"]  # (a tile's width, as shown)
+                b.click_at("canvas.area-map", round((x - float(view["cx"])) * pixels),
+                           round((float(view["cy"]) - y) * pixels))  # fmt: skip
+
+            click_tile(1, 1)
+            assert b.wait_text(".tile h3", "Tile 1, 1, 0").startswith("Tile 1, 1, 0: Forest, from Shape 1, overridden")
+            rock = b.find(".tile input[name='override[name]']")
+            assert b.js("return arguments[0].value", {EL: rock}) == "A rock"
+            b.cmd("POST", f"/element/{rock}/clear", {})
+            b.cmd("POST", f"/element/{rock}/value", {"text": "A boulder"})
+            b.js("arguments[0].dispatchEvent(new Event('change'))", {EL: rock})
             b.shot("4-area")
+            b.click(".tile button.primary")
+            assert b.wait_text("#notice", "Saved the override") == "Saved the override at 1, 1, 0."
+            area = g.areas[2]
+            assert nn(area.overrides[Coordinates(1, 1, 0)].name) == "A boulder"
+            assert len(area.overrides) == 1
+
+            # the tile to its east: no override, till one is made; then removed
+            click_tile(2, 1)
+            assert b.wait_text(".tile h3", "Tile 2, 1, 0") == "Tile 2, 1, 0: Forest, from Shape 1"
+            b.click(".tile button")
+            b.click(".tile button.primary")
+            assert b.wait_text("#notice", "Saved the override") == "Saved the override at 2, 1, 0."
+            assert Coordinates(2, 1, 0) in g.areas[2].overrides
+            assert "overridden" in b.wait_text(".tile h3", "overridden")
+            b.click(".tile button.danger")
+            assert b.wait_text("#notice", "Removed") == "Removed the override at 2, 1, 0."
+            assert list(g.areas[2].overrides) == [Coordinates(1, 1, 0)]
+            assert "change area #A2 overrides" in b.wait_text(".history", "#A2 overrides")
+
+            # zooming, and the levels
+            scale = float(b.js("return document.querySelector('canvas.area-map').dataset.scale"))
+            b.click(".map button[title='Zoom out']")
+            assert float(b.js("return document.querySelector('canvas.area-map').dataset.scale")) == scale / 2
+            b.click(".map button[title='The level above']")
+            assert b.js("return document.querySelector('.map .level').value") == "1"
+            b.shot("5-map")
 
             b.go(f"{root}/admin/#/history")
             assert "undo room #R409" in b.wait_text("main", "undo room")
             assert not b.text_of("#notice")  # nothing went wrong on the way
             b.click("#sign-out")
             assert b.wait_text("main h1", "Sign in") == "Sign in"
+        finally:
+            b.close()
+
+    admin_site.run(client)
+
+
+SHAPES = {"format": 1, "number": 3, "name": "Shapes", "zone": 4, "destination": [0, 0, 0],
+          "shapes": [{"kind": "round", "centre": [0, 0, 0], "sector": "forest",
+                      "reach": {"north": 4, "south": 2, "east": 5, "west": 3, "up": 1, "down": 2}},
+                     {"centre": [2, 1, 0], "reach": {"north": 1, "east": 2, "south": 1}, "priority": 1,
+                      "sector": "water"},
+                     {"centre": [-2, -1, 0], "reach": {"east": 1, "west": 1, "north": 1, "south": 1, "up": 1},
+                      "sector": "desert"},
+                     {"kind": "round", "centre": [6, 3, -1], "reach": {"east": 3, "west": 3, "south": 2},
+                      "sector": "hills"},
+                     {"kind": "round", "centre": [0, 6, 0], "sector": "lava"},
+                     {"centre": [9, -3, 0], "reach": {"west": 4, "north": 2, "down": 1}, "priority": -1,
+                      "sector": "city"}],
+          "overrides": [{"at": [0, 0, 0], "sector": "city"}, {"at": [1, 1, 0], "name": "No sector of its own"},
+                        {"at": [20, 20, 1], "sector": "shop"}]}  # fmt: skip
+
+
+def test_the_map_puts_tiles_where_the_game_does(admin_site: AdminSite, tmp_path: Path) -> None:
+    """map.js's look() against Area.look and Area.shape_at, for every tile around some Shapes of each kind: reaching
+    unevenly, not at all on an axis, overlapping by priority and by order; overrides with and without a sector; and an
+    Area where every coordinate is a tile."""
+    g = admin_site.served.g
+    cases = [SHAPES, SHAPES | {"sector": "space"}]
+    want: list[list[list[Any]]] = []
+    for document in cases:
+        area = world_json.area_from_document(g, world_json.AreaFile.model_validate(document))
+        tiles: list[list[Any]] = []
+        for z in range(-3, 3):
+            for y in range(-6, 23):
+                for x in range(-6, 22):
+                    at = Coordinates(x, y, z)
+                    look, shape = area.look(at), area.shape_at(at)
+                    shapes = [i for i, s in enumerate(area.shapes) if s is shape]
+                    tiles.append([None if look is None else look.sector.name.lower(), shapes[0] if shapes else -1,
+                                  at in area.overrides])  # fmt: skip
+        want.append(tiles)
+
+    def client(c: httpx.Client) -> None:
+        root = str(c.base_url).removesuffix("/api/v1/")
+        b = Browser(tmp_path)
+        try:
+            b.go(f"{root}/admin/")
+            got = b.js_async(
+                """const [cases, done] = arguments;
+                import("./map.js").then((m) => done(cases.map((area) => {
+                  const overrides = m.overridesByKey(area);
+                  const tiles = [];
+                  for (let z = -3; z < 3; z++) for (let y = -6; y < 23; y++) for (let x = -6; x < 22; x++) {
+                    const t = m.look(area, overrides, x, y, z);
+                    const shape = m.shapeAt(area.shapes, x, y, z);
+                    tiles.push(t ? [t.sector, t.shape, t.override >= 0] : [null, shape, false]);
+                  }
+                  return tiles;
+                })), (e) => done(String(e)));""",
+                cases,
+            )
+            assert isinstance(got, list), got
+            for document, mine, theirs in zip(cases, cast("list[list[list[Any]]]", got), want, strict=True):
+                wrong = [(i, m, t) for i, (m, t) in enumerate(zip(mine, theirs, strict=True)) if m != t]
+                assert not wrong, (document.get("sector"), wrong[:5])
+            assert sum(t[0] is not None for t in want[0]) > 100  # (enough tiles to mean something)
         finally:
             b.close()
 
