@@ -382,9 +382,11 @@ def _do_stat_room(ch: Character) -> None:
             f"{ex.general_description or '  No exit description.\r\n'}"
         )
 
-    if room is not None:  # (a tile has no scripts or resets)
+    if room is not None:
         stat_room_scripts(ch, room)
         _list_zone_commands_room(ch, room.number)
+    else:  # a tile has neither, yet
+        ch.send("Triggers:\r\n  None.\r\nZone commands in this room:@y\r\n@nNone!\r\n")
 
 
 def _do_stat_object(ch: Character, j: Object) -> None:
