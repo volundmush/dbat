@@ -226,16 +226,16 @@ def boot_world(g: GameWorld) -> None:
 def check_start_rooms(g: GameWorld) -> None:
     rooms = g.config_info.room_nums
     g.r_mortal_start_room = rooms.mortal_start_room
-    if g.r_mortal_start_room.room is None:
+    if not g.r_mortal_start_room.exists():
         mud_log("SYSERR:  Mortal start room does not exist.  Change mortal_start_room in lib/etc/config.")
         g.r_mortal_start_room = g.at(0)  # The Void
     g.r_immort_start_room = rooms.immort_start_room
-    if g.r_immort_start_room.room is None:
+    if not g.r_immort_start_room.exists():
         if not g.mini_mud:
             mud_log("SYSERR:  Warning: Immort start room does not exist.  Change immort_start_room in /lib/etc/config.")
         g.r_immort_start_room = g.r_mortal_start_room
     g.r_frozen_start_room = rooms.frozen_start_room
-    if g.r_frozen_start_room.room is None:
+    if not g.r_frozen_start_room.exists():
         if not g.mini_mud:
             mud_log("SYSERR:  Warning: Frozen start room does not exist.  Change frozen_start_room in /lib/etc/config.")
         g.r_frozen_start_room = g.r_mortal_start_room
@@ -246,7 +246,7 @@ def renum_world(g: GameWorld) -> None:
     for _, room in g.rooms.visit():
         for door in Direction:
             exit_ = room.exit(door)
-            if exit_ is not None and exit_.to_room and exit_.to_room.room is None:
+            if exit_ is not None and exit_.to_room and not exit_.to_room.exists():
                 exit_.to_room = NOWHERE
 
 

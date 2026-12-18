@@ -24,9 +24,7 @@ def _move(ch: Character, to: Location) -> None:
     """ch taken to the place to, which greets them."""
     ch.leave()
     ch.put_at(to)
-    there = ch.location.room
-    assert there is not None
-    events.enter(there, ch, None)
+    events.enter(ch.location, ch, None)
 
 
 def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:

@@ -357,7 +357,7 @@ def object_to_room(obj: Object | None, where: Location) -> None:
     r = where.place if obj is not None else None
     if obj is None or r is None:
         mud_log(
-            f"SYSERR: Illegal value(s) passed to obj_to_room. (Room #{raw_or_none(where.vnum)}, obj "
+            f"SYSERR: Illegal value(s) passed to obj_to_room. (Room #{where.shown}, obj "
             f"{'(nil)' if obj is None else 'obj'})"
         )
         return
@@ -456,7 +456,7 @@ def character_to_room(ch: Character | None, where: Location) -> None:
 
     r = where.place if ch is not None else None
     if ch is None or r is None:
-        mud_log(f"SYSERR: Illegal value(s) passed to char_to_room. (Room: {raw_or_none(where.vnum)} Ch: {'ch'}")
+        mud_log(f"SYSERR: Illegal value(s) passed to char_to_room. (Room: {where.shown} Ch: {'ch'}")
         return
     g = ch.world
     if g.characters.find(ch.id) is not ch:
@@ -551,7 +551,7 @@ class Equipment:
         obj.worn_on = pos
         if obj.type_flag == ItemType.ARMOR:
             ch.armor = ch.armor + _apply_ac(obj)
-        here = ch.location.room
+        here = ch.location.place
         if here is not None:
             if obj.type_flag == ItemType.LIGHT and obj.value[VAL_LIGHT_HOURS]:  # if light is ON
                 here.light += 1
@@ -571,7 +571,7 @@ class Equipment:
         obj.worn_on = None
         if obj.type_flag == ItemType.ARMOR:
             ch.armor = ch.armor - _apply_ac(obj)
-        here = ch.location.room
+        here = ch.location.place
         if here is not None:
             if obj.type_flag == ItemType.LIGHT and obj.value[VAL_LIGHT_HOURS]:  # if light is ON
                 here.light -= 1

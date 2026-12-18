@@ -86,7 +86,7 @@ def broken_update(g: GameWorld) -> None:
                 or (health <= 99 and dice <= 3)
             )
             if grav_change and here:
-                if (r := here.room) is not None:
+                if (r := here.place) is not None:
                     r.gravity = _RAND_GRAVITY[grav_roll]
                 k.weight = _RAND_GRAVITY[grav_roll]
                 here.send("@RThe gravity generator malfunctions! The gravity level has changed!@n\r\n")

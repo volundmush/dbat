@@ -95,10 +95,8 @@ def _check(
         if ch is None or ch.script is None:
             continue
         sc = ch.script
-        if sc.types & mob_bits:
-            room = ch.location.room
-            if not is_empty(g, room.zone if room is not None else None) or sc.types & global_bits:
-                run_mob(ch)
+        if sc.types & mob_bits and (not is_empty(g, ch.location.zone) or sc.types & global_bits):
+            run_mob(ch)
 
     _run_object_triggers(g, obj_bits, run_obj)
 

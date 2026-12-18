@@ -284,7 +284,7 @@ def _lava(ch: Character) -> None:
         return
     act(text, ch, hide_invisible=False)
     act(text, ch, to=To.ACTOR)
-    if (r := where.room) is not None:
+    if (r := where.place) is not None:
         r.geffect += 1
 
 

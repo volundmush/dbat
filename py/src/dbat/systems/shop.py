@@ -1012,9 +1012,7 @@ def _list_detailed_shop(ch: Character, shop: Shop) -> None:
     ch.send(f"Vnum:       [{shop.vnum:>5}], Rnum: [{place:>5}]\r\n")
 
     ch.send("Rooms:      ")
-    rooms = [
-        f"{there.name if there.room is not None else '<UNKNOWN>'} (#{raw_or_none(there.vnum)})" for there in shop.rooms
-    ]
+    rooms = [f"{there.name if there.room is not None else '<UNKNOWN>'} (#{there.shown})" for there in shop.rooms]
     if not _wrapped(ch, rooms, 12):
         return
     if not rooms:

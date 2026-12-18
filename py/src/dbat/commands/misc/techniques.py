@@ -410,7 +410,7 @@ def _hydromancy_flood(ch: Character, where: str, skill: int, chance: int, cost: 
     for vict in ch.location.people:
         if vict is not ch:
             _flood_over(ch, vict, dir_, cost)
-    if (r := nn(ch.exit(dir_)).to_room.room) is not None:
+    if (r := nn(ch.exit(dir_)).to_room.place) is not None:
         r.geffect = -3
     ch.lastattack, ch.burns = last, burns
     ch.wait = PULSE_2SEC
@@ -1482,7 +1482,7 @@ class CmdChannel(Command):
                 "ruby glows red hot as $e finishes the process of channeling the heat!@n",
                 ch,
             )
-            if (r := ch.location.room) is not None:
+            if (r := ch.location.place) is not None:
                 r.geffect = 0
             set_flag(ruby, ExtraFlag.HOT, True)
         ch.lose_ki(cost, 0)
@@ -2108,7 +2108,7 @@ class CmdDimizu(Command):
                 "evaporate as the hydrogen and oxygen are separated.",
                 ch,
             )
-            if (r := here.room) is not None:
+            if (r := here.place) is not None:
                 r.geffect = 0
             ch.wait = PULSE_1SEC
             return
@@ -2150,7 +2150,7 @@ class CmdDimizu(Command):
             ch,
         )
         ch.lose_ki(ch.maximum_ki() // 12, 0)
-        if (r := here.room) is not None:
+        if (r := here.place) is not None:
             r.geffect = -3
         ch.improve_skill(Skill.DIMIZU_TORIDE, 0)
 

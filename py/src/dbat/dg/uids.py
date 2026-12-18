@@ -25,6 +25,7 @@ from dbat.consts import (
 from dbat.dg.diagnostics import context_text, obj_room
 from dbat.dg.dispatch import Gods, is_valid_target
 from dbat.entities import Character, Object, Room
+from dbat.entities.place import Place
 from dbat.registry import IdList
 from dbat.structs import GameWorld
 from dbat.systems.search import SearchTarget, get_number, isname
@@ -193,7 +194,7 @@ def _objs(g: GameWorld, list_: IdList) -> list[Object]:
     return out
 
 
-def _people(g: GameWorld, room: Room | None) -> list[Character]:
+def _people(g: GameWorld, room: Place | None) -> list[Character]:
     if room is None:
         return []
     out: list[Character] = []
@@ -337,7 +338,7 @@ def get_char_near_obj(obj: Object, name: str) -> Character | None:
     return character_named(g, name, list(obj_room(obj).people))
 
 
-def get_char_in_room(g: GameWorld, room: Room | None, name: str) -> Character | None:
+def get_char_in_room(g: GameWorld, room: Place | None, name: str) -> Character | None:
     if (uid := Uid.parse(name)) is not None:
         return targetable_character(g.character_by_uid(uid))
     return character_named(g, name, _people(g, room))
@@ -413,8 +414,8 @@ def get_obj_by_obj(obj: Object, name: str) -> Object | None:
     return g.find_object(name)
 
 
-def get_obj_in_room(room: Room, name: str) -> Object | None:
-    """An object in the room only."""
+def get_obj_in_room(room: Place, name: str) -> Object | None:
+    """An object in the place only."""
     g = room.world
     if (uid := Uid.parse(name)) is not None:
         return next((o for o in _objs(g, room.contents) if _is_object(uid, o)), None)

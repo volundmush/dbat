@@ -77,7 +77,7 @@ def write_with_names(arg: str, ch: Character, targets: To) -> None:
     from dbat.net.messages import receives
 
     pieces = [_SubPiece()]
-    room = ch.location.room
+    room = ch.location.place
     to_sleeping = True  # mainly for windows compiles
 
     p = 0
@@ -121,7 +121,5 @@ def send_to_zone(messg: str, zone: Zone) -> None:
         return
     for i in g.each_connection():
         c = i.character
-        if i.state is ConnectionState.PLAYING and c is not None and c.is_awake() and c.location:
-            r = c.location.room
-            if (r.zone if r is not None else None) is zone:
-                i.send(messg)
+        if i.state is ConnectionState.PLAYING and c is not None and c.is_awake() and c.location.zone is zone:
+            i.send(messg)

@@ -18,7 +18,7 @@ from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.util.rng import large_rand, rand_number
 from dbat.util.stringutils import add_commas
-from dbat.vnum import obj_vnum, raw_or_none, vnum_range
+from dbat.vnum import obj_vnum, vnum_range
 lazy from dbat.combat.death import die
 lazy from dbat.commands.objects import CmdGet
 lazy from dbat.systems.class_ import level_exp
@@ -383,8 +383,7 @@ def kill_points(ch: Character, killer: Character) -> None:
     g = killer.world
     if not ch.is_npc():
         g.send_to_imm(
-            f"[PK] {killer.display_name()} killed {ch.display_name()} at room "
-            f"[{raw_or_none(killer.location.vnum)}]\r\n",
+            f"[PK] {killer.display_name()} killed {ch.display_name()} at room [{killer.location.shown}]\r\n",
         )
     if killer.race is not Race.SAIYAN or rand_number(g, 1, 2) == 2:
         _practice_points(ch, killer)
@@ -493,7 +492,7 @@ def _in_hbtc(ch: Character) -> bool:
 
 
 def _working_out(ch: Character) -> bool:
-    room = ch.location.room
+    room = ch.location.place
     return has_flag(room, RoomFlag.WORKOUT) or has_flag(room, RoomFlag.HBTC)
 
 

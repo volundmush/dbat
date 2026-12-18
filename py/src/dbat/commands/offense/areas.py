@@ -111,7 +111,7 @@ class CmdKakusanha(AreaAttack):
         here.send("The rest of the beams slam into the ground!@n\r\n")
         here.send("@wBright explosions erupt from the impacts!\r\n")
         tech_impact_scenery(self.ch, None, here, 5, True)
-        if here.dmg <= 100 - missed * 5 and (r := here.room) is not None:
+        if here.dmg <= 100 - missed * 5 and (r := here.place) is not None:
             r.dmg += missed * 5
 
 

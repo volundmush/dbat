@@ -290,7 +290,7 @@ def get_obj_vis(ch: Character, t: SearchTarget) -> Object | None:
     i = get_obj_in_list_vis(ch, t, ch.carrying)  # scan items carried
     if i is not None:
         return i
-    room = ch.location.room
+    room = ch.location.place
     if room is not None:
         i = get_obj_in_list_vis(ch, t, room.contents)  # scan room
         if i is not None:
@@ -399,7 +399,7 @@ def generic_find(arg: str, where: FindFlag, ch: Character
         if obj is not None:
             return FindFlag.OBJ_INV, None, obj
     if FindFlag.OBJ_ROOM in where:
-        room = ch.location.room
+        room = ch.location.place
         obj = get_obj_in_list_vis(ch, t, room.contents) if room is not None else None
         if obj is not None:
             return FindFlag.OBJ_ROOM, None, obj

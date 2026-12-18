@@ -184,7 +184,7 @@ def _unwatch(ch: Character) -> None:
 
 def _mark_death(ch: Character, killer: Character | None) -> None:
     """How long until they can be brought back, by who killed them."""
-    room = ch.location.room
+    room = ch.location.place
     now = ch.world.now()
     if ch.location.vnum in vnum_range(2002, 2011):
         ch.deathtime = now

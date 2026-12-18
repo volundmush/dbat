@@ -89,7 +89,7 @@ class Social(Command):
                 t.number = None
                 targ = get_obj_in_list_vis(ch, t, ch.carrying)
                 if targ is None:
-                    room = ch.location.room
+                    room = ch.location.place
                     if room is not None:
                         t.number = None
                         targ = get_obj_in_list_vis(ch, t, room.contents)

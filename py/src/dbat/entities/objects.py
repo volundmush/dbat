@@ -111,7 +111,7 @@ def _log_dupe_objects(obj1: Object, obj2: Object) -> None:
             LogLevel.BRIEF,
             AdminLevel.GOD,
             True,
-            f"DUPE: {which}: In room: {raw_or_none(o.location.vnum)} "
+            f"DUPE: {which}: In room: {o.location.shown} "
             f"({'Nowhere' if not o.location else o.location.name}), "
             f"In object: {o.in_obj.short_description if o.in_obj is not None else 'None'}, "
             f"Carried by: {o.carried_by.display_name() if o.carried_by is not None else 'Nobody'}, "

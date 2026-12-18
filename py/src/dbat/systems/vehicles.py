@@ -42,7 +42,7 @@ def _get_obj_in_list_type(g: GameWorld, type_: ItemType, list_: IdList) -> Objec
 def find_control(ch: Character) -> Object | None:
     """The controls ch can reach: in the room, carried, or worn."""
     g = ch.world
-    room = ch.location.room
+    room = ch.location.place
     controls = _get_obj_in_list_type(g, ItemType.CONTROL, room.contents if room is not None else IdList())
     if controls is None:
         for item in ch.inventory:
@@ -184,7 +184,7 @@ _SHIP_LOCATIONS = {
 
 def _disp_ship_locations(ch: Character, vehicle: Object) -> None:
     where = vehicle.location
-    lines = _SHIP_LOCATIONS.get(where.vnum.value) if where.vnum is not None else None
+    lines = _SHIP_LOCATIONS.get(raw_or_none(where.vnum))
     if lines is None:
         ch.send("You are not above a planet!\r\n")
         return
@@ -342,7 +342,7 @@ _LANDINGS: dict[int, tuple[tuple[tuple[str, int, tuple[int, int] | None], ...], 
 def _ship_land_location(ch: Character, vehicle: Object, arg: str) -> room_vnum | None:
     g = ch.world
     where = vehicle.location
-    orbit = _LANDINGS.get(where.vnum.value) if where.vnum is not None else None
+    orbit = _LANDINGS.get(raw_or_none(where.vnum))
     if orbit is None:
         ch.send("You are not above a planet!\r\n")
         return None
@@ -742,7 +742,7 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
         vehicle.put_at(g.at(land_location))
     else:
         where = vehicle.location
-        orbit = _PADS.get(where.vnum.value) if where.vnum is not None else None
+        orbit = _PADS.get(raw_or_none(where.vnum))
         if orbit is None:
             ch.send("@wYou are not where you can land, you need to be in a planet's low orbit.@n\r\n")
         else:
@@ -760,7 +760,7 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
         vehicle.location.send(buf3)
     else:
         buf3 = f"{vehicle.short_description} @wcomes in from above and slams into the ground!@n\r\n"
-        if (r := vehicle.location.room) is not None:
+        if (r := vehicle.location.place) is not None:
             r.dmg = min(r.dmg + 1, 10)
         look_at_room(vehicle.location, ch, 0)
         vehicle.location.send(buf3)

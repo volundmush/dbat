@@ -62,7 +62,7 @@ from dbat.util.stringutils import (
     is_number,
     parse_int,
 )
-from dbat.vnum import raw_or_none, vnum_or_none, zone_vnum
+from dbat.vnum import vnum_or_none, zone_vnum
 lazy from dbat.systems.guild import print_skills_by_type
 
 __all__ = [
@@ -831,7 +831,7 @@ def _set_droom(s: _Setting) -> bool:
     if there is None:
         return s.says("That room does not exist!\r\n", False)
     s.vict.droom = there
-    s.ch.send(f"{s.vict.display_name()}'s droom set to {raw_or_none(there.vnum) if there else 0}.\r\n")
+    s.ch.send(f"{s.vict.display_name()}'s droom set to {there.shown if there else 0}.\r\n")
     return True
 
 
@@ -847,7 +847,7 @@ def _set_loadroom(s: _Setting) -> bool:
         return s.says("That room does not exist!\r\n", False)
     set_flag(s.vict, PlayerFlag.LOADROOM, True)
     s.vict.load_room = there
-    s.ch.send(f"{s.vict.display_name()} will enter at room #{there.vnum}.\r\n")
+    s.ch.send(f"{s.vict.display_name()} will enter at room #{there.shown}.\r\n")
     return True
 
 

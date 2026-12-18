@@ -322,7 +322,7 @@ class ShopEditor(Editor):
         self.send("##     VNUM     Room\r\n\r\n")
         for i, there in enumerate(self.shop.rooms):
             if there.room is not None:
-                self.send(f"{i:>2} - [@c{raw_or_none(there.vnum):>5}@n] - @y{there.name}@n\r\n")
+                self.send(f"{i:>2} - [@c{there.shown:>5}@n] - @y{there.name}@n\r\n")
             else:
                 self.send(f"{i:>2} - [@R!Removed Room!@n]\r\n")
         self.send("\r\n@gA@n) Add a new room.\r\n@gD@n) Delete a room.\r\n@gC@n) Compact Display.\r\n@gQ@n) Quit\r\n"
@@ -332,7 +332,7 @@ class ShopEditor(Editor):
     def compact_rooms_menu(self) -> None:
         self.clear_screen()
         for i, there in enumerate(self.shop.rooms):
-            self.send(f"{i:>2} - [@c{raw_or_none(there.vnum):>5}@n]  | {'' if (i + 1) % 5 else '\r\n'}")
+            self.send(f"{i:>2} - [@c{there.shown:>5}@n]  | {'' if (i + 1) % 5 else '\r\n'}")
         self.send("\r\n@gA@n) Add a new room.\r\n@gD@n) Delete a room.\r\n@gL@n) Long display.\r\n@gQ@n) Quit\r\n"
                   "Enter choice : ")  # fmt: skip
         self.ask(self.rooms_choice, help=ContextHelp.SEDIT_ROOMS_MENU)

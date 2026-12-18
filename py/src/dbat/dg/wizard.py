@@ -166,11 +166,13 @@ def do_attach(ch: Character, argument: str) -> None:
         if not ch.can_edit_zone(there.zone):
             ch.send("You can only attach triggers in your own zone\r\n")
             return
-        assert room is not None
+        if room is None:
+            ch.send("Triggers can only be attached to rooms, not to a tile of an Area.\r\n")
+            return
         trig = _attach_new(ch, room, tn, loc)
         if trig is None:
             return
-        ch.send(f"Trigger {tn} ({trig.name}) attached to room {there.vnum}.\r\n")
+        ch.send(f"Trigger {tn} ({trig.name}) attached to room {there.shown}.\r\n")
 
     else:
         ch.send("Please specify 'mob', 'obj', or 'room'.\r\n")
@@ -194,11 +196,10 @@ def do_detach(ch: Character, argument: str) -> None:
 
     if arg1.lower() == "room" or arg1.lower() == "wtr":
         room = ch.location.room
-        if not ch.can_edit_zone(room.zone if room is not None else None):
+        if not ch.can_edit_zone(ch.location.zone):
             ch.send("You can only detach triggers in your own zone\r\n")
             return
-        assert room is not None
-        if room.script is None:
+        if room is None or room.script is None:
             ch.send("This room does not have any triggers.\r\n")
         else:
             _detach_from(ch, room, arg2, "room")

@@ -13,7 +13,6 @@ from dbat.consts import Direction, WearSlot
 from dbat.dg import dispatch as d
 from dbat.entities import Character, Object
 from dbat.entities.location import Location
-from dbat.util.asserts import nn
 
 if TYPE_CHECKING:
     from dbat.consts import Consume
@@ -55,9 +54,10 @@ def leave(actor: Character, direction: Direction | None, origin: Location) -> bo
     can stop them. Leaving stops too if a trigger has moved them out of it."""
     if not d.mob_leave(actor, direction) or actor.location != origin:
         return False
-    if not d.room_leave(nn(actor.location.room), actor, direction) or actor.location != origin:
+    room = actor.location.room  # (a tile has no triggers of its own)
+    if room is not None and (not d.room_leave(room, actor, direction) or actor.location != origin):
         return False
-    return d.object_leave(actor.location.room, actor, direction) and actor.location == origin
+    return d.object_leave(actor.location.place, actor, direction) and actor.location == origin
 
 
 def entry(mob: Character) -> bool:
@@ -65,10 +65,11 @@ def entry(mob: Character) -> bool:
     return d.mob_entry(mob)
 
 
-def enter(room: Room, actor: Character, direction: Direction | None) -> bool:
-    """actor has come into room (from that direction, -1 for none): its enter triggers, any of which can send them
-    back."""
-    return d.room_enter(room, actor, direction)
+def enter(where: Location, actor: Character, direction: Direction | None) -> bool:
+    """actor has come into a place (from that direction, None for none): a room's enter triggers, any of which can send
+    them back. A tile has none."""
+    room = where.room
+    return room is None or d.room_enter(room, actor, direction)
 
 
 def entry_remembered(mob: Character) -> None:

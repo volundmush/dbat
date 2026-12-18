@@ -46,7 +46,7 @@ from dbat.util.asserts import nn
 from dbat.util.ctype import is_alpha, is_digit
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, CAP, delete_doubledollar, parse_int, search_block, search_replace
-from dbat.vnum import room_vnum
+from dbat.vnum import vnum_range
 lazy from dbat.dg import events
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
@@ -235,7 +235,7 @@ class CmdSay(Command):
 
         text = [skip_spaces(argument)]
         if ch.has_bonus(BonusTrait.MUTE):
-            if ch.location.vnum is not None and ch.location.vnum > room_vnum(160):
+            if ch.location and ch.location.vnum not in vnum_range(0, 160):  # (a tile is past room 160)
                 ch.send("You are mute and unable to talk though.\r\n")
                 return
             ch.send("You are mute and unable to talk though. You will be allowed to just for MUD School.")

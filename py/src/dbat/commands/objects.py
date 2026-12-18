@@ -856,7 +856,7 @@ def _deploy_furniture(ch: Character, capsule: Object) -> None:
     g = ch.world
     unpacked = next((furniture for cap, furniture in _FURNITURE if cap == capsule.item_number), None)
     if unpacked is None:
-        g.send_to_imm(f"ERROR: Furniture failed to deploy at {raw_or_none(ch.location.vnum)}.")
+        g.send_to_imm(f"ERROR: Furniture failed to deploy at {ch.location.shown}.")
         return
     furniture = g.read_object(unpacked)
     _tell_both(
@@ -1935,7 +1935,7 @@ def _log_imm_drop(ch: Character, obj: Object) -> None:
     g = ch.world
     if ch.admlevel < AdminLevel.IMMORTAL:
         return
-    text = f"IMM DROP: {ch.display_name()} dropped {obj.short_description} in room [{raw_or_none(obj.location.vnum)}]"
+    text = f"IMM DROP: {ch.display_name()} dropped {obj.short_description} in room [{obj.location.shown}]"
     g.send_to_imm(text)
     g.log_imm_action(text)
 
@@ -2054,7 +2054,7 @@ def _donating(ch: Character, mode: DropMode, rdr: Location) -> tuple[DropMode, L
     rooms = g.config_info.room_nums
     choices: list[Location | None] = [None]
     for room, weight in ((rooms.donation_room_1, 2), (rooms.donation_room_2, 1), (rooms.donation_room_3, 1)):
-        if room.room is not None:
+        if room.exists():
             choices += [room] * weight
     choice = choices[rand_number(g, 0, len(choices) - 1)]
     return (DropMode.JUNK, rdr) if choice is None else (mode, choice)

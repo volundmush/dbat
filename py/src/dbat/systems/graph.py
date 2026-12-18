@@ -36,7 +36,6 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
-from dbat.vnum import raw_or_none
 lazy from dbat.storage.players import intro_known, remember_sensed, sensed
 lazy from dbat.systems.vehicles import find_control
 
@@ -63,10 +62,9 @@ def find_first_step(src: Location, target: Location) -> Direction | SearchResult
     skill for PCs. (The rooms it passes through keep their bfs_mark, as the C++'s do.)"""
     start, goal = src.room, target.room
     if start is None or goal is None:
-        mud_log(
-            f"SYSERR: Illegal value {raw_or_none(src.vnum)} or {raw_or_none(target.vnum)} passed to find_first_step. "
-            f"({'graph.cpp'})"
-        )
+        if src.exists() and target.exists():  # a tile: not searched through yet
+            return SearchResult.NO_PATH
+        mud_log(f"SYSERR: Illegal value {src.shown} or {target.shown} passed to find_first_step. ({'graph.cpp'})")
         return SearchResult.ERROR
     if start is goal:
         return SearchResult.ALREADY_THERE

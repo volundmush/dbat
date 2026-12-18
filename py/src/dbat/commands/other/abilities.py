@@ -59,7 +59,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int
-from dbat.vnum import obj_vnum, raw_or_none, vnum_range
+from dbat.vnum import obj_vnum, vnum_range
 lazy from dbat.commands.offense.general import CmdCharge
 lazy from dbat.storage.players import sensed
 
@@ -304,7 +304,7 @@ class CmdTaisha(Command):
             ch,
         )
         ch.improve_skill(Skill.TAISHA_REIKI, 1)
-        set_flag(ch.location.room, RoomFlag.AURA, True)
+        set_flag(ch.location.place, RoomFlag.AURA, True)
 
 
 class CmdKuraiiro(Command):
@@ -1012,7 +1012,7 @@ def _bio_swallow(ch: Character, vict: Character) -> None:
     ch.gain_base_ki(ki, True)
     if not vict.is_npc() and not ch.is_npc():
         g.send_to_imm(
-            f"[PK] {ch.display_name()} killed {vict.display_name()} at room [{raw_or_none(vict.location.vnum)}]\r\n",
+            f"[PK] {ch.display_name()} killed {vict.display_name()} at room [{vict.location.shown}]\r\n",
         )
         set_flag(vict, PlayerFlag.ABSORBED, True)
     ch.send(
@@ -2168,13 +2168,13 @@ class CmdAura(Command):
             ch.send("Your aura fades as you stop shining light.\r\n")
             act("$n's aura fades as they stop shining light on the area.", ch)
             set_flag(ch, PlayerFlag.AURALIGHT, False)
-            if (r := ch.location.room) is not None:
+            if (r := ch.location.place) is not None:
                 r.light -= 1
             return
         if ch.current_ki() <= ch.maximum_ki() * 0.12:
             ch.send("You don't have enough KI to do that.\r\n")
             return
-        if (r := ch.location.room) is not None:
+        if (r := ch.location.place) is not None:
             r.light += 1
         ch.reveal_hiding(0)
         ch.lose_ki_percent(0.12, 0)

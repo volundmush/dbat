@@ -103,11 +103,11 @@ class CmdHonoo(KiAttack):
         depth = here.geffect
         if depth < -1:
             here.send("The water surrounding the area evaporates some!\r\n")
-            if (r := here.room) is not None:
+            if (r := here.place) is not None:
                 r.geffect = depth + 1
         elif depth == -1:
             here.send("The water surrounding the area evaporates completely away!\r\n")
-            if (r := here.room) is not None:
+            if (r := here.place) is not None:
                 r.geffect = 0
 
     def object_damage(self) -> int:

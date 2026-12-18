@@ -30,6 +30,7 @@ from dbat.dg.scripts import ScriptData, ScriptMemory
 from dbat.dg.triggers import Trigger, owner_ptr
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
+from dbat.entities.place import Place
 from dbat.registry import IdList
 from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
@@ -298,8 +299,9 @@ def _inattentive(ch: Character, actor: Character) -> bool:
     return not ch.is_awake() or ch.fighting is not None or ch is actor or has_flag(ch, AffFlag.CHARM)
 
 
-def _each(room: Room | None) -> list[int]:
-    return room.people.ids() if room is not None else []
+def _each(place: Place | None) -> list[int]:
+    """Who is in the place, by id (a tile's too: mobs' and objects' triggers fire there, a room's only in a room)."""
+    return place.people.ids() if place is not None else []
 
 
 def _person(g: GameWorld, id_: int) -> Character | None:
@@ -338,7 +340,7 @@ def mob_greet_remembered(actor: Character) -> None:
     g = actor.world
     if not is_valid_target(actor, Gods.allow):
         return
-    for id_ in _each(actor.location.room):
+    for id_ in _each(actor.location.place):
         ch = _person(g, id_)
         if ch is None or not ch.memory or _inattentive(ch, actor):
             continue
@@ -371,7 +373,7 @@ def mob_greet(actor: Character, dir_: Direction | None) -> bool:
     if not is_valid_target(actor, Gods.allow):
         return True
     greet, greet_all = _bits(MobTrig.GREET), _bits(MobTrig.GREET_ALL)
-    for id_ in _each(actor.location.room):
+    for id_ in _each(actor.location.place):
         ch = _person(g, id_)
         if ch is None or not _has_type(ch, greet | greet_all) or _inattentive(ch, actor):
             continue
@@ -404,7 +406,7 @@ def mob_entry_remembered(ch: Character) -> None:
     g = ch.world
     if not ch.memory or has_flag(ch, AffFlag.CHARM):
         return
-    for id_ in _each(ch.location.room):
+    for id_ in _each(ch.location.place):
         actor = _person(g, id_)
         if actor is None:
             continue
@@ -452,7 +454,7 @@ def mob_command(actor: Character, cmd: str, argument: str) -> bool:
     g = actor.world
     if not is_valid_target(actor, Gods.refuse):
         return False
-    for id_ in _each(actor.location.room):
+    for id_ in _each(actor.location.place):
         ch = _person(g, id_)
         if ch is None or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
@@ -472,7 +474,7 @@ def mob_command(actor: Character, cmd: str, argument: str) -> bool:
 
 def mob_speech(actor: Character, str_: str) -> None:
     g = actor.world
-    for id_ in _each(actor.location.room):
+    for id_ in _each(actor.location.place):
         ch = _person(g, id_)
         if ch is None or not ch.is_awake() or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
@@ -626,7 +628,7 @@ def mob_leave(actor: Character, dir_: Direction | None) -> bool:
     g = actor.world
     if not is_valid_target(actor, Gods.allow):
         return True
-    for id_ in _each(actor.location.room):
+    for id_ in _each(actor.location.place):
         ch = _person(g, id_)
         if ch is None or _inattentive(ch, actor):
             continue
@@ -643,7 +645,7 @@ def mob_leave(actor: Character, dir_: Direction | None) -> bool:
 
 def mob_door(actor: Character, subcmd: int, dir_: Direction | None) -> bool:
     g = actor.world
-    for id_ in _each(actor.location.room):
+    for id_ in _each(actor.location.place):
         ch = _person(g, id_)
         if ch is None or _inattentive(ch, actor):
             continue
@@ -765,8 +767,8 @@ def object_command(actor: Character, cmd: str, argument: str) -> bool:
                 return True
     if _cmd_otrig_list(actor.carrying, actor, cmd, argument, OcmdWhere.INVEN):
         return True
-    room = actor.location.room
-    return room is not None and _cmd_otrig_list(room.contents, actor, cmd, argument, OcmdWhere.ROOM)
+    here = actor.location.place
+    return here is not None and _cmd_otrig_list(here.contents, actor, cmd, argument, OcmdWhere.ROOM)
 
 
 def _run_unless_purged(r: RunResult | None) -> bool:
@@ -872,8 +874,8 @@ def object_cast(actor: Character, obj: Object | None, spellnum: int) -> bool:
     return r.value != 0
 
 
-def object_leave(room: Room | None, actor: Character, dir_: Direction | None) -> bool:
-    """Every leave trigger on every object in the room runs, and any one of them can stop the actor."""
+def object_leave(room: Place | None, actor: Character, dir_: Direction | None) -> bool:
+    """Every leave trigger on every object in the place runs, and any one of them can stop the actor."""
     g = actor.world
     final = True
     if not is_valid_target(actor, Gods.allow):

@@ -794,7 +794,9 @@ def _may_enter(ch: Character, dir_: Direction) -> bool:
         return False
 
     # Zone flag checks
-    zone = nn(nn(there().room).zone)
+    zone = there().zone
+    if zone is None:  # (an Area of no zone)
+        return True
 
     if (
         not ch.is_npc()
@@ -869,7 +871,7 @@ def _go(ch: Character, dir_: Direction, was_in: Location) -> bool:
         send_to_scouter(buf3, ch, 0, 0)
     # move them first, then move them back if they aren't allowed to go.
     # see if an entry trigger disallows the move
-    if not events.entry(ch) or not events.enter(nn(ch.location.room), ch, dir_):
+    if not events.entry(ch) or not events.enter(ch.location, ch, dir_):
         ch.leave()
         ch.put_at(was_in)
         set_flag(ch, AffFlag.PURSUIT, False)
@@ -1159,7 +1161,7 @@ def _set_gait(ch: Character) -> bool:
     if has_flag(ch, PrefFlag.ARENAWATCH):
         set_flag(ch, PrefFlag.ARENAWATCH, False)
         ch.arenawatch = -1
-    if ch.location.vnum not in (None, room_vnum(0), room_vnum(1)):
+    if ch.location and ch.location.vnum not in (room_vnum(0), room_vnum(1)):
         ch.load_room = ch.location
     _slowed_by_gravity(ch)
     flying = has_flag(ch, AffFlag.FLYING)
@@ -1984,7 +1986,7 @@ def _do_simple_leave(ch: Character, obj: Object, need_specials_check: bool) -> b
             return False
     else:
         dest_room = g.at(obj.value[VAL_PORTAL_DEST])
-        if dest_room.room is None:
+        if not dest_room.exists():
             ch.send("That doesn't appear to lead anywhere.\r\n")
             return False
 

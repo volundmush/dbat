@@ -41,10 +41,10 @@ def _load_shadow_dragon(g: GameWorld, field: str, vnum: mob_vnum) -> None:
     """The dragon back in the room it was saved in (the GameWorld field named). A dragon saved as being somewhere,
     when it or that room no longer exists, is forgotten."""
     there: Location = getattr(g, field)
-    if there.vnum is None or there.vnum <= room_vnum(0):
+    if not there or there.vnum == room_vnum(0):
         return
-    if g.mob_proto(vnum) is None or there.room is None:
-        mud_log(f"SYSERR: Can't put shadow dragon (mob {vnum}) back in room {there.vnum}: one of them doesn't exist.")
+    if g.mob_proto(vnum) is None or not there.exists():
+        mud_log(f"SYSERR: Can't put shadow dragon (mob {vnum}) back in room {there.shown}: one of them doesn't exist.")
         setattr(g, field, NOWHERE)
         return
     nn(g.read_mobile(vnum)).put_at(there)
@@ -131,7 +131,7 @@ def shenron_tick(g: GameWorld) -> None:
     g.WISH[1] = 0
     place = 0
     while place < len(_DRAGONS):
-        if there.room is not None and any(flag in there.room_flags for flag in _SCATTER_PLANETS):
+        if there.exists() and any(flag in there.room_flags for flag in _SCATTER_PLANETS):
             setattr(g, _DRAGONS[place][0], there)
             place += 1
         there = g.at(rand_number(g, 200, 20000))

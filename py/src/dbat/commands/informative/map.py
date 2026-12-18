@@ -369,7 +369,7 @@ class CmdScan(Command):
             _scan_room(ch, exit_.to_room, "", _DIRNAMES[way.id])
             # and the room past it
             far = ch.exit_beyond(way)
-            if far is None or far.to_room.vnum in (None, room_vnum(0)) or ExitFlag.CLOSED in far.exit_info:
+            if far is None or not far.to_room or far.to_room.vnum == room_vnum(0) or ExitFlag.CLOSED in far.exit_info:
                 continue
             if far.to_room.is_dark():
                 ch.send(f"@m<-> @cFar {_DIRNAMES[way.id]}: Too dark to tell! @m<->@n\r\n")

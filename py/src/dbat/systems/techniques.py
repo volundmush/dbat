@@ -194,7 +194,7 @@ def tech_impact_scenery(
         if roll != 2:
             show(_OUTDOORS[roll - 1])
         elif rand_number(g, 1, 4) == 4 and where.geffect == 0:
-            if (r := where.room) is not None:
+            if (r := where.place) is not None:
                 r.geffect = lava
             show(_OUTDOORS[1])
     if sect == Sector.UNDERWATER:

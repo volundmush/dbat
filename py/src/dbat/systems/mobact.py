@@ -147,7 +147,7 @@ def _wander(ch: Character) -> None:
     if door is None or not ch.can_go(door):
         return
     to = nn(ch.exit(door)).to_room
-    room = to.room
+    room = to.place
     if (
         not has_flag(room, RoomFlag.NOMOB)
         and not has_flag(room, RoomFlag.DEATH)

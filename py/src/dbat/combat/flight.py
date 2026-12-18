@@ -42,7 +42,7 @@ CHARGED_BALLS: Final = (obj_vnum(82), obj_vnum(83))
 
 def _scar(here: Location) -> None:
     """A room takes the damage of a stray blast."""
-    if here.dmg <= 95 and (r := here.room) is not None:
+    if here.dmg <= 95 and (r := here.place) is not None:
         r.dmg += 5
 
 
@@ -119,7 +119,7 @@ def _goes_straight(ch: Character, vict: Character) -> None:
         roll = rand_number(g, 1, 8)
         if roll == 2:
             if rand_number(g, 1, 4) == 4 and here.geffect == 0:
-                if (r := here.room) is not None:
+                if (r := here.place) is not None:
                     r.geffect = 1
                 _both(ch, vict, texts.LAVA)
         elif roll in texts.OUTSIDE:
@@ -374,7 +374,7 @@ class FallingBall:
         Hit(ch, vict, damage, DamageSort.KI).deal()
 
     def explodes(self, ch: Character) -> None:
-        if (r := self.ball.location.room) is not None:
+        if (r := self.ball.location.place) is not None:
             r.dmg = 100
         _shake_zone(ch, "A MASSIVE explosion shakes the entire area!\r\n")
         self.ball.extract()

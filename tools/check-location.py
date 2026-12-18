@@ -5,7 +5,9 @@ code asks that about a place. This counts, per file of the Python port (py/src/d
 - `in_room`, the number of the room something is in;
 - a call of character_to_room() or object_to_room(), rather than put_at();
 - a room's number read from a typed word, room_vnum(parse_int(...)) or g.at(parse_int(...)), rather than by
-  g.find_location().
+  g.find_location();
+- `x.vnum is None` (or `is not None`, or `x.vnum in (None, ...)`) to tell whether a place is nowhere: a tile of an
+  Area has no room number either, so that is `not x` (entities/location.py itself excepted, which defines it).
 
 The port uses `lazy from`, so run it with the port's own Python: `py/.venv/bin/python -P tools/check-location.py`.
 check-location.baseline holds each file's count, and this fails if a file has more than its baseline (or any, if it
@@ -24,6 +26,7 @@ BASELINE = os.path.join(ROOT, 'tools', 'check-location.baseline')
 # The tests' scenes are the C++'s, and go on calling what it had.
 SKIP = ('harness',)
 PLACING = {'character_to_room', 'object_to_room'}
+LOCATION = os.path.join('py', 'src', 'dbat', 'entities', 'location.py')
 # Where put_at() and what it calls are written.
 PUT_AT = {os.path.join('py', 'src', 'dbat', 'entities', *p) for p in
           (('components.py',), ('object.py',), ('character', '__init__.py'))}
@@ -33,10 +36,27 @@ def _name(node):
     return node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else ''
 
 
+def _is_none(node):
+    return isinstance(node, ast.Constant) and node.value is None
+
+
+def _vnum_nowhere(n):
+    """`x.vnum is None`, `x.vnum is not None`, `x.vnum in (None, ...)` or `not in`."""
+    if not (isinstance(n.left, ast.Attribute) and n.left.attr == 'vnum' and len(n.ops) == 1):
+        return False
+    op, right = n.ops[0], n.comparators[0]
+    if isinstance(op, (ast.Is, ast.IsNot)):
+        return _is_none(right)
+    return isinstance(op, (ast.In, ast.NotIn)) and isinstance(right, (ast.Tuple, ast.List, ast.Set)) and any(
+        _is_none(e) for e in right.elts)
+
+
 def find(f, tree):
     out = []
     for n in ast.walk(tree):
-        if isinstance(n, ast.Attribute) and n.attr == 'in_room':
+        if isinstance(n, ast.Compare) and f != LOCATION and _vnum_nowhere(n):
+            out.append((f, n.lineno, '.vnum is None'))
+        elif isinstance(n, ast.Attribute) and n.attr == 'in_room':
             out.append((f, n.lineno, 'in_room'))
         elif isinstance(n, ast.Call):
             called = _name(n.func)

@@ -87,6 +87,7 @@ from dbat.entities.objects import (
     vnum_object,
     vnum_weapontype,
 )
+from dbat.entities.place import Place
 from dbat.entities.resets import (
     AttachTrigger,
     GiveObject,
@@ -149,7 +150,7 @@ def _send_counted(ch: Character, text: str) -> int:
     return len(text)
 
 
-def _next_char_in_room(room: Room, k: Character) -> bool:
+def _next_char_in_room(room: Place, k: Character) -> bool:
     """Whether someone follows k among the people in its room, as char_next_in_room() finds them."""
     g = room.world
     nxt = room.people.after(k.id)
@@ -298,19 +299,24 @@ def _zone_command_line(g: GameWorld, z: ResetCommand) -> str:
 
 
 def _do_stat_room(ch: Character) -> None:
-    rm = nn(ch.location.room)
+    here = ch.location
+    rm, room = nn(here.place), here.room
 
     ch.send(f"Room name: @c{rm.name}@n\r\n")
 
     buf2 = rm.sector_type.label
-    ch.send(
-        f"Zone: [{nn(rm.zone).number.value:>3}], VNum: [@g{rm.number.value:>5}@n], RNum: "
-        f"[{rm.number.value:>5}], IDNum: [{rm.number.value + ROOM_ID_BASE:>5}], Type: {buf2}\r\n"
-    )
+    if room is not None:
+        ch.send(
+            f"Zone: [{nn(room.zone).number.value:>3}], VNum: [@g{room.number.value:>5}@n], RNum: "
+            f"[{room.number.value:>5}], IDNum: [{room.number.value + ROOM_ID_BASE:>5}], Type: {buf2}\r\n"
+        )
+    else:  # a tile of an Area
+        zone = rm.zone
+        ch.send(f"Zone: [{zone.number.value if zone is not None else -1:>3}], Place: [@g{here}@n], Type: {buf2}\r\n")
 
     buf2 = rm.room_flags.label_list() or "None "
     ch.send(f"Room Damage: {rm.dmg}, Room Effect: {rm.geffect}\r\n")
-    ch.send(f"SpecProc: {'None' if rm.func is None else 'Exists'}, Flags: {buf2}\r\n")
+    ch.send(f"SpecProc: {'None' if room is None or room.func is None else 'Exists'}, Flags: {buf2}\r\n")
 
     ch.send(f"Description:\r\n{rm.description or '  None.\r\n'}")
 
@@ -364,7 +370,8 @@ def _do_stat_room(ch: Character) -> None:
         if ex is None:
             continue
 
-        buf1 = " @cNONE@n" if not ex.to_room else f"@c{ex.to_room.vnum:>5}@n"
+        to = ex.to_room
+        buf1 = " @cNONE@n" if not to else f"@c{to}@n" if to.area is not None else f"@c{to.vnum:>5}@n"
 
         buf2 = ex.exit_info.mask_label_list() or "None "
 
@@ -375,10 +382,9 @@ def _do_stat_room(ch: Character) -> None:
             f"{ex.general_description or '  No exit description.\r\n'}"
         )
 
-    # check the room for a script
-    stat_room_scripts(ch, rm)
-
-    _list_zone_commands_room(ch, rm.number)
+    if room is not None:  # (a tile has no scripts or resets)
+        stat_room_scripts(ch, room)
+        _list_zone_commands_room(ch, room.number)
 
 
 def _do_stat_object(ch: Character, j: Object) -> None:
@@ -400,7 +406,7 @@ def _do_stat_object(ch: Character, j: Object) -> None:
 
     ch.send(f"Object Hit Points: [ @g{j.value[VAL_ALL_HEALTH]:>3}@n/@g{j.value[VAL_ALL_MAXHEALTH]:>3}@n]\r\n")
 
-    ch.send(f"Object loaded in room: @y{raw_or_none(j.room_loaded.vnum)}@n\r\n")
+    ch.send(f"Object loaded in room: @y{j.room_loaded.shown}@n\r\n")
 
     ch.send(f"Object Material: @y{Material.label_of(j.value[7])}@n\r\n")
 
@@ -427,7 +433,7 @@ def _do_stat_object(ch: Character, j: Object) -> None:
         f"Weight: {j.weight}, Value: {j.cost}, Cost/day: {j.cost_per_day}, Timer: {j.timer}, Min Level: {j.level}\r\n"
     )
 
-    ch.send(f"In room: {raw_or_none(j.location.vnum)} ({j.location.name if j.location else 'Nowhere'}), ")
+    ch.send(f"In room: {j.location.shown} ({j.location.name if j.location else 'Nowhere'}), ")
 
     # NOTE: In order to make it this far, we must already be able to see the character holding the object. Therefore,
     # we do not need CAN_SEE().
@@ -553,8 +559,8 @@ def _do_stat_character(ch: Character, k: Character) -> None:
     buf = k.sex.label
     ch.send(
         f"{buf} {'PC' if not k.is_npc() else ('NPC' if not k.is_mob() else 'MOB')} '{k.display_name()}'  IDNum: "
-        f"[{k.id if k.is_npc() else k.idnum:>5}], In room [{raw_or_none(k.location.vnum):>5}], Loadroom : "
-        f"[{raw_or_none(k.hometown.vnum) if k.is_npc() else raw_or_none(k.load_room.vnum):>5}]\r\n"
+        f"[{k.id if k.is_npc() else k.idnum:>5}], In room [{k.location.shown:>5}], Loadroom : "
+        f"[{k.hometown.shown if k.is_npc() else k.load_room.shown:>5}]\r\n"
     )
 
     ch.send(f"DROOM: [{k.droom.vnum or room_vnum(0):>5}]\r\n")
@@ -589,7 +595,7 @@ def _do_stat_character(ch: Character, k: Character) -> None:
         if not k.is_npc():
             ch.send(f"@RCharacter Deaths@D: @r{k.dcount}@n\r\n")
 
-        ch.send(f"Hometown: [{raw_or_none(k.hometown.vnum)}], Align: [{k.alignment:>4}]")
+        ch.send(f"Hometown: [{k.hometown.shown}], Align: [{k.alignment:>4}]")
 
         # Display OLC zone for immorts
         if k.admlevel >= AdminLevel.BUILDER:
@@ -1672,7 +1678,7 @@ def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> list[str]:
             continue
         for off_limits in _OFFLIMIT_ZONES:
             if ex.to_room.zone is g.zone(zone_vnum(off_limits)):
-                problems.append(f"- Exit {j.label} cannot connect to {ex.to_room.vnum} (zone off limits).\r\n")
+                problems.append(f"- Exit {j.label} cannot connect to {ex.to_room.shown} (zone off limits).\r\n")
     rm = nn(g.room(i))
     if any(
         has_flag(rm, f)

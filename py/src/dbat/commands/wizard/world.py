@@ -98,17 +98,17 @@ def find_target_room(ch: Character, rawroomstr: str) -> Location | None:
     # a location has been found -- if you're >= GRGOD, no restrictions.
     if ch.admlevel >= AdminLevel.VICE_ADMIN:
         return location
-    rm = location.room
+    rm = location.place
     assert rm is not None
-    zone = rm.zone
-    assert zone is not None
-    if not ch.can_edit_zone(zone) and ch.admlevel < AdminLevel.GOD and ZoneFlag.QUEST in zone.zone_flags:
-        ch.send("This target is in a quest zone.\r\n")
-        return None
-    if ch.admlevel < AdminLevel.VICE_ADMIN and ZoneFlag.NOIMMORT in zone.zone_flags:
-        ch.send("This target is in a zone closed to all.\r\n")
-        return None
-    if has_flag(location.room, RoomFlag.GODROOM):
+    zone = rm.zone  # (None for an Area of no zone)
+    if zone is not None:
+        if not ch.can_edit_zone(zone) and ch.admlevel < AdminLevel.GOD and ZoneFlag.QUEST in zone.zone_flags:
+            ch.send("This target is in a quest zone.\r\n")
+            return None
+        if ch.admlevel < AdminLevel.VICE_ADMIN and ZoneFlag.NOIMMORT in zone.zone_flags:
+            ch.send("This target is in a zone closed to all.\r\n")
+            return None
+    if has_flag(rm, RoomFlag.GODROOM):
         ch.send("You are not godly enough to use that room!\r\n")
         return None
     return location
@@ -122,7 +122,7 @@ def _transfer(ch: Character, victim: Character) -> None:
     act("$n arrives from a puff of smoke.", victim, hide_invisible=False)
     act("$n has transferred you!", ch, vict=victim, to=To.VICT)
     look_at_room(victim.location, victim, 0)
-    events.enter(nn(victim.location.room), victim, None)
+    events.enter(victim.location, victim, None)
 
 
 def _stop_snooping(ch: Character) -> None:
@@ -249,7 +249,7 @@ class CmdGoto(Command):
         ch.put_at(location)
         act(f"$n {ch.poofin or 'appears with an ear-splitting bang.'}", ch)
         look_at_room(ch.location, ch, 0)
-        events.enter(nn(ch.location.room), ch, None)
+        events.enter(ch.location, ch, None)
 
 
 class CmdTransfer(Command):
@@ -333,7 +333,7 @@ class CmdTeleport(Command):
         act("$n arrives from a puff of smoke.", victim, hide_invisible=False)
         act("$n has teleported you!", ch, vict=victim, to=To.VICT)
         look_at_room(victim.location, victim, 0)
-        events.enter(nn(victim.location.room), victim, None)
+        events.enter(victim.location, victim, None)
 
 
 def snoop_check(ch: Character | None) -> None:
@@ -609,7 +609,7 @@ class CmdForce(Command):
                 LogLevel.NORMAL,
                 log_level,
                 True,
-                f"(GC) {ch.display_name()} forced room {raw_or_none(ch.location.vnum)} to {to_force}",
+                f"(GC) {ch.display_name()} forced room {ch.location.shown} to {to_force}",
             )
             for tch in ch.location.people:
                 if not tch.is_npc() and tch.admlevel >= ch.admlevel:

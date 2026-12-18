@@ -92,8 +92,7 @@ class CharacterOwner(_HasScripts):
         """What a builder is told the script is on."""
 
         return (
-            f"mob '{self.display_name()}' #{raw_or_none(self.mob_vnum())} uid {self.id} in room "
-            f"{raw_or_none(self.location.vnum)}"
+            f"mob '{self.display_name()}' #{raw_or_none(self.mob_vnum())} uid {self.id} in room {self.location.shown}"
         )
 
     def execute_command(self: Character, line: str) -> None:
@@ -108,7 +107,7 @@ class CharacterOwner(_HasScripts):
         from dbat.dg import uids as F
 
         g = self.world
-        room = self.location.room
+        room = self.location.place
         for found in (
             lambda: F.get_object_in_equip(self, name),
             lambda: F.find_in_list(g, name, self.carrying),

@@ -79,14 +79,14 @@ class Senses:
 
     def sense_location(self: Character) -> str:
         """The name of the place where ch is, by its zone (and room), as a sense or a scouter tells it."""
-        room = self.location
-        zone = room.zone
-        if zone is None or room.vnum is None:
+        here = self.location
+        zone, room = here.zone, here.room
+        if zone is None or room is None:  # (a tile's place has no name yet)
             return "Unknown."
         ranges = _PLACE_NAMES.get(zone.number.value)
         if ranges is None:
             return "Unknown."
-        return next(name for below, name in ranges if below is None or room.vnum.value < below)
+        return next(name for below, name in ranges if below is None or room.number.value < below)
 
     def introduced_name(self: Character, vict: Character | None) -> str:
         """What ch knows vict as, by their introductions file: the last whole line naming vict, or vict's apparent

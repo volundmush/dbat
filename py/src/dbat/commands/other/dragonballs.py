@@ -231,10 +231,10 @@ def _not_dead(wch: Character) -> None:
 def _return_to_life(wch: Character) -> None:
     """Back where wch died; a death room of 0 or none is room 300."""
     g = wch.world
-    if wch.droom and wch.droom.room is None:
+    if wch.droom and not wch.droom.exists():
         wch.droom = g.at(300)
     there = wch.droom or g.at(300)
-    if there.room is None:
+    if not there.exists():
         return
     wch.leave()
     wch.put_at(there)

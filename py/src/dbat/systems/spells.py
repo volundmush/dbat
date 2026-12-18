@@ -419,8 +419,12 @@ def spell_detect_poison(level: int, ch: Character, victim: Character | None, obj
 
 def spell_portal(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
     g = ch.world
-    rm = nn(nn(victim).location.room)  # read before the check, as the C++ does
+    there = nn(victim).location  # read before the check, as the C++ does
     if victim is None:
+        return
+    rm = there.room
+    if rm is None:  # (a portal holds a room's number)
+        ch.send("A portal can only open to a room.\r\n")
         return
 
     zone = rm.zone

@@ -259,7 +259,7 @@ class RoomEditor(Editor):
         e = self.exit()
         self.clear_screen()
         self.send(
-            f"@g1@n) Exit to     \t\t: @c{raw_or_none(e.to_room.vnum)}\r\n"
+            f"@g1@n) Exit to     \t\t: @c{e.to_room.shown}\r\n"
             f"@g2@n) Description \t\t:-\r\n@y{e.general_description or '<NONE>'}\r\n"
             f"@g3@n) Door name   \t\t: @y{e.keyword or '<NONE>'}\r\n"
             f"@g4@n) Key         \t\t: @c{raw_or_none(e.key)}\r\n"
@@ -271,8 +271,8 @@ class RoomEditor(Editor):
             f"@gA@n) DC Move\t\t: @c{e.dcmove}\r\n"
             f"@gB@n) Skill Fail Save Type\t\t: @c{e.failsavetype}\r\n"
             f"@gC@n) DC Skill Save\t\t: @c{e.dcfailsave}\r\n"
-            f"@gD@n) Minor Fail Dest. Room\t: @c{raw_or_none(e.failroom.vnum)}\r\n"
-            f"@gE@n) Major Fail Dest. Room\t: @c{raw_or_none(e.totalfailroom.vnum)}@n\r\n"
+            f"@gD@n) Minor Fail Dest. Room\t: @c{e.failroom.shown}\r\n"
+            f"@gE@n) Major Fail Dest. Room\t: @c{e.totalfailroom.shown}@n\r\n"
             "Enter choice, 0 to quit : "
         )
         self.ask(self.exit_choice, help=ContextHelp.REDIT_EXIT_MENU)

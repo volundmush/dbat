@@ -132,7 +132,7 @@ class HouseEditor(Editor):
             True,
             f"(LOG) hsedit_dir_menu: house vnum = {raw_or_none(house.vnum)}",
         )
-        if house.vnum is None or house.vnum < room_vnum(0) or g.room(house.vnum) is None:
+        if g.room(house.vnum) is None:  # (none, or no such room)
             self.ch.send(
                 "WARNING: You cannot set an atium direction before selecting a valid room vnum\r\n(Press Enter)\r\n"
             )

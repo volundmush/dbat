@@ -95,11 +95,11 @@ def start_room(ch: Character) -> Location:
     load_room = ch.load_room
     rooms = g.config_info.room_nums
     # If char was saved with NOWHERE, or the room is gone...
-    if load_room.room is None:
+    if not load_room.exists():
         load_room = rooms.immort_start_room if ch.admlevel else rooms.mortal_start_room
     if has_flag(ch, PlayerFlag.FROZEN):
         load_room = rooms.frozen_start_room
-    if load_room.room is None:  # a builder deleted the start room
+    if not load_room.exists():  # a builder deleted the start room
         load_room = g.at(0)  # The Void
     return load_room
 
@@ -472,7 +472,7 @@ def _perform_dupe_check(d: GameSession) -> bool:
 
 
 def _or_void(g: GameWorld, there: Location) -> Location:
-    return there if there.room is not None else g.at(0)
+    return there if there.exists() else g.at(0)
 
 
 _PAYOUT_WHY = (
@@ -1088,7 +1088,7 @@ def _settle_entered_player(ch: Character) -> None:
     Void if it's gone), else room 300; otherwise they look around where they are."""
     g = ch.world
     here = ch.location
-    low = here.vnum is None or here.vnum <= room_vnum(1)  # (nowhere counts as below everything)
+    low = not here or here.vnum in (room_vnum(0), room_vnum(1))
     if low and ch.load_room:
         ch.leave()
         ch.put_at(_or_void(g, ch.load_room))

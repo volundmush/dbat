@@ -710,8 +710,7 @@ class CmdIngest(Command):
         ch.gain_base_ki(ki, True)
         if not vict.is_npc() and not ch.is_npc():
             g.send_to_imm(
-                f"[PK] {ch.display_name()} killed {vict.display_name()} at room "
-                f"[{raw_or_none(vict.location.vnum)}]\r\n",
+                f"[PK] {ch.display_name()} killed {vict.display_name()} at room [{vict.location.shown}]\r\n",
             )
             set_flag(vict, PlayerFlag.ABSORBED, True)
         ch.send(

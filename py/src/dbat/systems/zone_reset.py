@@ -110,8 +110,7 @@ def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:
         assert ch is not None
         if not ch.location:
             continue
-        r = ch.location.room
-        if (r.zone if r is not None else None) is not zone_nr:
+        if ch.location.zone is not zone_nr:
             continue
         if ch.is_npc():
             continue  # immortal switched into a mob

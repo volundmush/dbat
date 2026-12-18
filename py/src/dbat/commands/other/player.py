@@ -55,7 +55,7 @@ from dbat.util.stringutils import (
     is_number,
     parse_int,
 )
-from dbat.vnum import raw_or_none, room_vnum, vnum_range
+from dbat.vnum import room_vnum, vnum_range
 
 __all__ = [
     "CmdBug",
@@ -117,7 +117,7 @@ def _remember_load_room(ch: Character) -> None:
     """Where ch loads back in next time, if not where they were: anywhere but the void, the past or a pocket
     dimension."""
     here = ch.location
-    if here.vnum not in (None, room_vnum(0), room_vnum(1)) and here.vnum not in vnum_range(19800, 19899):
+    if here and here.vnum not in (room_vnum(0), room_vnum(1)) and here.vnum not in vnum_range(19800, 19899):
         ch.load_room = here
 
 
@@ -550,7 +550,7 @@ class Report(Command):
             return
         entry = (
             f"@D[@WUser: @c{ch.account_name():<10}@D] [@WChar: @C{ch.display_name():<10}@D] [@WRoom: "
-            f"@G{raw_or_none(ch.location.vnum):<4}@D] [@WDate: @Y{tmp[4:]:>6.6}@D]@b \n-----------@w\n{text}\n"
+            f"@G{ch.location.shown:<4}@D] [@WDate: @Y{tmp[4:]:>6.6}@D]@b \n-----------@w\n{text}\n"
             "@D-------------------------------@n\n"
         )
         if not append_file(self.filename, entry):

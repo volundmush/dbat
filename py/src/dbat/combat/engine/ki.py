@@ -247,7 +247,7 @@ class KiAttack(Attack):
     def scatters(self, scatter: Scatter) -> None:
         """The room the attacker is in takes the stray blast's damage."""
         here = self.ch.location
-        if here.dmg <= scatter.cap and (r := here.room) is not None:
+        if here.dmg <= scatter.cap and (r := here.place) is not None:
             r.dmg += scatter.damage
 
     def blocked(self) -> None:

@@ -11,12 +11,12 @@ from dbat.legacy.text import scanf
 from dbat.structs import GameWorld, TimeInfo
 from dbat.systems.time import mud_time_to_secs
 from dbat.util.log import mud_log
-from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
+from dbat.vnum import room_vnum, vnum_or_none
 
 __all__ = ["FIELDS", "dumps", "loads"]
 
 # Each field, by name, and its kind: "begin" (the beginning of the game's time), "time" (a time_t), "int" or "room"
-# (a room vnum or none)
+# (a room vnum or none, or a tile as "#A2:59:399:2")
 FIELDS = (
     (None, "begin"),
     ("NEWSUPDATE", "time"),
@@ -53,6 +53,9 @@ def loads(g: GameWorld, text: str, beginning: int) -> int:
     if len(lines) < len(FIELDS):
         mud_log(f"SYSERR: etc/time: has {len(lines)} of its {len(FIELDS)} lines; leaving the rest as they were.")
     for i, ((name, kind), line) in enumerate(zip(FIELDS, lines, strict=False)):
+        if kind == "room" and line.startswith("#") and (tile := g.place_named(line.strip())) is not None:
+            setattr(g, name, tile)  # type: ignore[arg-type]
+            continue
         (n,) = scanf(line, "%lld")
         if n is None:
             mud_log(f"SYSERR: etc/time: line {i + 1} ({name or 'the time'}) isn't a number; leaving it as it was.")
@@ -74,7 +77,7 @@ def dumps(g: GameWorld, when: TimeInfo) -> str:
         if kind == "begin":
             out.append(f"{mud_time_to_secs(g, when):d}\n")
         elif kind == "room":
-            out.append(f"{raw_or_none(getattr(g, name).vnum):d}\n")  # type: ignore[arg-type]
+            out.append(f"{getattr(g, name).shown}\n")  # type: ignore[arg-type]  # (a tile as "#A2:59:399:2")
         else:
             out.append(f"{getattr(g, name):d}\n")  # type: ignore[arg-type]
     return "".join(out)

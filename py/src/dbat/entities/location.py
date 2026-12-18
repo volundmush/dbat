@@ -104,6 +104,13 @@ class Location:
         return self
 
     @property
+    def shown(self) -> int | str:
+        """How staff are shown it: a room's number (-1 for nowhere), or a tile as "#A2:59:399:2"."""
+        if self.area is not None:
+            return str(self)
+        return -1 if self.vnum is None else self.vnum.value
+
+    @property
     def room(self) -> Room | None:
         """The room itself, to change it; None for a tile, nowhere, or if there is no such room."""
         return None if self.vnum is None else self.world.rooms.find(self.vnum)

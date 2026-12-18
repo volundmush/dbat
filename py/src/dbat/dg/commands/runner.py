@@ -27,6 +27,7 @@ from dbat.dg.uids import (
 from dbat.entities.flags import has_flag
 from dbat.entities.location import Location, means_place
 from dbat.util.args import take_arg
+from dbat.util.log import mud_log
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.net.messages import To
@@ -193,7 +194,7 @@ class ObjectRunner(Runner["Object"]):
         """text to everyone there, as its first occupant sees it and the rest."""
         from dbat.dg.messages import write_with_names
 
-        r = where.room
+        r = where.place
         if r is None or not r.people:
             return
         first = r.occupants.first()
@@ -280,7 +281,7 @@ class RoomRunner(Runner["Room"]):
         actor for its first occupant. (just dont use $n or you might get strange results)"""
         from dbat.net.messages import act
 
-        r = where.room
+        r = where.place
         assert r is not None
         if not r.people:  # no one is in the room
             return
@@ -301,7 +302,9 @@ class RoomRunner(Runner["Room"]):
         """wat: the room there runs the command."""
 
         at = where.room
-        assert at is not None
+        if at is None:  # a tile has no scripts to run a command
+            mud_log(f"SYSERR: wat {where}: only a room runs commands")
+            return
         at.execute_command(command)
 
 

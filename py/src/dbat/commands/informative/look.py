@@ -38,9 +38,10 @@ from dbat.name_table import NameTable
 from dbat.races import Race
 from dbat.structs import ExtraDescription
 from dbat.systems.boards import board_display_msg, board_vnum_of, show_board
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.stringutils import fname
-from dbat.vnum import raw_or_none, room_vnum
+from dbat.vnum import raw_or_none
 
 # Portal appearance types
 _portal_appearance = NameTable(
@@ -249,14 +250,14 @@ def _exit_seen_by_immortal(ch: Character, exit_: Exit, dir_: str, door: Directio
     """What an immortal is told of an exit: where it goes, and of its door if it has one. False if its door has no
     keyword to name it by."""
 
-    line[0] = f"@c{dir_:<9} @D- [@Y{raw_or_none(exit_.to_room.vnum):>5}@D]@w {exit_.to_room.name}.\r\n"
+    line[0] = f"@c{dir_:<9} @D- [@Y{exit_.to_room.shown:>5}@D]@w {exit_.to_room.name}.\r\n"
     if ExitFlag.ISDOOR not in exit_.exit_info and ExitFlag.SECRET not in exit_.exit_info:
         return True
     # This exit has a door - tell all about it, if it has a keyword to name it by
     kw = _exit_keyword(exit_)
     if not kw:
         ch.send(f"@RREPORT THIS ERROR IMMEADIATLY FOR DIRECTION {door.name}@n\r\n")
-        mud_log(f"ERROR: {ch.display_name()} found error direction {door.name} at room {raw_or_none(ch.location.vnum)}")
+        mud_log(f"ERROR: {ch.display_name()} found error direction {door.name} at room {ch.location.shown}")
         return False
     named = fname(kw) if fname(kw).lower() != "undefined" else "opening"
     argh = f"{named} "
@@ -309,7 +310,7 @@ def _do_auto_exits(where: Location, ch: Character, exit_mode: ExitDisplay) -> No
 
     if exit_mode == ExitDisplay.OFF:
         ch.send("@D------------------------------------------------------------------------@n\r\n")
-    space = where.sector_type == Sector.SPACE and (where.vnum is not None and where.vnum >= room_vnum(20000))
+    space = where.sector_type == Sector.SPACE and raw_or_none(where.vnum) >= 20000
     if exit_mode == ExitDisplay.NORMAL and not space and ch.location == where:
         # Compass and Auto-map - Iovan 9-11-10
         ch.send("@D------------------------------------------------------------------------@n\r\n")
@@ -554,23 +555,19 @@ def _room_header(ch: Character, where: Location) -> None:
 
     decorated = not ch.is_npc() and not has_flag(ch, PrefFlag.NODEC)
     if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
-        rm = where.room
-        assert rm is not None
+        rm, room = nn(where.place), where.room
         flags = rm.room_flags.label_list() or "None "
         sector = rm.sector_type.label
         if decorated:
             ch.send("\r\n@wO----------------------------------------------------------------------O@n\r\n")
         ch.send(f"@wLocation: @G{where.name:<70}@w\r\n")
-        if rm.script is not None:
+        if room is not None and room.script is not None:
             ch.send("@D[@GTriggers")
-            for t in rm.script.triggers:
+            for t in room.script.triggers:
                 ch.send(f" {t.vnum()}")
             ch.send("@D] ")
-        ch.send(
-            "@wFlags: "
-            f"{f'@D[ @G{flags}@D] @wSector: @D[ @G{sector} @D] @wVnum: @D[@G{raw_or_none(where.vnum):>5}@D]@n':<70}"
-            "@w\r\n"
-        )
+        number = f"@wVnum: @D[@G{where.shown:>5}@D]" if room is not None else f"@wPlace: @D[@G{where}@D]"
+        ch.send(f"@wFlags: {f'@D[ @G{flags}@D] @wSector: @D[ @G{sector} @D] {number}@n':<70}@w\r\n")
         if decorated:
             ch.send("@wO----------------------------------------------------------------------O@n\r\n")
         return
@@ -702,7 +699,7 @@ def _look_through_portal(ch: Character, obj: Object) -> None:
         ch.send(f"{seen}\r\n")
         return
     there = g.at(obj.value[VAL_PORTAL_DEST])
-    if there.room is None or (there.is_dark() and not ch.can_see_in_dark() and not has_flag(ch, PlayerFlag.AURALIGHT)):
+    if not there.exists() or (there.is_dark() and not ch.can_see_in_dark() and not has_flag(ch, PlayerFlag.AURALIGHT)):
         ch.send("You see nothing but infinite darkness...\r\n")
     else:
         ch.send(f"After seconds of concentration you see the image of {there.name}.\r\n")
@@ -716,7 +713,7 @@ def _look_in_vehicle(ch: Character, obj: Object) -> None:
         ch.send("It is closed.\r\n")
         return
     inside = g.at(obj.value[VAL_VEHICLE_ROOM])
-    if obj.value[VAL_VEHICLE_APPEAR] >= 0 or inside.room is None:
+    if obj.value[VAL_VEHICLE_APPEAR] >= 0 or not inside.exists():
         ch.send("You cannot see inside that.\r\n")
     elif inside.is_dark() and not ch.can_see_in_dark() and not has_flag(ch, PlayerFlag.AURALIGHT):
         ch.send("It is pitch black...\r\n")
@@ -929,7 +926,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
 
     # The fnum-th extra description by that name: the room's, then what ch wears, carries and sees around
     i = 0
-    room = ch.location.room
+    room = ch.location.place
     desc = find_exdesc(arg, room.ex_description if room is not None else [])
     if desc is not None:
         i += 1
@@ -1014,7 +1011,7 @@ def look_out_window(ch: Character, arg: str) -> None:
             exit_ = ch.exit(door)
             if exit_ is not None and (there := exit_.to_room) and c.RoomFlag.INDOORS not in there.room_flags:
                 outside = there
-    if outside.room is None:
+    if not outside.exists():
         ch.send("You don't seem to be able to see outside.\r\n")
         return
     if viewport.action_description:
@@ -1054,7 +1051,7 @@ class LookBase(Command):
         if has_flag(ch, PlayerFlag.EYEC):
             ch.send("You can't see a damned thing, your eyes are closed!\r\n")
             return
-        room = ch.location.room
+        room = ch.location.place
         if ch.location.is_dark() and not ch.can_see_in_dark() and not has_flag(ch, PlayerFlag.AURALIGHT):
             ch.send("It is pitch black...\r\n")
             list_char_to_char(room.people if room is not None else IdList(), ch)  # glowing red eyes

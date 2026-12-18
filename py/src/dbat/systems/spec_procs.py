@@ -531,9 +531,9 @@ def _gravity_set(ch: Character, obj: Object, how: str, gravity: int, weight: int
     act(_GRAVITY_ROOM, ch)
     room = ch.location
     if aura and RoomFlag.AURA in room.room_flags:
-        set_flag(room.room, RoomFlag.AURA, False)
+        set_flag(room.place, RoomFlag.AURA, False)
         room.send("The increased gravity forces the aura to disappear.\r\n")
-    if (r := room.room) is not None:
+    if (r := room.place) is not None:
         r.gravity = gravity
     obj.weight = weight
 

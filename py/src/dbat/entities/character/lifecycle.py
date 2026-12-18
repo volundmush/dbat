@@ -267,7 +267,7 @@ class Lifecycle:
     def _purge_homing_on_extract(self: Character) -> None:
         """(character_utils.cpp) The homing attacks in ch's room that were after ch, or ch's, fly off."""
         g = self.world
-        r = self.location.room
+        r = self.location.place
         if r is None:
             return
         for id_ in r.contents.ids():

@@ -159,10 +159,10 @@ class CmdSlam(Strike):
                 if roll != 2:
                     self.show(_OUTDOORS[roll - 1])
                 elif rand_number(g, 1, 4) == 4 and here.geffect == 0:
-                    if (r := here.room) is not None:
+                    if (r := here.place) is not None:
                         r.geffect = 1
                     self.show(_OUTDOORS[1])
-        if (r := here.room) is not None:
+        if (r := here.place) is not None:
             r.dmg += 5
 
     def show(self, scenery: tuple[str, str]) -> None:

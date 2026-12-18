@@ -35,7 +35,6 @@ from dbat.util.asserts import nn
 from dbat.util.cscan import scan_range
 from dbat.util.log import mudlog
 from dbat.util.stringutils import asctime_text
-from dbat.vnum import raw_or_none
 
 if TYPE_CHECKING:
     from dbat.entities import Object
@@ -371,11 +370,11 @@ def _print_object_location(num: int, obj: Object, ch: Character, recur: bool) ->
     worn_by = obj.worn_by
     in_obj = obj.in_obj
     if obj.location:
-        ch.send(f"[{raw_or_none(obj.location.vnum):>5}] {obj.location.name}\r\n")
+        ch.send(f"[{obj.location.shown:>5}] {obj.location.name}\r\n")
     elif carried_by is not None:
-        ch.send(f"carried by {carried_by.name_seen_by(ch)} in room [{raw_or_none(carried_by.location.vnum)}]\r\n")
+        ch.send(f"carried by {carried_by.name_seen_by(ch)} in room [{carried_by.location.shown}]\r\n")
     elif worn_by is not None:
-        ch.send(f"worn by {worn_by.name_seen_by(ch)} in room [{raw_or_none(worn_by.location.vnum)}]\r\n")
+        ch.send(f"worn by {worn_by.name_seen_by(ch)} in room [{worn_by.location.shown}]\r\n")
     elif in_obj is not None:
         ch.send(f"inside {in_obj.short_description}{', which is' if recur else ' '}\r\n")
         if recur:
@@ -430,12 +429,12 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
             if d.original is not None:
                 body = nn(d.character)
                 ch.send(
-                    f"{i.display_name():<20} - [{raw_or_none(body.location.vnum):>5}]   {body.location.name} (in "
+                    f"{i.display_name():<20} - [{body.location.shown:>5}]   {body.location.name} (in "
                     f"{body.display_name()})\r\n"
                 )
             else:
                 ch.send(
-                    f"{i.display_name():<20} - [{raw_or_none(i.location.vnum):>5}]   {_planet_name(i.location):<14} "
+                    f"{i.display_name():<20} - [{i.location.shown:>5}]   {_planet_name(i.location):<14} "
                     f"{i.location.name}\r\n"
                 )
         return
@@ -452,7 +451,7 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
         if not ch.can_see(tch) or not tch.location or not isname(arg, tch.name):
             continue
         num += 1
-        ch.send(f"M{num:>3}. {tch.display_name():<25} - [{raw_or_none(tch.location.vnum):>5}] {tch.location.name:<25}")
+        ch.send(f"M{num:>3}. {tch.display_name():<25} - [{tch.location.shown:>5}] {tch.location.name:<25}")
         script = tch.script
         if tch.is_npc() and script is not None:
             first = nn(script.triggers[0] if script.triggers else None)  # (a mob with an empty script: the C++ crashes)

@@ -947,7 +947,7 @@ def do_oasis_links(ch: Character, argument: str) -> None:
                 there = exit_.to_room
                 if there and zrnum is not there.zone:
                     other = nn(there.zone)
-                    to = raw_or_none(there.vnum)
+                    to = there.shown
                     ch.send(f"{other.number:>3} {other.name:<30} at {nr:>5} ({j.label:<5}) ---> {to:>5}\r\n")
 
 
@@ -967,7 +967,7 @@ def list_rooms(ch: Character, range_: _Listing) -> None:
         for j in Direction:  # the exits out of the zone
             exit_ = room.exit(j)
             if exit_ is not None and exit_.to_room and exit_.to_room.zone is not room.zone:
-                ch.send(f"(@y{exit_.to_room.vnum}@n)")
+                ch.send(f"(@y{exit_.to_room.shown}@n)")
         ch.send("\r\n")
     if counter == 0:
         ch.send("No rooms found for zone/range specified.\r\n")
@@ -1095,7 +1095,12 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
     """A new room made that way, for an immortal walking with buildwalk on; whether one was."""
     g = ch.world
 
-    if not ch.is_npc() and has_flag(ch, PrefFlag.BUILDWALK) and ch.admlevel >= AdminLevel.IMMORTAL:
+    if (
+        not ch.is_npc()
+        and has_flag(ch, PrefFlag.BUILDWALK)
+        and ch.admlevel >= AdminLevel.IMMORTAL
+        and ch.location.room is not None  # (not from a tile)
+    ):
         here_zone = nn(ch.location.zone)
         if not ch.can_edit_zone(here_zone):
             send_cannot_edit(ch, here_zone.number)
@@ -1136,6 +1141,9 @@ def do_dig(ch: Character, argument: str) -> None:
     dir_ = Direction.find(sdir)
     here = ch.location
     zone = here.zone
+    if here.room is None:
+        ch.send("You can only tunnel from a room; an Area's tiles are changed with areaedit.\r\n")
+        return
 
     if dir_ is None:
         ch.send(f"Cannot create an exit to the '{sdir}'.\r\n")

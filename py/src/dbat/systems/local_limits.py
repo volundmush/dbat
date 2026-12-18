@@ -109,7 +109,7 @@ def timed_dt(g: GameWorld, ch: Character | None) -> None:
         return
 
     if ch.location.timed < 0:
-        if (r := ch.location.room) is not None:
+        if (r := ch.location.place) is not None:
             r.timed = rand_number(g, 2, 5)
         return
 
@@ -237,7 +237,7 @@ def gain_condition(ch: Character, condition: Condition, value: int) -> None:
         return
     if ch.condition(condition) < 0:
         return
-    if ch.location.vnum is None or ch.location.vnum <= room_vnum(1):
+    if not ch.location or ch.location.vnum in (room_vnum(0), room_vnum(1)):
         return
     if has_flag(ch, PlayerFlag.WRITING):
         return
@@ -1062,7 +1062,7 @@ def _update_char_objects(ch: Character) -> None:
             elif j == 0:
                 ch.send("Your light sputters out and dies.\r\n")
                 act("$n's light sputters out and dies.", ch, hide_invisible=False)
-                if (r := ch.location.room) is not None:
+                if (r := ch.location.place) is not None:
                     r.light -= 1
         elif eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS] > 0:
             eq.value[VAL_LIGHT_TIME] = eq.value[VAL_LIGHT_TIME] - 1
@@ -1096,7 +1096,7 @@ def _aura_light(i: Character) -> None:
         i.send("You don't have enough energy to keep the aura active.\r\n")
         act("$n's aura slowly stops shining and fades.\r\n", i)
         set_flag(i, PlayerFlag.AURALIGHT, False)
-        if (r := i.location.room) is not None:
+        if (r := i.location.place) is not None:
             r.light -= 1
 
 
@@ -1377,7 +1377,7 @@ def _glacial_wall(j: Object) -> bool:
         where.send(
             "The heat from the lava melts a great deal of the glacial wall and the lava cools a bit in turn.\r\n",
         )
-        if (r := where.room) is not None:
+        if (r := where.place) is not None:
             r.geffect -= 1
         if _melt(j.weight, 0.025) > 0:
             j.weight = int(_melt(j.weight, 0.025))
@@ -1453,7 +1453,7 @@ def _rent_free_left_lying(j: Object) -> bool:
         and g.now() - j.lload > 240
         and j.lload > 0
     ):
-        mud_log(f"No rent object ({j.short_description}) extracted from room ({raw_or_none(j.location.vnum)})")
+        mud_log(f"No rent object ({j.short_description}) extracted from room ({j.location.shown})")
         j.extract()
         return True
     return False
