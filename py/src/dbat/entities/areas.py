@@ -15,6 +15,8 @@ A Tile is a tile in play: who and what is there, and what has been changed. It i
 
 from __future__ import annotations
 
+import copy
+import dataclasses
 import enum
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -24,14 +26,28 @@ from dbat.entities.place import PlaceBehaviour
 from dbat.registry import IdList
 
 if TYPE_CHECKING:
-    from dbat.entities import Zone
+    from dbat.entities import Room, Zone
     from dbat.entities.location import Location
     from dbat.entities.room import Exit
     from dbat.structs import ExtraDescription, GameWorld
     from dbat.vnum import room_vnum, zone_vnum
+lazy from dbat.commands.informative.look import look_at_room
+lazy from dbat.entities.location import NOWHERE
 lazy from dbat.entities.room import Exit
 
-__all__ = ["STEPS", "Area", "Coordinates", "Shape", "ShapeKind", "Tile", "TileLook", "TileOverride"]
+__all__ = [
+    "STEPS",
+    "Area",
+    "Coordinates",
+    "Shape",
+    "ShapeKind",
+    "Tile",
+    "TileLook",
+    "TileOverride",
+    "copy_area",
+    "delete_area",
+    "put_area",
+]
 
 
 @dataclass(frozen=True, slots=True, order=True)
@@ -309,3 +325,86 @@ class Tile(PlaceBehaviour):
         if made is None or made.to_room.at != way:
             made = self._exits[d] = Exit(to_room=self.area.world.tile_at(self.area.number, way))
         return made
+
+
+def copy_area(area: Area) -> Area:
+    """A copy of the Area to edit: its Shapes and overrides copied (their exits' places shared), no tiles in play."""
+    return dataclasses.replace(
+        area, shapes=copy.deepcopy(area.shapes), overrides=copy.deepcopy(area.overrides), tiles={}
+    )
+
+
+def put_area(g: GameWorld, edited: Area) -> Area:
+    """The edited copy put into the world, keeping the tiles in play of the Area it replaces. Whoever and whatever is on
+    a tile it no longer has goes to its destination (or the Void)."""
+    live = g.areas.get(edited.number)
+    if live is None:
+        live = g.areas[edited.number] = copy_area(edited)
+    else:
+        for f in dataclasses.fields(Area):
+            if f.name not in ("world", "number", "tiles"):
+                setattr(live, f.name, getattr(edited, f.name))
+    gone = [at for at in live.tiles if not live.has_tile(at)]
+    if gone:
+        there = g.tile_at(live.number, live.destination)
+        if not there.exists():
+            there = g.at(0)
+        for at in gone:
+            _move_off(live.tiles[at], there)
+            live.tiles.pop(at, None)
+    return live
+
+
+def _move_off(tile: Tile, there: Location) -> None:
+    """Whoever and whatever is on the tile taken there. (It is forgotten once they're off it: leaving asks it.)"""
+    for obj in list(tile.inventory):
+        obj.leave()
+        obj.put_at(there)
+    for ch in list(tile.occupants):
+        ch.leave()
+        ch.put_at(there)
+        ch.send("The world shifts around you!\r\n")
+        look_at_room(there, ch, 0)
+
+
+def delete_area(g: GameWorld, number: int) -> tuple[list[Room], list[Area]] | None:
+    """The Area taken out of the world, as delete_room() takes a room: whoever and whatever is on its tiles goes to the
+    Void, and an exit to it leads nowhere, or is taken away if it had nothing to show. The rooms and Areas whose exits
+    were changed (their files to be saved); None if there is no such Area."""
+    area = g.areas.get(number)
+    if area is None:
+        return None
+    void = g.at(0)
+    for at in list(area.tiles):
+        _move_off(area.tiles[at], void)
+        area.tiles.pop(at, None)
+    del g.areas[number]
+
+    def leads_there(e: Exit | None) -> bool:
+        return e is not None and e.to_room.area == number
+
+    rooms: list[Room] = []
+    for room in g.rooms.all():
+        ways = [way for way, e in room.exits.items() if leads_there(e)]
+        for way in ways:
+            e = room.exits[way]
+            if not e.keyword and not e.general_description:
+                room.set_exit(way, None)
+            else:
+                e.to_room = NOWHERE
+        if ways:
+            rooms.append(room)
+    areas: list[Area] = []
+    for other in g.areas.values():
+        changed = False
+        for over in other.overrides.values():
+            for way, e in list(over.exits.items()):
+                if e is not None and leads_there(e):
+                    if not e.keyword and not e.general_description:
+                        del over.exits[way]
+                    else:
+                        e.to_room = NOWHERE
+                    changed = True
+        if changed:
+            areas.append(other)
+    return rooms, areas

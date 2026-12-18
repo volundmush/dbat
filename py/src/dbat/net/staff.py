@@ -21,6 +21,7 @@ __all__ = ["ANY_ZONE", "STAFF", "editable_zones", "fill_superuser_levels", "leve
 STAFF = AdminLevel.BUILDER  # the least that may use the panel
 ANY_ZONE = AdminLevel.GREATER_GOD  # may edit every zone, as in the game (Character.can_edit_zone)
 SETS_LEVELS = AdminLevel.IMPLEMENTOR
+MAKES_ZONES = AdminLevel.IMPLEMENTOR  # as zedit new
 
 
 def level_of(account: Account) -> AdminLevel:

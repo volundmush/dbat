@@ -32,6 +32,7 @@ from dbat.olc.script_editor import ScriptList
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import ChoiceMenu, FlagMenu
 from dbat.skills import Skill
+from dbat.storage import history
 from dbat.storage.world import save_zone
 from dbat.structs import ExtraDescription, obj_vnum, room_vnum, trig_vnum
 from dbat.systems.maputils import update_space
@@ -309,7 +310,9 @@ class RoomEditor(Editor):
 
         there = g.room(self.vnum)
         was_in = there.zone if there is not None else None
+        before = history.snapshot(g, "room", self.vnum.value)
         redit_save_internally(self.room, self.vnum, nn(self.zone), self.script.triggers)
+        history.record(g, self.who(), "room", self.vnum.value, before)
         mudlog(
             g,
             LogLevel.COMPLETE,
@@ -408,9 +411,12 @@ class RoomEditor(Editor):
     def confirm_delete(self, line: str) -> None:
         sure = yes_or_no(line)
         if sure is True:
-            self.send(
-                "Room deleted.\r\n" if self.world.delete_room(self.room.number) else "Couldn't delete the room!\r\n"
-            )
+            g, number = self.world, self.room.number.value
+            before = history.snapshot(g, "room", number)
+            deleted = g.delete_room(self.room.number)
+            if deleted:
+                history.record(g, self.who(), "room", number, before)
+            self.send("Room deleted.\r\n" if deleted else "Couldn't delete the room!\r\n")
             self.leave()
         elif sure is False:
             self.menu()

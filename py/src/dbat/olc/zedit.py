@@ -25,6 +25,7 @@ from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.olc.text_editor import smash_tilde
 from dbat.olc.widgets import FlagMenu
+from dbat.storage import history
 from dbat.storage.world import save_zone
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
@@ -507,7 +508,11 @@ class ZoneEditor(Editor):
             self.send("Do you wish to save your changes? : ")
             return
         if answer:
+            zone = nn(self.zone).number.value
+            before = history.snapshot(g, "room", self.room.value), history.snapshot(g, "zone", zone)
             self.save()
+            history.record(g, self.who(), "room", self.room.value, before[0])
+            history.record(g, self.who(), "zone", zone, before[1])
             if g.config_info.operation.auto_save_olc:
                 self.send("Saving zone info to disk.\r\n")
                 save_zone(g, self.zone)
@@ -620,6 +625,7 @@ def new_zone(ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_v
         ch.send(f"{result}")
         return
     save_zone(g, result)
+    history.record(g, history.who(ch), "zone", vzone_num.value, None)
     mudlog(
         g,
         LogLevel.BRIEF,

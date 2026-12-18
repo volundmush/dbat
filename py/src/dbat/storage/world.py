@@ -48,6 +48,7 @@ __all__ = [
     "NOT_CONVERTED",
     "boot_index",
     "create_zone_files",
+    "delete_area_file",
     "index_boot",
     "load_areas",
     "load_zones",
@@ -224,6 +225,18 @@ def save_area(g: GameWorld, area: Area) -> bool:
         f"{AREA_FILES}index.json", world_json.index_dumps(g.next_area)
     ):
         mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: OLC: Can't write Area {area.number}.")
+        return False
+    return True
+
+
+def delete_area_file(g: GameWorld, number: int) -> bool:
+    """The Area's file taken away (its number is never used again); False, having logged why, if it couldn't be."""
+    try:
+        os.remove(f"{AREA_FILES}{number:d}.json")
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: OLC: Can't delete Area {number}'s file: {e}")
         return False
     return True
 

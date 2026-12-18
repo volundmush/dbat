@@ -5,28 +5,30 @@ As with the rest of the API, nothing here touches the game: what a request needs
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from dbat.entities import Room, Zone
 from dbat.entities.areas import Area
-from dbat.net import staff
+from dbat.net import admin_writes, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.net.admin_schema import DocumentKind, schema
-from dbat.net.rest import Bearer, RestApi
+from dbat.net.admin_writes import etag
+from dbat.net.rest import API, Bearer, RestApi
+from dbat.storage import history
 from dbat.storage.changes import Change, Kind
+from dbat.storage.history import Thing
 from dbat.storage.world_json import AreaFile, RoomDocument, ZoneSettings, area_document, room_document, zone_document
 from dbat.structs import GameWorld
 from dbat.vnum import room_vnum, zone_vnum
 
-__all__ = ["ADMIN", "AdminApi"]
+__all__ = ["ADMIN", "AdminApi", "etag"]
 
 ADMIN = "/admin"
 
@@ -113,11 +115,6 @@ def _change_body(c: Change) -> ChangeBody:
     )
 
 
-def etag(document: BaseModel) -> str:
-    """What a document is now, for If-Match: a hash of its JSON."""
-    return '"' + hashlib.sha256(document.model_dump_json().encode()).hexdigest()[:32] + '"'
-
-
 def _document(document: BaseModel) -> JSONResponse:
     return JSONResponse(document.model_dump(mode="json"), headers={"ETag": etag(document)})
 
@@ -155,6 +152,7 @@ type Search = Annotated[
     str | None, Query(max_length=100, description="Only those whose name (or a room's description) holds it")
 ]
 type InZone = Annotated[int | None, Query(description="Only those of this zone")]
+type IfMatch = Annotated[str | None, Header(description="The ETag the document was read with")]
 type Most = Annotated[int, Query(ge=1, le=100_000, description="At most this many")]
 
 
@@ -191,6 +189,7 @@ class AdminApi:
         self.rest = rest
 
     def add_to(self, routes: APIRouter, signed_in: dict[int | str, dict[str, Any]]) -> None:
+        said: dict[str, Any] = signed_in[401]
         routes.add_api_route(f"{ADMIN}/me", self.me, methods=["GET"], responses=signed_in)
         routes.add_api_route(f"{ADMIN}/accounts/{{name}}/level", self.set_level, methods=["PUT"], responses=signed_in)
         routes.add_api_route(f"{ADMIN}/zones", self.zones, methods=["GET"], responses=signed_in)
@@ -206,6 +205,19 @@ class AdminApi:
                 responses=signed_in, summary=f"One of the {kind}, with its ETag", name=f"{kind}_document",
             )  # fmt: skip
         routes.add_api_route(f"{ADMIN}/history", self.history, methods=["GET"], responses=signed_in)
+        writing = signed_in | {409: said, 412: said, 428: said}
+        for kind, put, post, delete in (
+            ("zones", self.put_zone, self.create_zone, None),
+            ("rooms", self.put_room, self.create_room, self.delete_room),
+            ("areas", self.put_area, self.create_area, self.delete_area),
+        ):
+            routes.add_api_route(f"{ADMIN}/{kind}/{{number}}", put, methods=["PUT"], responses=writing)
+            routes.add_api_route(f"{ADMIN}/{kind}", post, methods=["POST"], status_code=201, responses=writing)
+            if delete is not None:
+                routes.add_api_route(
+                    f"{ADMIN}/{kind}/{{number}}", delete, methods=["DELETE"], status_code=204, responses=writing
+                )
+        routes.add_api_route(f"{ADMIN}/history/{{change}}/undo", self.undo, methods=["POST"], responses=writing)
 
     def _staff(self, request: Request, bearer: Bearer) -> Callable[[GameWorld], Account]:
         """What a pass is to call for the account signed in, refused if it isn't staff."""
@@ -367,3 +379,118 @@ class AdminApi:
             return [_change_body(c) for c in g.changes.history(kind, key, limit)]
 
         return await self.rest.game.ask(found)
+
+    # ---- writing ----
+
+    async def _changed(
+        self,
+        request: Request,
+        bearer: Bearer,
+        kind: Thing,
+        work: Callable[[GameWorld, Account], int],
+        made: bool = False,
+    ) -> Response:
+        """The work done by a pass for the account signed in, and the document of the thing it changed (with its ETag,
+        and where it is if it was made), or nothing if it was deleted."""
+        find = self._staff(request, bearer)
+
+        def run(g: GameWorld) -> tuple[int, BaseModel | None]:
+            number = work(g, find(g))
+            return number, history.document_of(g, kind, number)
+
+        number, document = await self.rest.game.ask(run)
+        if document is None:
+            return Response(status_code=204)
+        response = _document(document)
+        if made:
+            response.status_code = 201
+            response.headers["Location"] = f"{API}{ADMIN}/{kind}s/{number}"
+        return response
+
+    async def put_zone(
+        self, request: Request, bearer: Bearer, number: int, document: ZoneSettings, if_match: IfMatch = None
+    ) -> Response:
+        """Changes a zone's settings."""
+
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.put_zone(g, account, number, document, if_match)
+            return number
+
+        return await self._changed(request, bearer, "zone", work)
+
+    async def create_zone(self, request: Request, bearer: Bearer, document: ZoneSettings) -> Response:
+        """Makes a zone, with its first room (an Implementor's to do)."""
+
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.create_zone(g, account, document)
+            return document.number
+
+        return await self._changed(request, bearer, "zone", work, made=True)
+
+    async def put_room(
+        self, request: Request, bearer: Bearer, number: int, document: RoomDocument, if_match: IfMatch = None
+    ) -> Response:
+        """Changes a room: who and what is in it stay."""
+
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.put_room(g, account, number, document, if_match)
+            return number
+
+        return await self._changed(request, bearer, "room", work)
+
+    async def create_room(self, request: Request, bearer: Bearer, document: RoomDocument) -> Response:
+        """Makes a room."""
+
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.create_room(g, account, document)
+            return document.number
+
+        return await self._changed(request, bearer, "room", work, made=True)
+
+    async def delete_room(self, request: Request, bearer: Bearer, number: int, if_match: IfMatch = None) -> Response:
+        """Deletes a room: who and what is in it go to the Void, and exits to it lead nowhere."""
+
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.delete_room(g, account, number, if_match)
+            return number
+
+        return await self._changed(request, bearer, "room", work)
+
+    async def put_area(
+        self, request: Request, bearer: Bearer, number: int, document: AreaFile, if_match: IfMatch = None
+    ) -> Response:
+        """Changes an Area: who and what is on a tile it no longer has go to its destination."""
+
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.put_area(g, account, number, document, if_match)
+            return number
+
+        return await self._changed(request, bearer, "area", work)
+
+    async def create_area(self, request: Request, bearer: Bearer, document: AreaFile) -> Response:
+        """Makes an Area, numbered the next (whatever the document's number)."""
+
+        def work(g: GameWorld, account: Account) -> int:
+            return admin_writes.create_area(g, account, document)[0]
+
+        return await self._changed(request, bearer, "area", work, made=True)
+
+    async def delete_area(self, request: Request, bearer: Bearer, number: int, if_match: IfMatch = None) -> Response:
+        """Deletes an Area: who and what is on it go to the Void, and exits to it lead nowhere."""
+
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.delete_area(g, account, number, if_match)
+            return number
+
+        return await self._changed(request, bearer, "area", work)
+
+    async def undo(self, request: Request, bearer: Bearer, change: int) -> ChangeBody | None:
+        """Undoes a change, if what it changed is still as it left it: a change of its own (null if it couldn't be
+        recorded)."""
+        find = self._staff(request, bearer)
+
+        def run(g: GameWorld) -> ChangeBody | None:
+            made = admin_writes.undo(g, find(g), change)
+            return None if made is None else _change_body(made)
+
+        return await self.rest.game.ask(run)

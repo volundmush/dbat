@@ -11,9 +11,9 @@ Importing this loads pydantic (a tenth of a second)."""
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Annotated, Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 from pydantic_core import from_json
 
 from dbat.consts import Direction, ExitFlag, RoomFlag, Sector, WearSlot, ZoneFlag
@@ -44,16 +44,21 @@ from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum, zone_vnum
 
 __all__ = [
     "AreaFile",
+    "BadDocument",
     "RoomDocument",
     "ZoneFile",
     "ZoneSettings",
     "area_document",
     "area_dumps",
+    "area_from_document",
     "area_loads",
     "dumps",
+    "fill_room",
+    "fill_zone",
     "index_dumps",
     "index_loads",
     "loads",
+    "new_room_rules",
     "room_document",
     "zone_document",
 ]
@@ -199,7 +204,14 @@ class ZoneFile(ZoneSettings):
     rooms: list[RoomFile] = []
 
 
-type Triple = tuple[int, int, int]
+def _as_tuple(v: object) -> object:
+    """(A list, as JSON's parsed elsewhere gives one: the admin panel's documents.)"""
+    if isinstance(v, list):
+        return tuple(cast("list[object]", v))
+    return v
+
+
+type Triple = Annotated[tuple[int, int, int], BeforeValidator(_as_tuple)]
 
 
 class ShapeFile(_Model):
@@ -247,14 +259,14 @@ class AreaIndex(_Model):
 # ---- reading -----------------------------------------------------------------------------------------------------
 
 
-class _BadName(ValueError):
-    """A name the game doesn't know."""
+class BadDocument(ValueError):
+    """What a file or document holds that the game can't have: a name it doesn't know, a room twice..."""
 
 
 def _member[E: GameEnum](family: type[E], name: str, what: str) -> E:
     member = family.__members__.get(name.upper())
     if member is None or name != name.lower():
-        raise _BadName(f"there is no {what} {name!r}")
+        raise BadDocument(f"there is no {what} {name!r}")
     return member
 
 
@@ -263,7 +275,7 @@ def _flags[F: GameFlag](family: type[F], names: Iterable[str], what: str) -> F:
     for name in names:
         flag = family.__members__.get(name.upper())
         if flag is None or name != name.lower():
-            raise _BadName(f"there is no {what} {name!r}")
+            raise BadDocument(f"there is no {what} {name!r}")
         out |= flag
     return out
 
@@ -309,7 +321,7 @@ def _place(g: GameWorld, v: int | str | None) -> Location:
         return g.at(_vnum(room_vnum, v))
     where = g.place_named(v)
     if where is None or where.area is None:
-        raise _BadName(f"{v!r} isn't a tile's place (a room is written as its number)")
+        raise BadDocument(f"{v!r} isn't a tile's place (a room is written as its number)")
     return where
 
 
@@ -338,34 +350,47 @@ def _exit(g: GameWorld, f: ExitFile) -> Exit:
     )
 
 
-def _read_room(g: GameWorld, zone: Zone, f: RoomFile) -> None:
-    vnum = room_vnum(f.number)
-    other = g.room(vnum)
-    if other is not None:
-        where = "twice" if other.zone is zone else f"in zone {other.zone.number if other.zone else '?'} too"
-        raise _BadName(f"it is {where}")
-    room = g.rooms.emplace(vnum)
-    room.number = vnum
+def fill_room(g: GameWorld, room: Room, f: RoomFile) -> list[trig_vnum]:
+    """What the file or document says of the room put into it (whatever else it has is kept), and the triggers it
+    names; BadDocument if it can't be. Its zone and triggers are the caller's to give it."""
+    room.number = room_vnum(f.number)
     room.name = f.name
     room.description = _text(f.description)
     room.sector_type = _member(Sector, f.sector, "sector")
     room.room_flags = _flags(RoomFlag, f.flags, "room flag")
     room.exits = {_member(Direction, way, "direction"): _exit(g, e) for way, e in f.exits.items()}
-    room.timed = -1
-    gravity_by_flags(room)
-    gravity_by_vnum(room, vnum)
+    room.ex_description = []
     for x in f.extra_descriptions:
         extra = ExtraDescription(x.keyword, _text(x.description))
         extra_description_ends_a_line(extra)
         room.ex_description.append(extra)
     room.resets = _resets(f.resets)
+    return [trig_vnum(n) for n in f.triggers]
+
+
+def new_room_rules(room: Room) -> None:
+    """What a room read from its file has that its file doesn't say (the old load's rules)."""
+    room.timed = -1
+    gravity_by_flags(room)
+    gravity_by_vnum(room, room.number)
+
+
+def _read_room(g: GameWorld, zone: Zone, f: RoomFile) -> None:
+    vnum = room_vnum(f.number)
+    other = g.room(vnum)
+    if other is not None:
+        where = "twice" if other.zone is zone else f"in zone {other.zone.number if other.zone else '?'} too"
+        raise BadDocument(f"it is {where}")
+    room = g.rooms.emplace(vnum)
+    triggers = fill_room(g, room, f)
+    new_room_rules(room)
     room.move_to_zone(zone)
-    for n in f.triggers:
-        trigger = g.trigger_prototypes.find(trig_vnum(n))
+    for n in triggers:
+        trigger = g.trigger_prototypes.find(n)
         if trigger is None:
-            room.log_missing_prototype_trigger(trig_vnum(n))
+            room.log_missing_prototype_trigger(n)
             continue
-        room.proto_script.append(trig_vnum(n))
+        room.proto_script.append(n)
         room.take_prototype_trigger(trigger)
 
 
@@ -380,6 +405,19 @@ def _problem(text: str, error: ValidationError) -> str:
     return f"{', '.join(where)}: {first['msg']}" if where else first["msg"]
 
 
+def fill_zone(zone: Zone, f: ZoneSettings) -> None:
+    """A zone's file's or document's settings put into it; BadDocument if they can't be (nothing is changed then)."""
+    flags = _flags(ZoneFlag, f.flags, "zone flag")
+    if f.lowest > f.highest:
+        raise BadDocument(f"its lowest number ({f.lowest}) is above its highest ({f.highest})")
+    zone.number = zone_vnum(f.number)
+    zone.name, zone.builders = f.name, f.builders
+    zone.bot, zone.top = f.lowest, f.highest
+    zone.lifespan, zone.reset_mode = f.lifespan, f.reset_mode
+    zone.min_level, zone.max_level = f.min_level, f.max_level
+    zone.zone_flags = flags
+
+
 def loads(g: GameWorld, path: str, text: str) -> Zone:
     """A zone file's zone, put into g.zones, and its rooms, into g.rooms; LoadError if it can't be read."""
     try:
@@ -392,19 +430,14 @@ def loads(g: GameWorld, path: str, text: str) -> Zone:
     if f.lowest > f.highest:
         raise LoadError(path, 0, f"its lowest number ({f.lowest}) is above its highest ({f.highest})")
     zone = g.zones.emplace(number)
-    zone.number = number
-    zone.name, zone.builders = f.name, f.builders
-    zone.bot, zone.top = f.lowest, f.highest
-    zone.lifespan, zone.reset_mode = f.lifespan, f.reset_mode
-    zone.min_level, zone.max_level = f.min_level, f.max_level
     try:
-        zone.zone_flags = _flags(ZoneFlag, f.flags, "zone flag")
-    except _BadName as e:
+        fill_zone(zone, f)
+    except BadDocument as e:
         raise LoadError(path, 0, str(e)) from None
     for room in f.rooms:
         try:
             _read_room(g, zone, room)
-        except _BadName as e:
+        except BadDocument as e:
             raise LoadError(path, 0, f"room #{room.number}: {e}") from None
     return zone
 
@@ -416,7 +449,7 @@ def _at(t: Triple) -> Coordinates:
 def _old_at(text: str) -> Coordinates:
     words = text.split(":")
     if len(words) != 3 or not all(w.lstrip("-").isdecimal() for w in words):
-        raise _BadName(f"{text!r} isn't a tile's coordinates (x:y:z)")
+        raise BadDocument(f"{text!r} isn't a tile's coordinates (x:y:z)")
     return Coordinates(*map(int, words))
 
 
@@ -458,26 +491,32 @@ def area_loads(g: GameWorld, path: str, text: str) -> Area:
     if f.number in g.areas:
         raise LoadError(path, 0, f"Area #{f.number} is defined twice")
     try:
-        area = Area(
-            g,
-            number=f.number,
-            name=f.name,
-            zone_number=_vnum(zone_vnum, f.zone),
-            description=_text(f.description),
-            tile_name=f.tile_name,
-            sector=None if f.sector is None else _member(Sector, f.sector, "sector"),
-            flags=_flags(RoomFlag, f.flags, "room flag"),
-            destination=_at(f.destination),
-            shapes=[_shape(s) for s in f.shapes],
-        )
-        for o in f.overrides:
-            if _at(o.at) in area.overrides:
-                raise _BadName(f"the tile at {_at(o.at)} is overridden twice")
-            area.overrides[_at(o.at)] = _override(g, o)
-        area.old_rooms = {_old_at(at): room_vnum(n) for at, n in f.old_rooms.items()}
-    except _BadName as e:
+        area = area_from_document(g, f)
+    except BadDocument as e:
         raise LoadError(path, 0, str(e)) from None
     g.areas[area.number] = area
+    return area
+
+
+def area_from_document(g: GameWorld, f: AreaFile) -> Area:
+    """The Area a file or document holds, not yet in the world; BadDocument if it can't be."""
+    area = Area(
+        g,
+        number=f.number,
+        name=f.name,
+        zone_number=_vnum(zone_vnum, f.zone),
+        description=_text(f.description),
+        tile_name=f.tile_name,
+        sector=None if f.sector is None else _member(Sector, f.sector, "sector"),
+        flags=_flags(RoomFlag, f.flags, "room flag"),
+        destination=_at(f.destination),
+        shapes=[_shape(s) for s in f.shapes],
+    )
+    for o in f.overrides:
+        if _at(o.at) in area.overrides:
+            raise BadDocument(f"the tile at {_at(o.at)} is overridden twice")
+        area.overrides[_at(o.at)] = _override(g, o)
+    area.old_rooms = {_old_at(at): room_vnum(n) for at, n in f.old_rooms.items()}
     return area
 
 

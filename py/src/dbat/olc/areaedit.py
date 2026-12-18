@@ -10,8 +10,6 @@ destination (the Void, if that has no tile either)."""
 
 from __future__ import annotations
 
-import copy
-import dataclasses
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -24,7 +22,7 @@ from dbat.consts import (
     RoomFlag,
     Sector,
 )
-from dbat.entities.areas import REACHES, Area, Coordinates, Shape, ShapeKind, TileOverride
+from dbat.entities.areas import REACHES, Area, Coordinates, Shape, ShapeKind, TileOverride, copy_area, put_area
 from dbat.entities.room import Exit
 from dbat.olc.editor import Editor, clear_screen, yes_or_no
 from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
@@ -33,18 +31,18 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_EXIT_DESC, MAX_ROOM_DESC, MAX_ROOM_NAME
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import ChoiceMenu, FlagMenu
-from dbat.structs import ExtraDescription, GameWorld
+from dbat.structs import ExtraDescription
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import obj_vnum, raw_or_none, zone_vnum
-lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.net.session import GameSession
+lazy from dbat.storage import history
 lazy from dbat.storage.world import save_area
 
 if TYPE_CHECKING:
     from dbat.entities import Zone
 
-__all__ = ["AreaEditor", "copy_area", "put_area", "start_area_editor"]
+__all__ = ["AreaEditor", "start_area_editor"]
 
 fields(
     Area,
@@ -82,42 +80,6 @@ fields(
 )
 
 _KINDS = tuple(ShapeKind)
-
-
-def copy_area(area: Area) -> Area:
-    """A copy of the Area to edit: its Shapes and overrides copied (their exits' places shared), no tiles in play."""
-    return dataclasses.replace(
-        area, shapes=copy.deepcopy(area.shapes), overrides=copy.deepcopy(area.overrides), tiles={}
-    )
-
-
-def put_area(g: GameWorld, edited: Area) -> Area:
-    """The edited copy put into the world, keeping the tiles in play of the Area it replaces. Whoever and whatever is on
-    a tile it no longer has goes to its destination (or the Void)."""
-    live = g.areas.get(edited.number)
-    if live is None:
-        live = g.areas[edited.number] = copy_area(edited)
-    else:
-        for f in dataclasses.fields(Area):
-            if f.name not in ("world", "number", "tiles"):
-                setattr(live, f.name, getattr(edited, f.name))
-    gone = [at for at in live.tiles if not live.has_tile(at)]
-    if gone:
-        there = g.tile_at(live.number, live.destination)
-        if not there.exists():
-            there = g.at(0)
-        for at in gone:
-            tile = live.tiles[at]  # (forgotten once they're off it: leaving asks it)
-            for obj in list(tile.inventory):
-                obj.leave()
-                obj.put_at(there)
-            for ch in list(tile.occupants):
-                ch.leave()
-                ch.put_at(there)
-                ch.send("The world shifts around you!\r\n")
-                look_at_room(there, ch, 0)
-            del live.tiles[at]
-    return live
 
 
 def _sector_name(sector: Sector | None, none: str) -> str:
@@ -213,7 +175,9 @@ class AreaEditor(Editor):
         if self.new:
             self.area.number = g.next_area
             g.next_area += 1
+        before = None if self.new else history.snapshot(g, "area", self.area.number)
         live = put_area(g, self.area)
+        history.record(g, self.who(), "area", live.number, before)
         mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True,
                f"OLC: {ch.display_name()} edits Area {live.number}.")  # fmt: skip
         if save_area(g, live):

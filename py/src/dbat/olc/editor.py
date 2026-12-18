@@ -25,6 +25,7 @@ from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.vnum import raw_or_none, zone_vnum
 lazy from dbat.net.session import GameSession
+lazy from dbat.storage import history
 
 __all__ = ["Answer", "Editor", "clear_screen", "minus_without_digit", "text_or_undefined", "wiznet_text", "yes_or_no"]
 
@@ -80,6 +81,10 @@ class Editor:
     def ch(self) -> Character:
         """The builder"""
         return nn(self.d.character)
+
+    def who(self) -> str:
+        """Whom a change it saves is recorded as (storage/history.py)."""
+        return history.who(self.ch)
 
     def send(self, text: str) -> None:
         """Text to the builder."""
