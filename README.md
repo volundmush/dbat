@@ -134,6 +134,38 @@ and `PORT_HISTORY.md` §8.25 explains it. To log in that way and go straight int
 
 Passwords travel over the web port, so give it TLS, or a proxy that has it, before opening it beyond this machine.
 
+### The admin panel
+
+Staff edit zones, rooms (with their exits, resets and triggers) and Areas in a browser, at
+`http://127.0.0.1:4080/admin/`, signing in with their **account's** name and password. Each change is live at once,
+saved to its file, and recorded in a history it can be undone from. The telnet editors stay, and characters keep their
+admin levels: the panel goes by the account's own level.
+
+- **Who may:** a Builder, for the zones that name one of the account's characters as a builder; an Admin or higher,
+  for every zone. Only an Implementor makes zones, changes a zone's range, or changes an account's level.
+- **The first boot** gives each account the highest admin level among its characters, so an account with an
+  Implementor character is an Implementor. That level is the account's from then on: changing a character's level
+  later doesn't change it.
+- **To make an account an Implementor** (the first one, or if none is left), from the root of the repository:
+
+  ```sh
+  py/.venv/bin/python -m dbat.staff_level data NAME implementor
+  ```
+
+  LEVEL can be `mortal`, `immortal`, `builder`, `god`, `vice_admin`, `greater_god` or `implementor`, or 0 to 6.
+- **After that,** an Implementor changes levels through the API (the page has no screen for it yet):
+
+  ```sh
+  TOKEN=$(curl -s localhost:4080/api/v1/auth/login -H 'Content-Type: application/json' \
+    -d '{"name": "YOU", "password": "..."}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+  curl -X PUT localhost:4080/api/v1/admin/accounts/NAME/level -H "Authorization: Bearer $TOKEN" \
+    -H 'Content-Type: application/json' -d '{"level": 2}'
+  ```
+
+The page fetches nothing from outside: its form library, json-editor, is kept in
+[`py/src/dbat/web/admin/vendor/`](py/src/dbat/web/admin/vendor/README.md). Like the REST API, it sends passwords, so
+give the web port TLS before opening it beyond this machine.
+
 ### The Portal
 
 The Portal holds the telnet players' connections. When the game server restarts, or crashes, its players stay
@@ -211,6 +243,9 @@ uv run pytest              # the quick tests, about 30 seconds
 uv run pytest -m slow      # the big case drivers, about 20 minutes
 uv run pytest -m ""        # everything
 ```
+
+The slow tier also drives the admin page in headless Firefox, through geckodriver, if both are installed; without
+them that test is skipped.
 
 They compare the game with **recorded reference output**, in `py/tests/reference/`. About 430,000 cases cover every
 command, every attack and technique, the login and character creation menus, the OLC editors, every DG Script

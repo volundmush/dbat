@@ -34,7 +34,8 @@ _LAST: tuple[str, ...] = ()
 _SKIP: tuple[str, ...] = ("dbat.settings", "dbat.net.protocol", "dbat.net.message_link", "dbat.net.web",
                           "dbat.net.rest", "dbat.net.admin", "dbat.net.admin_schema", "dbat.net.admin_rules",
                           "dbat.net.admin_writes",
-                          "dbat.database", "dbat.portal", "dbat.import_accounts", "dbat.convert_world",
+                          "dbat.database", "dbat.portal", "dbat.import_accounts", "dbat.staff_level",
+                          "dbat.convert_world",
                           "dbat.storage.world_json")  # fmt: skip
 
 

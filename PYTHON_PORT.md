@@ -17,8 +17,9 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
   in and play over a WebSocket.
 - **Accounts are in a database** with hashed passwords, and **zones, rooms and Areas in JSON files**. Everything else is
   still saved in the old text files.
-- **Not started:** GMCP and other structured data, the new character creation, admin mode, permanent ids, and a world
-  that persists.
+- **Admin mode has begun:** a web panel at `/admin/`, entered by an account, edits zones, rooms and Areas.
+- **Not started:** GMCP and other structured data, the new character creation, permanent ids, and a world that
+  persists.
 
 ## How it works now
 
@@ -47,7 +48,8 @@ Under `py/src/dbat`:
 | `dg/` | DG Scripts: the language, its triggers and commands (§8.9) |
 | `olc/` | the builders' editors (§8.16) |
 | `loop/` | the clock, a pass of the game, the heartbeat, background jobs (§8.18) |
-| `net/` | sessions, menus, character creation, messages, REST, the web port (§8.17, §8.23 to §8.25) |
+| `net/` | sessions, menus, character creation, messages, REST, the web port, the admin panel's API (§8.17, §8.23 to §8.25) |
+| `web/` | the admin panel's page: HTML, CSS and JavaScript, served as they are |
 | `portal/` | the Portal (§8.26) |
 | `storage/`, `legacy/` | what the game calls to load and save, and the old file formats behind it (§8.15) |
 | `database/` | the accounts' tables and their migrations (§8.25) |
@@ -106,7 +108,8 @@ Under `py/src/dbat`:
   room-like place at each coordinate (x east, y north, z up) of its Shapes (Boxes and Rounds, the highest priority
   winning), or everywhere if it has a default sector. A TileOverride changes one tile, its exits too; the other exits
   are worked out from the tiles next door. A Tile is made when someone or something comes, and forgotten when nothing
-  there matters. Areas are `world/areas/<number>.json`, belong to a zone, and are edited with `areaedit`.
+  there matters. Areas are `world/areas/<number>.json`, belong to a zone, and are edited with `areaedit` or the admin
+  panel.
 - **`.place` is the Room or the Tile, `.room` only a Room.** Most code asks `.place`. What only a room has (its
   triggers, its resets, redit, houses, portals, tracking) asks `.room`, and refuses a tile. Staff are shown
   `location.shown`: a room's number, or `#A2:59:399:2`.
@@ -130,6 +133,27 @@ Under `py/src/dbat`:
 - **The order things happen in is part of the game.** Go through a family of constants, not a dict, where it shows,
   saves or rolls dice.
 - **A setter is where a change can be noticed.** Data for clients, and later saving, will hang from them.
+
+### The admin panel
+
+- **Staff sign in with their account** at `http://127.0.0.1:4080/admin/`. The game doesn't change: characters keep
+  their admin levels and the telnet editors, which stay.
+- **An account's `superuser_level`** is used only by the panel. The first boot sets it from the account's characters'
+  highest level; after that an Implementor changes it (`PUT /api/v1/admin/accounts/{name}/level`, or
+  `python -m dbat.staff_level` for the first one). A Builder may use the panel, for the zones that name one of the
+  account's characters as a builder; an Admin, for every zone (`net/staff.py`).
+- **The API** is under `/api/v1/admin` (`net/admin.py`): zones, rooms and Areas listed, read with an ETag, and put,
+  made or deleted with it as `If-Match`; the history, and undo. A document is the file's own model
+  (`storage/world_json.py`), and its JSON Schema (`net/admin_schema.py`) draws the page's form.
+- **A change is live at once:** it goes through what the editors use, is saved to its file, and is recorded in the
+  `changes` table with the document before and after (`storage/history.py`). Undo puts back the before, if nothing has
+  changed since. The editors' saves are recorded too, and each panel change is logged to staff.
+- **It refuses what the editors refuse** (`net/admin_rules.py`): a thing open in redit, zedit or areaedit, the
+  editors' limits, exits and resets naming what isn't there, and a zone's builders or range changed by those zedit
+  wouldn't let. What a thing already has is let be, so a thing can always be saved as it was loaded.
+- **The page** (`web/admin/`) has no build step. Forms are drawn by json-editor, kept in `web/admin/vendor/` at a
+  pinned version. An Area's map (`map.js`) works out its tiles as `entities/areas.py` does; a browser test checks
+  the two agree.
 
 ## What's still wanted
 
@@ -162,7 +186,7 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 
 ### Accounts and staff
 
-*Agreed; nothing built.*
+*Agreed; not built, except the `superuser_level`, which only the admin panel reads so far.*
 
 - **Staff authority belongs to the account:** a `superuser_level`, 0 for ordinary players. Today it belongs to the
   character (`AdminLevel`).
@@ -175,13 +199,15 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 
 ### Admin mode
 
-*Agreed in outline. The full proposal is §7.2.*
+*Begun: zones, rooms and Areas are done (see "The admin panel").*
 
-- **It replaces the OLC,** which stays until then. An account enters it, not a character, best from a web client.
-- **It is more of the REST API:** list, show, change, create and delete each kind of thing. The forms are drawn from a
-  schema, so each kind needs no editor of its own.
-- **Every change is recorded,** with who made it and what it was before.
-- **There is a start:** `olc/fields.py` describes each editable field already.
+- **More kinds:** mobs, objects, shops, guilds, triggers and help.
+- **What the editors do that the panel doesn't yet:**
+  - names beside the numbers in resets, as zedit lists them;
+  - redit's warning for a trigger meant for something other than a room;
+  - undoing a room's delete puts back the room, but not the exits that led to it from other rooms.
+- **Accounts' levels** can be changed only through the API so far: the page has no screen for them.
+- **zedit, redit and areaedit stay** until Andrew decides otherwise.
 
 ### Places: zones, Locations and Grids
 
@@ -196,7 +222,7 @@ their own. A player needn't notice whether they are in a room or a Grid.
      tile shows the ordinary map), buoys and ship warps by Coordinates, the old space numbers in scripts leading to
      their tiles (`Area.old_rooms` keeps them), and resets and triggers on overrides (32 space rooms have resets). Then
      `g.mapnums` and `update_space()` go.
-4. **Admin mode** edits zones, rooms, resets and Grids. `zedit` and `redit` go when it does all they do.
+4. **Admin mode:** done for zones, rooms with their resets, and Areas, with a map of each Area (see "The admin panel").
 5. **Structures and Vehicles:** Grids that stand in a Location and can be entered, made from prototypes, with owners.
    Today's houses and ships are converted.
 
@@ -225,7 +251,6 @@ Structures and Vehicles will be written `#S5` and `#V7`, as rooms are `#R300` an
   it, as the passes keep time well and everything is tested with them.
 - What each `superuser_level` may do, and how high they go.
 - Whether other players see that someone has taken the mantle.
-- In admin mode, whether a change is live at once or a draft until it's committed.
 - How DG Scripts are edited there.
 - What REST offers beyond accounts, character creation and admin mode: who is on, help files?
 - Whether the gains in `kill_points` and `saiyan_gain` should need a foe that can fight back, as experience does.
@@ -238,6 +263,8 @@ Structures and Vehicles will be written `#S5` and `#V7`, as rooms are `#R300` an
 - A misspelt `DBAT_*` environment variable isn't noticed.
 - Looking at a room with very many players in it is slow.
 - The old `.usr` account files still hold plain passwords, until someone archives or deletes them.
+- Weft's `pathsend` stops after 64 KB, so the web port sends the admin page's files as ordinary bodies
+  (`net/web.py`). Worth reporting to Weft.
 
 ## Decisions since the split
 
@@ -245,6 +272,9 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 
 | Date | Decision |
 |---|---|
+| 2026-12-18 | Admin mode doesn't change the game: characters keep their levels and the editors. Accounts get a level for the panel. |
+| 2026-12-18 | A panel change is live at once, with a history and undo; no drafts. |
+| 2026-12-18 | The panel is a static page with no build step, for now. zedit, redit and areaedit stay. |
 | 2026-12-16 | Places come next, in five phases: zones and resets, Locations, Grids and Areas, admin mode, Structures and Vehicles. |
 | 2026-12-16 | Rooms and zones are saved as JSON from the first phase on; the C++ can't read them after that. |
 | 2026-12-16 | Structures and Vehicles share their prototype's layout; a special one gets a prototype of its own, copied. |
