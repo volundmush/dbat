@@ -45,7 +45,7 @@ def test_every_old_name_has_its_command() -> None:
     cells = zstd.decompress(WINNERS.read_bytes()).decode()
     old = {w for line in cells.splitlines() for w in line.split("\t")[1].split(" ")} - {"-"}
     assert old <= names
-    assert len(names) == 533  # the old table's rows, less RESERVED and the end marker
+    assert len(names) == 533 + 2  # the old table's rows, less RESERVED and the end marker; areaedit and arealist
 
 
 def test_each_class_names_itself_and_priorities_step_by_five() -> None:

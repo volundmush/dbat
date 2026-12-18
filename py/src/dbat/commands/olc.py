@@ -27,6 +27,7 @@ from dbat.consts import (
 )
 from dbat.dg.wizard import type_names
 from dbat.entities import Character, Room, Zone
+from dbat.entities.areas import Area
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy
 from dbat.entities.flags import has_flag
 from dbat.entities.location import read_place
@@ -53,6 +54,7 @@ from dbat.vnum import raw_or_none, vnum, vnum_range
 lazy from dbat.dg.olc import TriggerEditor, start_trigger_editor
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.aedit import start_social_editor
+lazy from dbat.olc.areaedit import AreaEditor, start_area_editor
 lazy from dbat.olc.assedit import start_assembly_editor
 lazy from dbat.olc.editor import clear_screen
 lazy from dbat.olc.gedit import GuildEditor, start_guild_editor
@@ -488,6 +490,65 @@ def do_oasis_hedit(ch: Character, argument: str) -> None:
         return
 
     start_help_editor(d, arg)
+
+
+def do_areaedit(ch: Character, argument: str) -> None:
+    """areaedit <number>, areaedit new <zone>, or areaedit alone for the Area of the tile ch stands in."""
+    g = ch.world
+    word, rest = take_arg(argument)
+    if word.lower() == "new":
+        zword, _ = take_arg(rest)
+        zone = g.zone(zone_vnum(parse_int(zword))) if zword.isdigit() else None
+        if zone is None:
+            ch.send("Usage: areaedit new <zone>\r\nThere is no such zone.\r\n")
+            return
+        if not ch.can_edit_zone(zone):
+            send_cannot_edit(ch, zone.number)
+            return
+        area = Area(g, number=0, name="A new Area", zone_number=zone.number)
+        start_area_editor(nn(ch.desc), area, new=True)
+        return
+    if not word:
+        number = ch.location.area
+        if number is None:
+            ch.send("Usage: areaedit <number> | areaedit new <zone>\r\n(Alone, it edits the Area you stand in.)\r\n")
+            return
+    elif word.isdigit():
+        number = int(word)
+    else:
+        ch.send("Usage: areaedit <number> | areaedit new <zone>\r\n")
+        return
+    area = g.areas.get(number)
+    if area is None:
+        ch.send("There is no Area of that number.\r\n")
+        return
+    if not ch.can_edit_zone(area.zone):
+        send_cannot_edit(ch, area.zone_number)
+        return
+    for dd in g.each_connection():
+        session = dd.olc
+        if isinstance(session, AreaEditor) and not session.new and session.area.number == number:
+            ch.send(f"That Area is currently being edited by {nn(dd.character).name_seen_by(ch)}.\r\n")
+            return
+    start_area_editor(nn(ch.desc), area, new=False)
+
+
+def do_arealist(ch: Character, argument: str) -> None:
+    """arealist [zone]: the Areas, or those of one zone."""
+    g = ch.world
+    word, _ = take_arg(argument)
+    zone = zone_vnum(parse_int(word)) if word.isdigit() else None
+    shown = [a for _, a in sorted(g.areas.items()) if zone is None or a.zone_number == zone]
+    if not shown:
+        ch.send("No Areas found.\r\n")
+        return
+    ch.send("@nNum   Zone  Name                           Shapes Overrides In play\r\n"
+            "----- ----- ------------------------------ ------ --------- -------\r\n")  # fmt: skip
+    for a in shown:
+        ch.send(
+            f"@g{a.number:>5}@n {raw_or_none(a.zone_number):>5} @y{a.name:<30.30}@n {len(a.shapes):>6} "
+            f"{len(a.overrides):>9} {len(a.tiles):>7}\r\n"
+        )
 
 
 def do_oasis_hsedit(ch: Character, argument: str) -> None:
@@ -1285,6 +1346,25 @@ class OasisCommand(Command):
 
     def edit(self) -> None:
         raise NotImplementedError
+
+
+class CmdAreaedit(OasisCommand):
+    names = ("areaedit",)
+    min_admin = AdminLevel.BUILDER
+    priority = -10  # (after every other command: "are" is still arena)
+
+    def edit(self) -> None:
+        do_areaedit(self.ch, self.args)
+
+
+class CmdArealist(OasisCommand):
+    names = ("arealist",)
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.BUILDER
+    priority = -10
+
+    def edit(self) -> None:
+        do_arealist(self.ch, self.args)
 
 
 class CmdAedit(OasisCommand):

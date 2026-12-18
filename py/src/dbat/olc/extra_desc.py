@@ -27,7 +27,7 @@ class ExtraDescStyle:
     description_prompt: str
     says_unfinished: bool  # going on from an unfinished description says why it can't, rather than nothing
     others_leave: bool  # a number not on the menu leaves it, as 0 does, rather than showing it again
-    contexts: tuple[ContextHelp, ContextHelp, ContextHelp]  # the context help while asking for each mode
+    contexts: tuple[ContextHelp | None, ContextHelp | None, ContextHelp | None]  # the context help for each mode
 
 
 class ExtraDescs:

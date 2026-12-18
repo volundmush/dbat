@@ -83,3 +83,4 @@ class ConnectionState(GameEnum):
     SKILLS = 70, "Skills Menu"
     USER_TITLE = 71, "User Title"
     GENOME = 72, "Genome Selection"
+    AREAEDIT = 73, "Area edit"

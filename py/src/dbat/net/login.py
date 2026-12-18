@@ -1270,6 +1270,7 @@ _EDITOR_STATES = (
     ConnectionState.GEDIT,
     ConnectionState.HEDIT,
     ConnectionState.HSEDIT,
+    ConnectionState.AREAEDIT,
 )
 
 

@@ -107,6 +107,7 @@ _PLAYING = frozenset(
         ConnectionState.PLAYER_OBJECT,
         ConnectionState.ASSEDIT,
         ConnectionState.HSEDIT,
+        ConnectionState.AREAEDIT,
         ConnectionState.LEVELUP,
     }
 )

@@ -10,10 +10,11 @@ from golden import Case, cases, fixture
 
 CASES = [c for c in cases("commands") if c.r[3]]  # those with a function: not RESERVED or the end marker
 ENTRIES = {e.name: e for e in commands_table().entries}
+PYTHON_ONLY = {"areaedit", "arealist"}  # commands the C++ never had (the places plan)
 
 
 def test_same_names() -> None:
-    assert set(map(fixture, ENTRIES)) == {c.r[0] for c in CASES}
+    assert set(map(fixture, ENTRIES.keys() - PYTHON_ONLY)) == {c.r[0] for c in CASES}
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c.where)

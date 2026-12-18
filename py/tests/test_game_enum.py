@@ -118,6 +118,8 @@ FAMILIES: list[type[GameEnum]] = [
     ScriptType,
 ]
 _OLD_LABEL: dict[str, str] = {"WearSlot": "shown"}  # what the C++'s table was, where it isn't the label
+# Members the C++ never had: family, their names (the places plan)
+_PYTHON_ONLY: dict[str, set[str]] = {"ConnectionState": {"AREAEDIT"}}
 # Labels fixed on purpose since (the quirks plan): family, member, its old label
 _FIXED_LABELS: dict[tuple[str, str], str] = {
     ("ConnectionState", "HAIR_STYLE"): "Hair Color",  # W159
@@ -134,12 +136,14 @@ class _Rank(OrderedEnum):
 def test_each_member_has_its_old_number_and_label(family: type[GameEnum]) -> None:
     was = FROZEN[family.__name__]
     new = {"UNDEFINED": 0} if family is ItemType else {}  # the one without a C++ name
-    assert {m.name: m.id for m in family} == was["members"] | new
+    added = _PYTHON_ONLY.get(family.__name__, set())
+    assert {m.name: m.id for m in family if m.name not in added} == was["members"] | new
     if was["labels"] is not None:
         none = ["\n"] if family is Song else []  # its table had one of these at each end
         labels = [
             _FIXED_LABELS.get((family.__name__, m.name), getattr(m, _OLD_LABEL.get(family.__name__, "label")))
             for m in family
+            if m.name not in added
         ]
         assert none + labels + none == was["labels"]
     for m in family:
