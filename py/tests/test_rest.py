@@ -352,13 +352,14 @@ def test_registrations_are_limited(site: Site) -> None:
 def test_the_description(site: Site) -> None:
     def client(c: httpx.Client) -> None:
         api = c.get("/openapi.json").json()
-        assert {p for p in api["paths"] if p.startswith("/api")} == {
+        assert {p for p in api["paths"] if p.startswith("/api") and not p.startswith("/api/v1/admin/")} == {
             f"/api/v1{p}"
             for p in ("/greeting", "/accounts", "/accounts/available", "/accounts/me",
                       "/accounts/me/characters", "/sessions", "/auth/login",
                       "/auth/refresh", "/auth/logout")
         }  # fmt: skip
         assert "HTTPBearer" in api["components"]["securitySchemes"]
+        assert "/api/v1/admin/me" in api["paths"]  # (the admin panel's: test_admin_*.py)
 
     site.serve(client)
 

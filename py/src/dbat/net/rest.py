@@ -171,6 +171,10 @@ _STATUS = {
     "locked": 403,
     "locked_out": 403,
     "no_such_character": 404,
+    "no_such_account": 404,
+    "not_staff": 403,
+    "not_allowed": 403,
+    "bad_level": 422,
     "name_taken": 409,
     "bad_name": 422,
     "bad_email": 422,
@@ -253,7 +257,7 @@ class Attempts:
 # ---- the API ----
 
 _bearer = HTTPBearer(auto_error=False, description="The access token")
-_Bearer = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
+Bearer = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
 
 
 def _unauthorized() -> Refused:
@@ -300,6 +304,9 @@ class RestApi:
         routes.add_api_route(
             "/sessions", self.session, methods=["POST"], status_code=201, responses=signed_in | {404: said}
         )
+        from dbat.net.admin import AdminApi  # (it builds on this module)
+
+        AdminApi(self).add_to(routes, signed_in | {404: said})
         app.include_router(routes)
 
     # ---- accounts ----
@@ -342,14 +349,14 @@ class RestApi:
         self.names.begin((_network(host),), self.clock())
         return NameBody(available=await self.game.ask(lambda g: account_service.name_free(g, host, name)))
 
-    async def me(self, request: Request, bearer: _Bearer) -> AccountBody:
+    async def me(self, request: Request, bearer: Bearer) -> AccountBody:
         """The account logged in to."""
-        signed_in = self._signed_in(request, bearer)
+        signed_in = self.signed_in_as(request, bearer)
         return _account_body(await self.game.ask(signed_in))
 
-    async def characters(self, request: Request, bearer: _Bearer) -> list[CharacterBody]:
+    async def characters(self, request: Request, bearer: Bearer) -> list[CharacterBody]:
         """The account's character slots."""
-        signed_in = self._signed_in(request, bearer)
+        signed_in = self.signed_in_as(request, bearer)
         slots = await self.game.ask(lambda g: account_service.character_slots(g, signed_in(g)))
         return [
             CharacterBody(
@@ -364,9 +371,9 @@ class RestApi:
             for s in slots
         ]
 
-    async def session(self, request: Request, response: Response, bearer: _Bearer, new: NewSession) -> Ticket:
+    async def session(self, request: Request, response: Response, bearer: Bearer, new: NewSession) -> Ticket:
         """A play ticket: whoever says hello with it plays the character, or is at the account's menu."""
-        signed_in = self._signed_in(request, bearer)
+        signed_in = self.signed_in_as(request, bearer)
         ticket = await self.game.ask(lambda g: account_service.play_ticket(g, signed_in(g), new.character))
         response.headers["Cache-Control"] = "no-store"
         return Ticket(ticket=ticket, expires_in=TICKET_TIME)
@@ -452,7 +459,7 @@ class RestApi:
             refresh_expires_in=REFRESH_TIME,
         )
 
-    def _signed_in(self, request: Request, bearer: _Bearer) -> Callable[[GameWorld], Account]:
+    def signed_in_as(self, request: Request, bearer: Bearer) -> Callable[[GameWorld], Account]:
         """What a pass is to call for the account whose access token came with the request. Refused if it's no good."""
         if bearer is None:
             raise _unauthorized()

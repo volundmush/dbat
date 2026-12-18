@@ -43,7 +43,9 @@ from dbat.util.stringutils import parse_int
 
 # lazy: they bring SQLAlchemy, which the tests of the options can do without
 lazy from dbat.database.accounts import SqlAccounts
+lazy from dbat.database.changes import SqlChanges
 lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database
+lazy from dbat.net.staff import fill_superuser_levels
 
 # lazy: it brings FastAPI and Weft, which only a server that boots needs
 lazy from dbat.net.web import WebServer
@@ -139,6 +141,8 @@ class GameServer:
             boot_db(g)
         except LoadError as e:
             _cant_load(e)
+        if staffed := fill_superuser_levels(g):
+            mud_log(f"Admin panel levels set for {staffed} accounts, from their characters.")
         self.loop = loop = GameLoop(g)
         mud_log("Signal trapping.")
         platform.install_signals(self.heard)
@@ -387,13 +391,15 @@ def open_accounts(g: GameWorld, database: str | None) -> SqlAccounts:
     """The accounts, from the database: the file named, or the data folder's own (the current directory).
     DatabaseError if it can't be used, or has none while there are still account files, which it would go on without."""
     path = database or DATABASE_FILE
-    accounts = SqlAccounts(open_database(path))
+    engine = open_database(path)
+    accounts = SqlAccounts(engine)
     if not accounts.count() and next(Path("user").glob("*/*.usr"), None) is not None:
         raise DatabaseError(
             f"there are account files in {os.path.abspath('user')}, and none of the accounts are in the database yet. "
             f"Run: python -m dbat.import_accounts {os.getcwd()}"
         )
     g.accounts = accounts
+    g.changes = SqlChanges(engine)
     return accounts
 
 

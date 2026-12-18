@@ -7,7 +7,9 @@ from __future__ import annotations
 import contextlib
 import copy
 import os
+from pathlib import Path
 
+from dbat.consts import AdminLevel
 from dbat.legacy import accounts
 from dbat.load_error import LoadError
 from dbat.net.accounts import CUSTOMS_HEADING, MAX_REFRESH_TOKENS, Account, ResumePoint
@@ -34,13 +36,14 @@ class PlainPasswords:
 class FileAccounts:
     """dbat.net.accounts.AccountStore, in the current directory's files."""
 
-    __slots__ = ("_refresh_tokens", "_resume_tokens")
+    __slots__ = ("_levels", "_refresh_tokens", "_resume_tokens")
 
     passwords = PlainPasswords()
 
     def __init__(self) -> None:
         self._refresh_tokens: dict[str, tuple[str, int]] = {}  # (the files have no place for them)
         self._resume_tokens: dict[str, tuple[ResumePoint, int | None]] = {}
+        self._levels: dict[str, AdminLevel] = {}  # superuser levels, by the name in lower case (nor for these)
 
     def _read(self, name: str) -> str | None:
         path = player_file(PlayerFile.ACCOUNT, name)
@@ -79,7 +82,17 @@ class FileAccounts:
     def find(self, name: str) -> Account | None:
         a = Account()
         a.set_empty()
-        return a if self.read_into(name, a) else None
+        if not self.read_into(name, a):
+            return None
+        a.superuser_level = self._levels.get(name.lower())
+        return a
+
+    def set_superuser_level(self, account: Account, level: AdminLevel) -> None:
+        account.superuser_level = self._levels[account.user.lower()] = level
+
+    def without_superuser_level(self) -> list[Account]:
+        names = sorted(path.stem for path in Path("user").glob("*/*.usr"))
+        return [a for name in names if name.lower() not in self._levels and (a := self.find(name)) is not None]
 
     def create(self, name: str, email: str, password: str) -> Account | None:
         made = Account(CAP(name), email, password, total=3, slots=["Empty"] * 5)
@@ -115,6 +128,7 @@ class FileAccounts:
             return False
         self._end_refresh_tokens(name, 0)
         self.end_resume_tokens(name)
+        self._levels.pop(name.lower(), None)
         with contextlib.suppress(OSError):
             os.remove(path)
         return True

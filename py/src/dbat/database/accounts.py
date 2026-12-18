@@ -5,6 +5,7 @@ from __future__ import annotations
 from sqlalchemy import Connection, Engine, Executable, delete, exists, func, insert, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
+from dbat.consts import AdminLevel
 from dbat.database.tables import account_customs, account_slots, accounts, refresh_tokens, resume_tokens
 from dbat.net.accounts import MAX_REFRESH_TOKENS, Account, ResumePoint
 from dbat.net.passwords import Argon2Passwords
@@ -46,6 +47,7 @@ def add_account(connection: Connection, account: Account) -> int:
             rpp=account.rpp,
             level=account.level,
             rbank=account.rbank,
+            superuser_level=None if account.superuser_level is None else int(account.superuser_level),
         )
     ).inserted_primary_key
     assert made is not None
@@ -67,6 +69,7 @@ def find_account(connection: Connection, name: str) -> Account | None:
         rpp=row.rpp,
         level=row.level,
         rbank=row.rbank,
+        superuser_level=None if row.superuser_level is None else AdminLevel(row.superuser_level),
     )
     slots = _slots(connection, row.id)
     found.slots = [slots.get(n, "Empty") for n in range(1, len(found.slots) + 1)]
@@ -138,6 +141,15 @@ class SqlAccounts:
         """(Its tokens end: whoever has one must log in again, with the new password.)"""
         account.password, account.password_any_case = password, False
         self._set(account, password_hash=password, password_any_case=False)
+
+    def set_superuser_level(self, account: Account, level: AdminLevel) -> None:
+        account.superuser_level = level
+        self._set(account, superuser_level=int(level))
+
+    def without_superuser_level(self) -> list[Account]:
+        with self._engine.begin() as connection:
+            names = connection.execute(select(accounts.c.key).where(accounts.c.superuser_level.is_(None))).scalars()
+            return [a for name in names.all() if (a := find_account(connection, name)) is not None]
 
     def _set(self, account: Account, **values: object) -> None:
         its = accounts.c.key == account.user.lower()

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, MetaData, String, Table, Text
+from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, MetaData, String, Table, Text
 
-__all__ = ["HEAD", "account_customs", "account_slots", "accounts", "metadata", "refresh_tokens",
+__all__ = ["HEAD", "account_customs", "account_slots", "accounts", "changes", "metadata", "refresh_tokens",
            "resume_tokens"]  # fmt: skip
 
-HEAD = "0003"  # the newest migration
+HEAD = "0004"  # the newest migration
 
 metadata = MetaData()
 
@@ -36,6 +36,8 @@ accounts = Table(
     Column("rpp", Integer, nullable=False),
     Column("level", Integer, nullable=False),
     Column("rbank", Integer, nullable=False),
+    # what the admin panel lets it do, an AdminLevel; none: not set yet (the next boot sets it from its characters)
+    Column("superuser_level", Integer),
 )
 
 account_slots = Table(
@@ -73,4 +75,18 @@ resume_tokens = Table(
     Column("place", String(32)),  # where they were, as str() writes a Location: "#R300", "#A2:59:399:2"
     Column("editing", Boolean, nullable=False),
     Column("expires", Integer),  # the time, in seconds; none while its session is there, or the server is away
+)
+
+changes = Table(  # what was changed through the admin panel or an editor, for its history and undo (storage/changes.py)
+    "changes",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("account", String(99), nullable=False),  # by name: the history outlives an account
+    Column("time", Integer, nullable=False),  # in seconds
+    Column("kind", String(16), nullable=False),  # "zone", "room", "area", "account"
+    Column("key", String(32), nullable=False),  # which: "30", "#R300", "#A2", an account's name
+    Column("action", String(16), nullable=False),  # "create", "change", "delete", "undo"
+    Column("before", Text),  # the document, as JSON; none: there was none
+    Column("after", Text),
+    Index("changes_by_thing", "kind", "key"),
 )

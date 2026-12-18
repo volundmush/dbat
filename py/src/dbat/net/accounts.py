@@ -46,6 +46,7 @@ class Account:
     level: int = 0
     customfile: bool = False  # whether its customs file has been made: the file store's own
     rbank: int = 0
+    superuser_level: AdminLevel | None = None  # what the admin panel lets it do (net/staff.py); None: not set yet
 
     def set_empty(self) -> None:
         """What a session holds before it has logged in to an account."""
@@ -95,6 +96,14 @@ class AccountStore(Protocol):
 
     def set_password(self, account: Account, password: str) -> None:
         """(As passwords.kept() gives it.)"""
+        ...
+
+    def set_superuser_level(self, account: Account, level: AdminLevel) -> None:
+        """(Only the admin panel reads it, and nothing else writes it.)"""
+        ...
+
+    def without_superuser_level(self) -> list[Account]:
+        """Copies of the accounts whose superuser_level isn't set yet."""
         ...
 
     def delete(self, name: str) -> bool:
