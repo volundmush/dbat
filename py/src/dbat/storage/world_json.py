@@ -42,7 +42,21 @@ from dbat.skills import Skill
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum, zone_vnum
 
-__all__ = ["AreaFile", "ZoneFile", "area_dumps", "area_loads", "dumps", "index_dumps", "index_loads", "loads"]
+__all__ = [
+    "AreaFile",
+    "RoomDocument",
+    "ZoneFile",
+    "ZoneSettings",
+    "area_document",
+    "area_dumps",
+    "area_loads",
+    "dumps",
+    "index_dumps",
+    "index_loads",
+    "loads",
+    "room_document",
+    "zone_document",
+]
 
 
 # ---- the format --------------------------------------------------------------------------------------------------
@@ -159,7 +173,15 @@ class RoomFile(_Model):
     resets: list[ResetFile] = []
 
 
-class ZoneFile(_Model):
+class RoomDocument(RoomFile):
+    """A room as the admin panel has it: its file's part, and its zone."""
+
+    zone: int
+
+
+class ZoneSettings(_Model):
+    """A zone's file without its rooms: the admin panel's document of a zone."""
+
     format: Literal[1]
     number: int
     name: str
@@ -171,6 +193,9 @@ class ZoneFile(_Model):
     flags: list[str] = []
     min_level: int = 0
     max_level: int = 0
+
+
+class ZoneFile(ZoneSettings):
     rooms: list[RoomFile] = []
 
 
@@ -562,9 +587,15 @@ def _room_file(room: Room) -> RoomFile:
     )
 
 
-def dumps(zone: Zone) -> str:
-    """The zone's file: its settings, and its rooms in number order."""
-    f = ZoneFile(
+def room_document(room: Room) -> RoomDocument:
+    """The room as its zone's file has it, with the zone's number."""
+    f = _room_file(room)
+    return RoomDocument(**dict(f), zone=room.zone.number.value if room.zone is not None else -1)
+
+
+def zone_document(zone: Zone) -> ZoneSettings:
+    """The zone's settings, as its file has them."""
+    return ZoneSettings(
         format=1,
         number=zone.number.value,
         name=_plain(zone.name),
@@ -576,8 +607,12 @@ def dumps(zone: Zone) -> str:
         flags=_flag_names(zone.zone_flags),
         min_level=zone.min_level,
         max_level=zone.max_level,
-        rooms=[_room_file(room) for room in zone.rooms()],
     )
+
+
+def dumps(zone: Zone) -> str:
+    """The zone's file: its settings, and its rooms in number order."""
+    f = ZoneFile(**dict(zone_document(zone)), rooms=[_room_file(room) for room in zone.rooms()])
     return f.model_dump_json(indent=2, exclude_defaults=True) + "\n"
 
 
@@ -617,9 +652,9 @@ def _override_file(at: Coordinates, o: TileOverride) -> OverrideFile:
     )
 
 
-def area_dumps(area: Area) -> str:
+def area_document(area: Area) -> AreaFile:
     """The Area's file, its overrides in order of their coordinates."""
-    f = AreaFile(
+    return AreaFile(
         format=1,
         number=area.number,
         name=_plain(area.name),
@@ -633,7 +668,10 @@ def area_dumps(area: Area) -> str:
         overrides=[_override_file(at, area.overrides[at]) for at in sorted(area.overrides)],
         old_rooms={str(at): area.old_rooms[at].value for at in sorted(area.old_rooms)},
     )
-    return f.model_dump_json(indent=2, exclude_defaults=True) + "\n"
+
+
+def area_dumps(area: Area) -> str:
+    return area_document(area).model_dump_json(indent=2, exclude_defaults=True) + "\n"
 
 
 def index_dumps(next_number: int) -> str:

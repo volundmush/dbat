@@ -1,0 +1,283 @@
+"""The admin panel's forms (PYTHON_PORT.md, "Admin mode"): the JSON Schema of each kind of document, which is its file's
+model (storage/world_json.py), with what the telnet editors say of each field (olc/fields.py): its label as the title,
+its context help as the description, and the names it may be (sectors, flags, directions, skills) as its choices.
+
+It is JSON Schema draft 7, the form the page's json-editor reads: definitions, not $defs, and a tuple's items as a list.
+A schema is built in a pass, since the help comes from the game's files."""
+
+from __future__ import annotations
+
+import copy
+from collections.abc import Iterable
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+from dbat.consts import ContextHelp, Direction, RoomFlag, Sector, WearSlot, ZoneFlag
+from dbat.entities import Room, Zone
+from dbat.entities.areas import Area, Shape, TileOverride
+from dbat.entities.room import Exit
+from dbat.net.colour import colourize
+from dbat.olc import areaedit, redit, zedit
+from dbat.olc.fields import Field, fields_of
+from dbat.skills import Skill
+from dbat.storage.text import NO_HELP
+from dbat.storage.world_json import AreaFile, RoomDocument, ZoneSettings
+from dbat.structs import GameWorld
+lazy from dbat.commands.informative.help import search_help
+
+__all__ = ["DOCUMENTS", "DocumentKind", "schema"]
+
+type DocumentKind = Literal["zones", "rooms", "areas"]
+type Json = dict[str, Any]
+
+DOCUMENTS: dict[DocumentKind, type[BaseModel]] = {"zones": ZoneSettings, "rooms": RoomDocument, "areas": AreaFile}
+
+_EDITORS = (areaedit, redit, zedit)  # (imported for their field tables)
+_DRAFT = "http://json-schema.org/draft-07/schema#"
+_REF = "#/definitions/{model}"
+
+
+@dataclass(frozen=True, slots=True)
+class _As:
+    """What a property of a model is in the game: the editors' field (by its thing and attribute) for its title and
+    help, or a title of its own; and what names it may be."""
+
+    thing: type | None = None
+    attr: str = ""
+    title: str = ""
+    one_of: type[Enum] | None = None  # one name of the family
+    flags: type[Enum] | None = None  # a list of them
+    by_way: bool = False  # a dict by direction
+
+
+_EXIT_FLAGS = _As(Exit, "exit_info")
+
+# By model, then property. (A property not here keeps only what the model says of it.)
+_PROPERTIES: dict[str, dict[str, _As]] = {
+    "RoomDocument": {
+        "number": _As(title="Number"),
+        "zone": _As(Room, "zone"),
+        "name": _As(Room, "name"),
+        "description": _As(Room, "description"),
+        "sector": _As(Room, "sector_type", one_of=Sector),
+        "flags": _As(Room, "room_flags", flags=RoomFlag),
+        "exits": _As(Room, "exits", by_way=True),
+        "extra_descriptions": _As(Room, "ex_description"),
+        "triggers": _As(Room, "proto_script"),
+        "resets": _As(Room, "resets"),
+    },
+    "ExitFile": {
+        "to": _As(Exit, "to_room"),
+        "description": _As(Exit, "general_description"),
+        "keyword": _As(Exit, "keyword"),
+        "door": _As(Exit, "exit_info", title="A door"),
+        "pickproof": _As(Exit, "exit_info", title="Pickproof"),
+        "secret": _As(Exit, "exit_info", title="Secret"),
+        "key": _As(Exit, "key"),
+        "lock_dc": _As(Exit, "dclock"),
+        "hide_dc": _As(Exit, "dchide"),
+        "skill": _As(Exit, "dcskill", one_of=Skill),
+        "move_dc": _As(Exit, "dcmove"),
+        "save_type": _As(Exit, "failsavetype"),
+        "save_dc": _As(Exit, "dcfailsave"),
+        "fail_room": _As(Exit, "failroom"),
+        "total_fail_room": _As(Exit, "totalfailroom"),
+    },
+    "ExtraFile": {"keyword": _As(title="Keywords"), "description": _As(title="Description")},
+    "ZoneSettings": {
+        "format": _As(title="Format"),
+        "number": _As(title="Number"),
+        "name": _As(Zone, "name"),
+        "builders": _As(Zone, "builders"),
+        "lowest": _As(Zone, "bot"),
+        "highest": _As(Zone, "top"),
+        "lifespan": _As(Zone, "lifespan"),
+        "reset_mode": _As(Zone, "reset_mode"),
+        "flags": _As(Zone, "zone_flags", flags=ZoneFlag),
+        "min_level": _As(Zone, "min_level"),
+        "max_level": _As(Zone, "max_level"),
+    },
+    "AreaFile": {
+        "format": _As(title="Format"),
+        "number": _As(title="Number"),
+        "name": _As(Area, "name"),
+        "zone": _As(Area, "zone_number"),
+        "description": _As(Area, "description"),
+        "tile_name": _As(Area, "tile_name"),
+        "sector": _As(Area, "sector", one_of=Sector),
+        "flags": _As(Area, "flags", flags=RoomFlag),
+        "destination": _As(Area, "destination"),
+        "shapes": _As(Area, "shapes"),
+        "overrides": _As(Area, "overrides"),
+        "old_rooms": _As(title="Old rooms"),
+    },
+    "ShapeFile": {
+        "kind": _As(Shape, "kind"),
+        "centre": _As(Shape, "centre"),
+        "reach": _As(Shape, "reach", by_way=True),
+        "priority": _As(Shape, "priority"),
+        "sector": _As(Shape, "sector", one_of=Sector),
+        "name": _As(Shape, "name"),
+        "description": _As(Shape, "description"),
+        "flags": _As(Shape, "flags", flags=RoomFlag),
+        "gravity": _As(Shape, "gravity"),
+    },
+    "OverrideFile": {
+        "at": _As(title="At"),
+        "sector": _As(TileOverride, "sector", one_of=Sector),
+        "name": _As(TileOverride, "name"),
+        "description": _As(TileOverride, "description"),
+        "flags": _As(TileOverride, "flags", flags=RoomFlag),
+        "gravity": _As(TileOverride, "gravity"),
+        "extra_descriptions": _As(TileOverride, "extra_descriptions"),
+        "exits": _As(TileOverride, "exits", by_way=True),
+    },
+    "WearFile": {"slot": _As(title="Worn", one_of=WearSlot)},
+    "DoorFile": {"way": _As(title="Direction", one_of=Direction)},
+}
+
+# What each kind of reset is called, in a list of them
+_RESETS = {
+    "MobFile": "Load a mob",
+    "ObjectFile": "Load an object",
+    "GiveFile": "Give an object",
+    "WearFile": "Equip an object",
+    "PutFile": "Put an object in the last one",
+    "RemoveFile": "Remove an object",
+    "DoorFile": "Set a door",
+    "TriggerFile": "Attach a trigger",
+    "VariableFile": "Set a variable",
+}
+
+
+def _field(thing: type, attr: str) -> Field | None:
+    return next((f for f in fields_of(thing) if f.attr == attr), None)
+
+
+def _plain(g: GameWorld, text: str) -> str:
+    """Help as the page shows it: without colour codes, and with plain line ends."""
+    return colourize(g, text, False, {}, len(text) + 1).text.replace("\r\n", "\n").strip()
+
+
+def _help(g: GameWorld, help: ContextHelp | None) -> str:
+    """A field's context help, or its help entry's ("*topic"); "" if it has none."""
+    if help is None or help.id >= len(g.context_help_list):
+        return ""
+    text = g.context_help_list[help.id]
+    if not text or text == NO_HELP:
+        return ""
+    if text.startswith("*"):
+        found = search_help(g, text[1:].strip(), 0)
+        return "" if found is None else _plain(g, g.help_table[found].entry)
+    return _plain(g, text)
+
+
+def _names(family: type[Enum]) -> list[str]:
+    return [member.name.lower() for member in family]
+
+
+def _titles(family: type[Enum]) -> list[str]:
+    return [str(getattr(member, "label", None) or member.name.lower()) for member in family]
+
+
+def _branches(prop: Json) -> Iterable[Json]:
+    """The schemas a property may be: itself, or each of its anyOf's."""
+    return prop.get("anyOf", [prop])
+
+
+def _choose(prop: Json, family: type[Enum]) -> None:
+    for branch in _branches(prop):
+        if branch.get("type") == "string":
+            branch["enum"] = _names(family)
+            branch.setdefault("options", {})["enum_titles"] = _titles(family)
+
+
+def _choose_flags(prop: Json, family: type[Enum]) -> None:
+    for branch in _branches(prop):
+        if branch.get("type") == "array":
+            branch["items"] = {"type": "string", "enum": _names(family), "options": {"enum_titles": _titles(family)}}
+            branch["uniqueItems"] = True
+            branch["format"] = "checkbox"
+
+
+def _by_way(prop: Json) -> None:
+    """A dict by direction, as one property for each way."""
+    for branch in _branches(prop):
+        each = branch.pop("additionalProperties", None)
+        if branch.get("type") == "object" and each is not None:
+            branch["properties"] = {
+                way.name.lower(): {"title": way.label.capitalize(), **copy.deepcopy(each)} for way in Direction
+            }
+            branch["additionalProperties"] = False
+
+
+def _draft_7(node: Any) -> Any:
+    """Pydantic's 2020-12 forms in draft 7's: a tuple's items as a list."""
+    if isinstance(node, dict):
+        out: Json = {k: _draft_7(v) for k, v in node.items()}  # pyright: ignore[reportUnknownVariableType]
+        if "prefixItems" in out:
+            out["items"] = out.pop("prefixItems")
+            out.pop("maxItems", None)
+            out.pop("minItems", None)
+            out["minItems"] = out["maxItems"] = len(out["items"])
+            out["additionalItems"] = False
+        return out
+    if isinstance(node, list):
+        return [_draft_7(v) for v in node]  # pyright: ignore[reportUnknownVariableType]
+    return node
+
+
+def _inline(node: Any, definitions: Json) -> Any:
+    """Each reference to a definition that isn't a model (a Triple) given in full, since draft 7 ignores what is beside
+    a reference: its title."""
+    if isinstance(node, dict):
+        ref = node.get("$ref")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        if (
+            isinstance(ref, str)
+            and (found := definitions.get(ref.rpartition("/")[2]))
+            and found.get("type") != "object"
+        ):
+            node = {**copy.deepcopy(found), **{k: v for k, v in node.items() if k != "$ref"}}  # pyright: ignore
+        return {k: _inline(v, definitions) for k, v in node.items()}  # pyright: ignore[reportUnknownVariableType]
+    if isinstance(node, list):
+        return [_inline(v, definitions) for v in node]  # pyright: ignore[reportUnknownVariableType]
+    return node
+
+
+def _describe(g: GameWorld, name: str, model: Json) -> None:
+    if name in _RESETS:
+        model["title"] = _RESETS[name]
+    for prop_name, prop in model.get("properties", {}).items():
+        as_ = _PROPERTIES.get(name, {}).get(prop_name)
+        if as_ is None:
+            continue
+        field = _field(as_.thing, as_.attr) if as_.thing is not None else None
+        prop["title"] = as_.title or (field.label if field is not None else prop_name.replace("_", " ").capitalize())
+        help = _help(g, field.help) if field is not None else ""
+        if help:
+            prop["description"] = help
+        if as_.one_of is not None:
+            _choose(prop, as_.one_of)
+        if as_.flags is not None:
+            _choose_flags(prop, as_.flags)
+        if as_.by_way:
+            _by_way(prop)
+
+
+def schema(g: GameWorld, kind: DocumentKind) -> Json:
+    """The JSON Schema of a kind's document, for the page's form."""
+    made = DOCUMENTS[kind].model_json_schema(ref_template=_REF)
+    definitions: Json = made.pop("$defs", {})
+    top = DOCUMENTS[kind].__name__
+    _describe(g, top, made)
+    for name, model in definitions.items():
+        _describe(g, name, model)
+    plain = [name for name, model in definitions.items() if model.get("type") != "object"]
+    made = _draft_7(_inline(made, definitions))
+    definitions = {name: _inline(model, definitions) for name, model in definitions.items() if name not in plain}
+    if definitions:
+        made["definitions"] = _draft_7(definitions)
+    return {"$schema": _DRAFT, **made}
