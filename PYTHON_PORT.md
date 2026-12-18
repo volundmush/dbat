@@ -15,8 +15,8 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
   rewritten piece by piece as ordinary Python. The C++ is frozen, and kept as a reference.
 - **The networking is redone:** telnet players come through the Portal, a process of its own, and web clients can log
   in and play over a WebSocket.
-- **Accounts are in a database** with hashed passwords, and **zones and rooms in JSON files**. Everything else is still
-  saved in the old text files.
+- **Accounts are in a database** with hashed passwords, and **zones, rooms and Areas in JSON files**. Everything else is
+  still saved in the old text files.
 - **Not started:** GMCP and other structured data, the new character creation, admin mode, permanent ids, and a world
   that persists.
 
@@ -100,10 +100,19 @@ Under `py/src/dbat`:
   holds what it wears and carries, and an object its contents.
 - **Characters and objects have a `location`** (`entities/location.py`), and so does whatever stores a place: exits,
   start rooms, buoys, shops. You ask it about the place (`ch.location.people`, `.name`, `.exit(way)`); to change the
-  place, you change its `.room`. Nowhere is `NOWHERE`, which tests false and gives harmless answers. `ch.put_at(g.at(300))` puts
-  someone in room 300. The files and the database hold rooms' numbers.
-- **`g.find_location(word)` reads every place someone types,** in a command, an editor or a script: `300` or `#R300`.
-  It gives `None` if there's no such place. `str(location)` writes one it can read.
+  place, you change its `.place`. Nowhere is `NOWHERE`, which tests false and gives harmless answers. `ch.put_at(g.at(300))` puts
+  someone in room 300. The files and the database hold rooms' numbers, and a tile as `#A2:59:399:2`.
+- **A Location is a room or a tile of an Area** (`entities/areas.py`). An Area is like a zone with its rooms: one
+  room-like place at each coordinate (x east, y north, z up) of its Shapes (Boxes and Rounds, the highest priority
+  winning), or everywhere if it has a default sector. A TileOverride changes one tile, its exits too; the other exits
+  are worked out from the tiles next door. A Tile is made when someone or something comes, and forgotten when nothing
+  there matters. Areas are `world/areas/<number>.json`, belong to a zone, and are edited with `areaedit`.
+- **`.place` is the Room or the Tile, `.room` only a Room.** Most code asks `.place`. What only a room has (its
+  triggers, its resets, redit, houses, portals, tracking) asks `.room`, and refuses a tile. Staff are shown
+  `location.shown`: a room's number, or `#A2:59:399:2`.
+- **`g.find_location(word)` reads every place someone types,** in a command, an editor or a script: `300` or `#R300`,
+  `#A2` (an Area's destination) or `#A2:59:399:2`. It gives `None` if there's no such place. `str(location)` writes one
+  it can read, and the files write a tile so.
 - **A vnum is still a room's only name,** so a room can't exist without one. Rooms and players have ids that never
   change; objects and mobs get a new one each time they're loaded.
 
@@ -180,22 +189,24 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 their own. A player needn't notice whether they are in a room or a Grid.
 
 1. **Zones and resets:** done.
-2. **Location** in place of `in_room`: done. It only points at rooms so far.
-3. **Grids and Areas.** A Location can also be at Coordinates (x, y, z) in a Grid. A Grid is built of Shapes, with
-   TileOverrides for single tiles, and its exits are worked out from the tiles next door. An Area is a Grid that belongs
-   to a zone. Space is converted to one.
+2. **Location** in place of `in_room`: done.
+3. **Grids and Areas:** done (see "Data"). Space is still rooms. `dbat.convert_space` makes a test Area from them,
+   checked tile by tile; nothing uses it yet.
+   - **Still wanted, to move space to its Area for real:** the radar (it draws from `surface.map` by room number; a
+     tile shows the ordinary map), buoys and ship warps by Coordinates, the old space numbers in scripts leading to
+     their tiles (`Area.old_rooms` keeps them), and resets and triggers on overrides (32 space rooms have resets). Then
+     `g.mapnums` and `update_space()` go.
 4. **Admin mode** edits zones, rooms, resets and Grids. `zedit` and `redit` go when it does all they do.
 5. **Structures and Vehicles:** Grids that stand in a Location and can be entered, made from prototypes, with owners.
    Today's houses and ships are converted.
 
-Places will be written `300` or `#R300` (a room, as now), `#A2` (an Area), `#A2:59:399:2` (with coordinates), `#S5` and
-`#V7`.
+Structures and Vehicles will be written `#S5` and `#V7`, as rooms are `#R300` and Areas `#A2:59:399:2`.
 
 ### Ids, and a world that persists
 
 *A rough route, with no plan yet.* Players notice little until its last steps.
 
-- **S7, permanent ids** for objects and mobs. Grids take over its part about rooms.
+- **S7, permanent ids** for objects and mobs. Areas took over its part about rooms.
 - **S8, characters in the database,** with what they carry.
 - **S9, the rest of the world's content as JSON files in git:** mobs, objects, shops and triggers.
 - **S10, what is lying about survives a reboot:** dropped items, corpses, mobs where they stood, and waiting scripts.

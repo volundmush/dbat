@@ -73,6 +73,20 @@ use. Everything goes in, or nothing.
 - **The files can be edited by hand** with the game shut down. If one has a mistake, the server says where, and doesn't
   start. Mobs, objects, shops, guilds and triggers are still in the old text files.
 
+### A Space Area, as a test (optional)
+
+Space can be made into an Area, "Space (test)", beside its 40,000 rooms, to try Areas out on real data. Nothing in the
+game uses it yet: space stays rooms, with `surface.map`. On a converted world, with the game shut down:
+
+```sh
+py/.venv/bin/python -m dbat.convert_space data
+```
+
+It takes a few seconds, writes `data/world/areas/<number>.json` (about 1 MB), and checks every tile against its room
+first. It goes in the zone with the most space rooms, or the one `--zone` names. What a tile can't have yet (the
+rooms' resets) is left out and listed. To make it again, delete its file. Builders can look at it with `arealist` and
+`goto #A<number>`.
+
 ### Starting the game
 
 The game is two processes: the **server**, which is the game itself, and the **Portal**, which telnet players connect
