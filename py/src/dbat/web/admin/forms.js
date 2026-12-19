@@ -1,7 +1,7 @@
 // One document of any kind: its form (drawn by json-editor from its kind's schema), saving and deleting it, and its
 // history, with an Undo for each change.
 
-import { call, h, json, route, say, schemaOf, trying, when } from "./core.js";
+import { call, goTo, h, json, route, say, schemaOf, trying, when } from "./core.js";
 
 // ---- the history ----
 
@@ -118,8 +118,7 @@ export async function documentForm(doc, { deletable = false, afterDelete = "#/",
     if (!confirm(`Delete ${singular} ${doc.number}? ${warning || "(It can be undone from the history.)"}`)) return;
     await trying(async () => {
       await call("DELETE", `/admin/${doc.kind}/${encodeURIComponent(doc.number)}`, { etag: doc.etag });
-      say(`Deleted ${singular} ${doc.number}.`);
-      location.hash = afterDelete;
+      goTo(afterDelete, `Deleted ${singular} ${doc.number}.`);
     });
   };
   return h("section", {},

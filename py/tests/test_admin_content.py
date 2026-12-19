@@ -1,0 +1,239 @@
+"""Mobs and objects in the admin panel (net/admin_content.py): a change made there and the same change made in medit or
+oedit give the same file; the copies in the game follow; what the editors refuse is refused; who may; deleting (refused
+while in use), making, and undoing; and the routes, with the forms' choices."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from admin_serving import AdminSite, admin_site_fixture, bearer_for
+
+from dbat.consts import AdminLevel
+from dbat.entities import Character
+from dbat.harness import th
+from dbat.net import admin_kinds, admin_writes
+from dbat.net.account_service import Refused
+from dbat.net.accounts import Account
+from dbat.net.admin_content import MobListed, Mobs, Objects
+from dbat.net.admin_kinds import PanelKind, kinds
+from dbat.net.admin_writes import etag
+from dbat.storage.content_json import MobPrototypeFile, ObjectPrototypeFile, mob_document, object_document
+from dbat.storage.history import document_of
+from dbat.structs import GameWorld
+from dbat.util.asserts import nn
+from dbat.vnum import mob_vnum, obj_vnum
+
+_FIXTURES = (admin_site_fixture,)
+
+BOSS = Account("Boss", superuser_level=AdminLevel.IMPLEMENTOR)
+STRANGER = Account("Probe", slots=["Builder", "Empty", "Empty"], superuser_level=AdminLevel.BUILDER)
+FIXTURE = Account("Maker", slots=["Fixture", "Empty", "Empty"], superuser_level=AdminLevel.BUILDER)  # zone 3's builder
+
+MOBS = kinds()["mob"]
+OBJECTS = kinds()["object"]
+
+
+@pytest.fixture
+def world() -> Iterator[GameWorld]:
+    g = th.th_boot_at(1_800_000_000)
+    yield g
+    th.th_shutdown(g)
+
+
+def _refused(code: str, work: Any, *args: Any) -> str:
+    with pytest.raises(Refused) as e:
+        work(*args)
+    assert e.value.code == code, e.value.text
+    return e.value.text
+
+
+def _mob(g: GameWorld, n: int) -> MobPrototypeFile:
+    return mob_document(nn(g.mob_proto(mob_vnum(n))))
+
+
+def _obj(g: GameWorld, n: int) -> ObjectPrototypeFile:
+    return object_document(nn(g.obj_proto(obj_vnum(n))))
+
+
+def _tag(g: GameWorld, kind: PanelKind, n: int) -> str:
+    return etag(nn(document_of(g, kind.thing, n)))
+
+
+def _mason(g: GameWorld) -> Character:
+    ch = th.th_player(g, "Mason", AdminLevel.IMPLEMENTOR)
+    ch.leave()
+    ch.put_at(g.at(300))
+    th.th_take_output(ch)
+    return ch
+
+
+def _type(ch: Character, *lines: str) -> str:
+    th.th_take_output(ch)
+    for line in lines:
+        th.th_type(ch, line)
+    return th.th_output(ch)
+
+
+def _file(kind: str) -> str:
+    return Path(f"world/{kind}/3.json").read_text(encoding="utf-8")
+
+
+def test_a_change_saves_as_the_editors_do() -> None:
+    """The same change, in medit and oedit, and in the panel: the same files, and the same documents."""
+    g = th.th_boot_at(1_800_000_000)
+    ch = _mason(g)
+    alignment = nn(g.mob_proto(mob_vnum(300))).alignment
+    _type(ch, "medit 300", "7", str(alignment + 10), "q", "y")
+    _type(ch, "oedit 301", "2", "a renamed blade", "q", "y")
+    by_editor = (_file("mobs"), _file("objects"), _mob(g, 300), _obj(g, 301))
+    th.th_shutdown(g)
+
+    g = th.th_boot_at(1_800_000_000)
+    mob = _mob(g, 300).model_copy(update={"alignment": alignment + 10})
+    admin_kinds.put(g, BOSS, MOBS, 300, mob, _tag(g, MOBS, 300))
+    obj = _obj(g, 301).model_copy(update={"short_description": "a renamed blade"})
+    admin_kinds.put(g, BOSS, OBJECTS, 301, obj, _tag(g, OBJECTS, 301))
+    assert (_file("mobs"), _file("objects"), _mob(g, 300), _obj(g, 301)) == by_editor
+    assert [c.key for c in g.changes.history()][:2] == ["#O301", "#M300"]
+    th.th_shutdown(g)
+
+
+def test_the_copies_in_the_game_follow(world: GameWorld) -> None:
+    g = world
+    live = [c for c in g.each_character() if c.nr == mob_vnum(300)]
+    assert live
+    admin_kinds.put(g, BOSS, MOBS, 300, _mob(g, 300).model_copy(update={"short_description": "a new face"}),
+                    _tag(g, MOBS, 300))  # fmt: skip
+    assert all(c.short_descr == "a new face" for c in live)
+
+    copies = [o for o in g.each_object() if o.item_number == obj_vnum(300)]
+    assert copies
+    admin_kinds.put(g, BOSS, OBJECTS, 300, _obj(g, 300).model_copy(update={"short_description": "a new box"}),
+                    _tag(g, OBJECTS, 300))  # fmt: skip
+    assert all(o.short_description == "a new box" for o in copies)
+    assert nn(g.obj_proto(obj_vnum(300))).short_description == "a new box"
+
+
+def test_what_the_editors_refuse(world: GameWorld) -> None:
+    g = world
+    mob = _mob(g, 300)
+    text = _refused("bad_document", admin_kinds.put, g, BOSS, MOBS, 300, mob.model_copy(update={"alignment": 5000}),
+                    "*")  # fmt: skip
+    assert text == "Alignment is above 1000."
+    text = _refused("bad_document", admin_kinds.put, g, BOSS, MOBS, 300, mob.model_copy(update={"triggers": [999]}),
+                    "*")  # fmt: skip
+    assert text == "Triggers.0: there is no trigger 999."
+    _refused("bad_document", admin_kinds.put, g, BOSS, MOBS, 300, mob.model_copy(update={"race": "wookiee"}), "*")
+    obj = _obj(g, 301)
+    _refused("bad_document", admin_kinds.put, g, BOSS, OBJECTS, 301, obj.model_copy(update={"keywords": ""}), "*")
+    _refused("bad_document", admin_kinds.put, g, BOSS, OBJECTS, 301, obj.model_copy(update={"values": [0] * 17}), "*")
+    _refused("bad_document", admin_kinds.put, g, BOSS, OBJECTS, 301, obj.model_copy(update={"weight": -1}), "*")
+    assert _mob(g, 300) == mob and _obj(g, 301) == obj  # (nothing changed)
+    assert "No zone holds 150000" in _refused(
+        "bad_document", admin_kinds.create, g, BOSS, MOBS, mob.model_copy(update={"number": 150000})
+    )
+
+
+def test_who_may(world: GameWorld) -> None:
+    g = world
+    mob = _mob(g, 300).model_copy(update={"alignment": 1})
+    assert _refused("not_allowed", admin_kinds.put, g, STRANGER, MOBS, 300, mob, "*") == "You may not edit zone 3."
+    assert admin_kinds.put(g, FIXTURE, MOBS, 300, mob, "*") is not None
+
+    def editable(account: Account) -> list[bool]:
+        return [MobListed.model_validate(m.model_dump()).editable for m in Mobs().listing(g, account, None, 3, 1000)]
+
+    assert editable(STRANGER) and not any(editable(STRANGER))
+    assert all(editable(FIXTURE))
+
+
+def test_open_in_an_editor(world: GameWorld) -> None:
+    g = world
+    ch = _mason(g)
+    _type(ch, "medit 300")
+    assert "Mason has it open" in _refused("being_edited", admin_kinds.put, g, BOSS, MOBS, 300, _mob(g, 300), "*")
+    _type(ch, "q")
+    _type(ch, "oedit 301")
+    _refused("being_edited", admin_kinds.put, g, BOSS, OBJECTS, 301, _obj(g, 301), "*")
+    _type(ch, "q")
+    assert admin_kinds.put(g, BOSS, OBJECTS, 301, _obj(g, 301), "*") is None  # (nothing changed)
+
+
+def test_make_delete_and_undo(world: GameWorld) -> None:
+    g = world
+    made = nn(
+        admin_kinds.create(g, BOSS, MOBS, _mob(g, 300).model_copy(update={"number": 340, "triggers": [], "armor": 10}))
+    )
+    assert (made.key, made.action) == ("#M340", "create")
+    assert '"number": 340' in _file("mobs")
+    spawned = nn(g.mob_proto(mob_vnum(340))).spawn()
+    spawned.put_at(g.at(300))
+    gone = nn(admin_kinds.delete(g, BOSS, MOBS, 340, _tag(g, MOBS, 340)))
+    assert g.mob_proto(mob_vnum(340)) is None and '"number": 340' not in _file("mobs")
+    assert spawned.is_dead()  # (its copies extracted, as medit's delete does)
+    admin_writes.undo(g, BOSS, gone.id)
+    assert nn(g.mob_proto(mob_vnum(340))).short_descr == nn(g.mob_proto(mob_vnum(300))).short_descr
+
+    text = _refused("in_use", admin_kinds.delete, g, BOSS, MOBS, 300, "*")
+    assert text.startswith("Mob 300 is used by a reset in room ")
+    assert "shop 300 (its keeper)" in _refused("in_use", admin_kinds.delete, g, BOSS, MOBS, 301, "*")
+    assert "guild 300 (its master)" in _refused("in_use", admin_kinds.delete, g, BOSS, MOBS, 331, "*")
+    assert "shop 300 (it makes it)" in _refused("in_use", admin_kinds.delete, g, BOSS, OBJECTS, 302, "*")
+    assert nn(g.mob_proto(mob_vnum(300))) and nn(g.obj_proto(obj_vnum(302)))
+
+    changed = nn(admin_kinds.put(g, BOSS, OBJECTS, 301, _obj(g, 301).model_copy(update={"cost": 77}), "*"))
+    gone = nn(admin_kinds.delete(g, BOSS, OBJECTS, 301, "*"))
+    assert g.obj_proto(obj_vnum(301)) is None
+    admin_writes.undo(g, BOSS, gone.id)
+    admin_writes.undo(g, BOSS, changed.id)
+    assert nn(g.obj_proto(obj_vnum(301))).cost != 77
+
+
+def test_a_board(world: GameWorld) -> None:
+    g = world
+    assert g.board(obj_vnum(353)) is None
+    admin_kinds.create(g, BOSS, OBJECTS, _obj(g, 340).model_copy(update={"number": 353}))
+    assert g.board(obj_vnum(353)) is not None
+    assert (
+        _refused("exists", admin_kinds.create, g, BOSS, OBJECTS, _obj(g, 340).model_copy(update={"number": 353}))
+        == "There is an object 353 already."
+    )
+
+
+def test_the_routes(admin_site: AdminSite) -> None:
+    def client(c: httpx.Client) -> None:
+        boss = bearer_for(c, "Boss")
+        mobs = c.get("/admin/mobs", headers=boss, params={"zone": 3}).json()
+        assert [m["number"] for m in mobs][:3] == [300, 301, 302]
+        assert set(mobs[0]) == {"number", "name", "keywords", "level", "zone", "editable"}
+        assert c.get("/admin/mobs", headers=boss, params={"q": "301"}).json()[0]["number"] == 301
+        assert c.get("/admin/mobs", headers=boss, params={"zone": 99}).json()["error"] == "no_such_zone"
+        objects = c.get("/admin/objects", headers=boss, params={"zone": 3, "limit": 2}).json()
+        assert [(o["number"], o["type"]) for o in objects] == [(300, "container"), (301, "weapon")]
+
+        schema = c.get("/admin/mobs/schema", headers=boss).json()
+        props = schema["properties"]
+        assert "saiyan" in props["race"]["enum"] and props["race"]["options"]["enum_titles"][0]
+        assert props["alignment"]["maximum"] == 1000 and props["alignment"]["title"] == "Alignment"
+        assert "standing" in props["position"]["enum"] and props["number"]["readOnly"]
+        props = c.get("/admin/objects/schema", headers=boss).json()["properties"]
+        assert "weapon" in props["type"]["enum"] and props["flags"]["format"] == "checkbox"
+
+        r = c.get("/admin/mobs/300", headers=boss)
+        body = r.json() | {"long_description": "Someone new stands here.\n"}
+        put = c.put("/admin/mobs/300", json=body, headers=boss | {"If-Match": r.headers["ETag"]})
+        assert put.status_code == 200 and put.json()["long_description"] == "Someone new stands here.\n"
+        refused = c.delete("/admin/mobs/300", headers=boss | {"If-Match": put.headers["ETag"]})
+        assert (refused.status_code, refused.json()["error"]) == (409, "in_use")
+        history = c.get("/admin/history", headers=boss, params={"kind": "mob"}).json()
+        assert [(h["key"], h["action"]) for h in history] == [("#M300", "change")]
+
+    admin_site.run(client)
+
+
+def test_the_kinds() -> None:
+    assert isinstance(MOBS, Mobs) and isinstance(OBJECTS, Objects)

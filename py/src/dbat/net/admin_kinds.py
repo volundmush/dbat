@@ -10,6 +10,7 @@ read (If-Match), and for an account that may not edit it; and it's recorded in t
 
 from __future__ import annotations
 
+import importlib
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
@@ -23,7 +24,7 @@ from dbat.storage.changes import Change
 from dbat.storage.history import Thing
 from dbat.structs import GameWorld
 
-__all__ = ["KINDS", "PanelKind", "create", "delete", "find", "put", "register", "undo_to"]
+__all__ = ["KINDS", "PanelKind", "create", "delete", "find", "kinds", "put", "register", "undo_to"]
 
 
 class PanelKind(ABC):
@@ -55,14 +56,22 @@ class PanelKind(ABC):
 
     def remove(self, g: GameWorld, account: Account, number: int) -> None:
         """The one numbered so deleted, and saved; Refused if it can't be."""
-        raise Refused("cannot_delete", f"A {self.singular} isn't deleted from the admin panel.")
+        raise Refused("cannot_delete", f"{_a(self.singular).capitalize()} isn't deleted from the admin panel.")
 
     @abstractmethod
     def listing(self, g: GameWorld, account: Account, q: str | None, zone: int | None, limit: int) -> list[BaseModel]:
         """Its list: those that match q (in their number or names), in the zone if one is given, up to limit."""
 
 
-KINDS: dict[Thing, PanelKind] = {}
+KINDS: dict[Thing, PanelKind] = {}  # (as registered so far: kinds() has them all)
+_MODULES = ("dbat.net.admin_content",)  # where the kinds are, each registering itself as it's imported
+
+
+def kinds() -> dict[Thing, PanelKind]:
+    """Every kind the panel edits, by its Thing."""
+    for module in _MODULES:
+        importlib.import_module(module)
+    return KINDS
 
 
 def register[K: PanelKind](kind: type[K]) -> type[K]:
@@ -70,6 +79,10 @@ def register[K: PanelKind](kind: type[K]) -> type[K]:
     made = kind()
     KINDS[made.thing] = made
     return kind
+
+
+def _a(word: str) -> str:
+    return ("an " if word[:1].lower() in "aeiou" else "a ") + word
 
 
 def find(g: GameWorld, kind: PanelKind, number: int) -> BaseModel:
@@ -95,7 +108,10 @@ def put(
     _not_open(g, kind, number)
     admin_writes.unchanged(g, kind.thing, number, if_match)
     if kind.number_of(document) != number:
-        raise Refused("bad_document", f"A {kind.singular}'s number can't be changed: make a new one, and delete this.")
+        raise Refused(
+            "bad_document",
+            f"{_a(kind.singular).capitalize()}'s number can't be changed: make a new one, and delete this.",
+        )
     before = history.snapshot(g, kind.thing, number)
     kind.write(g, account, document, new=False)
     return admin_writes.record(g, account, kind.thing, number, before)
@@ -105,9 +121,9 @@ def create(g: GameWorld, account: Account, kind: PanelKind, document: BaseModel)
     """A new one, numbered as its document says."""
     number = kind.number_of(document)
     if number < 0:
-        raise Refused("bad_document", f"A {kind.singular}'s number can't be below 0.")
+        raise Refused("bad_document", f"{_a(kind.singular).capitalize()}'s number can't be below 0.")
     if history.document_of(g, kind.thing, number) is not None:
-        raise Refused("exists", f"There is a {kind.singular} {number} already.")
+        raise Refused("exists", f"There is {_a(kind.singular)} {number} already.")
     kind.may_edit(g, account, number)
     _not_open(g, kind, number)
     kind.write(g, account, document, new=True)

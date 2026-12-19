@@ -7,6 +7,7 @@
 - a prototype's destination, or a Vehicle's controls, where it has no tile (no one could enter it, or drive it);
 - a zone's levels above the level cap, or a new maximum below its minimum (zedit checks only that: a minimum may be
   set above a maximum of 0, as 5 zones have);
+- a mob's or object's trigger that isn't there (the script editor asks again);
 - a zone's builders changed by a Builder (zedit: "Access Denied"), its range changed by anyone below Implementor, or to
   one overlapping another zone's or leaving out a mob, object, trigger, shop or guild (which the next save would
   destroy: zedit.left_outside).
@@ -26,6 +27,7 @@ from dbat.net import admin_schema, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.olc.zedit import left_outside
+from dbat.storage.content_json import MobPrototypeFile, ObjectPrototypeFile
 from dbat.storage.world_json import (
     AreaFile,
     BadDocument,
@@ -46,7 +48,15 @@ from dbat.storage.world_json import (
 from dbat.structs import GameWorld
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
 
-__all__ = ["area_problems", "must_be_better", "prototype_problems", "room_problems", "zone_problems", "zone_refusal"]
+__all__ = [
+    "area_problems",
+    "content_problems",
+    "must_be_better",
+    "prototype_problems",
+    "room_problems",
+    "zone_problems",
+    "zone_refusal",
+]
 
 
 def _limits(document: BaseModel, where: str = "") -> Iterator[str]:
@@ -119,6 +129,15 @@ def room_problems(g: GameWorld, document: RoomDocument) -> set[str]:
         *_exits(g, document.exits, "exits."),
         *_resets(g, list(document.resets), "resets."),
     }
+
+
+def content_problems(g: GameWorld, document: MobPrototypeFile | ObjectPrototypeFile) -> set[str]:
+    """A mob's or object's: its limits, and its triggers that aren't there."""
+    problems = set(_limits(document))
+    for i, n in enumerate(document.triggers):
+        if g.trigger_prototypes.find(trig_vnum(n)) is None:
+            problems.add(f"triggers.{i}: there is no trigger {n}")
+    return problems
 
 
 def area_problems(g: GameWorld, document: AreaFile | StructurePrototypeFile) -> set[str]:

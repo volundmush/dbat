@@ -1,6 +1,6 @@
 // The places: zones, rooms, Areas, the prototypes of Structures and Vehicles, and Structures and Vehicles.
 
-import { h, json, addViews, say, schemaOf, session, trying } from "./core.js";
+import { addViews, goTo, h, json, say, schemaOf, session, trying } from "./core.js";
 import { documentForm, editableMark, liveHistory, load, makeEditor, put } from "./forms.js";
 import { AreaMap } from "./map.js";
 
@@ -45,8 +45,7 @@ async function newZone() {
     await json("POST", "/admin/zones", { body: {
       format: 1, number, name: "New Zone", builders: "None", lowest, highest, lifespan: 30, reset_mode: 2,
     } });
-    say(`Zone ${number} made.`);
-    location.hash = `#/zone/${number}`;
+    goTo(`#/zone/${number}`, `Zone ${number} made.`);
   });
 }
 
@@ -72,6 +71,8 @@ async function zoneView(number) {
   return [
     h("h1", {}, `Zone ${number}: ${doc.value.name}`),
     await documentForm(doc, { onSaved: history.refresh }),
+    h("p", {}, "Its ", h("a", { href: `#/mobs/${number}` }, "mobs"), " and ",
+      h("a", { href: `#/objects/${number}` }, "objects"), "."),
     h("h2", {}, `Rooms (${rooms.length})`),
     h("div", { class: "actions" }, h("button", { type: "button", onclick: () => newRoom(number) }, "New room")),
     h("table", {}, h("thead", {}, h("tr", {},
@@ -90,16 +91,14 @@ async function newRoom(zone) {
     await json("POST", "/admin/rooms", { body: {
       number, zone, name: "An unfinished room", description: "You are in an unfinished room.\n", sector: "inside",
     } });
-    say(`Room ${number} made.`);
-    location.hash = `#/room/${number}`;
+    goTo(`#/room/${number}`, `Room ${number} made.`);
   });
 }
 
 async function newArea(zone) {
   await trying(async () => {
     const made = await json("POST", "/admin/areas", { body: { format: 1, number: 0, name: "A new Area", zone } });
-    say(`Area ${made.number} made.`);
-    location.hash = `#/area/${made.number}`;
+    goTo(`#/area/${made.number}`, `Area ${made.number} made.`);
   });
 }
 
@@ -124,8 +123,7 @@ async function copyRoom(doc) {
   if (!Number.isInteger(number) || number < 0) return;
   await trying(async () => {
     await json("POST", "/admin/rooms", { body: { ...doc.value, number, resets: [] } });
-    say(`Room ${doc.number} copied to ${number} (without its resets).`);
-    location.hash = `#/room/${number}`;
+    goTo(`#/room/${number}`, `Room ${doc.number} copied to ${number} (without its resets).`);
   });
 }
 
@@ -240,8 +238,7 @@ async function newPrototype(kind, title) {
     };
     if (kind === "vehicle_prototypes") body.controls = [0, 0, 0];
     const made = await json("POST", `/admin/${kind}`, { body });
-    say(`${title} ${made.number} made.`);
-    location.hash = `#/${kind.slice(0, -1)}/${made.number}`;
+    goTo(`#/${kind.slice(0, -1)}/${made.number}`, `${title} ${made.number} made.`);
   });
 }
 
@@ -277,8 +274,7 @@ async function newStructure(kind, title) {
   const standing = /^\d+$/.test(where.trim()) ? Number(where.trim()) : where.trim();
   await trying(async () => {
     const made = await json("POST", `/admin/${kind}`, { body: { number: 0, prototype, standing } });
-    say(`${title} ${made.number} made.`);
-    location.hash = `#/${kind.slice(0, -1)}/${made.number}`;
+    goTo(`#/${kind.slice(0, -1)}/${made.number}`, `${title} ${made.number} made.`);
   });
 }
 

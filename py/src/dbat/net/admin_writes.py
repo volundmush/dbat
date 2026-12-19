@@ -65,6 +65,7 @@ __all__ = [
     "delete_prototype_document",
     "delete_room",
     "etag",
+    "must_edit",
     "put_area",
     "put_instance",
     "put_prototype_document",
@@ -98,7 +99,7 @@ def _zone_named(g: GameWorld, number: int | None) -> Zone | None:
     return g.zone(zone_vnum(number)) if number is not None and number >= 0 else None
 
 
-def _must_edit(account: Account, zone: Zone | None, number: int | None) -> None:
+def must_edit(account: Account, zone: Zone | None, number: int | None) -> None:
     """Refused unless the account may edit the zone (one there isn't, or none, only an Admin may)."""
     if zone is not None and staff.may_edit_zone(account, zone):
         return
@@ -111,8 +112,8 @@ def _must_edit(account: Account, zone: Zone | None, number: int | None) -> None:
 def editing(g: GameWorld, kind: Thing, number: int) -> str | None:
     """Who has it open in a telnet editor, if anyone: a room in redit (or its resets in zedit), a zone in zedit, an Area
     in areaedit; a kind of admin_kinds', as it says."""
-    if kind in admin_kinds.KINDS:
-        return admin_kinds.KINDS[kind].editing(g, number)
+    if kind in admin_kinds.kinds():
+        return admin_kinds.kinds()[kind].editing(g, number)
     for d in g.each_connection():
         session = d.olc
         match kind:
@@ -212,7 +213,7 @@ def _room_zone(g: GameWorld, account: Account, document: RoomDocument) -> Zone:
     zone = _zone_named(g, document.zone)
     if zone is None:
         raise Refused("bad_document", f"There is no zone {document.zone}.")
-    _must_edit(account, zone, document.zone)
+    must_edit(account, zone, document.zone)
     return zone
 
 
@@ -220,7 +221,7 @@ def put_room(
     g: GameWorld, account: Account, number: int, document: RoomDocument, if_match: str | None
 ) -> Change | None:
     room = _room(g, number)
-    _must_edit(account, room.zone, room.zone.number.value if room.zone else None)
+    must_edit(account, room.zone, room.zone.number.value if room.zone else None)
     if document.number != number:
         raise Refused("bad_document", "A room's number can't be changed: make a new one, and delete this.")
     zone = _room_zone(g, account, document)
@@ -249,7 +250,7 @@ def create_room(g: GameWorld, account: Account, document: RoomDocument) -> Chang
 def _remove_room(g: GameWorld, account: Account, number: int) -> None:
     room = _room(g, number)
     zone = room.zone
-    _must_edit(account, zone, zone.number.value if zone else None)
+    must_edit(account, zone, zone.number.value if zone else None)
     _not_open(g, "room", number)
     here = g.at(number)
     others = {r.zone for r in g.rooms.all() if r is not room and any(e.to_room == here for e in r.exits.values())}
@@ -281,7 +282,7 @@ def _zone(g: GameWorld, number: int) -> Zone:
 
 def _write_zone(g: GameWorld, account: Account, number: int, document: ZoneSettings) -> None:
     zone = _zone(g, number)
-    _must_edit(account, zone, number)
+    must_edit(account, zone, number)
     if document.number != number:
         raise Refused("bad_document", "A zone's number can't be changed.")
     _not_open(g, "zone", number)
@@ -342,7 +343,7 @@ def _area(g: GameWorld, number: int) -> Area:
 def _write_area(g: GameWorld, account: Account, document: AreaFile) -> None:
     """The document put into the world as the Area of its number (made, if there's none), as areaedit puts one, and
     saved."""
-    _must_edit(account, _zone_named(g, document.zone), document.zone)
+    must_edit(account, _zone_named(g, document.zone), document.zone)
     now = history.document_of(g, "area", document.number)
     admin_rules.must_be_better(
         admin_rules.area_problems(g, cast("AreaFile", now)) if now is not None else set(),
@@ -358,7 +359,7 @@ def _write_area(g: GameWorld, account: Account, document: AreaFile) -> None:
 
 def put_area(g: GameWorld, account: Account, number: int, document: AreaFile, if_match: str | None) -> Change | None:
     area = _area(g, number)
-    _must_edit(account, area.zone, area.zone_number.value if area.zone_number else None)
+    must_edit(account, area.zone, area.zone_number.value if area.zone_number else None)
     if document.number != number:
         raise Refused("bad_document", "An Area's number can't be changed.")
     _not_open(g, "area", number)
@@ -371,7 +372,7 @@ def put_area(g: GameWorld, account: Account, number: int, document: AreaFile, if
 def create_area(g: GameWorld, account: Account, document: AreaFile) -> tuple[int, Change | None]:
     """A new Area: its number is the next one, whatever the document says."""
     number = g.next_area
-    _must_edit(account, _zone_named(g, document.zone), document.zone)
+    must_edit(account, _zone_named(g, document.zone), document.zone)
     made = document.model_copy(update={"number": number})
     try:
         area_from_document(g, made)  # (before the number is used up)
@@ -384,7 +385,7 @@ def create_area(g: GameWorld, account: Account, document: AreaFile) -> tuple[int
 
 def _remove_area(g: GameWorld, account: Account, number: int) -> None:
     area = _area(g, number)
-    _must_edit(account, area.zone, area.zone_number.value if area.zone_number else None)
+    must_edit(account, area.zone, area.zone_number.value if area.zone_number else None)
     _not_open(g, "area", number)
     changed = area_edits.delete_area(g, number)
     assert changed is not None
@@ -587,7 +588,7 @@ def delete_instance(g: GameWorld, account: Account, kind: GridKind, number: int,
 def _same(kind: Thing, a: str | None, b: str | None) -> bool:
     if a is None or b is None:
         return a is b
-    model = admin_kinds.KINDS[kind].model if kind in admin_kinds.KINDS else MODELS[kind]
+    model = admin_kinds.kinds()[kind].model if kind in admin_kinds.kinds() else MODELS[kind]
     return model.model_validate_json(a) == model.model_validate_json(b)
 
 
@@ -602,7 +603,7 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
         raise Refused("cannot_undo", "An account's level is changed back by setting it again.")
     kind, number = which
     now = history.snapshot(g, kind, number)
-    model = admin_kinds.KINDS[kind].model if kind in admin_kinds.KINDS else MODELS[kind]
+    model = admin_kinds.kinds()[kind].model if kind in admin_kinds.kinds() else MODELS[kind]
     try:
         if not _same(kind, now, change.after):
             raise Refused("changed_since", "It has changed since: undo the later changes first.")
@@ -621,7 +622,7 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
             _make_room(g, account, target)
         case "room", RoomDocument():
             room = _room(g, number)
-            _must_edit(account, room.zone, room.zone.number.value if room.zone else None)
+            must_edit(account, room.zone, room.zone.number.value if room.zone else None)
             _not_open(g, "room", number)
             _write_room(g, room.copy(), target, _room_zone(g, account, target), new=False)
         case "area", None:
@@ -629,7 +630,7 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
         case "area", AreaFile():
             if now is not None:
                 area = _area(g, number)
-                _must_edit(account, area.zone, area.zone_number.value if area.zone_number else None)
+                must_edit(account, area.zone, area.zone_number.value if area.zone_number else None)
             _not_open(g, "area", number)
             _write_area(g, account, target)
         case "structure_prototype" | "vehicle_prototype", None:
@@ -646,8 +647,8 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
         case "structure" | "vehicle", StructureDocument():
             _must_edit_prototypes(account)
             _write_instance(g, _instance(g, INSTANCE_KINDS[kind], number), target)
-        case _ if kind in admin_kinds.KINDS:
-            admin_kinds.undo_to(g, account, admin_kinds.KINDS[kind], number, target)
+        case _ if kind in admin_kinds.kinds():
+            admin_kinds.undo_to(g, account, admin_kinds.kinds()[kind], number, target)
         case _:
             raise Refused("cannot_undo", "That change can't be undone.")
     return record(g, account, kind, number, now, action)

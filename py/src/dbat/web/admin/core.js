@@ -193,10 +193,24 @@ export async function route() {
   });
 }
 
+let carried = ""; // what's said of the change that moved to the next view, shown with it
+
+// Goes to another view, saying what was done (a view's change clears what the last one said).
+export function goTo(hash, text) {
+  carried = text;
+  if (location.hash === hash) {
+    say(text);
+    route();
+  } else {
+    location.hash = hash;
+  }
+}
+
 export function start() {
   document.getElementById("sign-out").addEventListener("click", signOut);
   window.addEventListener("hashchange", async () => {
-    say("");
+    say(carried);
+    carried = "";
     await route();
     window.scrollTo(0, 0); // (a new page starts at its top)
   });

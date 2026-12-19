@@ -321,7 +321,7 @@ class AdminApi:
                     f"{ADMIN}/{kind}/{{number}}", delete, methods=["DELETE"], status_code=204, responses=writing
                 )
         routes.add_api_route(f"{ADMIN}/history/{{change}}/undo", self.undo, methods=["POST"], responses=writing)
-        for panel_kind in admin_kinds.KINDS.values():
+        for panel_kind in admin_kinds.kinds().values():
             self._add_kind(routes, panel_kind, signed_in, writing)
 
     def _add_kind(

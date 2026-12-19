@@ -26,7 +26,7 @@ from dbat.entities.areas import Coordinates
 from dbat.entities.location import GridKind
 from dbat.storage import world_json
 from dbat.util.asserts import nn
-from dbat.vnum import room_vnum
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 
 _FIXTURES = (admin_site_fixture,)
 EL = "element-6066-11e4-a52e-4f735466cecf"  # (WebDriver's key for an element)
@@ -408,6 +408,54 @@ def test_structures_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
             b.go(f"{root}/admin/#/structures")
             assert "1: a little house" in b.wait_text("main ul", "a little house")
             b.shot("7-structures")
+        finally:
+            b.close()
+
+    admin_site.run(client)
+
+
+def test_mobs_and_objects_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
+    g = admin_site.served.g
+
+    def client(c: httpx.Client) -> None:
+        root = str(c.base_url).removesuffix("/api/v1/")
+        b = Browser(tmp_path)
+        try:
+            _sign_in(b, root, "Boss")
+            b.go(f"{root}/admin/#/zone/3")
+            b.wait_text("main h1", "Zone 3")
+            b.click("main a[href='#/mobs/3']")
+            assert b.wait_text("main h1", "Zone 3's mobs").startswith("Zone 3's mobs (")
+            b.click("main a[href='#/mob/300']")
+            assert b.wait_text("main h1", "Mob 300").startswith("Mob 300: ")
+            assert (
+                b.js("return document.querySelector(\"select[name='root[race]']\").value")
+                == nn(g.mob_proto(mob_vnum(300))).race.key
+            )
+            field = b.find("input[name='root[short_description]']")
+            b.cmd("POST", f"/element/{field}/clear", {})
+            b.cmd("POST", f"/element/{field}/value", {"text": "a mob renamed in Firefox"})
+            b.js("arguments[0].dispatchEvent(new Event('change'))", {EL: field})
+            b.click("button.primary")
+            assert b.wait_text("#notice", "Saved") == "Saved."
+            assert nn(g.mob_proto(mob_vnum(300))).short_descr == "a mob renamed in Firefox"
+            assert "Boss — change mob #M300 short_description" in b.wait_text(".history", "#M300")
+            b.shot("8-mob")
+
+            b.click("#nav a[href='#/objects']")
+            assert b.wait_text("main h1", "Objects").startswith("Objects (")
+            b.click("main .actions button")  # New object
+            b.cmd("POST", "/alert/text", {"text": "353"})
+            b.cmd("POST", "/alert/accept", {})
+            assert b.wait_text("main h1", "Object 353") == "Object 353: a new object"
+            assert b.wait_text("#notice", "made") == "Object 353 made."
+            assert nn(g.obj_proto(obj_vnum(353))).short_description == "a new object"
+            b.shot("9-object")
+            b.click("button.danger")
+            b.cmd("POST", "/alert/accept", {})
+            assert b.wait_text("main h1", "Objects (").startswith("Objects (")  # (back to the list)
+            assert b.wait_text("#notice", "Deleted") == "Deleted object 353."
+            assert g.obj_proto(obj_vnum(353)) is None
         finally:
             b.close()
 

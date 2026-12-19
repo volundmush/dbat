@@ -8,21 +8,39 @@ A schema is built in a pass, since the help comes from the game's files."""
 from __future__ import annotations
 
 import copy
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel
 
-from dbat.consts import ContextHelp, Direction, RoomFlag, Sector, WearSlot, ZoneFlag
-from dbat.entities import Room, Zone
+from dbat.consts import (
+    AffFlag,
+    Apply,
+    ContextHelp,
+    Direction,
+    ExtraFlag,
+    ItemType,
+    MobFlag,
+    Position,
+    RoomFlag,
+    Sector,
+    Sex,
+    Size,
+    WearFlag,
+    WearSlot,
+    ZoneFlag,
+)
+from dbat.entities import Character, Object, Room, Zone
 from dbat.entities.areas import Area, Shape, TileOverride
 from dbat.entities.room import Exit
 from dbat.net.colour import colourize
-from dbat.olc import areaedit, redit, zedit
+from dbat.olc import areaedit, medit, oedit, redit, zedit
 from dbat.olc.fields import Field, FieldKind, fields_of
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
+from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.structure_json import StructureDocument
 from dbat.storage.text import NO_HELP
@@ -53,7 +71,7 @@ DOCUMENTS: dict[DocumentKind, type[BaseModel]] = {
     "vehicles": StructureDocument,
 }
 
-_EDITORS = (areaedit, redit, zedit)  # (imported for their field tables)
+_EDITORS = (areaedit, medit, oedit, redit, zedit)  # (imported for their field tables)
 _DRAFT = "http://json-schema.org/draft-07/schema#"
 _REF = "#/definitions/{model}"
 
@@ -67,6 +85,7 @@ class _As:
     attr: str = ""
     title: str = ""
     one_of: type[Enum] | None = None  # one name of the family
+    keyed: Callable[[], Sequence[Race | Sensei]] | None = None  # one key of these (races, senseis)
     flags: type[Enum] | None = None  # a list of them
     by_way: bool = False  # a dict by direction
     block: bool = False  # lines of text (as an editor's TEXT_BLOCK field is)
@@ -239,6 +258,76 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "miss": _As(title="Chance it doesn't happen (%)", least=0, most=100),
     },
     "DoorFile": {"way": _As(title="Direction", one_of=Direction)},
+    "MobPrototypeFile": {
+        "number": _As(title="Number", fixed=True),
+        "keywords": _As(Character, "name", title="Keywords (Alias)"),
+        "short_description": _As(Character, "short_descr"),
+        "long_description": _As(Character, "long_descr"),
+        "description": _As(Character, "description", block=True),
+        "flags": _As(Character, "mob_flags", flags=MobFlag),
+        "affect_flags": _As(Character, "affected_by", flags=AffFlag),
+        "alignment": _As(Character, "alignment"),
+        "level": _As(Character, "race_level"),
+        "accuracy": _As(Character, "accuracy_mod"),
+        "armor": _As(Character, "armor"),
+        "power": _As(title="Power level (base)"),
+        "ki": _As(title="Ki (base)"),
+        "stamina": _As(title="Stamina (base)"),
+        "damage_dice": _As(Character, "mob_specials.damnodice"),
+        "damage_sides": _As(Character, "mob_specials.damsizedice"),
+        "gold": _As(Character, "gold"),
+        "exp": _As(Character, "exp"),
+        "race": _As(Character, "race", keyed=Race.all),
+        "sensei": _As(Character, "sensei", title="Sensei (Class)", keyed=Sensei.all),
+        "position": _As(Character, "position", one_of=Position),
+        "default_position": _As(Character, "mob_specials.default_pos", title="Default position", one_of=Position),
+        "sex": _As(Character, "sex", one_of=Sex),
+        "size": _As(Character, "size", title="Size (none: its race's)", one_of=Size),
+        "attack_type": _As(title="Attack type (its bare hands', by number)"),
+        "roll_abilities": _As(title="Abilities rolled for its level and race when loaded (else all 0)"),
+        "max_hit": _As(title="Max hit"),
+        "max_mana": _As(title="Max mana"),
+        "max_move": _As(title="Max move"),
+        "affects": _As(title="Affects"),
+        "personality": _As(Character, "personality"),
+        "triggers": _As(Character, "proto_script"),
+    },
+    "MobAffectFile": {
+        "ability": _As(title='What it comes from ("skill:<name>" or "spell:<name>"; none: nothing)'),
+        "duration": _As(title="Duration"),
+        "modifier": _As(title="Modifier"),
+        "location": _As(title="Location", one_of=Apply),
+        "specific": _As(title="The skill or feat it changes, by number"),
+        "flag": _As(title="The affect flag it gives", one_of=AffFlag),
+    },
+    "ObjectPrototypeFile": {
+        "number": _As(title="Number", fixed=True),
+        "keywords": _As(Object, "name", title="Keywords (Namelist)"),
+        "short_description": _As(Object, "short_description"),
+        "long_description": _As(Object, "description"),
+        "action_description": _As(Object, "action_description"),
+        "type": _As(Object, "type_flag", one_of=ItemType),
+        "flags": _As(Object, "extra_flags", flags=ExtraFlag),
+        "wear": _As(Object, "wear_flags", flags=WearFlag),
+        "affect_flags": _As(Object, "bitvector", flags=AffFlag),
+        "values": _As(Object, "value", title="Values (by place, as oedit's; those left out are 0)"),
+        "weight": _As(Object, "weight"),
+        "cost": _As(Object, "cost"),
+        "rent": _As(Object, "cost_per_day"),
+        "level": _As(Object, "level"),
+        "timer": _As(Object, "timer"),
+        "size": _As(Object, "size", one_of=Size),
+        "extra_descriptions": _As(Object, "ex_description", title="Extra descriptions"),
+        "affects": _As(Object, "affected", title="Applies (by place: one at none is a blank place)"),
+        "spells": _As(Object, "spellbook", title="Spellbook"),
+        "triggers": _As(Object, "proto_script"),
+    },
+    "ObjectAffectFile": {
+        "location": _As(title="Location", one_of=Apply),
+        "modifier": _As(title="Modifier"),
+        "specific": _As(title="The skill or feat it changes, by number"),
+    },
+    "SpellFile": {"spell": _As(title="Spell (by number)"), "pages": _As(title="Pages")},
 }
 
 # What each model is called, in the form (each kind of reset, in a list of them)
@@ -262,6 +351,11 @@ _TITLES = {
     "DoorFile": "Set a door",
     "TriggerFile": "Attach a trigger",
     "VariableFile": "Set a variable",
+    "MobPrototypeFile": "Mob",
+    "MobAffectFile": "Affect",
+    "ObjectPrototypeFile": "Object",
+    "ObjectAffectFile": "Apply",
+    "SpellFile": "Spell",
 }
 
 
@@ -330,11 +424,11 @@ def _branches(prop: Json) -> Iterable[Json]:
     return prop.get("anyOf", [prop])
 
 
-def _choose(prop: Json, family: type[Enum]) -> None:
+def _choose(prop: Json, names: list[str], titles: list[str]) -> None:
     for branch in _branches(prop):
         if branch.get("type") == "string":
-            branch["enum"] = _names(family)
-            branch.setdefault("options", {})["enum_titles"] = _titles(family)
+            branch["enum"] = names
+            branch.setdefault("options", {})["enum_titles"] = titles
 
 
 def _choose_flags(prop: Json, family: type[Enum]) -> None:
@@ -419,7 +513,9 @@ def _describe(g: GameWorld, name: str, model: Json) -> None:
         if help:
             prop["description"] = help
         if as_.one_of is not None:
-            _choose(prop, as_.one_of)
+            _choose(prop, _names(as_.one_of), _titles(as_.one_of))
+        if as_.keyed is not None:
+            _choose(prop, [k.key for k in as_.keyed()], [k.name for k in as_.keyed()])
         if as_.flags is not None:
             _choose_flags(prop, as_.flags)
         if as_.by_way:
