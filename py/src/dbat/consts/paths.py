@@ -28,6 +28,7 @@ __all__ = [
     "GLD_PREFIX",
     "GREETANSI_FILE",
     "GREETINGS_FILE",
+    "GUILD_FILES",
     "HANDBOOK_FILE",
     "HCONTROL_FILE",
     "HELP_FILE",
@@ -56,10 +57,12 @@ __all__ = [
     "MAIL_FILE",
     "MAX_FILES",
     "MINDEX_FILE",
+    "MOB_FILES",
     "MOB_PREFIX",
     "MOTD_FILE",
     "NEWS_FILE",
     "NEW_OBJ_FILES",
+    "OBJECT_FILES",
     "OBJ_PREFIX",
     "PAUSE_FILE",
     "PET_FILE",
@@ -68,6 +71,7 @@ __all__ = [
     "REQUEST_FILE",
     "SCRIPT_VARS_FILE",
     "SENSE_FILE",
+    "SHOP_FILES",
     "SHP_PREFIX",
     "SLASH",
     "SOCMESS_FILE",
@@ -85,6 +89,7 @@ __all__ = [
     "SUF_USER",
     "TIME_FILE",
     "TRG_PREFIX",
+    "TRIGGER_FILES",
     "TYPO_FILE",
     "USER_FILE",
     "VEHICLE_PROTOTYPE_FILES",
@@ -133,6 +138,12 @@ ZONE_FILES: Final = "world/zones/"
 AREA_FILES: Final = "world/areas/"  # an Area a file, <number>.json, and index.json for the next number
 STRUCTURE_PROTOTYPE_FILES: Final = "world/structure_prototypes/"  # as the Areas' (entities/structures.py)
 VEHICLE_PROTOTYPE_FILES: Final = "world/vehicle_prototypes/"
+# the world's content, a file a zone, <zone>.json (storage/content_json.py); the old files are MOB_PREFIX and the rest
+MOB_FILES: Final = "world/mobs/"
+OBJECT_FILES: Final = "world/objects/"
+SHOP_FILES: Final = "world/shops/"
+GUILD_FILES: Final = "world/guilds/"
+TRIGGER_FILES: Final = "world/triggers/"
 SHP_PREFIX: Final = "world/shp/"
 HLP_PREFIX: Final = "text/help/"
 TRG_PREFIX: Final = "world/trg/"

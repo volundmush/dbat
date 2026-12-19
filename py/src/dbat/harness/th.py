@@ -19,12 +19,14 @@ from dbat.consts import (
     MAP_COLS,
     MAP_ROWS,
     MAX_INPUT_LENGTH,
+    MOB_FILES,
     NEW_OBJ_FILES,
     PLR_FILE,
     ZONE_FILES,
     AdminLevel,
     ConnectionState,
 )
+from dbat.convert_content import convert_content
 from dbat.convert_world import convert_world
 from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
@@ -126,9 +128,12 @@ def _read_surface_map(g: GameWorld) -> None:
 
 def th_convert_world() -> None:
     """The world in the current directory made into the JSON the game loads, if it's still in the old files, as the
-    fixture is (the C++ tests read that too)."""
+    fixture is (the C++ tests read that too): its zones and rooms, then its mobs, objects, shops, guilds and
+    triggers."""
     if not os.path.isdir(ZONE_FILES):
         convert_world(Path())
+    if not os.path.isdir(MOB_FILES):
+        convert_content(Path())
 
 
 def th_boot_at(when: int) -> GameWorld:

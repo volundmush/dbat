@@ -5,12 +5,9 @@ reads back the same; what's wrong with a file is told with where."""
 from __future__ import annotations
 
 import contextlib
-import dataclasses
 import json
 import shutil
-from collections.abc import Iterator
 from pathlib import Path
-from typing import cast
 
 import pytest
 
@@ -29,8 +26,9 @@ from dbat.consts import (
     TradeFlag,
     WearFlag,
 )
+from dbat.convert_content import differences
 from dbat.convert_world import read_old_world
-from dbat.dg.program import Program, lex
+from dbat.dg.program import lex
 from dbat.dg.triggers import TriggerPrototype
 from dbat.dg.wizard import type_family
 from dbat.entities import Guild, Shop
@@ -49,27 +47,6 @@ from dbat.util.asserts import nn
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, shop_vnum, trig_vnum, zone_vnum
 
 FIXTURE = Path(__file__).resolve().parents[2] / "libs/dbat/tests/fixtures/world"
-
-# what isn't the file's: the world, the count of copies, the special procedure; and what each load rolls
-_NOT_COMPARED = frozenset({"world", "number", "func", "height", "weight", "real_abils", "aff_abils", "memory"})
-
-
-def _plain(v: object) -> object:
-    if isinstance(v, Program):
-        return [(ln.number, ln.text) for ln in v.lines]
-    if dataclasses.is_dataclass(v) and not isinstance(v, type):
-        return {f.name: _plain(getattr(v, f.name)) for f in dataclasses.fields(v) if f.name not in _NOT_COMPARED}
-    if isinstance(v, list):
-        return [_plain(x) for x in cast(list[object], v)]
-    return v
-
-
-def _records(g: GameWorld) -> Iterator[tuple[str, object]]:
-    yield from ((f"mob #{v}", _plain(p)) for v, p in g.mob_prototypes.visit())
-    yield from ((f"object #{v}", _plain(p)) for v, p in g.object_prototypes.visit())
-    yield from ((f"shop #{v}", _plain(p)) for v, p in g.shops.visit())
-    yield from ((f"guild #{v}", _plain(p)) for v, p in g.guilds.visit())
-    yield from ((f"trigger #{v}", _plain(p)) for v, p in g.trigger_prototypes.visit())
 
 
 def _old_world(data: Path) -> GameWorld:
@@ -108,11 +85,8 @@ def test_the_fixture_world_reads_back_the_same(old: Path) -> None:
     g = _old_world(old)
     texts = _written(g)
     again = _read(texts, g)
-    ours, theirs = dict(_records(g)), dict(_records(again))
-    assert ours.keys() == theirs.keys()
-    assert len(ours) > 200
-    wrong = [k for k in ours if ours[k] != theirs[k]]
-    assert wrong == [], (wrong[:3], wrong and ours[wrong[0]], wrong and theirs[wrong[0]])
+    assert len(again.object_prototypes) == 145
+    assert differences(g, again) == []
     assert _written(again) == texts  # and written the same again
 
 
@@ -191,10 +165,9 @@ def test_everything_reads_back() -> None:
     g = _full()
     texts = _written(g)
     again = _read(texts, g)
-    ours, theirs = dict(_records(g)), dict(_records(again))
-    assert ours.keys() == theirs.keys() == {"mob #300", "object #300", "shop #300", "guild #300", "trigger #300"}
-    for k in ours:
-        assert ours[k] == theirs[k], k
+    assert differences(g, again) == []
+    assert [len(again.mob_prototypes), len(again.object_prototypes), len(again.trigger_prototypes)] == [1, 1, 1]
+    assert [len(again.shops), len(again.guilds)] == [1, 1]
     assert _written(again) == texts
     mob = json.loads(texts["mobs"][0])["mobs"][0]
     assert mob["race"] == "saiyan" and mob["sensei"] == "piccolo" and mob["size"] == "large"

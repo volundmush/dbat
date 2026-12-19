@@ -14,18 +14,24 @@ import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from dbat.consts import (
     AREA_FILES,
     GLD_PREFIX,
+    GUILD_FILES,
     HLP_PREFIX,
     INDEX_FILE,
     MINDEX_FILE,
+    MOB_FILES,
     MOB_PREFIX,
     OBJ_PREFIX,
+    OBJECT_FILES,
+    SHOP_FILES,
     SHP_PREFIX,
     STRUCTURE_PROTOTYPE_FILES,
     TRG_PREFIX,
+    TRIGGER_FILES,
     VEHICLE_PROTOTYPE_FILES,
     WLD_PREFIX,
     ZON_PREFIX,
@@ -46,16 +52,22 @@ from dbat.storage import files
 from dbat.structs import SIZEOF, GameWorld
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import zone_vnum
-lazy from dbat.storage import world_json  # lazy: pydantic
+
+if TYPE_CHECKING:
+    from dbat.storage.content_json import ContentKind
+lazy from dbat.storage import content_json, world_json  # lazy: pydantic
 
 __all__ = [
     "NOT_CONVERTED",
+    "NOT_CONVERTED_CONTENT",
     "boot_index",
+    "content_folder",
     "create_zone_files",
     "delete_area_file",
     "delete_prototype_file",
     "index_boot",
     "load_areas",
+    "load_content",
     "load_prototypes",
     "load_zones",
     "new_area",
@@ -74,6 +86,10 @@ __all__ = [
 ]
 
 
+NOT_CONVERTED_CONTENT = (
+    "this world's mobs, objects, shops, guilds and triggers aren't in JSON yet: with the game shut down, run python -m "
+    'dbat.convert_content on the data folder (README.md, "Converting the world")'
+)
 NOT_CONVERTED = (
     "this world's zones and rooms aren't in JSON yet: with the game shut down, run python -m dbat.convert_world on the "
     'data folder (README.md, "Converting the world")'
@@ -193,6 +209,41 @@ def load_zones(g: GameWorld, folder: str = ZONE_FILES) -> None:
         if zone.number.value != n:
             raise LoadError(path, 0, f"holds zone #{zone.number}: its name and its number must agree")
     mud_log(f"   {len(g.zones)} zones, {len(g.rooms)} rooms.")
+
+
+def content_folder(kind: ContentKind) -> str:
+    """Where a kind of the world's content is, a file a zone."""
+    match kind:
+        case "mobs":
+            return MOB_FILES
+        case "objects":
+            return OBJECT_FILES
+        case "shops":
+            return SHOP_FILES
+        case "guilds":
+            return GUILD_FILES
+        case "triggers":
+            return TRIGGER_FILES
+
+
+def load_content(g: GameWorld, kind: ContentKind, folder: str | None = None) -> None:
+    """Every file of a kind of the world's content, those of the zones loaded (a mini-mud's are fewer), in zone order;
+    LoadError if one can't be read. Load them in CONTENT_KINDS' order, triggers before the zones."""
+    folder = folder or content_folder(kind)
+    if not os.path.isdir(folder):
+        raise LoadError(folder, 0, NOT_CONVERTED_CONTENT)
+    numbers = sorted(int(name[:-5]) for name in os.listdir(folder) if name.endswith(".json") and name[:-5].isdecimal())
+    if g.mini_mud:
+        wanted = {int(name.removesuffix(".json")) for name in read_index(f"{ZONE_FILES}{MINDEX_FILE}")}
+        numbers = [n for n in numbers if n in wanted]
+    for n in numbers:
+        path = f"{folder}{n:d}.json"
+        try:
+            text = files.read(path)
+        except OSError:
+            raise LoadError(path, 0, "can't be opened") from None
+        if content_json.content_loads(g, kind, path, text) != n:
+            raise LoadError(path, 0, "its zone and its name must agree")
 
 
 def numbered_files(folder: str) -> tuple[int | None, list[tuple[int, str, str]]]:
