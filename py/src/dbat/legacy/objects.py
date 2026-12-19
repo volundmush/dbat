@@ -1,5 +1,6 @@
 """The object files, world/obj/<zone>.obj, as libs/dbat/src/db/world/objects.cpp: one record per object prototype.
 A record has no end marker: it runs to the next "#<vnum>", or the "$" that ends the file.
+Only dbat.convert_content reads them now: the game's own are the content files (storage/content_json.py).
 
   #<vnum>
   <aliases>~
@@ -28,19 +29,16 @@ from dbat.consts import (
     MAX_OBJ_AFFECT,
     NUM_OBJ_VAL_POSITIONS,
     SPELLBOOK_SIZE,
-    AdminLevel,
     AffFlag,
     Apply,
     ExtraFlag,
     ItemType,
-    LogLevel,
     Size,
     WearFlag,
 )
-from dbat.entities import ObjectTemplate, Zone
+from dbat.entities import ObjectTemplate
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.objects import clear_object
-from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.load_rules import (
     article_in_lowercase,
@@ -53,11 +51,11 @@ from dbat.legacy.load_rules import (
 from dbat.legacy.text import TextReader, ascii_flags, scanf
 from dbat.legacy.triggers import read_trigger_line
 from dbat.structs import ExtraDescription, GameWorld
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP
 from dbat.vnum import obj_vnum, raw_or_none
 
-__all__ = ["check_object", "dumps", "loads"]
+__all__ = ["check_object", "loads"]
 
 
 # The checks of what an object's values mean, logged but loaded all the same. Checking a spell number needs the
@@ -210,44 +208,3 @@ def loads(g: GameWorld, reader: TextReader) -> None:
     """An object file's prototypes, into g.object_prototypes; LoadError if it can't be read."""
     for vnum in reader.records("obj"):
         _read_object(g, reader, obj_vnum(vnum))
-
-
-def _object(obj: ObjectTemplate) -> str:
-    g = obj.world
-    out: list[str] = []
-    action = obj.action_description.replace("\r", "")
-    out.append(
-        f"#{raw_or_none(obj.item_number):d}\n{obj.name or 'undefined'}~\n{obj.short_description or 'undefined'}~\n"
-        f"{obj.description or 'undefined'}~\n{action}~\n"
-    )
-    flags = (
-        [flag_letters(obj.extra_flags.word(i)) for i in range(4)]
-        + [flag_letters(obj.wear_flags.word(i)) for i in range(4)]
-        + [flag_letters(obj.bitvector.word(i)) for i in range(4)]
-    )
-    out.append(f"{obj.type_flag.id:d} {' '.join(flags)}\n")
-    out.append(" ".join(f"{obj.value[i]:d}" for i in range(NUM_OBJ_VAL_POSITIONS)))
-    out.append(f"\n{obj.weight:d} {obj.cost:d} {obj.cost_per_day:d} {obj.level:d}\n")
-    out += [f"T {trigger.value:d}\n" for trigger in obj.proto_script]
-    out.append(f"Z\n{obj.size.id:d}\n")
-    for descr in obj.ex_description:
-        if not descr.keyword or not descr.description:
-            mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "SYSERR: OLC: oedit_save_to_disk: Corrupt ex_desc!")
-            continue
-        out.append(f"E\n{descr.keyword}~\n{descr.description.replace(chr(13), '')}~\n")
-    out += [f"A\n{af.location.id:d} {af.modifier:d} {af.specific:d}\n" for af in obj.affected if af.modifier]
-    for spell in obj.spellbook:
-        if spell.spellname == 0:
-            break
-        out.append(f"S\n{spell.spellname:d} {spell.pages:d}\n")
-    return "".join(out)
-
-
-def dumps(g: GameWorld, zone: Zone) -> str:
-    """The zone's object file: every object prototype in its range."""
-    out = [
-        _object(obj)
-        for vnum in g.object_prototypes.vnums_in(obj_vnum(zone.bot), obj_vnum(zone.top))
-        if (obj := g.object_prototypes.find(vnum)) is not None
-    ]
-    return "".join(out) + "$~\n"

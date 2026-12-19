@@ -1,6 +1,7 @@
 """The shop files, world/shp/<zone>.shp, as libs/dbat/src/db/world/shops.cpp. Each record is a "~" string; a shop
 starts with "#<vnum>~", and only after the header string with "v3.0" in it, which says the lists end in -1 (the older
 lists of fixed length are no longer read).
+Only dbat.convert_content reads them now: the game's own are the content files (storage/content_json.py).
 
   CircleMUD v3.0 Shop File~
   #<vnum>~
@@ -35,17 +36,17 @@ from dbat.consts import (
     TradeFlag,
     shop_default_msgs,
 )
-from dbat.entities import Shop, Zone
+from dbat.entities import Shop
 from dbat.entities.shop import ShopBuyType
 from dbat.legacy.text import TextReader, is_skipped_line, scan_float, scanf, until_nul
 from dbat.structs import GameWorld
 from dbat.systems.shop import npc_msg_format_problem
-from dbat.util.cint import int32, uint32
+from dbat.util.cint import uint32
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.log import mud_log
-from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, shop_vnum
+from dbat.vnum import mob_vnum, obj_vnum, shop_vnum
 
-__all__ = ["dumps", "loads"]
+__all__ = ["loads"]
 
 _MESSAGES = ("no_such_item1", "no_such_item2", "do_not_buy", "missing_cash1", "missing_cash2", "message_buy",
              "message_sell")  # fmt: skip
@@ -254,30 +255,3 @@ def loads(g: GameWorld, reader: TextReader) -> None:
             )
         context = f"shop #{n:d} in shop file {reader.name}"
         _read_shop(g, reader, shop_vnum(n))
-
-
-def dumps(g: GameWorld, zone: Zone) -> str:
-    """The zone's shop file: every shop in its range."""
-    out = ["CircleMUD v3.0 Shop File~\n"]
-    for vnum in g.shops.vnums_in(shop_vnum(zone.bot), shop_vnum(zone.top)):
-        shop = g.shops.find(vnum)
-        if shop is None:
-            continue
-        out.append(f"#{vnum.value:d}~\n")
-        out += [f"{product.value:d}\n" for product in shop.producing]
-        out.append(f"-1\n{shop.profit_buy:>1.2f}\n{shop.profit_sell:>1.2f}\n")
-        out += [f"{buy.type.id:d}{buy.keywords}\n" for buy in shop.type]
-        out.append("-1\n")
-        keeper = -1
-        if shop.keeper is not None:
-            index = g.mob_proto(shop.keeper)
-            assert index is not None
-            keeper = index.vnum.value
-        for i, default in enumerate(("%s Ke?!",) * 5 + ("%s Ke?! %d?",) * 2):
-            out.append(f"{getattr(shop, _MESSAGES[i]) or default}~\n")
-        out.append(f"{shop.temper1:d}\n{int32(shop.bitvector.word(0)):d}\n{keeper:d}\n")  # the flags as signed
-        out.append(" ".join(f"{int32(shop.with_who.word(i)):d}" for i in range(FLAG_WORDS)) + "\n")
-        out += [f"{raw_or_none(room.vnum):d}\n" for room in shop.rooms]
-        out.append(f"-1\n{shop.open1:d}\n{shop.close1:d}\n{shop.open2:d}\n{shop.close2:d}\n")
-    out.append("$~\n")
-    return "".join(out)

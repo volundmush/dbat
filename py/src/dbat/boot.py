@@ -26,7 +26,7 @@ from dbat.storage.players import load_index
 from dbat.storage.rent import clean_all
 from dbat.storage.structures import load_structures
 from dbat.storage.text import load_context_help, load_levels, load_socials, load_text_pages
-from dbat.storage.world import boot_index, load_areas, load_prototypes, load_zones
+from dbat.storage.world import boot_index, load_areas, load_content, load_prototypes, load_zones
 from dbat.structs import GameWorld
 from dbat.systems.guild import assign_the_guilds
 from dbat.systems.player_index import clean_pfiles
@@ -196,8 +196,8 @@ def boot_world(g: GameWorld) -> None:
     mud_log("Loading level tables.")
     load_levels(g)
 
-    mud_log("Loading triggers and generating index.")
-    boot_index(g, BootMode.TRG)
+    mud_log("Loading triggers.")
+    load_content(g, "triggers")
 
     mud_log("Loading zones and rooms.")
     load_zones(g)
@@ -211,11 +211,11 @@ def boot_world(g: GameWorld) -> None:
     mud_log("Checking start rooms.")
     check_start_rooms(g)
 
-    mud_log("Loading mobs and generating index.")
-    boot_index(g, BootMode.MOB)
+    mud_log("Loading mobs.")
+    load_content(g, "mobs")
 
-    mud_log("Loading objs and generating index.")
-    boot_index(g, BootMode.OBJ)
+    mud_log("Loading objs.")
+    load_content(g, "objects")
 
     mud_log("Checking resets.")
     check_resets(g)
@@ -225,10 +225,10 @@ def boot_world(g: GameWorld) -> None:
 
     if not g.no_specials:
         mud_log("Loading shops.")
-        boot_index(g, BootMode.SHP)
+        load_content(g, "shops")
 
         mud_log("Loading guild masters.")
-        boot_index(g, BootMode.GLD)
+        load_content(g, "guilds")
     if g.SELFISHMETER >= 10:
         mud_log("Loading Shadow Dragons.")
         load_shadow_dragons(g)

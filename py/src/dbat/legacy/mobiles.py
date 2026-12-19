@@ -1,4 +1,5 @@
 """The mob files, world/mob/<zone>.mob, as libs/dbat/src/db/world/mobiles.cpp: one record per mob prototype.
+Only dbat.convert_content reads them now: the game's own are the content files (storage/content_json.py).
 
 #<vnum>
 <aliases>~
@@ -31,11 +32,10 @@ from dbat.consts import (
     Sex,
     Size,
 )
-from dbat.entities import Character, MobPrototype, MobTemplate, Zone
+from dbat.entities import Character, MobTemplate
 from dbat.entities.affect import Affect, affect_checked_specific, affect_is_loadable
 from dbat.entities.characters import clear_char
 from dbat.entities.flags import set_flag
-from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.load_rules import (
     article_in_lowercase,
@@ -54,7 +54,7 @@ from dbat.util.ctype import is_space, to_upper
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, raw_or_none
 
-__all__ = ["dumps", "loads"]
+__all__ = ["loads"]
 
 
 def _clamp(n: int, lo: int, hi: int) -> int:
@@ -280,40 +280,3 @@ def loads(g: GameWorld, reader: TextReader) -> None:
     """A mob file's prototypes, into g.mob_prototypes; LoadError if it can't be read."""
     for vnum in reader.records("mob"):
         _read_mob(g, reader, mob_vnum(vnum))
-
-
-def _mob(g: GameWorld, vnum: mob_vnum, mob: MobPrototype) -> str:
-    mob.check_strings()
-    # its points are worked out as a character's would be: one made from it (a prototype has none of the rest)
-    made = Character(g)
-    made.from_prototype(mob)
-    ldesc = mob.long_descr.replace("\r", "")
-    ddesc = mob.description.replace("\r", "")
-    out = [f"#{vnum.value:d}\n{mob.name}~\n{mob.short_descr}~\n{ldesc}~\n{ddesc}~\n"]
-    flags = [flag_letters(mob.mob_flags.word(i)) for i in range(4)] + [
-        flag_letters(mob.affected_by.word(i)) for i in range(4)
-    ]
-    out.append(
-        f"{' '.join(flags)} {mob.alignment:d} E\n"
-        f"{mob.race_level:d} {mob.accuracy_mod:d} {10 - mob.armor // 10:d} "
-        f"{made.current_power_level():d}d{made.current_ki():d}+{made.current_stamina():d} "
-        f"{mob.mob_specials.damnodice:d}d{mob.mob_specials.damsizedice:d}+0\n"
-        f"{mob.gold:d} 0 {mob.race.id:d} {mob.sensei.id:d}\n"
-        f"{mob.position.id:d} {mob.mob_specials.default_pos.id:d} {mob.sex.id:d}\n"
-    )
-    for e in _ESPECS:
-        if e.write is not None and (value := e.write(mob)) is not None:
-            out.append(f"{e.keyword}: {value:d}\n")
-    out.append("E\n")
-    out += [f"T {t.value:d}\n" for t in mob.proto_script]
-    return "".join(out)
-
-
-def dumps(g: GameWorld, zone: Zone) -> str:
-    """The zone's mob file: every mob prototype in its range."""
-    out = [
-        _mob(g, vnum, mob)
-        for vnum in g.mob_prototypes.vnums_in(mob_vnum(zone.bot), mob_vnum(zone.top))
-        if (mob := g.mob_prototypes.find(vnum)) is not None
-    ]
-    return "".join(out) + "$\n"

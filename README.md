@@ -54,24 +54,32 @@ Everyone's password still works.
 
 ### Converting the world (once)
 
-Zones, their rooms, and what resets put back in them are JSON files, one a zone, in `data/world/zones/`. A world from
-before that has them in `data/world/zon/` and `data/world/wld/`, and the server won't start on it until it is
-converted. With the game shut down, from the same folder:
+The world is JSON files, one per zone of each kind:
+
+- `data/world/zones/` holds zones, their rooms, and what resets put back in them;
+- `data/world/mobs/`, `objects/`, `shops/`, `guilds/` and `triggers/` hold the rest.
+
+A world from before that has them in the old text files (`data/world/zon/`, `wld/`, `mob/`, `obj/`, `shp/`, `gld/` and
+`trg/`), and the server won't start on it until it is converted. With the game shut down, from the same folder, the
+zones first:
 
 ```sh
 py/.venv/bin/python -m dbat.convert_world data
+py/.venv/bin/python -m dbat.convert_content data
 ```
 
-It takes under a minute, compares what it wrote with the old files, and lists anything in them that the game couldn't
+Each takes under a minute, compares what it wrote with the old files, and lists anything in them that the game couldn't
 use. Everything goes in, or nothing.
 
 - **The old files aren't changed,** and the game no longer reads them. Keep them somewhere safe until you're happy with
   the result.
-- **It's one way.** The C++ server goes on reading the old files, so it won't see a room or zone edited since.
-- **To do it again,** delete `data/world/zones/` and run it again. That also loses every change made to rooms and zones
-  since the first time.
+- **It's one way.** The C++ server goes on reading the old files, so it won't see anything edited since.
+- **To do it again,** delete the new folders (`data/world/zones/` for the first, the other five for the second) and run
+  it again. That also loses every change made to them since the first time.
 - **The files can be edited by hand** with the game shut down. If one has a mistake, the server says where, and doesn't
-  start. Mobs, objects, shops, guilds and triggers are still in the old text files.
+  start.
+- **What the old files lost on a reboot is kept now:** a mob's experience and personality, and an object's timer, as
+  medit and oedit set them.
 
 ### A Space Area, as a test (optional)
 

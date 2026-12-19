@@ -104,6 +104,7 @@ __all__ = [
     "TriggerPrototypeFile",
     "content_dumps",
     "content_loads",
+    "empty_dumps",
     "guild_document",
     "mob_document",
     "object_document",
@@ -756,6 +757,11 @@ def trigger_document(trig: TriggerPrototype) -> TriggerPrototypeFile:
         argument=file_text(trig.arglist),
         script=script_text(trig.program),
     )
+
+
+def empty_dumps(kind: ContentKind, zone: int) -> str:
+    """A new zone's file of a kind, with nothing in it."""
+    return _FILES[kind](format=1, zone=zone).model_dump_json(indent=2, exclude_defaults=True) + "\n"
 
 
 def content_dumps(g: GameWorld, kind: ContentKind, zone: Zone) -> str:

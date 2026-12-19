@@ -26,7 +26,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from dbat.consts import AREA_FILES, MAP_COLS, MAP_ROWS, ZONE_FILES, BootMode, Direction
+from dbat.consts import AREA_FILES, MAP_COLS, MAP_ROWS, ZONE_FILES, Direction
 from dbat.entities import Room
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileLook, TileOverride
 from dbat.entities.game_world import game_world_create
@@ -34,7 +34,7 @@ from dbat.entities.resets import each_reset
 from dbat.entities.room import Exit
 from dbat.load_error import LoadError
 from dbat.storage import files
-from dbat.storage.world import boot_index, load_areas, load_zones, save_area
+from dbat.storage.world import load_areas, load_content, load_zones, save_area
 from dbat.structs import GameWorld
 from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum, zone_vnum
@@ -262,7 +262,7 @@ def _convert(zone: int | None, size: tuple[int, int], report: SpaceReport) -> No
         raise ConvertFailed(f"{MAP_FILE} can't be read: {e.strerror}") from None
     rooms = read_map(text, *size)
     g = game_world_create()
-    boot_index(g, BootMode.TRG)
+    load_content(g, "triggers")
     load_zones(g)
     load_areas(g)
     if any(a.name == NAME for a in g.areas.values()):

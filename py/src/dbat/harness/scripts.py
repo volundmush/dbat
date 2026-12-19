@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 import traceback
 from dataclasses import dataclass, field
@@ -145,7 +146,7 @@ def strip_resets() -> None:
 
 
 def add_synthetic_triggers() -> None:
-    """--synthetic: the triggers in tests/scripts join the fixture's, in the trigger index."""
+    """--synthetic: the triggers in tests/scripts join the fixture's, in the trigger index and the trigger files."""
     from dbat.storage.files import write_bytes
     from dbat.util.encoding import encode
 
@@ -158,6 +159,14 @@ def add_synthetic_triggers() -> None:
         index += name + "\n"
     index += "$\n"
     write_bytes("world/trg/index", encode(index))
+    # and into the converted world's trigger files: the content converted again, with them
+    from dbat.convert_content import convert_content
+    from dbat.storage.content_json import CONTENT_KINDS
+    from dbat.storage.world import content_folder
+
+    for kind in CONTENT_KINDS:
+        shutil.rmtree(content_folder(kind))
+    convert_content(Path())
 
 
 # ---- The stage ----------------------------------------------------------------------------------------------------

@@ -70,7 +70,6 @@ from dbat.structs import GameWorld
 from dbat.systems.rent import save_belongings
 from dbat.util.log import set_logfile
 from dbat.util.rng import circle_srandom
-from dbat.vnum import trig_vnum
 
 __all__ = ["main", "run"]
 
@@ -93,16 +92,11 @@ SAVED_TREES = [
 # The saved files the port writes so far, by directory and suffix
 SAVED = [
     ("world/zones", ".json"),
-    ("world/mob", ".mob"),
-    ("world/mob", "index"),
-    ("world/obj", ".obj"),
-    ("world/obj", "index"),
-    ("world/shp", ".shp"),
-    ("world/shp", "index"),
-    ("world/gld", ".gld"),
-    ("world/gld", "index"),
-    ("world/trg", ".trg"),
-    ("world/trg", "index"),
+    ("world/mobs", ".json"),
+    ("world/objects", ".json"),
+    ("world/shops", ".json"),
+    ("world/guilds", ".json"),
+    ("world/triggers", ".json"),
     ("etc", "config"),
     ("etc", "plrmail"),
     ("etc", "hcontrol"),
@@ -152,8 +146,7 @@ def roundtrip(g: GameWorld) -> None:
         save_objects(g, z)
         save_shops(g, z)
         save_guilds(g, z)
-        if g.trigger_prototypes.vnums_in(trig_vnum(z.bot), trig_vnum(z.top)):  # as on disk: no file for a zone without
-            save_triggers(z)
+        save_triggers(z)
         save_zone(g, z)
     save_config(g, None)
     save_time(g, g.time_info)

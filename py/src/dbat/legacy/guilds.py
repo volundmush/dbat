@@ -1,5 +1,6 @@
 """The guild files, world/gld/<zone>.gld, as libs/dbat/src/db/world/guilds.cpp. Each record is a "~" string; a guild
 starts with "#<vnum>~".
+Only dbat.convert_content reads them now: the game's own are the content files (storage/content_json.py).
 
   #<vnum>~
   <skill> 1 | <feat> 2 | <skill>                   what it teaches, any number of them, then
@@ -26,7 +27,7 @@ from dbat.consts import (
     guild_default_no_gold,
     guild_default_no_skill,
 )
-from dbat.entities import Guild, Zone
+from dbat.entities import Guild
 from dbat.legacy.text import TextReader, scan_float, scanf, until_nul
 from dbat.skills import Skill
 from dbat.structs import GameWorld
@@ -36,7 +37,7 @@ from dbat.util.ctype import is_digit
 from dbat.util.log import mud_log
 from dbat.vnum import guild_vnum, mob_vnum
 
-__all__ = ["dumps", "loads"]
+__all__ = ["loads"]
 
 
 def _read_number(reader: TextReader, vnum: guild_vnum, n: int, what: str) -> int:
@@ -155,28 +156,3 @@ def loads(g: GameWorld, reader: TextReader) -> None:
             following = _read_guild(g, reader, guild_vnum(n))
             continue
         following = reader.tilde_string(context)  # an empty record, or anything else that isn't a guild, is passed over
-
-
-def dumps(g: GameWorld, zone: Zone) -> str:
-    """The zone's guild file: every guild in its range."""
-    out: list[str] = []
-    for vnum in g.guilds.vnums_in(guild_vnum(zone.bot), guild_vnum(zone.top)):
-        guild = g.guilds.find(vnum)
-        if guild is None:
-            continue
-        out.append(f"#{vnum.value:d}~\n")
-        out += [f"{skill.id:d} 1\n" for skill in Skill if guild.teaches(skill)]
-        out += [f"{feat:d} 2\n" for feat in sorted(guild.feats)]
-        out.append(f"-1\n{guild.charge:>1.2f}\n")
-        out.append(f"{guild.no_such_skill or '%s ERROR'}~\n{guild.not_enough_gold or '%s ERROR'}~\n")
-        gm = -1
-        if guild.gm is not None:
-            index = g.mob_proto(guild.gm)
-            assert index is not None
-            gm = index.vnum.value
-        out.append(
-            f"{guild.minlvl:d}\n{gm:d}\n{int32(guild.with_who.word(0)):d}\n{guild.open:d}\n{guild.close:d}\n"
-        )  # the first with_who as signed, as always
-        out.append(" ".join(f"{int32(guild.with_who.word(i)):d}" for i in range(1, FLAG_WORDS)) + "\n")
-    out.append("$~\n")
-    return "".join(out)

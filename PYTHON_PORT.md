@@ -97,8 +97,11 @@ Under `py/src/dbat`:
 - **Zones, with their rooms and resets,** are JSON, one file a zone: `world/zones/<number>.json`. The models in
   `storage/world_json.py` are the format. `dbat.convert_world` makes them from a world's old files, once; the tests'
   world is converted each time it is used.
-- **The rest** (mobs, objects, shops, guilds, triggers, players, houses, mail, boards) is in the old text formats. The
-  game calls only `storage/`, so another format can come in behind it.
+- **Mobs, objects, shops, guilds and triggers** are JSON too, one file a zone of each kind (`world/mobs/<zone>.json`
+  and the rest). The models in `storage/content_json.py` are the format. `dbat.convert_content` makes them from the
+  old files, once, after `convert_world`. A zone's range says which file holds a record.
+- **The rest** (players, houses, mail, boards) is in the old text formats. The game calls only `storage/`, so another
+  format can come in behind it.
 - **A room knows its zone** (`room.zone`, changed with `move_to_zone()`, or in `redit`), whatever its number. A
   zone's number range is only for its mobs, objects, shops, guilds and triggers, and for new rooms.
 - **A room holds its resets** (`room.resets`, `entities/resets.py`): what comes back there when its zone resets. A mob

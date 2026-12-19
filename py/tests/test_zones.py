@@ -12,7 +12,7 @@ from dbat.entities.game_world import game_world_create
 from dbat.legacy import rooms
 from dbat.legacy.text import TextReader
 from dbat.storage import world_json
-from dbat.storage.world import load_zones, save_zone
+from dbat.storage.world import load_content, load_zones, save_zone
 from dbat.structs import GameWorld
 from dbat.vnum import room_vnum, zone_vnum
 
@@ -109,9 +109,8 @@ def test_an_old_room_file_decides_the_zone_not_the_number_in_the_record() -> Non
 
 def test_a_new_zone_has_its_first_room(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    for kind in ("zones", "mob", "obj", "shp", "trg", "gld"):
+    for kind in ("zones", "mobs", "objects", "shops", "triggers", "guilds"):
         (tmp_path / "world" / kind).mkdir(parents=True)
-        (tmp_path / "world" / kind / "index").write_text("$\n")
     g = _world()
     zone = g.create_zone(zone_vnum(5), room_vnum(500), room_vnum(599))
     assert isinstance(zone, Zone)
@@ -121,7 +120,8 @@ def test_a_new_zone_has_its_first_room(tmp_path: Path, monkeypatch: pytest.Monke
     again = game_world_create()
     load_zones(again)
     assert _numbers(_zone(again, 5)) == [500]
-    assert (tmp_path / "world/mob/index").read_text().split() == ["5.mob", "$"]
+    assert (tmp_path / "world/mobs/5.json").read_text() == '{\n  "format": 1,\n  "zone": 5\n}\n'  # and the rest
+    load_content(again, "mobs")
     # its first number may be a room's already, which stays where it is
     taken = _add(g, 700, 1)
     other = g.create_zone(zone_vnum(7), room_vnum(700), room_vnum(799))

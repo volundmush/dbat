@@ -46,7 +46,7 @@ from dbat.entities.areas import Area
 from dbat.entities.location import GridKind
 from dbat.entities.structures import Prototype
 from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
-from dbat.legacy.text import TextReader, count_hash_records, index_entries, index_with
+from dbat.legacy.text import TextReader, count_hash_records, index_entries
 from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.structs import SIZEOF, GameWorld
@@ -82,7 +82,6 @@ __all__ = [
     "save_shops",
     "save_triggers",
     "save_zone",
-    "update_index",
 ]
 
 
@@ -244,6 +243,9 @@ def load_content(g: GameWorld, kind: ContentKind, folder: str | None = None) -> 
             raise LoadError(path, 0, "can't be opened") from None
         if content_json.content_loads(g, kind, path, text) != n:
             raise LoadError(path, 0, "its zone and its name must agree")
+    count = {"mobs": g.mob_prototypes, "objects": g.object_prototypes, "shops": g.shops, "guilds": g.guilds,
+             "triggers": g.trigger_prototypes}[kind]  # fmt: skip
+    mud_log(f"   {len(count)} {kind}.")
 
 
 def numbered_files(folder: str) -> tuple[int | None, list[tuple[int, str, str]]]:
@@ -367,30 +369,18 @@ def _zone_path(zone: zone_vnum) -> str:
 
 # ---- saving ------------------------------------------------------------------------------------------------------
 
-_PREFIXES = {"o": OBJ_PREFIX, "m": MOB_PREFIX, "s": SHP_PREFIX, "t": TRG_PREFIX,
-             "g": GLD_PREFIX}  # fmt: skip
 
-
-def update_index(g: GameWorld, znum: zone_vnum, type_: str) -> None:
-    """Adds <znum>.<type> to its kind's index, in order, if it isn't there."""
-    prefix = _PREFIXES.get(type_[:1])
-    if prefix is None:
-        return  # caller messed up
-    path = f"{prefix}/index"
-    try:
-        old = files.open_text(path)
-    except LoadError:
-        mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, f"SYSERR: OLC: Failed to open {path}.")
-        return
-    files.replace(path, index_with(old, f"{znum.value:d}.{type_}", znum.value))
-
-
-def _after_olc_save(g: GameWorld, zone: Zone, kind: SaveKind, type_: str, verb: str, path: str) -> None:
-    """A zone's file saved: if OLC had it to save, it is off the list and in its kind's index."""
+def _after_olc_save(g: GameWorld, zone: Zone, kind: SaveKind, verb: str, path: str) -> None:
+    """A zone's file saved: if OLC had it to save, it is off the list."""
     if g.is_unsaved(zone.number, kind):
         g.mark_saved(zone.number, kind)
-        update_index(g, zone.number, type_)
         mud_log(f"GenOLC: save_{verb}: Saving {verb} '{path}'")
+
+
+def _save_content(g: GameWorld, zone: Zone, kind: ContentKind) -> str | None:
+    """Writes the zone's file of a kind; its path, or None if it couldn't be written."""
+    path = f"{content_folder(kind)}{zone.number.value:d}.json"
+    return path if files.replace(path, content_json.content_dumps(g, kind, zone)) else None
 
 
 def save_zone(g: GameWorld, zone: Zone | None) -> bool:
@@ -413,88 +403,82 @@ def save_zone(g: GameWorld, zone: Zone | None) -> bool:
 
 
 def save_mobiles(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every mob prototype of the zone to <zone>.mob; False, having logged why, if it couldn't."""
+    """Writes every mob prototype of the zone to its file; False, having logged why, if it couldn't."""
     if zone is None:
         mud_log("SYSERR: no zone given.")
         return False
-    path = f"{MOB_PREFIX}{zone.number.value:d}.mob"
-    if not files.replace(path, mobiles.dumps(g, zone)):
+    path = _save_content(g, zone, "mobs")
+    if path is None:
         mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: GenOLC: Cannot open mob file for writing.")
         return False
-    _after_olc_save(g, zone, SaveKind.MOB, "mob", "mobiles", path)
+    _after_olc_save(g, zone, SaveKind.MOB, "mobiles", path)
     return True
 
 
 def save_objects(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every object prototype of the zone to <zone>.obj; False, having logged why, if it couldn't."""
+    """Writes every object prototype of the zone to its file; False, having logged why, if it couldn't."""
     if zone is None:
         mud_log("SYSERR: no zone given.")
         return False
-    path = f"{OBJ_PREFIX}{zone.number.value:d}.obj"
-    if not files.replace(path, objects.dumps(g, zone)):
-        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, f"SYSERR: OLC: Cannot open objects file {path}!")
+    path = _save_content(g, zone, "objects")
+    if path is None:
+        where = f"{OBJECT_FILES}{zone.number.value:d}.json"
+        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, f"SYSERR: OLC: Cannot open objects file {where}!")
         return False
-    _after_olc_save(g, zone, SaveKind.OBJ, "obj", "objects", path)
+    _after_olc_save(g, zone, SaveKind.OBJ, "objects", path)
     return True
 
 
 def save_shops(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every shop of the zone to <zone>.shp; False, having logged why, if it couldn't."""
+    """Writes every shop of the zone to its file; False, having logged why, if it couldn't."""
     if zone is None:
         mud_log("SYSERR: no zone given.")
         return False
-    path = f"{SHP_PREFIX}{zone.number.value:d}.shp"
-    if not files.replace(path, shops.dumps(g, zone)):
+    path = _save_content(g, zone, "shops")
+    if path is None:
         mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot open shop file!")
         return False
-    _after_olc_save(g, zone, SaveKind.SHP, "shp", "shops", path)
+    _after_olc_save(g, zone, SaveKind.SHP, "shops", path)
     return True
 
 
 def save_guilds(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every guild of the zone to <zone>.gld; False, having logged why, if it couldn't."""
+    """Writes every guild of the zone to its file; False, having logged why, if it couldn't."""
     if zone is None:
         mud_log("SYSERR: no zone given.")
         return False
-    path = f"{GLD_PREFIX}{zone.number.value:d}.gld"
-    if not files.replace(path, guilds.dumps(g, zone)):
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, f"SYSERR: OLC: Cannot write guild file {path}!")
+    path = _save_content(g, zone, "guilds")
+    if path is None:
+        where = f"{GUILD_FILES}{zone.number.value:d}.json"
+        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, f"SYSERR: OLC: Cannot write guild file {where}!")
         return False
-    _after_olc_save(g, zone, SaveKind.GLD, "gld", "guilds", path)
+    _after_olc_save(g, zone, SaveKind.GLD, "guilds", path)
     return True
 
 
 def save_triggers(zone: Zone) -> bool:
-    """Writes every trigger of the zone to <zone>.trg, and puts it in the index; False, having logged why, if it
-    couldn't."""
+    """Writes every trigger of the zone to its file; False, having logged why, if it couldn't."""
     g = zone.world
-    path = f"{TRG_PREFIX}{zone.number.value:d}.trg"
-    if not files.replace(path, triggers.dumps(zone)):
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, f'SYSERR: OLC: Can\'t write trig file "{path}"')
+    if _save_content(g, zone, "triggers") is None:
+        where = f"{TRIGGER_FILES}{zone.number.value:d}.json"
+        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, f'SYSERR: OLC: Can\'t write trig file "{where}"')
         return False
-    update_index(g, zone.number, "trg")
     return True
 
 
 def create_zone_files(g: GameWorld, vzone_num: zone_vnum) -> str | None:
-    """A new zone's files for its mobs and the rest, empty, and their index entries; or, if one can't be written, why
-    not (logged). (save_zone() writes the zone's own.)"""
-    new_files = (
-        (f"{MOB_PREFIX}{vzone_num}.mob", "$\n", "SYSERR: OLC: Can't write new mob file.",
-         "Could not write mobile file.\r\n"),
-        (f"{OBJ_PREFIX}{vzone_num}.obj", "$\n", "SYSERR: OLC: Can't write new obj file.",
-         "Could not write object file.\r\n"),
-        (f"{SHP_PREFIX}{vzone_num}.shp", "$~\n", "SYSERR: OLC: Can't write new shop file.",
-         "Could not write shop file.\r\n"),
-        (f"{TRG_PREFIX}{vzone_num}.trg", "$~\n", "SYSERR: OLC: Can't write new trigger file",
-         "Could not write trigger file.\r\n"),
-        (f"{GLD_PREFIX}{vzone_num}.gld", "$~\n", "SYSERR: OLC: Can't write new guild file",
-         "Could not write guild file.\r\n"),
-    )  # fmt: skip
-    for path, text, log, error in new_files:
-        if not files.replace(path, text, False):
-            mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, f"{log}")
+    """A new zone's files for its mobs and the rest, empty; or, if one can't be written, why not (logged).
+    (save_zone() writes the zone's own.)"""
+    new_files: tuple[tuple[ContentKind, str, str], ...] = (
+        ("mobs", "SYSERR: OLC: Can't write new mob file.", "Could not write mobile file.\r\n"),
+        ("objects", "SYSERR: OLC: Can't write new obj file.", "Could not write object file.\r\n"),
+        ("shops", "SYSERR: OLC: Can't write new shop file.", "Could not write shop file.\r\n"),
+        ("triggers", "SYSERR: OLC: Can't write new trigger file", "Could not write trigger file.\r\n"),
+        ("guilds", "SYSERR: OLC: Can't write new guild file", "Could not write guild file.\r\n"),
+    )
+    for kind, log, error in new_files:
+        path = f"{content_folder(kind)}{vzone_num.value:d}.json"
+        if not files.replace(path, content_json.empty_dumps(kind, vzone_num.value), False):
+            mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, log)
             return error
-    for kind in ("mob", "obj", "shp", "trg", "gld"):
-        update_index(g, vzone_num, kind)
     return None

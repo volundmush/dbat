@@ -1,5 +1,6 @@
 """The trigger files, world/trg/<zone>.trg, as libs/dbat/src/db/world/triggers.cpp: one record per trigger; and the
 "T <vnum>" lines of the room, mob and object files that attach one.
+Only dbat.convert_content reads them now: the game's own are the content files (storage/content_json.py).
 
   #<vnum>
   <name>~
@@ -18,15 +19,14 @@ from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.program import lex
 from dbat.dg.triggers import TriggerPrototype, owner_type
 from dbat.dg.wizard import type_family
-from dbat.entities import Character, ObjectTemplate, Room, Zone
-from dbat.flags import flag_letters
+from dbat.entities import Character, ObjectTemplate, Room
 from dbat.game_enum import member_or
 from dbat.legacy.text import TextReader, ascii_flags, scanf
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import trig_vnum
 
-__all__ = ["dumps", "loads", "read_trigger_line"]
+__all__ = ["loads", "read_trigger_line"]
 
 _TERMINATOR = chr(STRING_TERMINATOR)
 
@@ -67,26 +67,6 @@ def loads(g: GameWorld, reader: TextReader) -> None:
     """A trigger file's triggers, into g.trigger_prototypes; LoadError if it can't be read."""
     for vnum in reader.records("trg"):
         _read_trigger(g, reader, trig_vnum(vnum))
-
-
-def dumps(zone: Zone) -> str:
-    """The zone's trigger file: every trigger in its range."""
-    g = zone.world
-    out: list[str] = []
-    for i in range(zone.bot, zone.top + 1):
-        trig = g.trigger_prototypes.find(trig_vnum(i))
-        if trig is None:
-            continue
-        out.append(
-            f"#{i:d}\n{trig.name or 'unknown trigger'}{_TERMINATOR}\n"
-            f"{trig.attach_type.id:d} {flag_letters(trig.trigger_type)} {trig.narg:d}\n"
-            f"{trig.arglist}{_TERMINATOR}\n"
-        )
-        # the script, one line per command
-        out.append("* Empty script" if trig.program is None else "".join(f"{ln.text}\n" for ln in trig.program.lines))
-        out.append(f"{_TERMINATOR}\n")
-    out.append(f"${_TERMINATOR}\n")
-    return "".join(out)
 
 
 def read_trigger_line(line: str, proto: Character | ObjectTemplate | Room) -> None:
