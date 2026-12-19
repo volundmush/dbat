@@ -40,7 +40,18 @@ from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum, zone_vnum
 lazy from dbat.storage import world_json  # lazy: pydantic
 
-__all__ = ["NAME", "ConvertFailed", "SpaceReport", "check", "convert_space", "main", "make_area", "read_map"]
+__all__ = [
+    "NAME",
+    "ConvertFailed",
+    "SpaceReport",
+    "check",
+    "convert_space",
+    "exit_fields",
+    "main",
+    "make_area",
+    "plain_exit",
+    "read_map",
+]
 
 NAME = "Space (test)"
 MAP_FILE = "surface.map"
@@ -87,12 +98,12 @@ def _look(room: Room) -> TileLook:
 _PLACES = ("to_room", "failroom", "totalfailroom")
 
 
-def _fields(e: Exit) -> tuple[object, ...]:
+def exit_fields(e: Exit) -> tuple[object, ...]:
     """An exit's fields, its places as written (Exits and Locations' worlds aren't compared)."""
     return tuple(str(getattr(e, f.name)) if f.name in _PLACES else getattr(e, f.name) for f in dataclasses.fields(e))
 
 
-def _plain_exit(e: Exit) -> bool:
+def plain_exit(e: Exit) -> bool:
     """Nothing but the way to the room next door: what a tile works out. (Its fail rooms aren't asked: the game never
     uses them, and a worked-out exit has none where a room's has room 0.)"""
     plain = Exit()
@@ -104,10 +115,10 @@ def _expected_ways(room: Room, at: Coordinates, where: dict[room_vnum, Coordinat
     out: dict[Direction, object] = {}
     for way, e in room.exits.items():
         to = e.to_room.vnum
-        if to is not None and to in where and where[to] == at.step(way) and _plain_exit(e):
+        if to is not None and to in where and where[to] == at.step(way) and plain_exit(e):
             out[way] = where[to]
         else:
-            out[way] = _fields(e)
+            out[way] = exit_fields(e)
     return out
 
 
@@ -196,7 +207,7 @@ def check(area: Area, g: GameWorld, rooms: dict[Coordinates, room_vnum]) -> list
         if extras != [(x.keyword, x.description) for x in want.extra_descriptions]:
             wrong.append(f"{at} (room {n}): its extra descriptions differ")
         got = {
-            way: out if isinstance(out, Coordinates) else _fields(_room_exit(out, area, rooms))
+            way: out if isinstance(out, Coordinates) else exit_fields(_room_exit(out, area, rooms))
             for way, out in area.ways(at).items()
         }
         if got != _expected_ways(room, at, where):

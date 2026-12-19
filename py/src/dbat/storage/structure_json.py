@@ -27,6 +27,7 @@ from dbat.storage.world_json import (
 )
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log
+from dbat.vnum import room_vnum
 
 __all__ = [
     "StructureDocument",
@@ -51,6 +52,11 @@ class StructureFile(BaseModel):
     hatch: Literal["open", "closed", "locked"] = "closed"
     fuel: int = 0  # a Vehicle's
     burned: int = 0  # a Vehicle's moves since it last burned fuel
+    keywords: str | None = None  # these three: its own, as a ship its player renamed; none, its prototype's
+    short_description: str | None = None
+    long_description: str | None = None
+    stood: int | str | None = None  # one made from rooms: where the house or ship stood then
+    old_rooms: dict[str, int] = {}  # and by tile, "x:y:z", the room it was made from
     special: dict[str, Any] | None = None  # its own Layout, if it has one: its kind's prototype's file
     contents: dict[str, str] = {}  # by tile, "x:y:z": the records of the objects on it
 
@@ -85,6 +91,11 @@ def structure_document(s: Structure) -> StructureFile:
         hatch=s.hatch.value,
         fuel=s.fuel,
         burned=s.burned,
+        keywords=s.own_keywords,
+        short_description=s.own_short,
+        long_description=s.own_long,
+        stood=place_value(s.stood),
+        old_rooms={str(at): s.old_rooms[at].value for at in sorted(s.old_rooms)},
         special=_layout_file(s),
         contents=contents,
     )
@@ -122,6 +133,11 @@ def structure_loads(g: GameWorld, kind: GridKind, path: str, text: str) -> Struc
             authorized=set(f.authorized),
             fuel=f.fuel,
             burned=f.burned,
+            own_keywords=f.keywords,
+            own_short=f.short_description,
+            own_long=f.long_description,
+            stood=place_read(g, f.stood),
+            old_rooms={_at(at): room_vnum(n) for at, n in f.old_rooms.items()},
         )
         s.place_at(place_read(g, f.standing))
         s.hatch = Hatch(f.hatch)

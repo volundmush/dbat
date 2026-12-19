@@ -27,6 +27,7 @@ from dbat.consts import Direction, ExitFlag
 from dbat.entities.areas import Coordinates, Layout, Tile, sweep_grid, tile_of
 from dbat.entities.location import NOWHERE, GridKind, GridRef, Location
 from dbat.entities.room import Exit
+from dbat.vnum import room_vnum
 
 if TYPE_CHECKING:
     from dbat.entities import Zone
@@ -142,6 +143,11 @@ class Structure:
     authorized: set[int] = field(default_factory=lambda: set())  # players' ids
     fuel: int = 0  # a Vehicle's
     burned: int = 0  # a Vehicle's moves since it last burned a unit of fuel (it burns one every sixth)
+    own_keywords: str | None = None  # these three: its own, as a ship its player renamed; None: its prototype's
+    own_short: str | None = None
+    own_long: str | None = None
+    stood: Location = NOWHERE  # one made from rooms (dbat.convert_property): where the house or ship stood then
+    old_rooms: dict[Coordinates, room_vnum] = field(default_factory=lambda: {})  # and the room each tile was made from
     tiles: dict[Coordinates, Tile] = field(default_factory=lambda: {}, repr=False)  # those in play
     contents_changed: bool = False  # what lies on a tile changed since it was saved
     hatch_exit: Exit = field(
@@ -167,17 +173,23 @@ class Structure:
 
     @property
     def keywords(self) -> str:
+        if self.own_keywords is not None:
+            return self.own_keywords
         layout = self.layout
         return layout.keywords if layout is not None else ""
 
     @property
     def short_description(self) -> str:
+        if self.own_short is not None:
+            return self.own_short
         layout = self.layout
         name = layout.short_description if layout is not None else ""
         return name or ("a vehicle" if self.kind is GridKind.VEHICLE else "a structure")
 
     @property
     def long_description(self) -> str:
+        if self.own_long is not None:
+            return self.own_long
         layout = self.layout
         return (
             layout.long_description if layout is not None else ""
