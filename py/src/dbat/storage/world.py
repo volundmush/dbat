@@ -24,7 +24,9 @@ from dbat.consts import (
     MOB_PREFIX,
     OBJ_PREFIX,
     SHP_PREFIX,
+    STRUCTURE_PROTOTYPE_FILES,
     TRG_PREFIX,
+    VEHICLE_PROTOTYPE_FILES,
     WLD_PREFIX,
     ZON_PREFIX,
     ZONE_FILES,
@@ -35,6 +37,8 @@ from dbat.consts import (
 )
 from dbat.entities import Zone
 from dbat.entities.areas import Area
+from dbat.entities.location import GridKind
+from dbat.entities.structures import Prototype
 from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
 from dbat.legacy.text import TextReader, count_hash_records, index_entries, index_with
 from dbat.load_error import LoadError
@@ -49,15 +53,19 @@ __all__ = [
     "boot_index",
     "create_zone_files",
     "delete_area_file",
+    "delete_prototype_file",
     "index_boot",
     "load_areas",
+    "load_prototypes",
     "load_zones",
     "new_area",
+    "prototype_folder",
     "read_index",
     "save_area",
     "save_guilds",
     "save_mobiles",
     "save_objects",
+    "save_prototype",
     "save_shops",
     "save_triggers",
     "save_zone",
@@ -186,27 +194,87 @@ def load_zones(g: GameWorld, folder: str = ZONE_FILES) -> None:
     mud_log(f"   {len(g.zones)} zones, {len(g.rooms)} rooms.")
 
 
+def _numbered(folder: str) -> tuple[int | None, list[tuple[int, str, str]]]:
+    """A folder of numbered files, as the Areas' and the prototypes' are: the next number its index holds (None
+    without one), and each file's number, path and text, in number order. LoadError if one can't be read."""
+    index = f"{folder}index.json"
+    following = world_json.index_loads(index, files.read(index)) if os.path.exists(index) else None
+    numbers = sorted(int(name[:-5]) for name in os.listdir(folder) if name.endswith(".json") and name[:-5].isdecimal())
+    out: list[tuple[int, str, str]] = []
+    for n in numbers:
+        path = f"{folder}{n:d}.json"
+        try:
+            out.append((n, path, files.read(path)))
+        except OSError:
+            raise LoadError(path, 0, "can't be opened") from None
+    return following, out
+
+
 def load_areas(g: GameWorld, folder: str = AREA_FILES) -> None:
     """Every Area, and the next one's number; LoadError if one can't be read. A world with no folder for them has
     none."""
     if not os.path.isdir(folder):
         return
-    index = f"{folder}index.json"
-    if os.path.exists(index):
-        g.next_area = world_json.index_loads(index, files.read(index))
-    numbers = sorted(int(name[:-5]) for name in os.listdir(folder) if name.endswith(".json") and name[:-5].isdecimal())
-    for n in numbers:
-        path = f"{folder}{n:d}.json"
-        try:
-            text = files.read(path)
-        except OSError:
-            raise LoadError(path, 0, "can't be opened") from None
+    following, found = _numbered(folder)
+    if following is not None:
+        g.next_area = following
+    for n, path, text in found:
         area = world_json.area_loads(g, path, text)
         if area.number != n:
             raise LoadError(path, 0, f"holds Area #{area.number}: its name and its number must agree")
     g.next_area = max([g.next_area, *(n + 1 for n in g.areas)])
     if g.areas:
         mud_log(f"   {len(g.areas)} Areas.")
+
+
+def prototype_folder(kind: GridKind) -> str:
+    return VEHICLE_PROTOTYPE_FILES if kind is GridKind.VEHICLE else STRUCTURE_PROTOTYPE_FILES
+
+
+def load_prototypes(g: GameWorld, kind: GridKind, folder: str | None = None) -> None:
+    """Every prototype of the kind, and the next one's number; LoadError if one can't be read. A world with no folder
+    for them has none."""
+    folder = prototype_folder(kind) if folder is None else folder
+    if not os.path.isdir(folder):
+        return
+    shelf = g.prototypes(kind)
+    following, found = _numbered(folder)
+    if following is not None:
+        shelf.next = following
+    for n, path, text in found:
+        p = world_json.prototype_loads(g, kind, path, text)
+        if p.number != n:
+            raise LoadError(path, 0, f"holds {shelf.label} #{p.number}: its name and its number must agree")
+    shelf.next = max([shelf.next, *(n + 1 for n in shelf)])
+    if shelf:
+        mud_log(f"   {len(shelf)} {shelf.label}s.")
+
+
+def save_prototype(g: GameWorld, p: Prototype) -> bool:
+    """Writes the prototype's file, and its kind's index with the next number; False, having logged why, if it
+    couldn't."""
+    folder = prototype_folder(p.kind)
+    shelf = g.prototypes(p.kind)
+    os.makedirs(folder, exist_ok=True)
+    if not files.replace(f"{folder}{p.number:d}.json", world_json.prototype_dumps(p)) or not files.replace(
+        f"{folder}index.json", world_json.index_dumps(shelf.next)
+    ):
+        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: Can't write {shelf.label} {p.number}.")
+        return False
+    return True
+
+
+def delete_prototype_file(g: GameWorld, kind: GridKind, number: int) -> bool:
+    """The prototype's file taken away (its number is never used again); False, having logged why, if it couldn't be."""
+    try:
+        os.remove(f"{prototype_folder(kind)}{number:d}.json")
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        label = g.prototypes(kind).label
+        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: Can't delete {label} {number}'s file: {e}")
+        return False
+    return True
 
 
 def new_area(g: GameWorld, zone: Zone) -> Area:

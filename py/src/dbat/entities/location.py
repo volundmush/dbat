@@ -42,7 +42,7 @@ lazy from dbat.util.rng import rand_number
 __all__ = ["NOWHERE", "GridKind", "GridRef", "Location", "means_place", "read_place", "read_tile"]
 
 _ROOM = re.compile(r"(?:#[Rr])?([0-9]{1,9})")
-_TILE = re.compile(r"#([AaSsVv])([0-9]{1,9})(?::(-?[0-9]{1,9}):(-?[0-9]{1,9}):(-?[0-9]{1,9}))?")
+_TILE = re.compile(r"#([AaSsVv])([0-9]{1,9})?(?::(-?[0-9]{1,9}):(-?[0-9]{1,9}):(-?[0-9]{1,9}))?")
 
 
 class GridKind(enum.Enum):
@@ -56,13 +56,14 @@ class GridKind(enum.Enum):
 
 @dataclass(frozen=True, slots=True)
 class GridRef:
-    """A Grid, by its kind and number: "#A2" written."""
+    """A Grid, by its kind and number: "#A2" written. With no number, "#S", the Grid it's in: a prototype's exit to
+    "#S:1:0:0" leads to that tile of whichever Structure made from it the exit is in."""
 
     kind: GridKind
-    number: int
+    number: int | None
 
     def __str__(self) -> str:
-        return f"#{self.kind.value}{self.number}"
+        return f"#{self.kind.value}{'' if self.number is None else self.number}"
 
 
 def read_place(word: str) -> room_vnum | None:
@@ -73,11 +74,12 @@ def read_place(word: str) -> room_vnum | None:
 
 def read_tile(word: str) -> tuple[GridRef, tuple[int, int, int] | None] | None:
     """The Grid and coordinates a whole word names, "#A2:59:399:2", or only the Grid, "#A2" (its destination), whether
-    or not there is one; None if it names none."""
+    or not there is one; or a tile of the Grid it's in, "#S:1:0:0" (with no number: see GridRef). None if it names
+    none."""
     m = _TILE.fullmatch(word)
-    if m is None:
+    if m is None or (m[2] is None and m[3] is None):
         return None
-    ref = GridRef(GridKind(m[1].upper()), int(m[2]))
+    ref = GridRef(GridKind(m[1].upper()), None if m[2] is None else int(m[2]))
     return ref, None if m[3] is None else (int(m[3]), int(m[4]), int(m[5]))
 
 

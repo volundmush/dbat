@@ -14,7 +14,7 @@ from dbat.consts import (
     Sun,
     auto_pwipe,
 )
-from dbat.entities.location import NOWHERE
+from dbat.entities.location import NOWHERE, GridKind
 from dbat.entities.objects import init_obj_unique_hash
 from dbat.entities.resets import missing_from
 from dbat.load_error import LoadError
@@ -25,7 +25,7 @@ from dbat.storage.paths import ensure_directory
 from dbat.storage.players import load_index
 from dbat.storage.rent import clean_all
 from dbat.storage.text import load_context_help, load_levels, load_socials, load_text_pages
-from dbat.storage.world import boot_index, load_areas, load_zones
+from dbat.storage.world import boot_index, load_areas, load_prototypes, load_zones
 from dbat.structs import GameWorld
 from dbat.systems.guild import assign_the_guilds
 from dbat.systems.player_index import clean_pfiles
@@ -193,6 +193,8 @@ def boot_world(g: GameWorld) -> None:
     mud_log("Loading zones and rooms.")
     load_zones(g)
     load_areas(g)
+    load_prototypes(g, GridKind.STRUCTURE)
+    load_prototypes(g, GridKind.VEHICLE)
 
     mud_log("Checking exits.")
     renum_world(g)

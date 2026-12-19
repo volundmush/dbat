@@ -15,6 +15,8 @@ from pydantic import BaseModel, Field
 
 from dbat.entities import Room, Zone
 from dbat.entities.areas import Area
+from dbat.entities.location import GridKind
+from dbat.entities.structures import Prototype
 from dbat.net import admin_writes, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
@@ -24,7 +26,17 @@ from dbat.net.rest import API, Bearer, RestApi
 from dbat.storage import history
 from dbat.storage.changes import Change, Kind
 from dbat.storage.history import Thing
-from dbat.storage.world_json import AreaFile, RoomDocument, ZoneSettings, area_document, room_document, zone_document
+from dbat.storage.world_json import (
+    AreaFile,
+    RoomDocument,
+    StructurePrototypeFile,
+    VehiclePrototypeFile,
+    ZoneSettings,
+    area_document,
+    prototype_document,
+    room_document,
+    zone_document,
+)
 from dbat.structs import GameWorld
 from dbat.vnum import room_vnum, zone_vnum
 
@@ -53,6 +65,7 @@ class MeBody(BaseModel):
     name: str
     level: LevelBody
     zones: list[ZoneBrief] = Field(description="The zones the account may edit")
+    edits_prototypes: bool = Field(description="Whether it may edit the prototypes of Structures and Vehicles")
 
 
 class NewLevel(BaseModel):
@@ -91,12 +104,22 @@ class AreaListed(BaseModel):
     editable: bool
 
 
+class PrototypeListed(BaseModel):
+    number: int
+    name: str
+    keywords: str
+    shapes: int
+    overrides: int
+    editable: bool
+
+
 class ChangeBody(BaseModel):
     id: int
     account: str = Field(description="Who made it")
     time: int = Field(description="When, in seconds since 1970")
-    kind: str = Field(description="zone, room, area or account")
-    key: str = Field(description='Which: "30" (a zone), "#R300", "#A2", or an account\'s name')
+    kind: str = Field(description="zone, room, area, prototype or account")
+    key: str = Field(description='Which: "30" (a zone), "#R300", "#A2", "#SP2" (a structure prototype), "#VP2", or an '
+                     "account's name")  # fmt: skip
     action: str = Field(description="create, change, delete or undo")
     before: Any = Field(description="The document before; null if it was made")
     after: Any = Field(description="The document after; null if it was deleted")
@@ -144,6 +167,13 @@ def find_area(g: GameWorld, number: int) -> Area:
     return area
 
 
+def find_prototype(g: GameWorld, kind: GridKind, number: int) -> Prototype:
+    p = g.prototypes(kind).get(number)
+    if p is None:
+        raise Refused("no_such_prototype", f"There is no {g.prototypes(kind).label} {number}.")
+    return p
+
+
 def _may_edit(account: Account, zone: Zone | None) -> bool:
     return zone is not None and staff.may_edit_zone(account, zone)
 
@@ -168,16 +198,34 @@ def _area_read(g: GameWorld, number: int) -> BaseModel:
     return area_document(find_area(g, number))
 
 
+def _structure_prototype_read(g: GameWorld, number: int) -> BaseModel:
+    return prototype_document(find_prototype(g, GridKind.STRUCTURE, number))
+
+
+def _vehicle_prototype_read(g: GameWorld, number: int) -> BaseModel:
+    return prototype_document(find_prototype(g, GridKind.VEHICLE, number))
+
+
 _READERS: dict[DocumentKind, Callable[[GameWorld, int], BaseModel]] = {
     "zones": _zone_read,
     "rooms": _room_read,
     "areas": _area_read,
+    "structure_prototypes": _structure_prototype_read,
+    "vehicle_prototypes": _vehicle_prototype_read,
 }
 _MODELS: tuple[tuple[DocumentKind, type[BaseModel]], ...] = (
     ("zones", ZoneSettings),
     ("rooms", RoomDocument),
     ("areas", AreaFile),
+    ("structure_prototypes", StructurePrototypeFile),
+    ("vehicle_prototypes", VehiclePrototypeFile),
 )
+
+
+_PROTOTYPE_THINGS: dict[GridKind, Thing] = {
+    GridKind.STRUCTURE: "structure_prototype",
+    GridKind.VEHICLE: "vehicle_prototype",
+}
 
 
 class AdminApi:
@@ -195,6 +243,12 @@ class AdminApi:
         routes.add_api_route(f"{ADMIN}/zones", self.zones, methods=["GET"], responses=signed_in)
         routes.add_api_route(f"{ADMIN}/rooms", self.rooms, methods=["GET"], responses=signed_in)
         routes.add_api_route(f"{ADMIN}/areas", self.areas, methods=["GET"], responses=signed_in)
+        routes.add_api_route(
+            f"{ADMIN}/structure_prototypes", self.structure_prototypes, methods=["GET"], responses=signed_in
+        )
+        routes.add_api_route(
+            f"{ADMIN}/vehicle_prototypes", self.vehicle_prototypes, methods=["GET"], responses=signed_in
+        )
         for kind, model in _MODELS:
             routes.add_api_route(
                 f"{ADMIN}/{kind}/schema", self._schema_of(kind), methods=["GET"], responses=signed_in,
@@ -210,7 +264,11 @@ class AdminApi:
             ("zones", self.put_zone, self.create_zone, None),
             ("rooms", self.put_room, self.create_room, self.delete_room),
             ("areas", self.put_area, self.create_area, self.delete_area),
-        ):
+            ("structure_prototypes", self.put_structure_prototype, self.create_structure_prototype,
+             self.delete_structure_prototype),
+            ("vehicle_prototypes", self.put_vehicle_prototype, self.create_vehicle_prototype,
+             self.delete_vehicle_prototype),
+        ):  # fmt: skip
             routes.add_api_route(f"{ADMIN}/{kind}/{{number}}", put, methods=["PUT"], responses=writing)
             routes.add_api_route(f"{ADMIN}/{kind}", post, methods=["POST"], status_code=201, responses=writing)
             if delete is not None:
@@ -231,7 +289,7 @@ class AdminApi:
         return staff_account
 
     async def me(self, request: Request, bearer: Bearer) -> MeBody:
-        """The account signed in, its level, and the zones it may edit."""
+        """The account signed in, its level, the zones it may edit, and whether it may edit prototypes."""
         find = self._staff(request, bearer)
 
         def me(g: GameWorld) -> MeBody:
@@ -240,7 +298,12 @@ class AdminApi:
                 ZoneBrief(number=z.number.value, name=z.name, builders=z.builders)
                 for z in staff.editable_zones(g, account)
             ]
-            return MeBody(name=account.user, level=_level(account), zones=zones)
+            return MeBody(
+                name=account.user,
+                level=_level(account),
+                zones=zones,
+                edits_prototypes=staff.level_of(account) >= staff.ANY_ZONE,
+            )
 
         return await self.rest.game.ask(me)
 
@@ -334,6 +397,36 @@ class AdminApi:
             ]
 
         return await self.rest.game.ask(listed)
+
+    async def _prototypes(
+        self, request: Request, bearer: Bearer, kind: GridKind, q: str | None
+    ) -> list[PrototypeListed]:
+        find = self._staff(request, bearer)
+
+        def listed(g: GameWorld) -> list[PrototypeListed]:
+            editable = staff.level_of(find(g)) >= staff.ANY_ZONE  # (they belong to no zone: see MeBody)
+            return [
+                PrototypeListed(
+                    number=p.number,
+                    name=p.name,
+                    keywords=p.keywords,
+                    shapes=len(p.shapes),
+                    overrides=len(p.overrides),
+                    editable=editable,
+                )
+                for _, p in sorted(g.prototypes(kind).items())
+                if _matches(q, p.name, p.keywords)
+            ]
+
+        return await self.rest.game.ask(listed)
+
+    async def structure_prototypes(self, request: Request, bearer: Bearer, q: Search = None) -> list[PrototypeListed]:
+        """The prototypes of Structures, in number order."""
+        return await self._prototypes(request, bearer, GridKind.STRUCTURE, q)
+
+    async def vehicle_prototypes(self, request: Request, bearer: Bearer, q: Search = None) -> list[PrototypeListed]:
+        """The prototypes of Vehicles, in number order."""
+        return await self._prototypes(request, bearer, GridKind.VEHICLE, q)
 
     def _schema_of(self, kind: DocumentKind) -> Callable[[Request, Bearer], Any]:
         async def schema_of(request: Request, bearer: Bearer) -> dict[str, Any]:
@@ -483,6 +576,69 @@ class AdminApi:
             return number
 
         return await self._changed(request, bearer, "area", work)
+
+    async def _put_prototype(
+        self, request: Request, bearer: Bearer, kind: GridKind, number: int, document: StructurePrototypeFile,
+        if_match: str | None,
+    ) -> Response:  # fmt: skip
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.put_prototype_document(g, account, kind, number, document, if_match)
+            return number
+
+        return await self._changed(request, bearer, _PROTOTYPE_THINGS[kind], work)
+
+    async def _create_prototype(
+        self, request: Request, bearer: Bearer, kind: GridKind, document: StructurePrototypeFile
+    ) -> Response:
+        def work(g: GameWorld, account: Account) -> int:
+            return admin_writes.create_prototype_document(g, account, kind, document)[0]
+
+        return await self._changed(request, bearer, _PROTOTYPE_THINGS[kind], work, made=True)
+
+    async def _delete_prototype(
+        self, request: Request, bearer: Bearer, kind: GridKind, number: int, if_match: str | None
+    ) -> Response:
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.delete_prototype_document(g, account, kind, number, if_match)
+            return number
+
+        return await self._changed(request, bearer, _PROTOTYPE_THINGS[kind], work)
+
+    async def put_structure_prototype(
+        self, request: Request, bearer: Bearer, number: int, document: StructurePrototypeFile, if_match: IfMatch = None
+    ) -> Response:
+        """Changes a structure prototype, and so every Structure made from it."""
+        return await self._put_prototype(request, bearer, GridKind.STRUCTURE, number, document, if_match)
+
+    async def create_structure_prototype(
+        self, request: Request, bearer: Bearer, document: StructurePrototypeFile
+    ) -> Response:
+        """Makes a structure prototype, numbered the next (whatever the document's number)."""
+        return await self._create_prototype(request, bearer, GridKind.STRUCTURE, document)
+
+    async def delete_structure_prototype(
+        self, request: Request, bearer: Bearer, number: int, if_match: IfMatch = None
+    ) -> Response:
+        """Deletes a structure prototype (its number is never used again)."""
+        return await self._delete_prototype(request, bearer, GridKind.STRUCTURE, number, if_match)
+
+    async def put_vehicle_prototype(
+        self, request: Request, bearer: Bearer, number: int, document: VehiclePrototypeFile, if_match: IfMatch = None
+    ) -> Response:
+        """Changes a vehicle prototype, and so every Vehicle made from it."""
+        return await self._put_prototype(request, bearer, GridKind.VEHICLE, number, document, if_match)
+
+    async def create_vehicle_prototype(
+        self, request: Request, bearer: Bearer, document: VehiclePrototypeFile
+    ) -> Response:
+        """Makes a vehicle prototype, numbered the next (whatever the document's number)."""
+        return await self._create_prototype(request, bearer, GridKind.VEHICLE, document)
+
+    async def delete_vehicle_prototype(
+        self, request: Request, bearer: Bearer, number: int, if_match: IfMatch = None
+    ) -> Response:
+        """Deletes a vehicle prototype (its number is never used again)."""
+        return await self._delete_prototype(request, bearer, GridKind.VEHICLE, number, if_match)
 
     async def undo(self, request: Request, bearer: Bearer, change: int) -> ChangeBody | None:
         """Undoes a change, if what it changed is still as it left it: a change of its own (null if it couldn't be

@@ -1,6 +1,8 @@
 """The zone files, world/zones/<number>.json: a zone, its rooms, and what each reset puts back in them. Every .json file
 there is a zone, so there is no index (but index.mini lists the few a mini-mud loads). And the Areas' files,
-world/areas/<number>.json (entities/areas.py), with world/areas/index.json holding the next Area's number.
+world/areas/<number>.json (entities/areas.py), with world/areas/index.json holding the next Area's number. And the
+prototypes of Structures and Vehicles, world/structure_prototypes/ and world/vehicle_prototypes/
+(entities/structures.py), each kept as the Areas are.
 
 The models below are the files' format. A field at its default isn't written; one the models don't know, or of the wrong
 type, stops the load with where it is. Flags, directions, sectors, skills and places to wear things go by their names in
@@ -19,7 +21,7 @@ from pydantic_core import from_json
 from dbat.consts import Direction, ExitFlag, RoomFlag, Sector, WearSlot, ZoneFlag
 from dbat.entities import Room, Zone
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileOverride
-from dbat.entities.location import Location
+from dbat.entities.location import GridKind, Location
 from dbat.entities.resets import (
     AttachTrigger,
     DoorState,
@@ -34,6 +36,7 @@ from dbat.entities.resets import (
     WearObject,
 )
 from dbat.entities.room import Exit
+from dbat.entities.structures import Prototype
 from dbat.flags import GameFlag
 from dbat.game_enum import GameEnum
 from dbat.legacy.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
@@ -46,6 +49,8 @@ __all__ = [
     "AreaFile",
     "BadDocument",
     "RoomDocument",
+    "StructurePrototypeFile",
+    "VehiclePrototypeFile",
     "ZoneFile",
     "ZoneSettings",
     "area_document",
@@ -59,6 +64,11 @@ __all__ = [
     "index_loads",
     "loads",
     "new_room_rules",
+    "prototype_document",
+    "prototype_dumps",
+    "prototype_file_model",
+    "prototype_from_document",
+    "prototype_loads",
     "room_document",
     "zone_document",
 ]
@@ -252,8 +262,30 @@ class AreaFile(_Model):
     old_rooms: dict[str, int] = {}  # "x:y:z": the room the tile was made from
 
 
+class StructurePrototypeFile(_Model):
+    format: Literal[1]
+    number: int
+    name: str
+    keywords: str = ""
+    short_description: str = ""
+    long_description: str = ""  # how it's shown where it stands
+    outside_description: str = ""  # looked at
+    description: str = ""
+    tile_name: str = ""
+    sector: str | None = None
+    flags: list[str] = []
+    destination: Triple = (0, 0, 0)  # where it's entered
+    shapes: list[ShapeFile] = []
+    overrides: list[OverrideFile] = []  # an exit to "#S:x:y:z": that tile of the Structure it's in
+
+
+class VehiclePrototypeFile(StructurePrototypeFile):
+    controls: Triple | None = None  # the tile it's driven from
+    fuel: int = 0  # how much it holds
+
+
 class AreaIndex(_Model):
-    next: int  # the next Area's number: one is never used again
+    next: int  # the next Area's (or prototype's) number: one is never used again
 
 
 # ---- reading -----------------------------------------------------------------------------------------------------
@@ -315,17 +347,21 @@ def _resets(files: list[ResetFile]) -> list[Reset]:
     return [_reset(f) for f in files]
 
 
-def _place(g: GameWorld, v: int | str | None) -> Location:
-    """A place as a file holds it: a room's number, or a tile as "#A2:59:399:2"; none, nowhere."""
+def _place(g: GameWorld, v: int | str | None, here: GridKind | None = None) -> Location:
+    """A place as a file holds it: a room's number, or a tile as "#A2:59:399:2"; none, nowhere. In a prototype of kind
+    `here`, also a tile of whichever one the exit is in, "#S:1:0:0"."""
     if not isinstance(v, str):
         return g.at(_vnum(room_vnum, v))
     where = g.place_named(v)
     if where is None or where.grid is None:
         raise BadDocument(f"{v!r} isn't a tile's place (a room is written as its number)")
+    if where.grid.number is None and where.grid.kind is not here:
+        mine = "" if here is None else f" (in this one, #{here.value}:x:y:z)"
+        raise BadDocument(f"{v!r} has no number: only a prototype's exits lead to a tile of the one they're in{mine}")
     return where
 
 
-def _exit(g: GameWorld, f: ExitFile) -> Exit:
+def _exit(g: GameWorld, f: ExitFile, here: GridKind | None = None) -> Exit:
     door = ExitFlag(0)
     if f.door:
         door = ExitFlag.ISDOOR
@@ -338,15 +374,15 @@ def _exit(g: GameWorld, f: ExitFile) -> Exit:
         keyword=f.keyword,
         exit_info=door,
         key=_vnum(obj_vnum, f.key),
-        to_room=_place(g, f.to),
+        to_room=_place(g, f.to, here),
         dclock=f.lock_dc,
         dchide=f.hide_dc,
         dcskill=None if f.skill is None else _member(Skill, f.skill, "skill"),
         dcmove=f.move_dc,
         failsavetype=f.save_type,
         dcfailsave=f.save_dc,
-        failroom=_place(g, f.fail_room),
-        totalfailroom=_place(g, f.total_fail_room),
+        failroom=_place(g, f.fail_room, here),
+        totalfailroom=_place(g, f.total_fail_room, here),
     )
 
 
@@ -467,7 +503,7 @@ def _shape(f: ShapeFile) -> Shape:
     )
 
 
-def _override(g: GameWorld, f: OverrideFile) -> TileOverride:
+def _override(g: GameWorld, f: OverrideFile, here: GridKind | None = None) -> TileOverride:
     extras = None
     if f.extra_descriptions is not None:
         extras = [ExtraDescription(x.keyword, _text(x.description)) for x in f.extra_descriptions]
@@ -478,7 +514,9 @@ def _override(g: GameWorld, f: OverrideFile) -> TileOverride:
         flags=None if f.flags is None else _flags(RoomFlag, f.flags, "room flag"),
         gravity=f.gravity,
         extra_descriptions=extras,
-        exits={_member(Direction, way, "direction"): None if e is None else _exit(g, e) for way, e in f.exits.items()},
+        exits={
+            _member(Direction, way, "direction"): None if e is None else _exit(g, e, here) for way, e in f.exits.items()
+        },
     )
 
 
@@ -500,24 +538,62 @@ def area_loads(g: GameWorld, path: str, text: str) -> Area:
 
 def area_from_document(g: GameWorld, f: AreaFile) -> Area:
     """The Area a file or document holds, not yet in the world; BadDocument if it can't be."""
-    area = Area(
-        g,
-        number=f.number,
-        name=f.name,
-        zone_number=_vnum(zone_vnum, f.zone),
-        description=_text(f.description),
-        tile_name=f.tile_name,
-        sector=None if f.sector is None else _member(Sector, f.sector, "sector"),
-        flags=_flags(RoomFlag, f.flags, "room flag"),
-        destination=_at(f.destination),
-        shapes=[_shape(s) for s in f.shapes],
-    )
-    for o in f.overrides:
-        if _at(o.at) in area.overrides:
-            raise BadDocument(f"the tile at {_at(o.at)} is overridden twice")
-        area.overrides[_at(o.at)] = _override(g, o)
+    area = Area(g, number=f.number, zone_number=_vnum(zone_vnum, f.zone))
+    _fill_layout(g, area, f)
     area.old_rooms = {_old_at(at): room_vnum(n) for at, n in f.old_rooms.items()}
     return area
+
+
+def _fill_layout(
+    g: GameWorld, layout: Area | Prototype, f: AreaFile | StructurePrototypeFile, here: GridKind | None = None
+) -> None:
+    """What an Area's or a prototype's file says of its Layout put into it."""
+    layout.name = f.name
+    layout.description = _text(f.description)
+    layout.tile_name = f.tile_name
+    layout.sector = None if f.sector is None else _member(Sector, f.sector, "sector")
+    layout.flags = _flags(RoomFlag, f.flags, "room flag")
+    layout.destination = _at(f.destination)
+    layout.shapes = [_shape(s) for s in f.shapes]
+    for o in f.overrides:
+        if _at(o.at) in layout.overrides:
+            raise BadDocument(f"the tile at {_at(o.at)} is overridden twice")
+        layout.overrides[_at(o.at)] = _override(g, o, here)
+
+
+def prototype_file_model(kind: GridKind) -> type[StructurePrototypeFile]:
+    return VehiclePrototypeFile if kind is GridKind.VEHICLE else StructurePrototypeFile
+
+
+def prototype_from_document(g: GameWorld, kind: GridKind, f: StructurePrototypeFile) -> Prototype:
+    """The prototype of that kind a file or document holds, not yet in the world; BadDocument if it can't be."""
+    p = Prototype(g, kind=kind, number=f.number)
+    _fill_layout(g, p, f, kind)
+    p.keywords = f.keywords
+    p.short_description = f.short_description
+    p.long_description = _text(f.long_description)
+    p.outside_description = _text(f.outside_description)
+    if isinstance(f, VehiclePrototypeFile):
+        p.controls = None if f.controls is None else _at(f.controls)
+        p.fuel = f.fuel
+    return p
+
+
+def prototype_loads(g: GameWorld, kind: GridKind, path: str, text: str) -> Prototype:
+    """A prototype's file's prototype, put into the world; LoadError if it can't be read."""
+    try:
+        f = prototype_file_model(kind).model_validate_json(text)
+    except ValidationError as e:
+        raise LoadError(path, 0, _problem(text, e)) from None
+    shelf = g.prototypes(kind)
+    if f.number in shelf:
+        raise LoadError(path, 0, f"{shelf.label} #{f.number} is defined twice")
+    try:
+        p = prototype_from_document(g, kind, f)
+    except BadDocument as e:
+        raise LoadError(path, 0, str(e)) from None
+    shelf[p.number] = p
+    return p
 
 
 def index_loads(path: str, text: str) -> int:
@@ -691,26 +767,53 @@ def _override_file(at: Coordinates, o: TileOverride) -> OverrideFile:
     )
 
 
+def _layout_fields(layout: Area | Prototype) -> dict[str, Any]:
+    """An Area's or a prototype's Layout, as its file has it: its overrides in order of their coordinates."""
+    return {
+        "name": _plain(layout.name),
+        "description": _plain(layout.description),
+        "tile_name": _plain(layout.tile_name),
+        "sector": None if layout.sector is None else _name(layout.sector),
+        "flags": _flag_names(layout.flags),
+        "destination": _triple(layout.destination),
+        "shapes": [_shape_file(s) for s in layout.shapes],
+        "overrides": [_override_file(at, layout.overrides[at]) for at in sorted(layout.overrides)],
+    }
+
+
 def area_document(area: Area) -> AreaFile:
-    """The Area's file, its overrides in order of their coordinates."""
+    """The Area's file."""
     return AreaFile(
         format=1,
         number=area.number,
-        name=_plain(area.name),
         zone=_number(area.zone_number),
-        description=_plain(area.description),
-        tile_name=_plain(area.tile_name),
-        sector=None if area.sector is None else _name(area.sector),
-        flags=_flag_names(area.flags),
-        destination=_triple(area.destination),
-        shapes=[_shape_file(s) for s in area.shapes],
-        overrides=[_override_file(at, area.overrides[at]) for at in sorted(area.overrides)],
         old_rooms={str(at): area.old_rooms[at].value for at in sorted(area.old_rooms)},
+        **_layout_fields(area),
     )
 
 
 def area_dumps(area: Area) -> str:
     return area_document(area).model_dump_json(indent=2, exclude_defaults=True) + "\n"
+
+
+def prototype_document(p: Prototype) -> StructurePrototypeFile:
+    """The prototype's file: a VehiclePrototypeFile for a Vehicle's."""
+    fields: dict[str, Any] = {
+        "format": 1,
+        "number": p.number,
+        "keywords": p.keywords,
+        "short_description": _plain(p.short_description),
+        "long_description": _plain(p.long_description),
+        "outside_description": _plain(p.outside_description),
+        **_layout_fields(p),
+    }
+    if p.kind is GridKind.VEHICLE:
+        return VehiclePrototypeFile(controls=None if p.controls is None else _triple(p.controls), fuel=p.fuel, **fields)
+    return StructurePrototypeFile(**fields)
+
+
+def prototype_dumps(p: Prototype) -> str:
+    return prototype_document(p).model_dump_json(indent=2, exclude_defaults=True) + "\n"
 
 
 def index_dumps(next_number: int) -> str:

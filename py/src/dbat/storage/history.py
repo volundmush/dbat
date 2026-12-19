@@ -1,26 +1,36 @@
-"""The world's side of the history of changes (storage/changes.py): each zone's, room's and Area's document as JSON, as
-the admin panel has it (storage/world_json.py), and a change to one recorded with what it was before and is after.
+"""The world's side of the history of changes (storage/changes.py): each zone's, room's, Area's and prototype's document
+as JSON, as the admin panel has it (storage/world_json.py), and a change to one recorded with what it was before and is
+after.
 
 The admin panel records its changes here, and so do the telnet editors (redit, zedit, areaedit) when they save, so that
-the history has both while both exist. Who made one is an account's name."""
+the history has both while both exist. Who made one is an account's name.
+
+A prototype's change is recorded as kind "prototype", its key saying which kind: "#SP2" (structure prototype 2), "#VP2"
+(the history's kinds are short)."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
+from dbat.entities.location import GridKind
 from dbat.vnum import room_vnum, zone_vnum
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
     from dbat.entities import Character
-    from dbat.storage.changes import Action, Change
+    from dbat.storage.changes import Action, Change, Kind
     from dbat.structs import GameWorld
 lazy from dbat.storage import world_json  # lazy: pydantic
 
-__all__ = ["Thing", "document_of", "key_of", "record", "snapshot", "who"]
+__all__ = ["Thing", "document_of", "key_of", "record", "snapshot", "thing_of", "who"]
 
-type Thing = Literal["zone", "room", "area"]
+type Thing = Literal["zone", "room", "area", "structure_prototype", "vehicle_prototype"]
+
+PROTOTYPE_KINDS: dict[Thing, GridKind] = {
+    "structure_prototype": GridKind.STRUCTURE,
+    "vehicle_prototype": GridKind.VEHICLE,
+}
 
 
 def who(ch: Character) -> str:
@@ -29,7 +39,7 @@ def who(ch: Character) -> str:
 
 
 def key_of(kind: Thing, number: int) -> str:
-    """How a change names it: "30" (a zone), "#R300", "#A2"."""
+    """How a change names it: "30" (a zone), "#R300", "#A2", "#SP2", "#VP2"."""
     match kind:
         case "room":
             return f"#R{number}"
@@ -37,6 +47,33 @@ def key_of(kind: Thing, number: int) -> str:
             return f"#A{number}"
         case "zone":
             return str(number)
+        case "structure_prototype" | "vehicle_prototype":
+            return f"#{PROTOTYPE_KINDS[kind].value}P{number}"
+
+
+def _stored(kind: Thing) -> Kind:
+    match kind:
+        case "structure_prototype" | "vehicle_prototype":
+            return "prototype"
+        case _:
+            return kind
+
+
+def thing_of(change: Change) -> tuple[Thing, int] | None:
+    """What a change changed, and its number; None for an account's."""
+    key = change.key
+    match change.kind:
+        case "account":
+            return None
+        case "room":
+            return "room", int(key.removeprefix("#R"))
+        case "area":
+            return "area", int(key.removeprefix("#A"))
+        case "zone":
+            return "zone", int(key)
+        case "prototype":
+            kind: Thing = "vehicle_prototype" if key.startswith("#VP") else "structure_prototype"
+            return kind, int(key[3:])
 
 
 def document_of(g: GameWorld, kind: Thing, number: int) -> BaseModel | None:
@@ -51,6 +88,9 @@ def document_of(g: GameWorld, kind: Thing, number: int) -> BaseModel | None:
         case "zone":
             zone = g.zone(zone_vnum(number)) if number >= 0 else None
             return None if zone is None else world_json.zone_document(zone)
+        case "structure_prototype" | "vehicle_prototype":
+            p = g.prototypes(PROTOTYPE_KINDS[kind]).get(number)
+            return None if p is None else world_json.prototype_document(p)
 
 
 def snapshot(g: GameWorld, kind: Thing, number: int) -> str | None:
@@ -69,4 +109,4 @@ def record(
         return None
     if action is None:
         action = "create" if before is None else "delete" if after is None else "change"
-    return g.changes.record(who, g.now(), kind, key_of(kind, number), action, before, after)
+    return g.changes.record(who, g.now(), _stored(kind), key_of(kind, number), action, before, after)

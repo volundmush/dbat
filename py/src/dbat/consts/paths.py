@@ -70,6 +70,7 @@ __all__ = [
     "SLASH",
     "SOCMESS_FILE",
     "SOCMESS_FILE_NEW",
+    "STRUCTURE_PROTOTYPE_FILES",
     "SUF_ALIAS",
     "SUF_CUSTOM",
     "SUF_INTRO",
@@ -84,6 +85,7 @@ __all__ = [
     "TRG_PREFIX",
     "TYPO_FILE",
     "USER_FILE",
+    "VEHICLE_PROTOTYPE_FILES",
     "WIZLIST_FILE",
     "WLD_PREFIX",
     "XNAME_FILE",
@@ -125,6 +127,8 @@ OBJ_PREFIX: Final = "world/obj/"
 ZON_PREFIX: Final = "world/zon/"  # (these two are the old files: see dbat.convert_world)
 ZONE_FILES: Final = "world/zones/"
 AREA_FILES: Final = "world/areas/"  # an Area a file, <number>.json, and index.json for the next number
+STRUCTURE_PROTOTYPE_FILES: Final = "world/structure_prototypes/"  # as the Areas' (entities/structures.py)
+VEHICLE_PROTOTYPE_FILES: Final = "world/vehicle_prototypes/"
 SHP_PREFIX: Final = "world/shp/"
 HLP_PREFIX: Final = "text/help/"
 TRG_PREFIX: Final = "world/trg/"

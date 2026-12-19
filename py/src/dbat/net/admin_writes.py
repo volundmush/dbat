@@ -1,7 +1,7 @@
-"""Changing the world from the admin panel (PYTHON_PORT.md, "Admin mode"): a zone's, room's or Area's document put,
-made or deleted, and a change undone. Each is run by a pass (net/admin.py asks it), goes through what the telnet editors
-use (put_room, delete_room, create_zone, put_area), is saved to its file at once, and is recorded in the history
-(storage/history.py).
+"""Changing the world from the admin panel (PYTHON_PORT.md, "Admin mode"): a zone's, room's, Area's or prototype's
+document put, made or deleted, and a change undone. Each is run by a pass (net/admin.py asks it), goes through what the
+telnet editors use (put_room, delete_room, create_zone, put_area; put_prototype, which has no editor), is saved to its
+file at once, and is recorded in the history (storage/history.py).
 
 A change is refused while the thing is open in a telnet editor (as a second editor is), when the document has changed
 since it was read (If-Match, the ETag it was read with), for a zone the account may not edit (net/staff.py), and for
@@ -18,6 +18,8 @@ from dbat.consts import AdminLevel, ConnectionState, LogLevel
 from dbat.entities import Room, Zone
 from dbat.entities import areas as area_edits
 from dbat.entities.areas import Area
+from dbat.entities.location import GridKind
+from dbat.entities.structures import Prototype, delete_prototype, put_prototype
 from dbat.net import admin_rules, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
@@ -26,17 +28,20 @@ from dbat.olc.redit import RoomEditor, redit_save_internally
 from dbat.olc.zedit import ZoneEditor
 from dbat.storage import history
 from dbat.storage.changes import Change
-from dbat.storage.history import Thing
-from dbat.storage.world import delete_area_file, save_area, save_zone
+from dbat.storage.history import PROTOTYPE_KINDS, Thing, thing_of
+from dbat.storage.world import delete_area_file, delete_prototype_file, save_area, save_prototype, save_zone
 from dbat.storage.world_json import (
     AreaFile,
     BadDocument,
     RoomDocument,
+    StructurePrototypeFile,
     ZoneSettings,
     area_from_document,
     fill_room,
     fill_zone,
     new_room_rules,
+    prototype_file_model,
+    prototype_from_document,
     zone_document,
 )
 from dbat.structs import GameWorld
@@ -47,18 +52,27 @@ from dbat.vnum import room_vnum, zone_vnum
 __all__ = [
     "MODELS",
     "create_area",
+    "create_prototype_document",
     "create_room",
     "create_zone",
     "delete_area",
+    "delete_prototype_document",
     "delete_room",
     "etag",
     "put_area",
+    "put_prototype_document",
     "put_room",
     "put_zone",
     "undo",
 ]
 
-MODELS: dict[Thing, type[BaseModel]] = {"zone": ZoneSettings, "room": RoomDocument, "area": AreaFile}
+MODELS: dict[Thing, type[BaseModel]] = {
+    "zone": ZoneSettings,
+    "room": RoomDocument,
+    "area": AreaFile,
+    "structure_prototype": prototype_file_model(GridKind.STRUCTURE),
+    "vehicle_prototype": prototype_file_model(GridKind.VEHICLE),
+}
 
 
 def etag(document: BaseModel) -> str:
@@ -99,6 +113,8 @@ def editing(g: GameWorld, kind: Thing, number: int) -> str | None:
                 )
             case "area":
                 found = isinstance(session, AreaEditor) and not session.new and session.area.number == number
+            case "structure_prototype" | "vehicle_prototype":
+                found = False  # (no telnet editor has them)
         if found and d.character is not None:
             return d.character.name
     return None
@@ -376,12 +392,102 @@ def delete_area(g: GameWorld, account: Account, number: int, if_match: str | Non
     return _record(g, account, "area", number, before)
 
 
+# ---- prototypes ----
+
+
+def _thing(kind: GridKind) -> Thing:
+    return "vehicle_prototype" if kind is GridKind.VEHICLE else "structure_prototype"
+
+
+def _must_edit_prototypes(account: Account) -> None:
+    """Prototypes belong to no zone: only those who may edit every zone may edit them."""
+    if staff.level_of(account) < staff.ANY_ZONE:
+        level = staff.ANY_ZONE.label
+        raise Refused(
+            "not_allowed", f"Prototypes belong to no zone: only staff of level {level} or above may edit them."
+        )
+
+
+def _prototype(g: GameWorld, kind: GridKind, number: int) -> Prototype:
+    p = g.prototypes(kind).get(number)
+    if p is None:
+        raise Refused("no_such_prototype", f"There is no {g.prototypes(kind).label} {number}.")
+    return p
+
+
+def _write_prototype(g: GameWorld, kind: GridKind, document: StructurePrototypeFile) -> None:
+    """The document put into the world as the prototype of its kind and number (made, if there's none), and saved."""
+    now = history.document_of(g, _thing(kind), document.number)
+    admin_rules.must_be_better(
+        admin_rules.prototype_problems(g, kind, cast("StructurePrototypeFile", now)) if now is not None else set(),
+        admin_rules.prototype_problems(g, kind, document),
+    )
+    try:
+        edited = prototype_from_document(g, kind, document)
+    except BadDocument as e:
+        raise _bad(e) from None
+    save_prototype(g, put_prototype(g, edited))
+
+
+def _as_kind(kind: GridKind, document: StructurePrototypeFile) -> StructurePrototypeFile:
+    """Refused if it is the other kind's document (a structure prototype's has no controls or fuel)."""
+    if not isinstance(document, prototype_file_model(kind)):
+        raise Refused("bad_document", f"That isn't a {'vehicle' if kind is GridKind.VEHICLE else 'structure'} "
+                      "prototype's document.")  # fmt: skip
+    return document
+
+
+def put_prototype_document(
+    g: GameWorld, account: Account, kind: GridKind, number: int, document: StructurePrototypeFile, if_match: str | None
+) -> Change | None:
+    _must_edit_prototypes(account)
+    _prototype(g, kind, number)
+    if document.number != number:
+        raise Refused("bad_document", "A prototype's number can't be changed.")
+    thing = _thing(kind)
+    _unchanged(g, thing, number, if_match)
+    before = history.snapshot(g, thing, number)
+    _write_prototype(g, kind, _as_kind(kind, document))
+    return _record(g, account, thing, number, before)
+
+
+def create_prototype_document(
+    g: GameWorld, account: Account, kind: GridKind, document: StructurePrototypeFile
+) -> tuple[int, Change | None]:
+    """A new prototype of the kind: its number is the next one, whatever the document says."""
+    _must_edit_prototypes(account)
+    shelf = g.prototypes(kind)
+    number = shelf.next
+    made = _as_kind(kind, document).model_copy(update={"number": number})
+    admin_rules.must_be_better(set(), admin_rules.prototype_problems(g, kind, made))
+    try:
+        prototype_from_document(g, kind, made)  # (before the number is used up)
+    except BadDocument as e:
+        raise _bad(e) from None
+    shelf.next += 1
+    _write_prototype(g, kind, made)
+    return number, _record(g, account, _thing(kind), number, None)
+
+
+def _remove_prototype(g: GameWorld, account: Account, kind: GridKind, number: int) -> None:
+    _must_edit_prototypes(account)
+    _prototype(g, kind, number)
+    delete_prototype(g, kind, number)
+    delete_prototype_file(g, kind, number)  # (its index keeps the next number, which hasn't changed)
+
+
+def delete_prototype_document(
+    g: GameWorld, account: Account, kind: GridKind, number: int, if_match: str | None
+) -> Change | None:
+    _prototype(g, kind, number)
+    thing = _thing(kind)
+    _unchanged(g, thing, number, if_match)
+    before = history.snapshot(g, thing, number)
+    _remove_prototype(g, account, kind, number)
+    return _record(g, account, thing, number, before)
+
+
 # ---- undoing ----
-
-
-def _number(kind: Thing, key: str) -> int:
-    text = key.removeprefix("#R") if kind == "room" else key.removeprefix("#A") if kind == "area" else key
-    return int(text)
 
 
 def _same(kind: Thing, a: str | None, b: str | None) -> bool:
@@ -397,10 +503,10 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
     change = g.changes.find(change_id)
     if change is None:
         raise Refused("no_such_change", f"There is no change {change_id}.")
-    if change.kind == "account":
+    which = thing_of(change)
+    if which is None:
         raise Refused("cannot_undo", "An account's level is changed back by setting it again.")
-    kind: Thing = change.kind
-    number = _number(kind, change.key)
+    kind, number = which
     now = history.snapshot(g, kind, number)
     try:
         if not _same(kind, now, change.after):
@@ -431,6 +537,11 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
                 _must_edit(account, area.zone, area.zone_number.value if area.zone_number else None)
             _not_open(g, "area", number)
             _write_area(g, account, target)
+        case "structure_prototype" | "vehicle_prototype", None:
+            _remove_prototype(g, account, PROTOTYPE_KINDS[kind], number)
+        case "structure_prototype" | "vehicle_prototype", StructurePrototypeFile():
+            _must_edit_prototypes(account)
+            _write_prototype(g, PROTOTYPE_KINDS[kind], target)
         case _:
             raise Refused("cannot_undo", "That change can't be undone.")
     return _record(g, account, kind, number, now, action)

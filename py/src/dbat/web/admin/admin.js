@@ -1,5 +1,5 @@
-// The admin page (PYTHON_PORT.md, "Admin mode"): zones, rooms and Areas, read and changed through /api/v1/admin, with
-// forms drawn by json-editor from each kind's schema. No build step: a module the browser runs as it is.
+// The admin page (PYTHON_PORT.md, "Admin mode"): zones, rooms, Areas and the prototypes of Structures and Vehicles,
+// read and changed through /api/v1/admin, with forms drawn by json-editor from each kind's schema. No build step: a module the browser runs as it is.
 //
 // The account's tokens are kept in the tab (sessionStorage), the access token refreshed when it runs out. Everything
 // the game sends is put in the page as text, never as HTML.
@@ -408,11 +408,27 @@ async function copyRoom(doc) {
   });
 }
 
-// ---- an Area: its form, its map, and the override of the tile picked on it ----
+// ---- an Area or a prototype: its form, its map, and the override of the tile picked on it ----
+
+// What differs between the kinds that have a map.
+const LAYOUTS = {
+  areas: { title: "Area", history: "area", key: (n) => `#A${n}`, omit: ["overrides", "old_rooms"], whole: "the Area" },
+  structure_prototypes: {
+    title: "Structure prototype", history: "prototype", key: (n) => `#SP${n}`, omit: ["overrides"], whole: "the prototype",
+  },
+  vehicle_prototypes: {
+    title: "Vehicle prototype", history: "prototype", key: (n) => `#VP${n}`, omit: ["overrides"], whole: "the prototype",
+  },
+};
 
 async function areaView(number) {
-  const [doc, schema] = await Promise.all([load("areas", number), schemaOf("areas")]);
-  const history = await liveHistory("area", `#A${number}`);
+  return layoutView("areas", number);
+}
+
+async function layoutView(kind, number) {
+  const about = LAYOUTS[kind];
+  const [doc, schema] = await Promise.all([load(kind, number), schemaOf(kind)]);
+  const history = await liveHistory(about.history, about.key(number));
   const sectorChoice = schema.definitions.ShapeFile.properties.sector;
   const sectorTitles = Object.fromEntries(sectorChoice.enum.map((name, i) => [name, sectorChoice.options.enum_titles[i]]));
   const tile = h("section", { class: "tile" }, h("p", { class: "muted" }, "Click a tile to see its override, or make one."));
@@ -426,7 +442,7 @@ async function areaView(number) {
     const index = doc.value.overrides.findIndex((o) => o.at.every((v, i) => v === at[i]));
     const heading = h("h3", {}, `Tile ${at.join(", ")}: ${map.describe(...at)}`);
     if (index < 0) {
-      tile.replaceChildren(heading, h("p", {}, "No override: it is as its Shape or the Area makes it."),
+      tile.replaceChildren(heading, h("p", {}, `No override: it is as its Shape or ${about.whole} makes it.`),
         h("div", { class: "actions" }, h("button", { type: "button", onclick: () => overrideForm(at, heading, null) },
           "Make an override here")));
       return;
@@ -457,17 +473,55 @@ async function areaView(number) {
   };
   map.setDocument(doc.value);
   const zone = doc.value.zone;
+  const back = kind !== "areas" ? "#/prototypes" : zone == null ? "#/" : `#/zone/${zone}`;
   return [
-    zone == null ? null : h("p", {}, h("a", { href: `#/zone/${zone}` }, `← Zone ${zone}`)),
-    h("h1", {}, `Area ${number}: ${doc.value.name}`),
+    kind !== "areas" ? h("p", {}, h("a", { href: back }, "← Prototypes"))
+      : zone == null ? null : h("p", {}, h("a", { href: back }, `← Zone ${zone}`)),
+    h("h1", {}, `${about.title} ${number}: ${doc.value.name}`),
     h("h2", {}, "Map"),
     h("div", { class: "map-and-tile" }, map.element, tile),
-    h("h2", {}, "The Area"),
-    await documentForm(doc, {
-      deletable: true, afterDelete: zone == null ? "#/" : `#/zone/${zone}`, omit: ["overrides", "old_rooms"], onSaved: saved,
-    }),
+    h("h2", {}, `The ${about.title.toLowerCase()}`),
+    await documentForm(doc, { deletable: true, afterDelete: back, omit: about.omit, onSaved: saved }),
     history.element,
   ];
+}
+
+// ---- prototypes ----
+
+async function prototypesView() {
+  const [structures, vehicles] = await Promise.all([
+    json("GET", "/admin/structure_prototypes"),
+    json("GET", "/admin/vehicle_prototypes"),
+  ]);
+  const section = (kind, title, list) => [
+    h("h2", {}, `${title}s (${list.length})`),
+    me.edits_prototypes ? h("div", { class: "actions" },
+      h("button", { type: "button", onclick: () => newPrototype(kind, title) }, `New ${title.toLowerCase()}`)) : null,
+    list.length ? h("ul", {}, list.map((p) => h("li", {},
+      h("a", { href: `#/${kind.slice(0, -1)}/${p.number}` }, `${p.number}: ${p.name}`),
+      h("span", { class: "muted" }, ` — ${p.keywords || "no keywords"}; ${p.shapes} shapes, ${p.overrides} overrides`))))
+      : h("p", { class: "muted" }, "None."),
+  ];
+  return [
+    h("h1", {}, "Prototypes"),
+    h("p", {}, "What Structures and Vehicles are made from: each shares its prototype's tiles."),
+    ...section("structure_prototypes", "Structure prototype", structures),
+    ...section("vehicle_prototypes", "Vehicle prototype", vehicles),
+  ];
+}
+
+// A new prototype: one tile, where it is entered (a Vehicle's controls there too).
+async function newPrototype(kind, title) {
+  await trying(async () => {
+    const body = {
+      format: 1, number: 0, name: `A new ${title.toLowerCase()}`, keywords: "new",
+      shapes: [{ kind: "box", sector: "inside", name: "Inside" }],
+    };
+    if (kind === "vehicle_prototypes") body.controls = [0, 0, 0];
+    const made = await json("POST", `/admin/${kind}`, { body });
+    say(`${title} ${made.number} made.`);
+    location.hash = `#/${kind.slice(0, -1)}/${made.number}`;
+  });
 }
 
 // ---- finding the way ----
@@ -492,7 +546,15 @@ async function route() {
   document.getElementById("nav").hidden = false;
   document.getElementById("who").textContent = `${me.name} (${me.level.name})`;
   const [, what, number] = location.hash.match(/^#\/(\w+)?\/?(\d+)?/) || [];
-  const views = { zone: zoneView, room: roomView, area: areaView, history: historyView };
+  const views = {
+    zone: zoneView,
+    room: roomView,
+    area: areaView,
+    prototypes: prototypesView,
+    structure_prototype: (n) => layoutView("structure_prototypes", n),
+    vehicle_prototype: (n) => layoutView("vehicle_prototypes", n),
+    history: historyView,
+  };
   const chosen = views[what] ?? zonesView;
   return trying(async () => {
     const made = await chosen(number === undefined ? undefined : Number(number));

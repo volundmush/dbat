@@ -1,5 +1,6 @@
-// An Area's map, for the admin page: one level (z) at a time on a canvas, each tile coloured by its sector, the edges
-// between Shapes drawn, overrides outlined, the destination marked. It zooms (the wheel, or + and −) and pans (dragging);
+// An Area's (or a prototype's) map, for the admin page: one level (z) at a time on a canvas, each tile coloured by its
+// sector, the edges between Shapes drawn, overrides outlined, the destination marked (and a vehicle prototype's
+// controls). It zooms (the wheel, or + and −) and pans (dragging);
 // clicking a tile picks it.
 //
 // Which tile is where is worked out here from the Area's document, as entities/areas.py does it (Shape.holds,
@@ -51,11 +52,12 @@ export function overridesByKey(area) {
   return new Map((area.overrides ?? []).map((o, i) => [key(...o.at), i]));
 }
 
-// The coordinates the Shapes, overrides and destination cover, one tile wider each way.
+// The coordinates the Shapes, overrides, destination (and a Vehicle's controls) cover, one tile wider each way.
 export function bounds(area) {
   const lo = [...(area.destination ?? [0, 0, 0])];
   const hi = [...lo];
   const take = (x, y, z) => [x, y, z].forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); });
+  if (area.controls) take(...area.controls);
   for (const s of area.shapes ?? []) {
     const [cx, cy, cz] = s.centre ?? [0, 0, 0];
     const r = s.reach ?? {};
@@ -283,6 +285,22 @@ export class AreaMap {
       c.beginPath();
       c.arc(px, py, s / 4, 0, Math.PI * 2);
       c.fillStyle = "#ffd400";
+      c.strokeStyle = "#000";
+      c.lineWidth = 1;
+      c.fill();
+      c.stroke();
+    }
+    const controls = this.area.controls; // (a vehicle prototype's: a diamond)
+    if (controls && controls[2] === this.z) {
+      const [px, py] = this.screen(controls[0], controls[1]);
+      const r = s / 3;
+      c.beginPath();
+      c.moveTo(px, py - r);
+      c.lineTo(px + r, py);
+      c.lineTo(px, py + r);
+      c.lineTo(px - r, py);
+      c.closePath();
+      c.fillStyle = "#00d4ff";
       c.strokeStyle = "#000";
       c.lineWidth = 1;
       c.fill();

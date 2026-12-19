@@ -25,16 +25,28 @@ from dbat.olc.fields import Field, FieldKind, fields_of
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.skills import Skill
 from dbat.storage.text import NO_HELP
-from dbat.storage.world_json import AreaFile, RoomDocument, ZoneSettings
+from dbat.storage.world_json import (
+    AreaFile,
+    RoomDocument,
+    StructurePrototypeFile,
+    VehiclePrototypeFile,
+    ZoneSettings,
+)
 from dbat.structs import GameWorld
 lazy from dbat.commands.informative.help import search_help
 
 __all__ = ["DOCUMENTS", "DocumentKind", "Limits", "limits", "schema"]
 
-type DocumentKind = Literal["zones", "rooms", "areas"]
+type DocumentKind = Literal["zones", "rooms", "areas", "structure_prototypes", "vehicle_prototypes"]
 type Json = dict[str, Any]
 
-DOCUMENTS: dict[DocumentKind, type[BaseModel]] = {"zones": ZoneSettings, "rooms": RoomDocument, "areas": AreaFile}
+DOCUMENTS: dict[DocumentKind, type[BaseModel]] = {
+    "zones": ZoneSettings,
+    "rooms": RoomDocument,
+    "areas": AreaFile,
+    "structure_prototypes": StructurePrototypeFile,
+    "vehicle_prototypes": VehiclePrototypeFile,
+}
 
 _EDITORS = (areaedit, redit, zedit)  # (imported for their field tables)
 _DRAFT = "http://json-schema.org/draft-07/schema#"
@@ -72,6 +84,27 @@ _NONE = Limits()
 
 
 _EXIT_FLAGS = _As(Exit, "exit_info")
+
+# What a prototype has as an Area has it (its form is an Area's, without the zone and the old rooms)
+_LAYOUT = {
+    "description": _As(Area, "description"),
+    "tile_name": _As(Area, "tile_name"),
+    "sector": _As(Area, "sector", one_of=Sector),
+    "flags": _As(Area, "flags", flags=RoomFlag),
+    "destination": _As(title="Where it is entered (x, y, z)"),
+    "shapes": _As(Area, "shapes"),
+    "overrides": _As(Area, "overrides"),
+}
+_STRUCTURE_PROTOTYPE = {
+    "format": _As(title="Format", fixed=True),
+    "number": _As(title="Number", fixed=True),
+    "name": _As(Area, "name", title="Name (for staff)"),
+    "keywords": _As(title="Keywords (what look and enter find it by)"),
+    "short_description": _As(title="Short description (a small capsule house)"),
+    "long_description": _As(title="Shown where it stands (A small capsule house stands here.)"),
+    "outside_description": _As(title="Looked at from outside", block=True),
+    **_LAYOUT,
+}
 
 # By model, then property. (A property not here keeps only what the model says of it.)
 _PROPERTIES: dict[str, dict[str, _As]] = {
@@ -132,6 +165,12 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "overrides": _As(Area, "overrides"),
         "old_rooms": _As(title="Old rooms"),
     },
+    "StructurePrototypeFile": _STRUCTURE_PROTOTYPE,
+    "VehiclePrototypeFile": {
+        **_STRUCTURE_PROTOTYPE,
+        "controls": _As(title="Where it is driven from (x, y, z)"),
+        "fuel": _As(title="How much fuel it holds", least=0),
+    },
     "ShapeFile": {
         "kind": _As(Shape, "kind"),
         "centre": _As(Shape, "centre"),
@@ -189,6 +228,8 @@ _TITLES = {
     "RoomDocument": "Room",
     "ZoneSettings": "Zone",
     "AreaFile": "Area",
+    "StructurePrototypeFile": "Structure prototype",
+    "VehiclePrototypeFile": "Vehicle prototype",
     "ExitFile": "Exit",
     "ExtraFile": "Extra description",
     "ShapeFile": "Shape",

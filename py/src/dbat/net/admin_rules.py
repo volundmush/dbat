@@ -4,6 +4,7 @@
   100 characters, a lifespan past 240 minutes, a reset's chance past 100%, a Shape's reach below 0...);
 - an exit to a room that isn't there (redit and areaedit ask again), a reset of a mob, object or trigger that isn't
   there (zedit asks again);
+- a prototype's destination, or a Vehicle's controls, where it has no tile (no one could enter it, or drive it);
 - a zone's levels above the level cap, or a new maximum below its minimum (zedit checks only that: a minimum may be
   set above a maximum of 0, as 5 zones have);
 - a zone's builders changed by a Builder (zedit: "Access Denied"), its range changed by anyone below Implementor, or to
@@ -20,12 +21,14 @@ from typing import cast
 
 from pydantic import BaseModel
 
+from dbat.entities.location import GridKind
 from dbat.net import admin_schema, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.olc.zedit import left_outside
 from dbat.storage.world_json import (
     AreaFile,
+    BadDocument,
     ExitFile,
     GiveFile,
     MobFile,
@@ -33,14 +36,17 @@ from dbat.storage.world_json import (
     PutFile,
     RemoveFile,
     RoomDocument,
+    StructurePrototypeFile,
     TriggerFile,
+    VehiclePrototypeFile,
     WearFile,
     ZoneSettings,
+    prototype_from_document,
 )
 from dbat.structs import GameWorld
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
 
-__all__ = ["area_problems", "must_be_better", "room_problems", "zone_problems", "zone_refusal"]
+__all__ = ["area_problems", "must_be_better", "prototype_problems", "room_problems", "zone_problems", "zone_refusal"]
 
 
 def _limits(document: BaseModel, where: str = "") -> Iterator[str]:
@@ -115,10 +121,25 @@ def room_problems(g: GameWorld, document: RoomDocument) -> set[str]:
     }
 
 
-def area_problems(g: GameWorld, document: AreaFile) -> set[str]:
+def area_problems(g: GameWorld, document: AreaFile | StructurePrototypeFile) -> set[str]:
     problems = set(_limits(document))
     for i, o in enumerate(document.overrides):
         problems.update(_exits(g, o.exits, f"overrides.{i}.exits."))
+    return problems
+
+
+def prototype_problems(g: GameWorld, kind: GridKind, document: StructurePrototypeFile) -> set[str]:
+    """An Area's problems, and its destination or controls where there's no tile (unless it can't be read at all,
+    which is refused as it's read)."""
+    problems = area_problems(g, document)
+    try:
+        p = prototype_from_document(g, kind, document)
+    except BadDocument:
+        return problems
+    if not p.has_tile(p.destination):
+        problems.add(f"destination: there is no tile at {p.destination}, where it is entered")
+    if isinstance(document, VehiclePrototypeFile) and p.controls is not None and not p.has_tile(p.controls):
+        problems.add(f"controls: there is no tile at {p.controls}")
     return problems
 
 

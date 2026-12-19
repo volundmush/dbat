@@ -134,6 +134,24 @@ class Browser:
                 self.driver.wait(10)
 
 
+def _click_tile(b: Browser, x: int, y: int) -> None:
+    """A click on the map, in the middle of the tile at (x, y) of the level shown."""
+    b.js("document.querySelector('canvas.area-map').scrollIntoView({block: 'center'})")
+    view = b.js("const c = document.querySelector('canvas.area-map');"
+                "return {...c.dataset, shown: c.getBoundingClientRect().width / c.width}")  # fmt: skip
+    pixels = float(view["scale"]) * view["shown"]  # (a tile's width, as shown)
+    b.click_at("canvas.area-map", round((x - float(view["cx"])) * pixels),
+               round((float(view["cy"]) - y) * pixels))  # fmt: skip
+
+
+def _sign_in(b: Browser, root: str, name: str) -> None:
+    b.go(f"{root}/admin/")
+    b.type("input[name=name]", name)
+    b.type("input[name=password]", PASSWORD)
+    b.click("button[type=submit]")
+    assert b.wait_text("main h1", "Zones") == "Zones"
+
+
 def test_the_page_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
     g = admin_site.served.g
     world_json.area_loads(g, "areas/2.json", json.dumps(AREA))
@@ -200,12 +218,7 @@ def test_the_page_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
 
             # the destination's tile, 1, 1, 0: its override
             def click_tile(x: int, y: int) -> None:
-                b.js("document.querySelector('canvas.area-map').scrollIntoView({block: 'center'})")
-                view = b.js("const c = document.querySelector('canvas.area-map');"
-                            "return {...c.dataset, shown: c.getBoundingClientRect().width / c.width}")  # fmt: skip
-                pixels = float(view["scale"]) * view["shown"]  # (a tile's width, as shown)
-                b.click_at("canvas.area-map", round((x - float(view["cx"])) * pixels),
-                           round((float(view["cy"]) - y) * pixels))  # fmt: skip
+                _click_tile(b, x, y)
 
             click_tile(1, 1)
             assert b.wait_text(".tile h3", "Tile 1, 1, 0").startswith("Tile 1, 1, 0: Forest, from Shape 1, overridden")
@@ -313,6 +326,53 @@ def test_the_map_puts_tiles_where_the_game_does(admin_site: AdminSite, tmp_path:
                 wrong = [(i, m, t) for i, (m, t) in enumerate(zip(mine, theirs, strict=True)) if m != t]
                 assert not wrong, (document.get("sector"), wrong[:5])
             assert sum(t[0] is not None for t in want[0]) > 100  # (enough tiles to mean something)
+        finally:
+            b.close()
+
+    admin_site.run(client)
+
+
+def test_prototypes_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
+    g = admin_site.served.g
+
+    def client(c: httpx.Client) -> None:
+        root = str(c.base_url).removesuffix("/api/v1/")
+        b = Browser(tmp_path)
+        try:
+            _sign_in(b, root, "Probe")  # (a Builder: may look, not change)
+            b.go(f"{root}/admin/#/prototypes")
+            assert b.wait_text("main h1", "Prototypes") == "Prototypes"
+            assert "Vehicle prototypes (0)" in b.wait_text("main", "Vehicle prototypes (0)")
+            assert b.js("return document.querySelectorAll('main button').length") == 0
+            b.click("#sign-out")
+
+            _sign_in(b, root, "Boss")
+            b.click("#nav a[href='#/prototypes']")
+            b.wait_text("main h1", "Prototypes")
+            b.click("main button:nth-of-type(1)")  # (the first: a new structure prototype)
+            assert b.wait_text("main h1", "Structure prototype 1") == "Structure prototype 1: A new structure prototype"
+            assert 1 in g.structure_prototypes
+            b.go(f"{root}/admin/#/prototypes")
+            assert "1: A new structure prototype" in b.wait_text("main ul", "A new structure prototype")
+            buttons = b.js("return [...document.querySelectorAll('main button')].map((e) => e.textContent)")
+            assert buttons == ["New structure prototype", "New vehicle prototype"]
+            b.js("document.querySelectorAll('main button')[1].click()")
+            assert b.wait_text("main h1", "Vehicle prototype 1") == "Vehicle prototype 1: A new vehicle prototype"
+            assert g.vehicle_prototypes[1].controls == Coordinates(0, 0, 0)
+            b.find("input[name='root[keywords]']")
+            assert b.js("return document.querySelector(\"[name^='root[fuel]']\") !== null")
+
+            _click_tile(b, 0, 0)
+            assert b.wait_text(".tile h3", "Tile 0, 0, 0") == "Tile 0, 0, 0: Inside, from Shape 1"
+            assert "as its Shape or the prototype makes it" in nn(b.text_of(".tile p"))
+            b.click(".tile button")
+            b.click(".tile button.primary")
+            assert b.wait_text("#notice", "Saved the override") == "Saved the override at 0, 0, 0."
+            assert list(g.vehicle_prototypes[1].overrides) == [Coordinates(0, 0, 0)]
+            assert "overridden" in b.wait_text(".tile h3", "overridden")
+            assert "change prototype #VP1 overrides" in b.wait_text(".history", "#VP1 overrides")
+            b.shot("6-vehicle-prototype")
+            assert not b.text_of("#notice") or "Saved" in nn(b.text_of("#notice"))
         finally:
             b.close()
 
