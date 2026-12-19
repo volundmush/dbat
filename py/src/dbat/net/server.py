@@ -35,6 +35,7 @@ from dbat.net.web_port import WebOptions, WebPort, WebPortError
 from dbat.storage.etc import load_config, load_toplist, save_time
 from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
+from dbat.storage.structures import save_changed_structures
 from dbat.structs import GameWorld, room_vnum
 from dbat.systems.rent import save_changed_players
 from dbat.util.log import add_json_log, mud_log, route_standard_logging, setup_log
@@ -179,6 +180,7 @@ class GameServer:
         close_all(g)
         if g.circle_reboot != 2:
             g.save_all()
+        save_changed_structures(g)  # (what lies in them: as players' things are saved, whatever the reboot)
         mud_log("Saving current MUD time.")
         save_time(g, g.time_info)
         if g.circle_reboot:

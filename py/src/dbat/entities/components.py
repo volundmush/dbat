@@ -244,11 +244,15 @@ class CarriedInventory(Inventory):
 
 
 def _house_crash(where: Location) -> None:
-    """A house's room is saved again when what's in it changes."""
+    """A house's room is saved again when what's in it changes; so is a Structure, when what's on its tiles does."""
+    from dbat.entities.areas import Tile
     from dbat.entities.flags import set_flag
 
     if RoomFlag.HOUSE in where.room_flags:
         set_flag(where.room, RoomFlag.HOUSE_CRASH, True)
+    place = where.place
+    if isinstance(place, Tile):
+        place.grid.note_contents_changed()
 
 
 class ContainerInventory(Inventory):

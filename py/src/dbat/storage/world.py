@@ -59,6 +59,7 @@ __all__ = [
     "load_prototypes",
     "load_zones",
     "new_area",
+    "numbered_files",
     "prototype_folder",
     "read_index",
     "save_area",
@@ -194,7 +195,7 @@ def load_zones(g: GameWorld, folder: str = ZONE_FILES) -> None:
     mud_log(f"   {len(g.zones)} zones, {len(g.rooms)} rooms.")
 
 
-def _numbered(folder: str) -> tuple[int | None, list[tuple[int, str, str]]]:
+def numbered_files(folder: str) -> tuple[int | None, list[tuple[int, str, str]]]:
     """A folder of numbered files, as the Areas' and the prototypes' are: the next number its index holds (None
     without one), and each file's number, path and text, in number order. LoadError if one can't be read."""
     index = f"{folder}index.json"
@@ -215,7 +216,7 @@ def load_areas(g: GameWorld, folder: str = AREA_FILES) -> None:
     none."""
     if not os.path.isdir(folder):
         return
-    following, found = _numbered(folder)
+    following, found = numbered_files(folder)
     if following is not None:
         g.next_area = following
     for n, path, text in found:
@@ -238,7 +239,7 @@ def load_prototypes(g: GameWorld, kind: GridKind, folder: str | None = None) -> 
     if not os.path.isdir(folder):
         return
     shelf = g.prototypes(kind)
-    following, found = _numbered(folder)
+    following, found = numbered_files(folder)
     if following is not None:
         shelf.next = following
     for n, path, text in found:

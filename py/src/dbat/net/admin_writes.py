@@ -472,6 +472,10 @@ def create_prototype_document(
 def _remove_prototype(g: GameWorld, account: Account, kind: GridKind, number: int) -> None:
     _must_edit_prototypes(account)
     _prototype(g, kind, number)
+    made = sorted(s.number for s in g.instances(kind).values() if s.special is None and s.prototype == number)
+    if made:
+        which = ", ".join(f"#{kind.value}{n}" for n in made[:5]) + (", ..." if len(made) > 5 else "")
+        raise Refused("in_use", f"{len(made)} made from it stand in the world ({which}): it can't be deleted.")
     delete_prototype(g, kind, number)
     delete_prototype_file(g, kind, number)  # (its index keeps the next number, which hasn't changed)
 

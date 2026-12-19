@@ -157,6 +157,9 @@ class _Structure:
     def tile(self, at: Coordinates) -> Tile | None:
         return tile_of(self, at)
 
+    def note_contents_changed(self) -> None:
+        pass
+
 
 def test_a_tile_of_a_grid_that_isnt_an_area() -> None:
     g = _world()

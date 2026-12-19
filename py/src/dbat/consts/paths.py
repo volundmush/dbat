@@ -50,7 +50,9 @@ __all__ = [
     "LIB_PLRTEXT",
     "LIB_PLRVARS",
     "LIB_SENSE",
+    "LIB_STRUCTURES",
     "LIB_USER",
+    "LIB_VEHICLES",
     "MAIL_FILE",
     "MAX_FILES",
     "MINDEX_FILE",
@@ -105,6 +107,8 @@ LIB_PLRVARS: Final = "plrvars/"
 LIB_PLRALIAS: Final = "plralias/"
 LIB_PLRFILES: Final = "plrfiles/"
 LIB_HOUSE: Final = "house/"
+LIB_STRUCTURES: Final = "structures/"  # a Structure a file, <number>.json, and index.json (storage/structures.py)
+LIB_VEHICLES: Final = "vehicles/"
 SLASH: Final = "/"
 SUF_OBJS: Final = "new"
 SUF_TEXT: Final = "text"

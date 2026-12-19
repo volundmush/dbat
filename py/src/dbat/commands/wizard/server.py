@@ -23,6 +23,7 @@ from dbat.util.args import take_arg
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int
 lazy from dbat.storage.houses import save_all_houses
+lazy from dbat.storage.structures import save_changed_structures
 
 __all__ = ["CmdCopyover", "CmdDc", "CmdLag", "CmdSaveall", "CmdShutdown", "CmdWizlock", "CmdWizupdate"]
 
@@ -240,6 +241,7 @@ class CmdSaveall(Command):
         else:
             g.save_all()
             save_all_houses(g)
+            save_changed_structures(g)
             ch.send("World and house files saved.\n\r")
 
 

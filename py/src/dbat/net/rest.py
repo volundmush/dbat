@@ -180,6 +180,7 @@ _STATUS = {
     "being_edited": 409,
     "exists": 409,
     "cannot_delete": 409,
+    "in_use": 409,
     "changed_since": 409,
     "cannot_undo": 409,
     "changed": 412,

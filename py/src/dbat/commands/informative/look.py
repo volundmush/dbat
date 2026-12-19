@@ -38,6 +38,7 @@ from dbat.name_table import NameTable
 from dbat.races import Race
 from dbat.structs import ExtraDescription
 from dbat.systems.boards import board_display_msg, board_vnum_of, show_board
+from dbat.systems.structures import found_here, list_standing, look_at_structure
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.stringutils import fname
@@ -663,6 +664,7 @@ def look_at_room(where: Location, ch: Character, ignore_brief: int) -> None:
     elif c.RoomFlag.HOUSE in where.room_flags:
         ch.send(f"@D[@GItems Stored@D: @g{check_saveroom_count(ch, None)}@D]@n\r\n")
     list_obj_to_char(where.contents_ids, ch, ObjectDisplay.LONG, False)
+    list_standing(ch, where)
     list_char_to_char(where.people_ids, ch)
 
 
@@ -914,6 +916,11 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
         look_at_char(found_char, ch)
         if ch is not found_char and not has_flag(ch, c.AffFlag.HIDE):
             act_triple(ActMessages("", "$n looks at you.", "$n looks at $N.", True), ch, None, found_char)
+        return
+
+    structure = found_here(ch, arg)
+    if structure is not None and bits is None:
+        look_at_structure(ch, structure)
         return
 
     # Strip off "number." from 2.foo and friends.

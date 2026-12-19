@@ -15,6 +15,7 @@ from dbat.net.resume import note_resume_rooms
 from dbat.storage.etc import save_time
 from dbat.storage.houses import save_all_houses
 from dbat.storage.players import save_player
+from dbat.storage.structures import save_changed_structures
 from dbat.structs import GameWorld
 from dbat.systems.rent import save_belongings
 from dbat.util.log import mud_log, mudlog
@@ -100,6 +101,7 @@ def finish_copyover(g: GameWorld) -> None:
     g.save_all()
     save_time(g, g.time_info)
     save_all_houses(g)
+    save_changed_structures(g)
     _save_players(g)
 
     # Everything the game was started with, so that it comes back the same, and in the same place; and the wizlock

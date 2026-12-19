@@ -54,6 +54,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.location import NOWHERE, Location
 from dbat.entities.room import Exit
+from dbat.entities.structures import Hatch, Structure
 from dbat.flags import GameFlag
 from dbat.name_table import NameTable
 from dbat.net.messages import ActMessages, To, act, act_triple
@@ -75,6 +76,7 @@ from dbat.systems.search import (
     isname,
 )
 from dbat.systems.spells import roll_skill
+from dbat.systems.structures import found_here, hatch_from_outside, inside_of, safe, way_out
 from dbat.systems.vehicles import drive_in_direction, find_control
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -86,6 +88,7 @@ from dbat.vnum import obj_vnum, room_vnum, vnum_or_none
 lazy from dbat.commands.offense.general import CmdFlee
 lazy from dbat.commands.olc import buildwalk
 lazy from dbat.dg import events
+lazy from dbat.storage.structures import save_structure
 
 __all__ = [
     "CmdCarry",
@@ -1375,6 +1378,11 @@ def _find_door(ch: Character, type_: str, dir_: str, cmdname: str) -> Direction 
     return None
 
 
+def _door_named(ch: Character, word: str) -> bool:
+    """Whether a way out of where ch is has a door by that keyword."""
+    return any((ex := ch.exit(d)) is not None and ex.keyword and is_name(word, ex.keyword) for d in Direction)
+
+
 def _has_key(ch: Character, key: obj_vnum | None) -> bool:
     if key == obj_vnum(1):
         return True
@@ -1704,6 +1712,14 @@ class DoorCommand(Command):
         type_, rest = take_arg(argument)
         dir_, rest = take_arg(rest)
         found, _, obj = generic_find(type_, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM, ch)
+        if found is None and not dir_ and not _door_named(ch, type_):
+            structure = found_here(ch, type_)
+            if structure is not None:  # its hatch, from outside
+                if self.act in (DoorAct.OPEN, DoorAct.CLOSE):
+                    hatch_from_outside(ch, structure, self.act is DoorAct.OPEN)
+                else:
+                    ch.send("You can't do that from out here.\r\n")
+                return
         if found is None:
             door = _find_door(ch, type_, dir_, _CMD_DOOR[self.act])
         if obj is not None and obj.type_flag not in (ItemType.CONTAINER, ItemType.VEHICLE, ItemType.HATCH):
@@ -1743,6 +1759,9 @@ class DoorCommand(Command):
             dclock = obj.value[VAL_DOOR_DCLOCK] if obj is not None else _door_exit(ch, door).dclock
             if _ok_pick(ch, keynum, pickproof, dclock, self.act, obj):
                 _do_doorcmd(ch, obj, door, self.act)
+                inside = inside_of(ch.location)
+                if inside is not None and door is not None and ch.exit(door) is inside.hatch_exit:
+                    save_structure(ch.world, inside)  # (its hatch, from inside)
 
 
 class CmdOpen(DoorCommand):
@@ -1884,6 +1903,86 @@ def _do_simple_enter(ch: Character, obj: Object, need_specials_check: bool) -> b
     return True
 
 
+def _pass_to(ch: Character, dest: Location, going: str, coming: str, need_specials_check: bool) -> bool:
+    """ch going into (or out of) a Structure or a Vehicle, as entering an object goes: what it costs and the entry
+    triggers checked, who ch drags or carries brought along; going and coming are what those left and those there are
+    shown. Whether ch went."""
+    was_in = ch.location
+    need_movement = _portal_move_cost(ch, dest, need_specials_check)
+    if need_movement < 0:
+        return False
+    if RoomFlag.GODROOM in dest.room_flags and ch.admlevel < AdminLevel.GREATER_GOD:
+        ch.send("You aren't godly enough to use that room!\r\n")
+        return False
+    if not (ch.is_npc() or has_flag(ch, AdminFlag.WALKANYWHERE)) and not has_flag(ch, AffFlag.FLYING):
+        ch.lose_stamina(need_movement, 0)
+    act(going, ch, sneaking=True)
+    if ch.drag is not None:
+        act("@C$n@w drags @c$N@w with $m.@n", ch, vict=ch.drag)
+    if ch.carried_character() is not None:
+        act("@C$n@w carries @c$N@w with $m.@n", ch, vict=ch.carried_character())
+    ch.leave()
+    ch.put_at(dest)
+    if not events.entry(ch):
+        ch.leave()
+        ch.put_at(was_in)
+        return False
+    act(coming, ch, hide_invisible=False, sneaking=True)
+    _bring_held(ch, True)
+    if ch.desc is not None:
+        look_at_room(ch.location, ch, 0)
+    if RoomFlag.DEATH in ch.location.room_flags and not has_flag(ch, AdminFlag.WALKANYWHERE):
+        log_death_trap(ch)
+        death_cry(ch)
+        ch.extract()
+        return False
+    events.entry_remembered(ch)
+    events.greet_remembered(ch)
+    return True
+
+
+def _followed(ch: Character, was_in: Location, then: Callable[[Character], object]) -> None:
+    """ch's followers who were there and are standing, following ch."""
+    for fol in ch.followers:
+        if fol.location == was_in and fol.position >= Position.STANDING:
+            act("You follow $N.\r\n", fol, vict=ch, to=To.ACTOR)
+            then(fol)
+
+
+def enter_structure(ch: Character, s: Structure, following: bool = False) -> bool:
+    """ch entering a Structure or a Vehicle standing where ch is, through its hatch, to the tile it's entered at."""
+    if ch.grappling is not None or ch.grappled is not None:
+        ch.send("You are grappling with someone!\r\n")
+        return False
+    if s.hatch is not Hatch.OPEN:
+        ch.send("Its hatch is closed.\r\n")
+        return False
+    inside = s.entrance()
+    if inside is None:
+        ch.send("It doesn't look like you can enter it at the moment.\r\n")
+        return False
+    was_in = ch.location
+    short = safe(s.short_description)
+    if not _pass_to(ch, inside.location, f"$n enters {short}.", "$n comes in through the hatch.", following):
+        return False
+    _followed(ch, was_in, lambda fol: enter_structure(fol, s, True))
+    return True
+
+
+def leave_structure(ch: Character, s: Structure, following: bool = False) -> bool:
+    """ch leaving the Structure or Vehicle ch is in, from any tile of it, to where it stands (or the nearest place
+    there is, going outward)."""
+    if ch.grappling is not None or ch.grappled is not None:
+        ch.send("You are grappling with someone!\r\n")
+        return False
+    was_in = ch.location
+    short = safe(s.short_description)
+    if not _pass_to(ch, way_out(ch.world, s), "$n leaves.", f"$n comes out of {short}.", following):
+        return False
+    _followed(ch, was_in, lambda fol: leave_structure(fol, s, True))
+    return True
+
+
 def _perform_enter_obj(ch: Character, obj: Object, need_specials_check: bool) -> bool:
     g = ch.world
     was_in = ch.location
@@ -1933,8 +2032,11 @@ class CmdEnter(Command):
             if obj is None:
                 t.number = None
                 obj = get_obj_in_equip_vis(ch, t, ch.equipment)
+            structure = found_here(ch, buf) if obj is None else None
             if obj is not None:  # We have an object to enter
                 _perform_enter_obj(ch, obj, False)
+            elif structure is not None:
+                enter_structure(ch, structure)
             else:  # Is there a door to enter?
                 for door in Direction:
                     ex = ch.exit(door)
@@ -2068,6 +2170,10 @@ class CmdLeave(Command):
         ch = self.ch
         if has_flag(ch, PlayerFlag.HEALT):
             ch.send("You are inside a healing tank!\r\n")
+            return
+        structure = inside_of(ch.location)
+        if structure is not None:  # (from anywhere in it, its hatch locked or not)
+            leave_structure(ch, structure)
             return
 
         for obj in ch.location.contents:

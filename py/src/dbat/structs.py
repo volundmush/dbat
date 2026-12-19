@@ -36,7 +36,7 @@ from dbat.consts import (
 )
 from dbat.entities.areas import Area, Coordinates, Grid
 from dbat.entities.location import NOWHERE, GridKind, GridRef, Location, means_place, read_place, read_tile
-from dbat.entities.structures import Prototypes
+from dbat.entities.structures import Instances, Prototypes
 from dbat.entities.world_edits import WorldEdits
 from dbat.loop.jobs import Jobs, JobsAtOnce
 from dbat.registry import IdList, IdTable, VnumTable
@@ -608,6 +608,8 @@ class GameWorld(WorldEdits):
     next_area: int = 1  # the next new Area's number: one is never used again
     structure_prototypes: Prototypes = field(default_factory=lambda: Prototypes(GridKind.STRUCTURE))
     vehicle_prototypes: Prototypes = field(default_factory=lambda: Prototypes(GridKind.VEHICLE))
+    structures: Instances = field(default_factory=lambda: Instances(GridKind.STRUCTURE))  # (entities/structures.py)
+    vehicles: Instances = field(default_factory=lambda: Instances(GridKind.VEHICLE))
     _places: dict[int, Location] = field(default_factory=lambda: {}, repr=False)  # at()'s, made once each
     ban_list: list[BanEntry] = field(default_factory=lambda: [])  # newest first
     invalid_list: list[str] = field(default_factory=lambda: [])
@@ -729,22 +731,28 @@ class GameWorld(WorldEdits):
         return Location(self, None, grid, at)
 
     def grid(self, ref: GridRef) -> Grid | None:
-        """The Grid of that kind and number, if there is one (only Areas, so far: Structures and Vehicles come with
-        phase 5's P3)."""
+        """The Area, Structure or Vehicle of that kind and number, if there is one."""
         if ref.number is None:
             return None
         if ref.kind is GridKind.AREA:
             return self.areas.get(ref.number)
-        return None
+        return self.instances(ref.kind).get(ref.number)
 
     def prototypes(self, kind: GridKind) -> Prototypes:
         """The prototypes of Structures, or of Vehicles."""
         return self.vehicle_prototypes if kind is GridKind.VEHICLE else self.structure_prototypes
 
+    def instances(self, kind: GridKind) -> Instances:
+        """The Structures, or the Vehicles."""
+        return self.vehicles if kind is GridKind.VEHICLE else self.structures
+
     def sweep_tiles(self) -> None:
-        """Forgets the tiles in play where nothing matters any more (Area.sweep())."""
+        """Forgets the tiles in play where nothing matters any more (Area.sweep(), Structure.sweep())."""
         for area in self.areas.values():
             area.sweep()
+        for kind in (GridKind.STRUCTURE, GridKind.VEHICLE):
+            for s in self.instances(kind).values():
+                s.sweep()
 
     def place_named(self, word: str) -> Location | None:
         """The place a whole word names, as str() writes it, "#R300" (or "300"), "#A2:59:399:2" or "#A2" (or "#S5:..."

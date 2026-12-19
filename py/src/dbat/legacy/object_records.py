@@ -32,6 +32,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.affect import affect_checked_specific
+from dbat.entities.location import Location
 from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.text import LineCursor, ascii_flags, scanf
@@ -211,17 +212,17 @@ class BagRows:
 
     __slots__ = ("ch_", "g_", "room_", "rows_")
 
-    def __init__(self, g: GameWorld, ch: Character | None, room: room_vnum | None) -> None:
+    def __init__(self, g: GameWorld, ch: Character | None, room: room_vnum | Location | None) -> None:
         self.g_ = g
         self.ch_ = ch
-        self.room_ = room
+        self.room_ = room if isinstance(room, Location) else g.at(room)  # (a room, or a tile)
         self.rows_: list[list[Object]] = [[] for _ in range(MAX_BAG_ROWS)]  # each list in file order
 
     def put(self, obj: Object) -> None:
         if self.ch_ is not None:
             self.ch_.inventory.add(obj)
         else:
-            obj.put_at(obj.world.at(self.room_))
+            obj.put_at(self.room_)
 
     def take(self, obj: Object) -> None:
         if self.ch_ is not None:

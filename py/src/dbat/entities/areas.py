@@ -228,6 +228,7 @@ class Grid(Protocol):
     def look(self, at: Coordinates) -> TileLook | None: ...
     def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None: ...
     def tile(self, at: Coordinates) -> Tile | None: ...
+    def note_contents_changed(self) -> None: ...
 
 
 def tile_of(grid: Grid, at: Coordinates) -> Tile | None:
@@ -271,6 +272,9 @@ class Area(Layout):
     def sweep(self) -> int:
         """Forgets the tiles where nothing matters any more; how many."""
         return sweep_grid(self)
+
+    def note_contents_changed(self) -> None:
+        """(What lies on an Area's tiles isn't saved.)"""
 
 
 _NO_TILE = TileLook(Sector.INSIDE, "", "", RoomFlag(0), 0)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dbat.consts import ExtraFlag
 from dbat.entities import Object
+from dbat.entities.location import Location
 from dbat.legacy import object_records
 from dbat.legacy.object_records import BagRows, RecordKind
 from dbat.legacy.text import LineCursor, TextReader
@@ -12,7 +13,7 @@ from dbat.registry import IdList
 from dbat.structs import GameWorld
 from dbat.vnum import room_vnum
 
-__all__ = ["dumps", "loads"]
+__all__ = ["dumps", "loads", "loads_at"]
 
 
 def _save(g: GameWorld, list_: IdList, out: list[str], location: int) -> None:
@@ -64,12 +65,18 @@ def dumps(g: GameWorld, contents: IdList) -> str:
 
 def loads(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
     """A house file's objects, put back in the house; LoadError if a record is broken partway through."""
+    loads_at(g, reader, g.at(vnum))
+
+
+def loads_at(g: GameWorld, reader: TextReader, where: Location) -> None:
+    """Records of objects, as a house file's, put back there (a room, or a tile of a Structure: storage/structures.py);
+    LoadError if a record is broken partway through."""
     in_ = LineCursor(reader)
     in_.next()
-    rows = BagRows(g, None, vnum)
+    rows = BagRows(g, None, where)
 
     def loaded(temp: Object, locate: int) -> None:
-        temp.put_at(g.at(vnum))
+        temp.put_at(where)
         rows.place(temp, locate)
 
     object_records.loads(g, in_, RecordKind.house, loaded)

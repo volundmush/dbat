@@ -109,7 +109,7 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
         return
     for name in names:
         if name in ("world", "room_vnums", "_places", "areas", "next_area", "structure_prototypes",
-                    "vehicle_prototypes", "superuser_level", "changes"):  # fmt: skip
+                    "vehicle_prototypes", "structures", "vehicles", "superuser_level", "changes"):  # fmt: skip
             # (a zone's rooms: told with their zones; g.at()'s, a cache; Areas, prototypes, the admin panel's level and
             # the history of changes, which the C++ hasn't)
             continue

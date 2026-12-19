@@ -2,6 +2,13 @@
 is a Layout (what tiles there are and what each is like, as an Area has) with what the thing looks like from outside;
 a Vehicle's also says where its controls are and how much fuel it holds.
 
+A Structure (a Vehicle is one that moves) stands in a place, its Location, where it is listed after the objects, looked
+at and entered by its prototype's keywords; it is never an object, so nothing picks it up. Its tiles are its own, as an
+Area's are, and so are its doors: each has copies of its prototype's exits, and its hatch, the way out of the tile it's
+entered at, to where it stands, with that hatch's state as its door. Its zone is where it stands' zone, however
+deeply nested; it can't stand inside itself. Its file is game state: structures/<n>.json, vehicles/<n>.json
+(storage/structures.py).
+
 Structures and Vehicles share their prototype's Layout: changing a prototype changes every one made from it. Each kind
 numbers its prototypes on its own (structure prototype 2 and vehicle prototype 2 are different), and a number is never
 used again. They are world content, kept in world/structure_prototypes/ and world/vehicle_prototypes/
@@ -12,16 +19,33 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-from dataclasses import dataclass
+import enum
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.entities.areas import Coordinates, Layout
-from dbat.entities.location import GridKind
+from dbat.consts import Direction, ExitFlag
+from dbat.entities.areas import Coordinates, Layout, Tile, sweep_grid, tile_of
+from dbat.entities.location import NOWHERE, GridKind, GridRef, Location
+from dbat.entities.room import Exit
 
 if TYPE_CHECKING:
+    from dbat.entities import Zone
+    from dbat.entities.areas import TileLook
     from dbat.structs import GameWorld
 
-__all__ = ["Prototype", "Prototypes", "copy_prototype", "delete_prototype", "put_prototype"]
+__all__ = [
+    "Hatch",
+    "Instances",
+    "Prototype",
+    "Prototypes",
+    "Structure",
+    "copy_prototype",
+    "delete_prototype",
+    "put_prototype",
+    "standing_at",
+]
+
+DEEPEST = 20  # how deeply they nest, at most, before the outside is taken to be lost (a file could make a loop)
 
 
 @dataclass(slots=True, eq=False)
@@ -81,3 +105,200 @@ def put_prototype(g: GameWorld, edited: Prototype) -> Prototype:
 def delete_prototype(g: GameWorld, kind: GridKind, number: int) -> Prototype | None:
     """The prototype taken out of the world (its number is never used again); None if there was none."""
     return g.prototypes(kind).pop(number, None)
+
+
+class Hatch(enum.Enum):
+    OPEN = "open"
+    CLOSED = "closed"
+    LOCKED = "locked"
+
+
+_HATCH_FLAGS = {
+    Hatch.OPEN: ExitFlag.ISDOOR | ExitFlag.PICKPROOF,
+    Hatch.CLOSED: ExitFlag.ISDOOR | ExitFlag.PICKPROOF | ExitFlag.CLOSED,
+    Hatch.LOCKED: ExitFlag.ISDOOR | ExitFlag.PICKPROOF | ExitFlag.CLOSED | ExitFlag.LOCKED,
+}
+
+
+def _bound(where: Location, ref: GridRef) -> Location:
+    """A place as a prototype's exit has it, in the one of ref: "#S:1:0:0" is that tile of it."""
+    if where.grid is not None and where.grid.number is None and where.at is not None and where.grid.kind is ref.kind:
+        return where.world.grid_tile(ref, where.at)
+    return where
+
+
+@dataclass(slots=True, eq=False)
+class Structure:
+    """A Structure, or a Vehicle (kind VEHICLE), in the world: a Grid of its prototype's Layout."""
+
+    world: GameWorld = field(repr=False)
+    kind: GridKind = GridKind.STRUCTURE
+    number: int = 0
+    prototype: int = 0  # its kind's prototype's number
+    special: Prototype | None = None  # its own Layout, copied from its prototype's, instead of the prototype's
+    standing: Location = NOWHERE  # where it is: place_at() moves it
+    owner: int | None = None  # a player's id
+    authorized: set[int] = field(default_factory=lambda: set())  # players' ids
+    fuel: int = 0  # a Vehicle's
+    tiles: dict[Coordinates, Tile] = field(default_factory=lambda: {}, repr=False)  # those in play
+    contents_changed: bool = False  # what lies on a tile changed since it was saved
+    hatch_exit: Exit = field(
+        default_factory=lambda: Exit(keyword="hatch", key=None, exit_info=_HATCH_FLAGS[Hatch.CLOSED])
+    )
+    _exits: dict[tuple[Coordinates, Direction], tuple[Exit, Exit]] = field(default_factory=lambda: {}, repr=False)
+
+    def __post_init__(self) -> None:
+        self.hatch_exit.to_room = self.standing
+
+    @property
+    def layout(self) -> Prototype | None:
+        """Its special one, or its prototype; None if that's gone."""
+        return self.special if self.special is not None else self.world.prototypes(self.kind).get(self.prototype)
+
+    @property
+    def ref(self) -> GridRef:
+        return GridRef(self.kind, self.number)
+
+    @property
+    def label(self) -> str:
+        return f"{'Vehicle' if self.kind is GridKind.VEHICLE else 'Structure'} {self.ref}"
+
+    @property
+    def keywords(self) -> str:
+        layout = self.layout
+        return layout.keywords if layout is not None else ""
+
+    @property
+    def short_description(self) -> str:
+        layout = self.layout
+        name = layout.short_description if layout is not None else ""
+        return name or ("a vehicle" if self.kind is GridKind.VEHICLE else "a structure")
+
+    @property
+    def long_description(self) -> str:
+        layout = self.layout
+        return (
+            layout.long_description if layout is not None else ""
+        ) or f"{self.short_description.capitalize()} is here."
+
+    @property
+    def outside_description(self) -> str:
+        layout = self.layout
+        return layout.outside_description if layout is not None else ""
+
+    @property
+    def hatch(self) -> Hatch:
+        flags = self.hatch_exit.exit_info
+        return Hatch.LOCKED if ExitFlag.LOCKED in flags else Hatch.CLOSED if ExitFlag.CLOSED in flags else Hatch.OPEN
+
+    @hatch.setter
+    def hatch(self, v: Hatch) -> None:
+        self.hatch_exit.exit_info = _HATCH_FLAGS[v]
+
+    def place_at(self, where: Location) -> None:
+        """Stands it there (its hatch leads there)."""
+        self.standing = where
+        self.hatch_exit.to_room = where
+
+    def holders(self) -> list[Structure]:
+        """The Structures and Vehicles it stands in, the nearest first (cut short at DEEPEST)."""
+        out: list[Structure] = []
+        where = self.standing
+        while where.grid is not None and len(out) <= DEEPEST:
+            grid = self.world.grid(where.grid)
+            if not isinstance(grid, Structure):
+                break
+            out.append(grid)
+            where = grid.standing
+        return out
+
+    def would_hold_itself(self, where: Location) -> bool:
+        """Whether standing there would put it inside itself (or in what's inside it)."""
+        while where.grid is not None:
+            grid = self.world.grid(where.grid)
+            if grid is self:
+                return True
+            if not isinstance(grid, Structure):
+                return False
+            where = grid.standing
+        return False
+
+    def outermost(self) -> Location:
+        """Where the outermost of what it stands in stands: not in a Structure or a Vehicle (NOWHERE in a loop)."""
+        holders = self.holders()
+        last = holders[-1] if holders else self
+        if len(holders) > DEEPEST:
+            return NOWHERE
+        return last.standing
+
+    @property
+    def zone(self) -> Zone | None:
+        """Where it stands' zone, however deeply nested."""
+        place = self.outermost().place
+        return place.zone if place is not None else None
+
+    @property
+    def destination(self) -> Coordinates:
+        layout = self.layout
+        return layout.destination if layout is not None else Coordinates()
+
+    def has_tile(self, at: Coordinates) -> bool:
+        layout = self.layout
+        return layout is not None and layout.has_tile(at)
+
+    def look(self, at: Coordinates) -> TileLook | None:
+        layout = self.layout
+        return layout.look(at) if layout is not None else None
+
+    def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None:
+        """As its Layout's, but its own copy of an exit (its own door), leading into it where the prototype's leads to
+        "#S:x:y:z"; and its hatch, out of the tile it's entered at."""
+        if way is Direction.OUTSIDE and at == self.destination:
+            return self.hatch_exit
+        layout = self.layout
+        out = layout.way(at, way) if layout is not None else None
+        if not isinstance(out, Exit):
+            return out
+        made = self._exits.get((at, way))
+        if made is None or made[0] is not out:
+            ref = self.ref
+            copied = dataclasses.replace(
+                out,
+                to_room=_bound(out.to_room, ref),
+                failroom=_bound(out.failroom, ref),
+                totalfailroom=_bound(out.totalfailroom, ref),
+            )
+            made = self._exits[(at, way)] = (out, copied)
+        return made[1]
+
+    def tile(self, at: Coordinates) -> Tile | None:
+        return tile_of(self, at)
+
+    def sweep(self) -> int:
+        return sweep_grid(self)
+
+    def note_contents_changed(self) -> None:
+        self.contents_changed = True
+
+    def entrance(self) -> Tile | None:
+        """The tile it's entered at."""
+        return self.tile(self.destination)
+
+
+class Instances(dict[int, Structure]):
+    """One kind's Structures (or Vehicles), by number, and the next new one's number."""
+
+    __slots__ = ("kind", "next")
+
+    def __init__(self, kind: GridKind) -> None:
+        super().__init__()
+        self.kind = kind
+        self.next = 1  # one is never used again
+
+
+def standing_at(g: GameWorld, where: Location) -> list[Structure]:
+    """The Structures, then the Vehicles, standing there, each in number order."""
+    if not where:
+        return []
+    return [s for kind in (GridKind.STRUCTURE, GridKind.VEHICLE) for _, s in sorted(g.instances(kind).items())
+            if s.standing == where]  # fmt: skip

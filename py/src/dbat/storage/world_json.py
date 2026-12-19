@@ -64,6 +64,8 @@ __all__ = [
     "index_loads",
     "loads",
     "new_room_rules",
+    "place_read",
+    "place_value",
     "prototype_document",
     "prototype_dumps",
     "prototype_file_model",
@@ -623,6 +625,16 @@ def _number(v: vnum | None) -> int | None:
 def _place_value(where: Location) -> int | str | None:
     """A place as a file holds it (see _place())."""
     return str(where) if where.grid is not None else _number(where.vnum)
+
+
+def place_value(where: Location) -> int | str | None:
+    """A place as the world's files hold it: a room's number (None for nowhere), or a tile as "#A2:59:399:2"."""
+    return _place_value(where)
+
+
+def place_read(g: GameWorld, v: int | str | None) -> Location:
+    """A place as the world's files hold it (place_value()); BadDocument if it isn't one."""
+    return _place(g, v)
 
 
 def _plain(text: str) -> str:

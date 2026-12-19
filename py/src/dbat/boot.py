@@ -24,6 +24,7 @@ from dbat.storage.houses import boot_houses
 from dbat.storage.paths import ensure_directory
 from dbat.storage.players import load_index
 from dbat.storage.rent import clean_all
+from dbat.storage.structures import load_structures
 from dbat.storage.text import load_context_help, load_levels, load_socials, load_text_pages
 from dbat.storage.world import boot_index, load_areas, load_prototypes, load_zones
 from dbat.structs import GameWorld
@@ -128,6 +129,14 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
         except LoadError as e:
             mud_log(f"SYSERR: {e.text()}")
             raise SystemExit(1) from None
+
+    mud_log("Loading Structures and Vehicles.")
+    try:
+        load_structures(g, GridKind.STRUCTURE)
+        load_structures(g, GridKind.VEHICLE)
+    except LoadError as e:
+        mud_log(f"SYSERR: {e.text()}")
+        raise SystemExit(1) from None
 
     if stop_at_first_reset:
         return
