@@ -1,14 +1,18 @@
-// The world's content: mob and object prototypes, listed (all, or a zone's) and each edited in its form, with its
-// history; made new, copied to a new number, and deleted (refused while a reset, shop or guild uses it).
+// The world's content: mob and object prototypes, shops, guilds and triggers, listed (all, or a zone's) and each edited
+// in its form, with its history; made new, copied to a new number, and deleted (a mob, object or trigger refused while
+// something uses it).
 
 import { addViews, goTo, h, json, trying } from "./core.js";
 import { documentForm, editableMark, liveHistory, load } from "./forms.js";
 
-// What differs between the kinds. `blank` is a new one's document, which the editors' limits allow.
+// What differs between the kinds: the list's columns after the number and name (with what a search finds besides),
+// what a document is headed with, and `blank`, a new one's document, which the editors' limits allow.
+const mobOf = (n) => (n === null ? "" : `mob ${n}`);
 const KINDS = {
   mobs: {
     title: "Mob", plural: "Mobs", view: "mob", history: "mob", key: (n) => `#M${n}`,
-    columns: ["Level"], cells: (m) => [String(m.level)],
+    columns: ["Keywords", "Level"], cells: (m) => [m.keywords, String(m.level)], found: (m) => m.keywords,
+    heading: (d) => d.short_description,
     blank: (number) => ({
       number, keywords: "mob new", short_description: "a new mob",
       long_description: "A new mob stands here, unfinished.\n", level: 1, armor: 10,
@@ -16,10 +20,32 @@ const KINDS = {
   },
   objects: {
     title: "Object", plural: "Objects", view: "object", history: "object", key: (n) => `#O${n}`,
-    columns: ["Type"], cells: (o) => [o.type],
+    columns: ["Keywords", "Type"], cells: (o) => [o.keywords, o.type], found: (o) => o.keywords,
+    heading: (d) => d.short_description,
     blank: (number) => ({
       number, keywords: "object new", short_description: "a new object",
       long_description: "A new object lies here, unfinished.", type: "other", wear: ["take"],
+    }),
+  },
+  shops: {
+    title: "Shop", plural: "Shops", view: "shop", history: "shop", key: (n) => `#SH${n}`,
+    columns: ["Keeper"], cells: (s) => [mobOf(s.keeper)], found: (s) => mobOf(s.keeper),
+    heading: (d) => (d.keeper === null ? "no keeper" : `kept by mob ${d.keeper}`),
+    blank: (number) => ({ number, buy_profit: 1.0, sell_profit: 1.0, close1: 28 }),
+  },
+  guilds: {
+    title: "Guild", plural: "Guilds", view: "guild", history: "guild", key: (n) => `#G${n}`,
+    columns: ["Master"], cells: (x) => [mobOf(x.guildmaster)], found: (x) => mobOf(x.guildmaster),
+    heading: (d) => (d.guildmaster === null ? "no master" : `mastered by mob ${d.guildmaster}`),
+    blank: (number) => ({ number, charge: 1.0, close: 28 }),
+  },
+  triggers: {
+    title: "Trigger", plural: "Triggers", view: "trigger", history: "trigger", key: (n) => `#T${n}`,
+    columns: ["For"], cells: (t) => [t.attach], found: (t) => t.attach,
+    heading: (d) => d.name,
+    blank: (number) => ({
+      number, name: "new trigger", attach: "mob", types: ["greet"], narg: 100,
+      script: "%echo% This trigger commandlist is not complete!\n",
     }),
   },
 };
@@ -32,17 +58,16 @@ function listView(kind) {
     if (zone !== undefined) params.set("zone", zone);
     const all = await json("GET", `/admin/${kind}?${params}`);
     const body = h("tbody");
-    const search = h("input", { type: "search", placeholder: "Search by number, name or keywords", class: "search" });
+    const search = h("input", { type: "search", placeholder: "Search by number or name", class: "search" });
     const fill = () => {
       const q = search.value.trim().toLowerCase();
       body.replaceChildren(...all
         .filter((t) => !q || String(t.number) === q || t.name.toLowerCase().includes(q)
-          || t.keywords.toLowerCase().includes(q))
+          || k.found(t).toLowerCase().includes(q))
         .slice(0, 1000)
         .map((t) => h("tr", {},
           h("td", { class: "number" }, h("a", { href: `#/${k.view}/${t.number}` }, String(t.number))),
           h("td", {}, h("a", { href: `#/${k.view}/${t.number}` }, t.name)),
-          h("td", {}, t.keywords),
           ...k.cells(t).map((c) => h("td", {}, c)),
           h("td", { class: "number" }, t.zone === null ? "" : h("a", { href: `#/zone/${t.zone}` }, String(t.zone))),
           h("td", {}, editableMark(t.editable)))));
@@ -57,7 +82,7 @@ function listView(kind) {
       h("div", { class: "actions" }, search,
         h("button", { type: "button", onclick: () => make(kind, k.blank) }, `New ${k.title.toLowerCase()}`)),
       h("table", {}, h("thead", {}, h("tr", {},
-        h("th", {}, "Number"), h("th", {}, "Name"), h("th", {}, "Keywords"), ...k.columns.map((c) => h("th", {}, c)),
+        h("th", {}, "Number"), h("th", {}, "Name"), ...k.columns.map((c) => h("th", {}, c)),
         h("th", {}, "Zone"), h("th", {}, "You may edit"))), body),
     ];
   };
@@ -81,10 +106,11 @@ function oneView(kind) {
     const history = await liveHistory(k.history, k.key(number));
     return [
       h("p", {}, h("a", { href: `#/${kind}` }, `← ${k.plural}`)),
-      h("h1", {}, `${k.title} ${number}: ${doc.value.short_description}`),
+      h("h1", {}, `${k.title} ${number}: ${k.heading(doc.value)}`),
       await documentForm(doc, {
         deletable: true, afterDelete: `#/${kind}`, onSaved: history.refresh, singular: k.title.toLowerCase(),
-        warning: "Its copies in the game go too. (It can be made again from the history.)",
+        warning: kind === "mobs" || kind === "objects"
+          ? "Its copies in the game go too. (It can be made again from the history.)" : "",
       }),
       h("div", { class: "actions" }, h("button", {
         type: "button", class: "copy",
@@ -95,9 +121,7 @@ function oneView(kind) {
   };
 }
 
-addViews({
-  mobs: listView("mobs"),
-  mob: oneView("mobs"),
-  objects: listView("objects"),
-  object: oneView("objects"),
-});
+addViews(Object.fromEntries(Object.entries(KINDS).flatMap(([kind, k]) => [
+  [kind, listView(kind)],
+  [k.view, oneView(kind)],
+])));

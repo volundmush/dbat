@@ -25,18 +25,23 @@ from dbat.consts import (
     MobFlag,
     Position,
     RoomFlag,
+    ScriptType,
     Sector,
     Sex,
+    ShopFlag,
     Size,
+    TradeFlag,
     WearFlag,
     WearSlot,
     ZoneFlag,
 )
-from dbat.entities import Character, Object, Room, Zone
+from dbat.dg import olc as trigedit
+from dbat.dg.triggers import Trigger
+from dbat.entities import Character, Guild, Object, Room, Shop, Zone
 from dbat.entities.areas import Area, Shape, TileOverride
 from dbat.entities.room import Exit
 from dbat.net.colour import colourize
-from dbat.olc import areaedit, medit, oedit, redit, zedit
+from dbat.olc import areaedit, gedit, medit, oedit, redit, sedit, zedit
 from dbat.olc.fields import Field, FieldKind, fields_of
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.races import Race
@@ -71,7 +76,7 @@ DOCUMENTS: dict[DocumentKind, type[BaseModel]] = {
     "vehicles": StructureDocument,
 }
 
-_EDITORS = (areaedit, medit, oedit, redit, zedit)  # (imported for their field tables)
+_EDITORS = (areaedit, gedit, medit, oedit, redit, sedit, trigedit, zedit)  # (imported for their field tables)
 _DRAFT = "http://json-schema.org/draft-07/schema#"
 _REF = "#/definitions/{model}"
 
@@ -328,6 +333,55 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "specific": _As(title="The skill or feat it changes, by number"),
     },
     "SpellFile": {"spell": _As(title="Spell (by number)"), "pages": _As(title="Pages")},
+    "ShopFile": {
+        "number": _As(title="Number", fixed=True),
+        "keeper": _As(Shop, "keeper", title="Keeper (a mob's number; none: no keeper)"),
+        "open1": _As(Shop, "open1", title="Opens (hour)"),
+        "close1": _As(Shop, "close1", title="Closes (hour)"),
+        "open2": _As(Shop, "open2", title="Opens again (hour)"),
+        "close2": _As(Shop, "close2", title="Closes again (hour)"),
+        "buy_profit": _As(Shop, "profit_buy", title="Sells at (times the cost)"),
+        "sell_profit": _As(Shop, "profit_sell", title="Buys at (times the cost)"),
+        "no_such_item1": _As(Shop, "no_such_item1", title="It hasn't the item"),
+        "no_such_item2": _As(Shop, "no_such_item2", title="The player hasn't the item"),
+        "missing_cash1": _As(Shop, "missing_cash1", title="It hasn't the cash"),
+        "missing_cash2": _As(Shop, "missing_cash2", title="The player hasn't the cash"),
+        "do_not_buy": _As(Shop, "do_not_buy", title="It doesn't buy that"),
+        "message_buy": _As(Shop, "message_buy", title="Sold (%d: the price)"),
+        "message_sell": _As(Shop, "message_sell", title="Bought (%d: the price)"),
+        "temper": _As(title="Temper, when the player can't pay (0: pukes, 1: smokes, else nothing)"),
+        "flags": _As(Shop, "bitvector", flags=ShopFlag),
+        "refuses": _As(Shop, "with_who", flags=TradeFlag),
+        "rooms": _As(Shop, "rooms", title='Rooms (a room\'s number, or a tile, "#A2:59:399:2")'),
+        "products": _As(Shop, "producing", title="Products (objects' numbers)"),
+        "buys": _As(Shop, "type", title="What it buys"),
+    },
+    "BuysFile": {
+        "type": _As(title="Item type", one_of=ItemType),
+        "keywords": _As(title="Which ones: extra flags or names, with ( ) | & and ^ for not (empty: all)"),
+    },
+    "GuildFile": {
+        "number": _As(title="Number", fixed=True),
+        "guildmaster": _As(Guild, "gm", title="Guild master (a mob's number; none: no master)"),
+        "skills": _As(Guild, "skills", title="Skills taught", flags=Skill),
+        "feats": _As(Guild, "feats", title="Feats taught (by number)"),
+        "charge": _As(Guild, "charge"),
+        "no_such_skill": _As(Guild, "no_such_skill"),
+        "not_enough_gold": _As(Guild, "not_enough_gold"),
+        "min_level": _As(Guild, "minlvl", title="Minimum level"),
+        "refuses": _As(Guild, "with_who", flags=TradeFlag),
+        "open": _As(Guild, "open", title="Opens (hour)"),
+        "close": _As(Guild, "close", title="Closes (hour)"),
+    },
+    "TriggerPrototypeFile": {
+        "number": _As(title="Number", fixed=True),
+        "name": _As(Trigger, "name"),
+        "attach": _As(Trigger, "attach_type", one_of=ScriptType),
+        "types": _As(Trigger, "trigger_type", title="Trigger types (by name, of its attach type's: greet, command...)"),
+        "narg": _As(Trigger, "narg"),
+        "argument": _As(Trigger, "arglist"),
+        "script": _As(Trigger, "program", block=True),
+    },
 }
 
 # What each model is called, in the form (each kind of reset, in a list of them)
@@ -356,6 +410,10 @@ _TITLES = {
     "ObjectPrototypeFile": "Object",
     "ObjectAffectFile": "Apply",
     "SpellFile": "Spell",
+    "ShopFile": "Shop",
+    "BuysFile": "Buys",
+    "GuildFile": "Guild",
+    "TriggerPrototypeFile": "Trigger",
 }
 
 

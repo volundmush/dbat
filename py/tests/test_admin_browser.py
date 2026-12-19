@@ -26,7 +26,7 @@ from dbat.entities.areas import Coordinates
 from dbat.entities.location import GridKind
 from dbat.storage import world_json
 from dbat.util.asserts import nn
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, trig_vnum
 
 _FIXTURES = (admin_site_fixture,)
 EL = "element-6066-11e4-a52e-4f735466cecf"  # (WebDriver's key for an element)
@@ -456,6 +456,49 @@ def test_mobs_and_objects_in_firefox(admin_site: AdminSite, tmp_path: Path) -> N
             assert b.wait_text("main h1", "Objects (").startswith("Objects (")  # (back to the list)
             assert b.wait_text("#notice", "Deleted") == "Deleted object 353."
             assert g.obj_proto(obj_vnum(353)) is None
+        finally:
+            b.close()
+
+    admin_site.run(client)
+
+
+def test_shops_guilds_and_triggers_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
+    g = admin_site.served.g
+
+    def client(c: httpx.Client) -> None:
+        root = str(c.base_url).removesuffix("/api/v1/")
+        b = Browser(tmp_path)
+        try:
+            _sign_in(b, root, "Boss")
+            b.go(f"{root}/admin/#/zone/3")
+            b.wait_text("main h1", "Zone 3")
+            b.click("main a[href='#/triggers/3']")
+            assert b.wait_text("main h1", "Zone 3's triggers").startswith("Zone 3's triggers (")
+            b.click("main a[href='#/trigger/300']")
+            assert b.wait_text("main h1", "Trigger 300").startswith("Trigger 300: ")
+            assert b.js("return document.querySelector(\"textarea[name='root[script]']\") !== null")
+            field = b.find("input[name='root[name]']")
+            b.cmd("POST", f"/element/{field}/clear", {})
+            b.cmd("POST", f"/element/{field}/value", {"text": "renamed in Firefox"})
+            b.js("arguments[0].dispatchEvent(new Event('change'))", {EL: field})
+            b.click("button.primary")
+            assert b.wait_text("#notice", "Saved") == "Saved."
+            assert nn(g.trigger_prototypes.find(trig_vnum(300))).name == "renamed in Firefox"
+            b.shot("10-trigger")
+
+            b.click("#nav a[href='#/shops']")
+            b.click("main a[href='#/shop/300']")
+            assert b.wait_text("main h1", "Shop 300") == "Shop 300: kept by mob 301"
+            b.shot("11-shop")
+
+            b.click("#nav a[href='#/guilds']")
+            assert b.wait_text("main h1", "Guilds").startswith("Guilds (")
+            b.click("main .actions button")  # New guild
+            b.cmd("POST", "/alert/text", {"text": "301"})
+            b.cmd("POST", "/alert/accept", {})
+            assert b.wait_text("main h1", "Guild 301") == "Guild 301: no master"
+            assert nn(g.guild(guild_vnum(301))).charge == 1.0
+            b.shot("12-guild")
         finally:
             b.close()
 

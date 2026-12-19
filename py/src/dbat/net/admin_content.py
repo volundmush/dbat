@@ -1,25 +1,34 @@
-"""The world's content in the admin panel (PYTHON_PORT.md, "Admin mode"): mob and object prototypes, each a kind of
-net/admin_kinds.py's, its document its zone's file's record (storage/content_json.py).
+"""The world's content in the admin panel (PYTHON_PORT.md, "Admin mode"): mob and object prototypes, shops, guilds and
+triggers, each a kind of net/admin_kinds.py's, its document its zone's file's record (storage/content_json.py).
 
 Who may edit one is the zone rule, as for rooms: a Builder the zones holding its number that name one of their
-characters, an Admin any. A document is put into the game as medit's and oedit's saves put it (put_mob_prototype,
-put_object_prototype; the copies in the game given its strings, or made again, and their scripts made again from its
-triggers; a board for a BOARD object), and its zone's file saved. What the editors refuse is refused
-(net/admin_rules.py: their fields' limits, a trigger that isn't there).
+characters, an Admin any. A document is put into the game as its telnet editor's save puts it, and its zone's file
+saved: a mob or object as medit's and oedit's (put_mob_prototype, put_object_prototype; the copies in the game given its
+strings, or made again, and their scripts made again from its triggers; a board for a BOARD object); a shop or guild as
+sedit's and gedit's (put_shop, put_guild; a new keeper or master given the shop's or guild's procedure, its own kept
+behind it); a trigger as trigedit's (the prototype, and every copy in the game, take the new script for their next
+run). What the editors refuse is refused (net/admin_rules.py: their fields' limits, a trigger, mob, object or room that
+isn't there, a message that would be an unsafe format).
 
-Deleting one is as medit's and oedit's delete (every copy in the game extracted), but refused while a reset loads it,
-or a shop keeps or makes it, or a guild has it as master: the editors take those out with it, and the history's undo
-couldn't put them back."""
+Deleting a mob or object is as medit's and oedit's delete (every copy in the game extracted), but refused while a reset
+loads it, or a shop keeps or makes it, or a guild has it as master: the editors take those out with it, and the
+history's undo couldn't put them back. Shops, guilds and triggers have no delete in their editors: here a shop or guild
+is deleted (its keeper or master given back its own procedure), and a trigger while nothing has it or attaches it."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import cast
 
 from pydantic import BaseModel
 
 from dbat.consts import ItemType
-from dbat.entities import Character, MobPrototype, Object, ObjectPrototype, Zone
+from dbat.dg.diagnostics import report_compile_errors
+from dbat.dg.olc import TriggerEditor
+from dbat.dg.triggers import TriggerPrototype
+from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Shop, Zone
 from dbat.entities.resets import (
+    AttachTrigger,
     GiveObject,
     LoadMob,
     LoadObject,
@@ -32,23 +41,44 @@ from dbat.net import admin_rules, admin_writes
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.net.admin_kinds import PanelKind, register
+from dbat.olc.gedit import GuildEditor
 from dbat.olc.medit import MobEditor
 from dbat.olc.oedit import ObjectEditor
+from dbat.olc.sedit import ShopEditor
 from dbat.storage import history
 from dbat.storage.boards import create_board, save_board
 from dbat.storage.content_json import (
+    GuildFile,
     MobPrototypeFile,
     ObjectPrototypeFile,
+    ShopFile,
+    TriggerPrototypeFile,
+    read_guild,
     read_mob,
     read_object,
+    read_shop,
+    read_trigger,
 )
-from dbat.storage.world import save_mobiles, save_objects
+from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_triggers
 from dbat.storage.world_json import BadDocument
 from dbat.structs import GameWorld
+from dbat.systems.spec_procs import guild as guild_proc
+from dbat.systems.spec_procs import shop_keeper
 from dbat.util.asserts import nn
-from dbat.vnum import mob_vnum, obj_vnum, zone_vnum
+from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, shop_vnum, trig_vnum, zone_vnum
 
-__all__ = ["MobListed", "Mobs", "ObjectListed", "Objects"]
+__all__ = [
+    "GuildListed",
+    "Guilds",
+    "MobListed",
+    "Mobs",
+    "ObjectListed",
+    "Objects",
+    "ShopListed",
+    "Shops",
+    "TriggerListed",
+    "Triggers",
+]
 
 
 class MobListed(BaseModel):
@@ -69,6 +99,36 @@ class ObjectListed(BaseModel):
     name: str
     keywords: str
     type: str
+    zone: int | None
+    editable: bool
+
+
+class ShopListed(BaseModel):
+    """A shop, in its list: its keeper's name, if it has one."""
+
+    number: int
+    name: str
+    keeper: int | None
+    zone: int | None
+    editable: bool
+
+
+class GuildListed(BaseModel):
+    """A guild, in its list: its master's name, if it has one."""
+
+    number: int
+    name: str
+    guildmaster: int | None
+    zone: int | None
+    editable: bool
+
+
+class TriggerListed(BaseModel):
+    """A trigger, in its list."""
+
+    number: int
+    name: str
+    attach: str  # mob, object or room
     zone: int | None
     editable: bool
 
@@ -96,12 +156,10 @@ def _matches(q: str | None, number: int, *texts: str) -> bool:
     return q == str(number) or any(q in text.lower() for text in texts)
 
 
-def _check(g: GameWorld, thing: history.Thing, document: MobPrototypeFile | ObjectPrototypeFile) -> None:
+def _check(g: GameWorld, thing: history.Thing, document: admin_rules.ContentDocument) -> None:
     now = history.document_of(g, thing, document.number)
     admin_rules.must_be_better(
-        admin_rules.content_problems(g, cast("MobPrototypeFile | ObjectPrototypeFile", now))
-        if now is not None
-        else set(),
+        admin_rules.content_problems(g, cast("admin_rules.ContentDocument", now)) if now is not None else set(),
         admin_rules.content_problems(g, document),
     )
 
@@ -116,23 +174,53 @@ def _in_use(uses: list[str], singular: str, number: int) -> None:
         raise Refused("in_use", f"{singular.capitalize()} {number} is used by {shown}: take those out first.")
 
 
+class _InZone(PanelKind):
+    """A kind numbered in its zone's range, whom the zone rule lets edit, listed by zone and by a search."""
+
+    def may_edit(self, g: GameWorld, account: Account, number: int) -> None:
+        zone = _zone_of(g, self.singular, number)
+        admin_writes.must_edit(account, zone, zone.number.value)
+
+    def editor_number(self, session: object) -> int | None:
+        """The number of the one a telnet editor's session has open, if it's an editor of this kind."""
+        return None
+
+    def editing(self, g: GameWorld, number: int) -> str | None:
+        for d in g.each_connection():
+            if d.olc is not None and self.editor_number(d.olc) == number and d.character is not None:
+                return d.character.name
+        return None
+
+    def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
+        """Each one's number, the texts a search finds it by, and its row in the list (given its zone and whether
+        the account may edit it)."""
+        return []
+
+    def listing(self, g: GameWorld, account: Account, q: str | None, zone: int | None, limit: int) -> list[BaseModel]:
+        within = _listed_zone(g, zone)
+        out: list[BaseModel] = []
+        for n, texts, row in self.rows(g):
+            if within is not None and not within.bot <= n <= within.top:
+                continue
+            if not _matches(q, n, *texts):
+                continue
+            holder = g.zone_holding(n)
+            out.append(row(holder.number.value if holder else None, _editable(account, holder)))
+            if len(out) >= limit:
+                break
+        return out
+
+
 @register
-class Mobs(PanelKind):
+class Mobs(_InZone):
     thing = "mob"
     route = "mobs"
     singular = "mob"
     model = MobPrototypeFile
     listed = MobListed
 
-    def may_edit(self, g: GameWorld, account: Account, number: int) -> None:
-        zone = _zone_of(g, self.singular, number)
-        admin_writes.must_edit(account, zone, zone.number.value)
-
-    def editing(self, g: GameWorld, number: int) -> str | None:
-        for d in g.each_connection():
-            if isinstance(d.olc, MobEditor) and d.olc.vnum == mob_vnum(number) and d.character is not None:
-                return d.character.name
-        return None
+    def editor_number(self, session: object) -> int | None:
+        return session.vnum.value if isinstance(session, MobEditor) else None
 
     def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
         assert isinstance(document, MobPrototypeFile)
@@ -172,42 +260,25 @@ class Mobs(PanelKind):
             raise Refused("cannot_delete", f"Mob {number} couldn't be deleted.")
         save_mobiles(g, g.zone_holding(number))
 
-    def listing(self, g: GameWorld, account: Account, q: str | None, zone: int | None, limit: int) -> list[BaseModel]:
-        within = _listed_zone(g, zone)
-        out: list[BaseModel] = []
-        for v, mob in g.mob_prototypes.visit():
-            n = v.value
-            if within is not None and not within.bot <= n <= within.top:
-                continue
-            if not _matches(q, n, mob.name, mob.short_descr):
-                continue
-            holder = g.zone_holding(n)
-            out.append(MobListed(number=n, name=mob.short_descr, keywords=mob.name, level=mob.race_level,
-                                 zone=holder.number.value if holder else None,
-                                 editable=_editable(account, holder)))  # fmt: skip
-            if len(out) >= limit:
-                break
-        return out
+    def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
+        def row(mob: MobPrototype) -> Callable[[int | None, bool], BaseModel]:
+            return lambda zone, editable: MobListed(number=mob.vnum.value, name=mob.short_descr, keywords=mob.name,
+                                                    level=mob.race_level, zone=zone, editable=editable)  # fmt: skip
+
+        return [(v.value, (mob.name, mob.short_descr), row(mob)) for v, mob in g.mob_prototypes.visit()]
 
 
 @register
-class Objects(PanelKind):
+class Objects(_InZone):
     thing = "object"
     route = "objects"
     singular = "object"
     model = ObjectPrototypeFile
     listed = ObjectListed
 
-    def may_edit(self, g: GameWorld, account: Account, number: int) -> None:
-        zone = _zone_of(g, self.singular, number)
-        admin_writes.must_edit(account, zone, zone.number.value)
-
-    def editing(self, g: GameWorld, number: int) -> str | None:
-        for d in g.each_connection():
-            session = d.olc
-            if (isinstance(session, ObjectEditor) and not session.individual and session.vnum == obj_vnum(number)
-                    and d.character is not None):  # fmt: skip
-                return d.character.name
+    def editor_number(self, session: object) -> int | None:
+        if isinstance(session, ObjectEditor) and not session.individual:  # (iedit's is an object in the game)
+            return session.vnum.value
         return None
 
     def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
@@ -252,22 +323,193 @@ class Objects(PanelKind):
             raise Refused("cannot_delete", f"Object {number} couldn't be deleted.")
         save_objects(g, g.zone_holding(number))
 
-    def listing(self, g: GameWorld, account: Account, q: str | None, zone: int | None, limit: int) -> list[BaseModel]:
-        within = _listed_zone(g, zone)
-        out: list[BaseModel] = []
-        for v, obj in g.object_prototypes.visit():
-            n = v.value
-            if within is not None and not within.bot <= n <= within.top:
-                continue
-            if not _matches(q, n, obj.name, obj.short_description):
-                continue
-            holder = g.zone_holding(n)
-            out.append(ObjectListed(number=n, name=obj.short_description, keywords=obj.name,
-                                    type=obj.type_flag.name.lower(), zone=holder.number.value if holder else None,
-                                    editable=_editable(account, holder)))  # fmt: skip
-            if len(out) >= limit:
-                break
-        return out
+    def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
+        def row(obj: ObjectPrototype) -> Callable[[int | None, bool], BaseModel]:
+            return lambda zone, editable: ObjectListed(
+                number=obj.vnum.value, name=obj.short_description, keywords=obj.name, type=obj.type_flag.name.lower(),
+                zone=zone, editable=editable)  # fmt: skip
+
+        return [(v.value, (obj.name, obj.short_description), row(obj)) for v, obj in g.object_prototypes.visit()]
+
+
+def _named(g: GameWorld, mob: mob_vnum | None) -> str:
+    proto = g.mob_proto(mob) if mob is not None else None
+    return proto.short_descr if proto is not None else ""
+
+
+def _take_on(g: GameWorld, holder: Shop | Guild, before: mob_vnum | None, now: mob_vnum | None,
+             procedure: Callable[..., object]) -> None:  # fmt: skip
+    """A new keeper or master given the shop's or guild's procedure, its own kept behind it (as sedit's set_keeper and
+    gedit's set_trainer); the same one keeps what it had; none, none."""
+    if now is None:
+        holder.func = None
+        return
+    if now == before:
+        return
+    index = nn(g.mob_proto(now))
+    holder.func = index.func if index.func is not procedure else None
+    index.func = procedure
+
+
+def _give_back(g: GameWorld, holder: Shop | Guild, procedure: Callable[..., object]) -> None:
+    """A deleted shop's keeper, or guild's master, given back its own procedure (unless another still uses it)."""
+    who = holder.keeper if isinstance(holder, Shop) else holder.gm
+    index = g.mob_proto(who) if who is not None else None
+    if index is None or index.func is not procedure:
+        return
+    others = [s for s in g.shops.all() if s.keeper == who] if isinstance(holder, Shop) else [
+        gd for gd in g.guilds.all() if gd.gm == who]  # fmt: skip
+    if not others:
+        index.func = holder.func
+
+
+@register
+class Shops(_InZone):
+    thing = "shop"
+    route = "shops"
+    singular = "shop"
+    model = ShopFile
+    listed = ShopListed
+
+    def editor_number(self, session: object) -> int | None:
+        return session.number.value if isinstance(session, ShopEditor) else None
+
+    def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
+        assert isinstance(document, ShopFile)
+        _check(g, "shop", document)
+        vnum = shop_vnum(document.number)
+        edited = Shop(g)
+        now = g.shop(vnum)
+        if now is not None:
+            edited.copy_from(now)  # (its procedure, and what the game keeps of it: its bank account)
+        try:
+            read_shop(g, edited, document)
+        except BadDocument as e:
+            raise _bad(e) from None
+        if now is not None:
+            edited.bankAccount, edited.lastsort, edited.func = now.bankAccount, now.lastsort, now.func
+        _take_on(g, edited, now.keeper if now is not None else None, edited.keeper, shop_keeper)
+        g.put_shop(edited)
+        save_shops(g, g.zone_holding(document.number))
+
+    def remove(self, g: GameWorld, account: Account, number: int) -> None:
+        shop = nn(g.shop(shop_vnum(number)))
+        g.shops.take(shop.vnum)
+        _give_back(g, shop, shop_keeper)
+        save_shops(g, g.zone_holding(number))
+
+    def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
+        def row(shop: Shop, name: str) -> Callable[[int | None, bool], BaseModel]:
+            keeper = shop.keeper.value if shop.keeper is not None else None
+            return lambda zone, editable: ShopListed(number=shop.vnum.value, name=name, keeper=keeper, zone=zone,
+                                                     editable=editable)  # fmt: skip
+
+        return [(v.value, (name := _named(g, s.keeper),), row(s, name)) for v, s in g.shops.visit()]
+
+
+@register
+class Guilds(_InZone):
+    thing = "guild"
+    route = "guilds"
+    singular = "guild"
+    model = GuildFile
+    listed = GuildListed
+
+    def editor_number(self, session: object) -> int | None:
+        return session.number.value if isinstance(session, GuildEditor) else None
+
+    def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
+        assert isinstance(document, GuildFile)
+        _check(g, "guild", document)
+        vnum = guild_vnum(document.number)
+        edited = Guild(g)
+        now = g.guild(vnum)
+        if now is not None:
+            edited.copy_from(now)
+        try:
+            read_guild(g, edited, document)
+        except BadDocument as e:
+            raise _bad(e) from None
+        if now is not None:
+            edited.func = now.func
+        _take_on(g, edited, now.gm if now is not None else None, edited.gm, guild_proc)
+        g.put_guild(edited)
+        save_guilds(g, g.zone_holding(document.number))
+
+    def remove(self, g: GameWorld, account: Account, number: int) -> None:
+        guild = nn(g.guild(guild_vnum(number)))
+        g.guilds.take(guild.vnum)
+        _give_back(g, guild, guild_proc)
+        save_guilds(g, g.zone_holding(number))
+
+    def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
+        def row(guild: Guild, name: str) -> Callable[[int | None, bool], BaseModel]:
+            gm = guild.gm.value if guild.gm is not None else None
+            return lambda zone, editable: GuildListed(number=guild.vnum.value, name=name, guildmaster=gm, zone=zone,
+                                                      editable=editable)  # fmt: skip
+
+        return [(v.value, (name := _named(g, gd.gm),), row(gd, name)) for v, gd in g.guilds.visit()]
+
+
+@register
+class Triggers(_InZone):
+    thing = "trigger"
+    route = "triggers"
+    singular = "trigger"
+    model = TriggerPrototypeFile
+    listed = TriggerListed
+
+    def editor_number(self, session: object) -> int | None:
+        return session.vnum.value if isinstance(session, TriggerEditor) else None
+
+    def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
+        assert isinstance(document, TriggerPrototypeFile)
+        _check(g, "trigger", document)
+        vnum = trig_vnum(document.number)
+        edited = TriggerPrototype(vnum=vnum)
+        try:
+            read_trigger(edited, document)
+        except BadDocument as e:
+            raise _bad(e) from None
+        # Then as trigedit's save
+        index = g.trigger_prototypes.find(vnum)
+        if index is not None:
+            index.copy_from(edited)
+            # Every copy takes the new script for its next run (one running or waiting finishes on the one it started).
+            for _, live in g.triggers.visit():
+                if live.prototype is index:
+                    live.arglist = index.arglist
+                    live.name = index.name
+                    live.program = index.program
+                    live.trigger_type = index.trigger_type
+                    live.attach_type = index.attach_type
+                    live.narg = index.narg
+                    live.data_type = index.data_type
+        else:
+            g.trigger_prototypes.insert(vnum, edited)
+        report_compile_errors(nn(g.trigger_prototypes.find(vnum)))
+        save_triggers(nn(g.zone_holding(document.number)))
+
+    def remove(self, g: GameWorld, account: Account, number: int) -> None:
+        vnum = trig_vnum(number)
+        index = nn(g.trigger_prototypes.find(vnum))
+        uses = [f"mob {v}" for v, m in g.mob_prototypes.visit() if vnum in m.proto_script]
+        uses += [f"object {v}" for v, o in g.object_prototypes.visit() if vnum in o.proto_script]
+        uses += [f"room {r.number}" for r in g.rooms.all() if vnum in r.proto_script]
+        uses += [f"a reset in room {room.number}" for room in g.rooms.all() for r, _ in each_reset(room.resets)
+                 if isinstance(r, AttachTrigger) and r.trigger == vnum]  # fmt: skip
+        uses += ["a copy in the game" for _, live in g.triggers.visit() if live.prototype is index][:1]
+        _in_use(uses, self.singular, number)
+        g.trigger_prototypes.take(vnum)
+        save_triggers(nn(g.zone_holding(number)))
+
+    def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
+        def row(trig: TriggerPrototype) -> Callable[[int | None, bool], BaseModel]:
+            return lambda zone, editable: TriggerListed(number=trig.vnum.value, name=trig.name,
+                                                        attach=trig.attach_type.name.lower(), zone=zone,
+                                                        editable=editable)  # fmt: skip
+
+        return [(v.value, (t.name,), row(t)) for v, t in g.trigger_prototypes.visit()]
 
 
 def _editable(account: Account, zone: Zone | None) -> bool:

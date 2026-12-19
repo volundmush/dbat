@@ -1,6 +1,7 @@
-"""Mobs and objects in the admin panel (net/admin_content.py): a change made there and the same change made in medit or
-oedit give the same file; the copies in the game follow; what the editors refuse is refused; who may; deleting (refused
-while in use), making, and undoing; and the routes, with the forms' choices."""
+"""The world's content in the admin panel (net/admin_content.py): mobs, objects, shops, guilds and triggers. A change
+made there and the same change made in its telnet editor give the same file; the copies in the game follow; a shop's
+keeper and a guild's master take on its procedure; what the editors refuse is refused; who may; deleting (refused while
+in use), making, and undoing; and the routes, with the forms' choices."""
 
 from __future__ import annotations
 
@@ -21,11 +22,24 @@ from dbat.net.accounts import Account
 from dbat.net.admin_content import MobListed, Mobs, Objects
 from dbat.net.admin_kinds import PanelKind, kinds
 from dbat.net.admin_writes import etag
-from dbat.storage.content_json import MobPrototypeFile, ObjectPrototypeFile, mob_document, object_document
+from dbat.storage.content_json import (
+    GuildFile,
+    MobPrototypeFile,
+    ObjectPrototypeFile,
+    ShopFile,
+    TriggerPrototypeFile,
+    guild_document,
+    mob_document,
+    object_document,
+    shop_document,
+    trigger_document,
+)
 from dbat.storage.history import document_of
 from dbat.structs import GameWorld
+from dbat.systems.spec_procs import guild as guild_proc
+from dbat.systems.spec_procs import shop_keeper
 from dbat.util.asserts import nn
-from dbat.vnum import mob_vnum, obj_vnum
+from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, shop_vnum, trig_vnum
 
 _FIXTURES = (admin_site_fixture,)
 
@@ -35,6 +49,9 @@ FIXTURE = Account("Maker", slots=["Fixture", "Empty", "Empty"], superuser_level=
 
 MOBS = kinds()["mob"]
 OBJECTS = kinds()["object"]
+SHOPS = kinds()["shop"]
+GUILDS = kinds()["guild"]
+TRIGGERS = kinds()["trigger"]
 
 
 @pytest.fixture
@@ -57,6 +74,18 @@ def _mob(g: GameWorld, n: int) -> MobPrototypeFile:
 
 def _obj(g: GameWorld, n: int) -> ObjectPrototypeFile:
     return object_document(nn(g.obj_proto(obj_vnum(n))))
+
+
+def _shop(g: GameWorld, n: int) -> ShopFile:
+    return shop_document(nn(g.shop(shop_vnum(n))))
+
+
+def _guild(g: GameWorld, n: int) -> GuildFile:
+    return guild_document(nn(g.guild(guild_vnum(n))))
+
+
+def _trigger(g: GameWorld, n: int) -> TriggerPrototypeFile:
+    return trigger_document(nn(g.trigger_prototypes.find(trig_vnum(n))))
 
 
 def _tag(g: GameWorld, kind: PanelKind, n: int) -> str:
@@ -237,3 +266,106 @@ def test_the_routes(admin_site: AdminSite) -> None:
 
 def test_the_kinds() -> None:
     assert isinstance(MOBS, Mobs) and isinstance(OBJECTS, Objects)
+
+
+def test_shops_guilds_and_triggers_save_as_the_editors_do() -> None:
+    g = th.th_boot_at(1_800_000_000)
+    ch = _mason(g)
+    _type(ch, "sedit 300", "5", "1.5", "q", "y")
+    _type(ch, "gedit 300", "5", "2.5", "q", "y")
+    _type(ch, "trigedit 300", "1", "renamed by trigedit", "q", "y")
+    by_editor = (_file("shops"), _file("guilds"), _file("triggers"), _shop(g, 300), _guild(g, 300),
+                 _trigger(g, 300))  # fmt: skip
+    th.th_shutdown(g)
+
+    g = th.th_boot_at(1_800_000_000)
+    admin_kinds.put(g, BOSS, SHOPS, 300, _shop(g, 300).model_copy(update={"buy_profit": 1.5}), "*")
+    admin_kinds.put(g, BOSS, GUILDS, 300, _guild(g, 300).model_copy(update={"charge": 2.5}), "*")
+    admin_kinds.put(g, BOSS, TRIGGERS, 300, _trigger(g, 300).model_copy(update={"name": "renamed by trigedit"}), "*")
+    assert (_file("shops"), _file("guilds"), _file("triggers"), _shop(g, 300), _guild(g, 300),
+            _trigger(g, 300)) == by_editor  # fmt: skip
+    assert [c.key for c in g.changes.history()][:3] == ["#T300", "#G300", "#SH300"]
+    th.th_shutdown(g)
+
+
+def test_a_keeper_and_a_master_take_on_the_procedure(world: GameWorld) -> None:
+    g = world
+    own = nn(g.mob_proto(mob_vnum(302))).func
+    assert own is not shop_keeper and own is not guild_proc
+    admin_kinds.put(g, BOSS, SHOPS, 300, _shop(g, 300).model_copy(update={"keeper": 302}), "*")
+    shop = nn(g.shop(shop_vnum(300)))
+    assert (shop.keeper, nn(g.mob_proto(mob_vnum(302))).func, shop.func) == (mob_vnum(302), shop_keeper, own)
+    admin_kinds.put(g, BOSS, SHOPS, 300, _shop(g, 300).model_copy(update={"buy_profit": 2.0}), "*")
+    assert nn(g.shop(shop_vnum(300))).func is own  # (the same keeper keeps what it had)
+    gone = nn(admin_kinds.delete(g, BOSS, SHOPS, 300, "*"))
+    assert g.shop(shop_vnum(300)) is None and nn(g.mob_proto(mob_vnum(302))).func is own
+    admin_writes.undo(g, BOSS, gone.id)
+    assert nn(g.shop(shop_vnum(300))).keeper == mob_vnum(302)
+    assert nn(g.mob_proto(mob_vnum(302))).func is shop_keeper
+
+    admin_kinds.put(g, BOSS, GUILDS, 300, _guild(g, 300).model_copy(update={"guildmaster": 310}), "*")
+    assert nn(g.mob_proto(mob_vnum(310))).func is guild_proc
+    admin_kinds.put(g, BOSS, GUILDS, 300, _guild(g, 300).model_copy(update={"guildmaster": None}), "*")
+    assert nn(g.guild(guild_vnum(300))).gm is None
+
+
+def test_shops_guilds_and_triggers_refused(world: GameWorld) -> None:
+    g = world
+    shop = _shop(g, 300)
+
+    def refused(kind: PanelKind, number: int, document: Any) -> str:
+        return _refused("bad_document", admin_kinds.put, g, BOSS, kind, number, document, "*")
+
+    assert refused(SHOPS, 300, shop.model_copy(update={"keeper": 999})) == "Keeper: there is no mob 999."
+    assert refused(SHOPS, 300, shop.model_copy(update={"products": [999]})) == "Products.0: there is no object 999."
+    assert refused(SHOPS, 300, shop.model_copy(update={"rooms": [98765]})) == "Rooms.0: there is no room 98765."
+    assert refused(SHOPS, 300, shop.model_copy(update={"open1": 30})) == "Open1 is above 28."
+    assert refused(SHOPS, 300, shop.model_copy(update={"message_buy": "%s costs %s"})).startswith("Message_buy: ")
+    guild = _guild(g, 300)
+    assert refused(GUILDS, 300, guild.model_copy(update={"guildmaster": 999})) == "Guildmaster: there is no mob 999."
+    refused(GUILDS, 300, guild.model_copy(update={"skills": ["no such skill"]}))
+    trigger = _trigger(g, 300)
+    assert refused(TRIGGERS, 300, trigger.model_copy(update={"narg": 500})) == "Narg is above 100."
+    refused(TRIGGERS, 300, trigger.model_copy(update={"attach": "planet"}))
+    assert (_shop(g, 300), _guild(g, 300), _trigger(g, 300)) == (shop, guild, trigger)
+
+
+def test_a_trigger_changed_and_deleted(world: GameWorld) -> None:
+    g = world
+    live = next(t for _, t in g.triggers.visit() if t.prototype is not None)
+    number = nn(live.prototype).vnum.value
+    script = "%echo% changed in the panel\n"
+    admin_kinds.put(g, BOSS, TRIGGERS, number, _trigger(g, number).model_copy(update={"script": script}), "*")
+    assert nn(live.program).script().strip() == "%echo% changed in the panel"
+    assert _refused("in_use", admin_kinds.delete, g, BOSS, TRIGGERS, number, "*").startswith(
+        f"Trigger {number} is used"
+    )
+
+    made = nn(admin_kinds.create(g, BOSS, TRIGGERS, _trigger(g, number).model_copy(update={"number": 399})))
+    assert made.key == "#T399" and '"number": 399' in _file("triggers")
+    gone = nn(admin_kinds.delete(g, BOSS, TRIGGERS, 399, "*"))
+    assert g.trigger_prototypes.find(trig_vnum(399)) is None
+    admin_writes.undo(g, BOSS, gone.id)
+    assert nn(g.trigger_prototypes.find(trig_vnum(399))).name == _trigger(g, number).name
+
+
+def test_shops_guilds_and_triggers_routes(admin_site: AdminSite) -> None:
+    def client(c: httpx.Client) -> None:
+        boss = bearer_for(c, "Boss")
+        shops = c.get("/admin/shops", headers=boss, params={"zone": 3}).json()
+        assert shops[0] | {"name": ""} == {"number": 300, "name": "", "keeper": 301, "zone": 3, "editable": True}
+        guilds = c.get("/admin/guilds", headers=boss).json()
+        assert [(x["number"], x["guildmaster"]) for x in guilds] == [(300, 331)]
+        triggers = c.get("/admin/triggers", headers=boss, params={"zone": 3, "limit": 1}).json()
+        assert set(triggers[0]) == {"number", "name", "attach", "zone", "editable"}
+        props = c.get("/admin/shops/schema", headers=boss).json()["properties"]
+        assert props["open1"]["maximum"] == 28 and props["refuses"]["format"] == "checkbox"
+        props = c.get("/admin/guilds/schema", headers=boss).json()["properties"]
+        assert "punch" in props["skills"]["items"]["enum"]
+        props = c.get("/admin/triggers/schema", headers=boss).json()["properties"]
+        assert props["attach"]["enum"] == ["mob", "object", "room"] and props["script"]["format"] == "textarea"
+        r = c.get("/admin/shops/300", headers=boss)
+        put = c.put("/admin/shops/300", json=r.json() | {"temper": 1}, headers=boss | {"If-Match": r.headers["ETag"]})
+        assert put.status_code == 200 and put.json()["temper"] == 1
+
+    admin_site.run(client)

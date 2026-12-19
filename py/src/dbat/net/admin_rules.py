@@ -7,7 +7,9 @@
 - a prototype's destination, or a Vehicle's controls, where it has no tile (no one could enter it, or drive it);
 - a zone's levels above the level cap, or a new maximum below its minimum (zedit checks only that: a minimum may be
   set above a maximum of 0, as 5 zones have);
-- a mob's or object's trigger that isn't there (the script editor asks again);
+- a mob's or object's trigger that isn't there (the script editor asks again); a shop's keeper, products or rooms, or
+  a guild's master, that aren't there (sedit and gedit ask again); a shop's or guild's message that would be an unsafe
+  format (npc_message() would refuse it, and the loader puts the default in its place);
 - a zone's builders changed by a Builder (zedit: "Access Denied"), its range changed by anyone below Implementor, or to
   one overlapping another zone's or leaving out a mob, object, trigger, shop or guild (which the next save would
   destroy: zedit.left_outside).
@@ -27,7 +29,13 @@ from dbat.net import admin_schema, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.olc.zedit import left_outside
-from dbat.storage.content_json import MobPrototypeFile, ObjectPrototypeFile
+from dbat.storage.content_json import (
+    GuildFile,
+    MobPrototypeFile,
+    ObjectPrototypeFile,
+    ShopFile,
+    TriggerPrototypeFile,
+)
 from dbat.storage.world_json import (
     AreaFile,
     BadDocument,
@@ -46,9 +54,11 @@ from dbat.storage.world_json import (
     prototype_from_document,
 )
 from dbat.structs import GameWorld
+from dbat.systems.shop import npc_msg_format_problem
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
 
 __all__ = [
+    "ContentDocument",
     "area_problems",
     "content_problems",
     "must_be_better",
@@ -131,12 +141,49 @@ def room_problems(g: GameWorld, document: RoomDocument) -> set[str]:
     }
 
 
-def content_problems(g: GameWorld, document: MobPrototypeFile | ObjectPrototypeFile) -> set[str]:
-    """A mob's or object's: its limits, and its triggers that aren't there."""
+type ContentDocument = MobPrototypeFile | ObjectPrototypeFile | ShopFile | GuildFile | TriggerPrototypeFile
+
+_SHOP_MESSAGES = ("no_such_item1", "no_such_item2", "do_not_buy", "missing_cash1", "missing_cash2", "message_buy",
+                  "message_sell")  # fmt: skip
+_TAKES_AMOUNT = ("message_buy", "message_sell")
+
+
+def _messages(document: ShopFile | GuildFile, names: tuple[str, ...]) -> Iterator[str]:
+    for name in names:
+        text: str = getattr(document, name)
+        problem = npc_msg_format_problem(text, name in _TAKES_AMOUNT) if text else None
+        if problem is not None:
+            yield f"{name}: {problem}"
+
+
+def _mob_there(g: GameWorld, where: str, n: int | None) -> Iterator[str]:
+    if n is not None and g.mob_proto(mob_vnum(n)) is None:
+        yield f"{where}: there is no mob {n}"
+
+
+def content_problems(g: GameWorld, document: ContentDocument) -> set[str]:
+    """Its limits; a mob's or object's triggers that aren't there; a shop's keeper, products and rooms, a guild's
+    master, that aren't there, and their messages that are unsafe formats."""
     problems = set(_limits(document))
-    for i, n in enumerate(document.triggers):
-        if g.trigger_prototypes.find(trig_vnum(n)) is None:
-            problems.add(f"triggers.{i}: there is no trigger {n}")
+    match document:
+        case MobPrototypeFile() | ObjectPrototypeFile():
+            for i, n in enumerate(document.triggers):
+                if g.trigger_prototypes.find(trig_vnum(n)) is None:
+                    problems.add(f"triggers.{i}: there is no trigger {n}")
+        case ShopFile():
+            problems.update(_mob_there(g, "keeper", document.keeper))
+            for i, n in enumerate(document.products):
+                if g.obj_proto(obj_vnum(n)) is None:
+                    problems.add(f"products.{i}: there is no object {n}")
+            for i, r in enumerate(document.rooms):
+                if isinstance(r, int) and g.room(room_vnum(r)) is None:
+                    problems.add(f"rooms.{i}: there is no room {r}")
+            problems.update(_messages(document, _SHOP_MESSAGES))
+        case GuildFile():
+            problems.update(_mob_there(g, "guildmaster", document.guildmaster))
+            problems.update(_messages(document, ("no_such_skill", "not_enough_gold")))
+        case TriggerPrototypeFile():
+            pass
     return problems
 
 

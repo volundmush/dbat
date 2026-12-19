@@ -71,8 +71,10 @@ async function zoneView(number) {
   return [
     h("h1", {}, `Zone ${number}: ${doc.value.name}`),
     await documentForm(doc, { onSaved: history.refresh }),
-    h("p", {}, "Its ", h("a", { href: `#/mobs/${number}` }, "mobs"), " and ",
-      h("a", { href: `#/objects/${number}` }, "objects"), "."),
+    h("p", {}, "Its ", h("a", { href: `#/mobs/${number}` }, "mobs"), ", ",
+      h("a", { href: `#/objects/${number}` }, "objects"), ", ", h("a", { href: `#/shops/${number}` }, "shops"), ", ",
+      h("a", { href: `#/guilds/${number}` }, "guilds"), " and ", h("a", { href: `#/triggers/${number}` }, "triggers"),
+      "."),
     h("h2", {}, `Rooms (${rooms.length})`),
     h("div", { class: "actions" }, h("button", { type: "button", onclick: () => newRoom(number) }, "New room")),
     h("table", {}, h("thead", {}, h("tr", {},

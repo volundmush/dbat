@@ -79,9 +79,10 @@ class _TestTriggers(PanelKind):
 
 @pytest.fixture
 def kind() -> Iterator[_TestTriggers]:
+    real = admin_kinds.kinds()["trigger"]
     admin_kinds.register(_TestTriggers)
     yield nn(KINDS["trigger"])  # pyright: ignore[reportReturnType]
-    del KINDS["trigger"]
+    KINDS["trigger"] = real
 
 
 @pytest.fixture
