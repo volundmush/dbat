@@ -51,6 +51,7 @@ from dbat.systems.maputils import update_space
 from dbat.systems.structures import destroy_structure, settle_tiles
 from dbat.util.log import mudlog
 from dbat.vnum import room_vnum, zone_vnum
+lazy from dbat.net import admin_kinds  # (which uses these)
 
 __all__ = [
     "MODELS",
@@ -69,6 +70,8 @@ __all__ = [
     "put_prototype_document",
     "put_room",
     "put_zone",
+    "record",
+    "unchanged",
     "undo",
 ]
 
@@ -107,7 +110,9 @@ def _must_edit(account: Account, zone: Zone | None, number: int | None) -> None:
 
 def editing(g: GameWorld, kind: Thing, number: int) -> str | None:
     """Who has it open in a telnet editor, if anyone: a room in redit (or its resets in zedit), a zone in zedit, an Area
-    in areaedit."""
+    in areaedit; a kind of admin_kinds', as it says."""
+    if kind in admin_kinds.KINDS:
+        return admin_kinds.KINDS[kind].editing(g, number)
     for d in g.each_connection():
         session = d.olc
         match kind:
@@ -121,8 +126,8 @@ def editing(g: GameWorld, kind: Thing, number: int) -> str | None:
                 )
             case "area":
                 found = isinstance(session, AreaEditor) and not session.new and session.area.number == number
-            case "structure_prototype" | "vehicle_prototype" | "structure" | "vehicle":
-                found = False  # (no telnet editor has them)
+            case _:
+                found = False  # (no telnet editor has the prototypes, Structures or Vehicles)
         if found and d.character is not None:
             return d.character.name
     return None
@@ -134,7 +139,7 @@ def _not_open(g: GameWorld, kind: Thing, number: int) -> None:
         raise Refused("being_edited", f"{who} has it open in an editor: try again once they're done.")
 
 
-def _unchanged(g: GameWorld, kind: Thing, number: int, if_match: str | None) -> None:
+def unchanged(g: GameWorld, kind: Thing, number: int, if_match: str | None) -> None:
     """Refused unless If-Match names the document as it is now ("*": whatever it is)."""
     if if_match is None:
         raise Refused(
@@ -146,7 +151,7 @@ def _unchanged(g: GameWorld, kind: Thing, number: int, if_match: str | None) -> 
         raise Refused("changed", "It has changed since it was read: read it again.")
 
 
-def _record(g: GameWorld, account: Account, kind: Thing, number: int, before: str | None,
+def record(g: GameWorld, account: Account, kind: Thing, number: int, before: str | None,
             action: Literal["undo"] | None = None) -> Change | None:  # fmt: skip
     """The change recorded in the history, and logged to staff (as the editors' "OLC: ... edits room 300")."""
     change = history.record(g, account.user, kind, number, before, action)
@@ -220,10 +225,10 @@ def put_room(
         raise Refused("bad_document", "A room's number can't be changed: make a new one, and delete this.")
     zone = _room_zone(g, account, document)
     _not_open(g, "room", number)
-    _unchanged(g, "room", number, if_match)
+    unchanged(g, "room", number, if_match)
     before = history.snapshot(g, "room", number)
     _write_room(g, room.copy(), document, zone, new=False)
-    return _record(g, account, "room", number, before)
+    return record(g, account, "room", number, before)
 
 
 def _make_room(g: GameWorld, account: Account, document: RoomDocument) -> None:
@@ -238,7 +243,7 @@ def _make_room(g: GameWorld, account: Account, document: RoomDocument) -> None:
 
 def create_room(g: GameWorld, account: Account, document: RoomDocument) -> Change | None:
     _make_room(g, account, document)
-    return _record(g, account, "room", document.number, None)
+    return record(g, account, "room", document.number, None)
 
 
 def _remove_room(g: GameWorld, account: Account, number: int) -> None:
@@ -258,10 +263,10 @@ def _remove_room(g: GameWorld, account: Account, number: int) -> None:
 
 def delete_room(g: GameWorld, account: Account, number: int, if_match: str | None) -> Change | None:
     _room(g, number)
-    _unchanged(g, "room", number, if_match)
+    unchanged(g, "room", number, if_match)
     before = history.snapshot(g, "room", number)
     _remove_room(g, account, number)
-    return _record(g, account, "room", number, before)
+    return record(g, account, "room", number, before)
 
 
 # ---- zones ----
@@ -295,10 +300,10 @@ def put_zone(
     g: GameWorld, account: Account, number: int, document: ZoneSettings, if_match: str | None
 ) -> Change | None:
     _zone(g, number)
-    _unchanged(g, "zone", number, if_match)
+    unchanged(g, "zone", number, if_match)
     before = history.snapshot(g, "zone", number)
     _write_zone(g, account, number, document)
-    return _record(g, account, "zone", number, before)
+    return record(g, account, "zone", number, before)
 
 
 def create_zone(g: GameWorld, account: Account, document: ZoneSettings) -> Change | None:
@@ -320,8 +325,8 @@ def create_zone(g: GameWorld, account: Account, document: ZoneSettings) -> Chang
     fill_zone(made, document)
     save_zone(g, made)
     if not had_first and g.room(first) is not None:
-        _record(g, account, "room", first.value, None)
-    return _record(g, account, "zone", document.number, None)
+        record(g, account, "room", first.value, None)
+    return record(g, account, "zone", document.number, None)
 
 
 # ---- Areas ----
@@ -357,10 +362,10 @@ def put_area(g: GameWorld, account: Account, number: int, document: AreaFile, if
     if document.number != number:
         raise Refused("bad_document", "An Area's number can't be changed.")
     _not_open(g, "area", number)
-    _unchanged(g, "area", number, if_match)
+    unchanged(g, "area", number, if_match)
     before = history.snapshot(g, "area", number)
     _write_area(g, account, document)
-    return _record(g, account, "area", number, before)
+    return record(g, account, "area", number, before)
 
 
 def create_area(g: GameWorld, account: Account, document: AreaFile) -> tuple[int, Change | None]:
@@ -374,7 +379,7 @@ def create_area(g: GameWorld, account: Account, document: AreaFile) -> tuple[int
         raise _bad(e) from None
     g.next_area += 1
     _write_area(g, account, made)
-    return number, _record(g, account, "area", number, None)
+    return number, record(g, account, "area", number, None)
 
 
 def _remove_area(g: GameWorld, account: Account, number: int) -> None:
@@ -394,10 +399,10 @@ def _remove_area(g: GameWorld, account: Account, number: int) -> None:
 
 def delete_area(g: GameWorld, account: Account, number: int, if_match: str | None) -> Change | None:
     _area(g, number)
-    _unchanged(g, "area", number, if_match)
+    unchanged(g, "area", number, if_match)
     before = history.snapshot(g, "area", number)
     _remove_area(g, account, number)
-    return _record(g, account, "area", number, before)
+    return record(g, account, "area", number, before)
 
 
 # ---- prototypes ----
@@ -457,10 +462,10 @@ def put_prototype_document(
     if document.number != number:
         raise Refused("bad_document", "A prototype's number can't be changed.")
     thing = _thing(kind)
-    _unchanged(g, thing, number, if_match)
+    unchanged(g, thing, number, if_match)
     before = history.snapshot(g, thing, number)
     _write_prototype(g, kind, _as_kind(kind, document))
-    return _record(g, account, thing, number, before)
+    return record(g, account, thing, number, before)
 
 
 def create_prototype_document(
@@ -478,7 +483,7 @@ def create_prototype_document(
         raise _bad(e) from None
     shelf.next += 1
     _write_prototype(g, kind, made)
-    return number, _record(g, account, _thing(kind), number, None)
+    return number, record(g, account, _thing(kind), number, None)
 
 
 def _remove_prototype(g: GameWorld, account: Account, kind: GridKind, number: int) -> None:
@@ -497,10 +502,10 @@ def delete_prototype_document(
 ) -> Change | None:
     _prototype(g, kind, number)
     thing = _thing(kind)
-    _unchanged(g, thing, number, if_match)
+    unchanged(g, thing, number, if_match)
     before = history.snapshot(g, thing, number)
     _remove_prototype(g, account, kind, number)
-    return _record(g, account, thing, number, before)
+    return record(g, account, thing, number, before)
 
 
 # ---- Structures and Vehicles ----
@@ -535,10 +540,10 @@ def put_instance(
     if document.number != number:
         raise Refused("bad_document", "Its number can't be changed.")
     thing = _instance_thing(kind)
-    _unchanged(g, thing, number, if_match)
+    unchanged(g, thing, number, if_match)
     before = history.snapshot(g, thing, number)
     _write_instance(g, s, document)
-    return _record(g, account, thing, number, before)
+    return record(g, account, thing, number, before)
 
 
 def _make_instance(g: GameWorld, kind: GridKind, document: StructureDocument, number: int | None) -> Structure:
@@ -562,7 +567,7 @@ def create_instance(
     """A new Structure or Vehicle: its number is the next one, whatever the document says."""
     _must_edit_prototypes(account)
     made = _make_instance(g, kind, document, None)
-    return made.number, _record(g, account, _instance_thing(kind), made.number, None)
+    return made.number, record(g, account, _instance_thing(kind), made.number, None)
 
 
 def delete_instance(g: GameWorld, account: Account, kind: GridKind, number: int, if_match: str | None) -> Change | None:
@@ -570,10 +575,10 @@ def delete_instance(g: GameWorld, account: Account, kind: GridKind, number: int,
     _must_edit_prototypes(account)
     s = _instance(g, kind, number)
     thing = _instance_thing(kind)
-    _unchanged(g, thing, number, if_match)
+    unchanged(g, thing, number, if_match)
     before = history.snapshot(g, thing, number)
     destroy_structure(g, s)
-    return _record(g, account, thing, number, before)
+    return record(g, account, thing, number, before)
 
 
 # ---- undoing ----
@@ -582,7 +587,7 @@ def delete_instance(g: GameWorld, account: Account, kind: GridKind, number: int,
 def _same(kind: Thing, a: str | None, b: str | None) -> bool:
     if a is None or b is None:
         return a is b
-    model = MODELS[kind]
+    model = admin_kinds.KINDS[kind].model if kind in admin_kinds.KINDS else MODELS[kind]
     return model.model_validate_json(a) == model.model_validate_json(b)
 
 
@@ -597,10 +602,11 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
         raise Refused("cannot_undo", "An account's level is changed back by setting it again.")
     kind, number = which
     now = history.snapshot(g, kind, number)
+    model = admin_kinds.KINDS[kind].model if kind in admin_kinds.KINDS else MODELS[kind]
     try:
         if not _same(kind, now, change.after):
             raise Refused("changed_since", "It has changed since: undo the later changes first.")
-        target = None if change.before is None else MODELS[kind].model_validate_json(change.before)
+        target = None if change.before is None else model.model_validate_json(change.before)
     except ValidationError:
         raise Refused("cannot_undo", "That change was recorded in a form the game no longer reads.") from None
     action: Literal["undo"] = "undo"
@@ -640,6 +646,8 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
         case "structure" | "vehicle", StructureDocument():
             _must_edit_prototypes(account)
             _write_instance(g, _instance(g, INSTANCE_KINDS[kind], number), target)
+        case _ if kind in admin_kinds.KINDS:
+            admin_kinds.undo_to(g, account, admin_kinds.KINDS[kind], number, target)
         case _:
             raise Refused("cannot_undo", "That change can't be undone.")
-    return _record(g, account, kind, number, now, action)
+    return record(g, account, kind, number, now, action)

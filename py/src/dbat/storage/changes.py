@@ -12,7 +12,18 @@ from typing import Literal, Protocol
 __all__ = ["Action", "Change", "ChangeLog", "Kind", "MemoryChanges"]
 
 type Kind = Literal[
-    "zone", "room", "area", "prototype", "structure", "vehicle", "account"
+    "zone",
+    "room",
+    "area",
+    "prototype",
+    "structure",
+    "vehicle",
+    "account",
+    "mob",
+    "object",
+    "shop",
+    "guild",
+    "trigger",
 ]  # (a prototype's key says which: "#SP2", "#VP2")
 type Action = Literal["create", "change", "delete", "undo"]
 

@@ -1,9 +1,10 @@
 """The world's side of the history of changes (storage/changes.py): each zone's, room's, Area's, prototype's,
-Structure's and Vehicle's document as JSON, as the admin panel has it (storage/world_json.py,
-storage/structure_json.py), and a change to one recorded with what it was before and is after.
+Structure's and Vehicle's document as JSON, and each mob's, object's, shop's, guild's and trigger's, as the admin panel
+has it (storage/world_json.py, storage/structure_json.py, storage/content_json.py), and a change to one recorded with
+what it was before and is after.
 
-The admin panel records its changes here, and so do the telnet editors (redit, zedit, areaedit) when they save, so that
-the history has both while both exist. Who made one is an account's name.
+The admin panel records its changes here, and so do the telnet editors (redit, zedit, areaedit, medit, oedit, sedit,
+gedit, trigedit) when they save, so that the history has both while both exist. Who made one is an account's name.
 
 A prototype's change is recorded as kind "prototype", its key saying which kind: "#SP2" (structure prototype 2), "#VP2"
 (the history's kinds are short)."""
@@ -13,7 +14,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from dbat.entities.location import GridKind
-from dbat.vnum import room_vnum, zone_vnum
+from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
@@ -21,11 +22,27 @@ if TYPE_CHECKING:
     from dbat.entities import Character
     from dbat.storage.changes import Action, Change, Kind
     from dbat.structs import GameWorld
-lazy from dbat.storage import structure_json, world_json  # lazy: pydantic
+lazy from dbat.storage import content_json, structure_json, world_json  # lazy: pydantic
 
 __all__ = ["Thing", "document_of", "key_of", "record", "snapshot", "thing_of", "who"]
 
-type Thing = Literal["zone", "room", "area", "structure_prototype", "vehicle_prototype", "structure", "vehicle"]
+type Thing = Literal[
+    "zone",
+    "room",
+    "area",
+    "structure_prototype",
+    "vehicle_prototype",
+    "structure",
+    "vehicle",
+    "mob",
+    "object",
+    "shop",
+    "guild",
+    "trigger",
+]
+
+# the world's content: its key's letters ("#M100" a mob prototype, "#SH30" a shop)
+CONTENT_LETTERS: dict[Thing, str] = {"mob": "M", "object": "O", "shop": "SH", "guild": "G", "trigger": "T"}
 
 PROTOTYPE_KINDS: dict[Thing, GridKind] = {
     "structure_prototype": GridKind.STRUCTURE,
@@ -40,7 +57,8 @@ def who(ch: Character) -> str:
 
 
 def key_of(kind: Thing, number: int) -> str:
-    """How a change names it: "30" (a zone), "#R300", "#A2", "#SP2", "#VP2"."""
+    """How a change names it: "30" (a zone), "#R300", "#A2", "#SP2", "#VP2", "#S5", "#V7"; the world's content
+    "#M100", "#O100", "#SH100", "#G100", "#T100"."""
     match kind:
         case "room":
             return f"#R{number}"
@@ -54,6 +72,8 @@ def key_of(kind: Thing, number: int) -> str:
             return f"#S{number}"
         case "vehicle":
             return f"#V{number}"
+        case "mob" | "object" | "shop" | "guild" | "trigger":
+            return f"#{CONTENT_LETTERS[kind]}{number}"
 
 
 def _stored(kind: Thing) -> Kind:
@@ -81,6 +101,8 @@ def thing_of(change: Change) -> tuple[Thing, int] | None:
             return kind, int(key[3:])
         case "structure" | "vehicle":
             return change.kind, int(key[2:])
+        case "mob" | "object" | "shop" | "guild" | "trigger":
+            return change.kind, int(key.removeprefix(f"#{CONTENT_LETTERS[change.kind]}"))
 
 
 def document_of(g: GameWorld, kind: Thing, number: int) -> BaseModel | None:
@@ -101,6 +123,21 @@ def document_of(g: GameWorld, kind: Thing, number: int) -> BaseModel | None:
         case "structure" | "vehicle":
             s = g.instances(INSTANCE_KINDS[kind]).get(number)
             return None if s is None else structure_json.panel_document(s)
+        case "mob":
+            mob = g.mob_proto(mob_vnum(number)) if number >= 0 else None
+            return None if mob is None else content_json.mob_document(mob)
+        case "object":
+            obj = g.obj_proto(obj_vnum(number)) if number >= 0 else None
+            return None if obj is None else content_json.object_document(obj)
+        case "shop":
+            shop = g.shops.find(shop_vnum(number)) if number >= 0 else None
+            return None if shop is None else content_json.shop_document(shop)
+        case "guild":
+            guild = g.guilds.find(guild_vnum(number)) if number >= 0 else None
+            return None if guild is None else content_json.guild_document(guild)
+        case "trigger":
+            trig = g.trigger_prototypes.find(trig_vnum(number)) if number >= 0 else None
+            return None if trig is None else content_json.trigger_document(trig)
 
 
 def snapshot(g: GameWorld, kind: Thing, number: int) -> str | None:

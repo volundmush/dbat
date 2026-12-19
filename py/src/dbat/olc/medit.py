@@ -33,6 +33,7 @@ from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import list_columns
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.storage import history
 from dbat.storage.world import save_mobiles
 from dbat.structs import mob_vnum
 from dbat.systems.races import get_size
@@ -379,6 +380,7 @@ class MobEditor(Editor):
             return
         ch = self.ch
         if save:
+            before = history.snapshot(g, "mob", self.vnum.value)
             if self.world.put_mob_prototype(self.mob, self.vnum) == mob_vnum(
                 -1
             ):  # add_mobile gives back the vnum: only ever for -1
@@ -391,6 +393,7 @@ class MobEditor(Editor):
                         continue
                     live.scripts.extract()
                     live.scripts.assign_from_prototype(proto)
+                history.record(g, self.who(), "mob", self.vnum.value, before)
             mudlog(
                 g,
                 LogLevel.COMPLETE,
@@ -492,7 +495,11 @@ class MobEditor(Editor):
     def confirm_delete(self, line: str) -> None:
         sure = yes_or_no(line)
         if sure is True:
-            deleted = self.world.delete_mob_prototype(self.mob.nr) is not None
+            number = self.mob.nr
+            before = None if number is None else history.snapshot(self.world, "mob", number.value)
+            deleted = self.world.delete_mob_prototype(number) is not None
+            if deleted and number is not None:
+                history.record(self.world, self.who(), "mob", number.value, before)
             self.send("Mobile deleted.\r\n" if deleted else "Couldn't delete the mobile!\r\n")
             self.leave()
         elif sure is False:

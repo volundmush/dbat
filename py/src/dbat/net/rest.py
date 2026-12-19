@@ -178,6 +178,7 @@ _STATUS = {
     "no_such_prototype": 404,
     "no_such_structure": 404,
     "no_such_change": 404,
+    "no_such_thing": 404,  # (one of net/admin_kinds.py's)
     "being_edited": 409,
     "exists": 409,
     "cannot_delete": 409,

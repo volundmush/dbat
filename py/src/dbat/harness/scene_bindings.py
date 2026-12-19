@@ -33,7 +33,7 @@ _LAST: tuple[str, ...] = ()
 # and import pydantic (a tenth of a second, in each forked case that asks for the index)
 _SKIP: tuple[str, ...] = ("dbat.settings", "dbat.net.protocol", "dbat.net.message_link", "dbat.net.web",
                           "dbat.net.rest", "dbat.net.admin", "dbat.net.admin_schema", "dbat.net.admin_rules",
-                          "dbat.net.admin_writes",
+                          "dbat.net.admin_writes", "dbat.net.admin_kinds",
                           "dbat.database", "dbat.portal", "dbat.import_accounts", "dbat.staff_level",
                           "dbat.convert_world",
                           "dbat.storage.world_json", "dbat.storage.structure_json",

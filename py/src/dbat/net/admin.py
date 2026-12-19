@@ -5,6 +5,7 @@ As with the rest of the API, nothing here touches the game: what a request needs
 
 from __future__ import annotations
 
+import inspect
 import json
 from collections.abc import Callable
 from typing import Annotated, Any
@@ -17,10 +18,11 @@ from dbat.entities import Room, Zone
 from dbat.entities.areas import Area
 from dbat.entities.location import GridKind
 from dbat.entities.structures import Prototype, Structure
-from dbat.net import admin_writes, staff
+from dbat.net import admin_kinds, admin_writes, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
-from dbat.net.admin_schema import DocumentKind, schema
+from dbat.net.admin_kinds import PanelKind
+from dbat.net.admin_schema import DocumentKind, model_schema, schema
 from dbat.net.admin_writes import etag
 from dbat.net.rest import API, Bearer, RestApi
 from dbat.storage import history
@@ -147,6 +149,14 @@ def _change_body(c: Change) -> ChangeBody:
         before=None if c.before is None else json.loads(c.before),
         after=None if c.after is None else json.loads(c.after),
     )
+
+
+def _typed[F: Callable[..., Any]](handler: F, model: type[BaseModel]) -> F:
+    """The handler, its document parameter of the model (so FastAPI reads and checks the body as that, and says so)."""
+    signature = inspect.signature(handler)
+    params = [p.replace(annotation=model) if p.name == "document" else p for p in signature.parameters.values()]
+    handler.__signature__ = signature.replace(parameters=params)  # pyright: ignore[reportFunctionMemberAccess]
+    return handler
 
 
 def _document(document: BaseModel) -> JSONResponse:
@@ -311,6 +321,111 @@ class AdminApi:
                     f"{ADMIN}/{kind}/{{number}}", delete, methods=["DELETE"], status_code=204, responses=writing
                 )
         routes.add_api_route(f"{ADMIN}/history/{{change}}/undo", self.undo, methods=["POST"], responses=writing)
+        for panel_kind in admin_kinds.KINDS.values():
+            self._add_kind(routes, panel_kind, signed_in, writing)
+
+    def _add_kind(
+        self,
+        routes: APIRouter,
+        kind: PanelKind,
+        signed_in: dict[int | str, dict[str, Any]],
+        writing: dict[int | str, dict[str, Any]],
+    ) -> None:
+        """A kind of admin_kinds': its list, schema and documents, and changing them."""
+        path = f"{ADMIN}/{kind.route}"
+        routes.add_api_route(
+            path, self._kind_list(kind), methods=["GET"], response_model=list[kind.listed], responses=signed_in,
+            summary=f"The {kind.route}, in number order", name=f"{kind.route}_list",
+        )  # fmt: skip
+        routes.add_api_route(
+            f"{path}/schema", self._kind_schema(kind), methods=["GET"], responses=signed_in,
+            summary=f"The JSON Schema of the {kind.route}' documents", name=f"{kind.route}_schema",
+        )  # fmt: skip
+        routes.add_api_route(
+            f"{path}/{{number}}", self._kind_document(kind), methods=["GET"], response_model=kind.model,
+            responses=signed_in, summary=f"One of the {kind.route}, with its ETag", name=f"{kind.route}_document",
+        )  # fmt: skip
+        routes.add_api_route(
+            f"{path}/{{number}}", self._kind_put(kind), methods=["PUT"], responses=writing,
+            summary=f"Changes a {kind.singular}", name=f"put_{kind.route}",
+        )  # fmt: skip
+        routes.add_api_route(
+            path, self._kind_create(kind), methods=["POST"], status_code=201, responses=writing,
+            summary=f"Makes a {kind.singular}", name=f"create_{kind.route}",
+        )  # fmt: skip
+        routes.add_api_route(
+            f"{path}/{{number}}", self._kind_delete(kind), methods=["DELETE"], status_code=204, responses=writing,
+            summary=f"Deletes a {kind.singular}", name=f"delete_{kind.route}",
+        )  # fmt: skip
+
+    def _kind_list(self, kind: PanelKind) -> Callable[..., Any]:
+        async def listed(
+            request: Request, bearer: Bearer, zone: InZone = None, q: Search = None, limit: Most = 1000
+        ) -> list[BaseModel]:
+            find = self._staff(request, bearer)
+
+            def made(g: GameWorld) -> list[BaseModel]:
+                return kind.listing(g, find(g), q, zone, limit)
+
+            return await self.rest.game.ask(made)
+
+        return listed
+
+    def _kind_schema(self, kind: PanelKind) -> Callable[..., Any]:
+        async def schema_of(request: Request, bearer: Bearer) -> dict[str, Any]:
+            find = self._staff(request, bearer)
+
+            def made(g: GameWorld) -> dict[str, Any]:
+                find(g)
+                return model_schema(g, kind.model)
+
+            return await self.rest.game.ask(made)
+
+        return schema_of
+
+    def _kind_document(self, kind: PanelKind) -> Callable[..., Any]:
+        async def document_of(request: Request, bearer: Bearer, number: int) -> JSONResponse:
+            find = self._staff(request, bearer)
+
+            def made(g: GameWorld) -> BaseModel:
+                find(g)
+                return admin_kinds.find(g, kind, number)
+
+            return _document(await self.rest.game.ask(made))
+
+        return document_of
+
+    def _kind_put(self, kind: PanelKind) -> Callable[..., Any]:
+        async def put(
+            request: Request, bearer: Bearer, number: int, document: BaseModel, if_match: IfMatch = None
+        ) -> Response:
+            def work(g: GameWorld, account: Account) -> int:
+                admin_kinds.put(g, account, kind, number, document, if_match)
+                return number
+
+            return await self._changed(request, bearer, kind.thing, work, route=kind.route)
+
+        return _typed(put, kind.model)
+
+    def _kind_create(self, kind: PanelKind) -> Callable[..., Any]:
+        async def create(request: Request, bearer: Bearer, document: BaseModel) -> Response:
+            def work(g: GameWorld, account: Account) -> int:
+                admin_kinds.create(g, account, kind, document)
+                return kind.number_of(document)
+
+            return await self._changed(request, bearer, kind.thing, work, made=True, route=kind.route)
+
+        return _typed(create, kind.model)
+
+    def _kind_delete(self, kind: PanelKind) -> Callable[..., Any]:
+        async def delete(request: Request, bearer: Bearer, number: int, if_match: IfMatch = None) -> Response:
+            def work(g: GameWorld, account: Account) -> int:
+                admin_kinds.delete(g, account, kind, number, if_match)
+                return number
+
+            return await self._changed(request, bearer, kind.thing, work, route=kind.route)
+
+        return delete
 
     def _staff(self, request: Request, bearer: Bearer) -> Callable[[GameWorld], Account]:
         """What a pass is to call for the account signed in, refused if it isn't staff."""
@@ -550,6 +665,7 @@ class AdminApi:
         kind: Thing,
         work: Callable[[GameWorld, Account], int],
         made: bool = False,
+        route: str | None = None,
     ) -> Response:
         """The work done by a pass for the account signed in, and the document of the thing it changed (with its ETag,
         and where it is if it was made), or nothing if it was deleted."""
@@ -565,7 +681,7 @@ class AdminApi:
         response = _document(document)
         if made:
             response.status_code = 201
-            response.headers["Location"] = f"{API}{ADMIN}/{kind}s/{number}"
+            response.headers["Location"] = f"{API}{ADMIN}/{route or kind + 's'}/{number}"
         return response
 
     async def put_zone(

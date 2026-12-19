@@ -36,7 +36,7 @@ from dbat.storage.world_json import (
 from dbat.structs import GameWorld
 lazy from dbat.commands.informative.help import search_help
 
-__all__ = ["DOCUMENTS", "DocumentKind", "Limits", "limits", "schema"]
+__all__ = ["DOCUMENTS", "DocumentKind", "Limits", "limits", "model_schema", "schema"]
 
 type DocumentKind = Literal[
     "zones", "rooms", "areas", "structure_prototypes", "vehicle_prototypes", "structures", "vehicles"
@@ -435,9 +435,14 @@ def _describe(g: GameWorld, name: str, model: Json) -> None:
 
 def schema(g: GameWorld, kind: DocumentKind) -> Json:
     """The JSON Schema of a kind's document, for the page's form."""
-    made = DOCUMENTS[kind].model_json_schema(ref_template=_REF)
+    return model_schema(g, DOCUMENTS[kind])
+
+
+def model_schema(g: GameWorld, document: type[BaseModel]) -> Json:
+    """The JSON Schema of a document, for the page's form: its properties' titles and help from the editors' fields."""
+    made = document.model_json_schema(ref_template=_REF)
     definitions: Json = made.pop("$defs", {})
-    top = DOCUMENTS[kind].__name__
+    top = document.__name__
     _describe(g, top, made)
     for name, model in definitions.items():
         _describe(g, name, model)

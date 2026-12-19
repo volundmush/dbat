@@ -61,6 +61,7 @@ from dbat.olc.script_editor import ScriptList
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import FlagMenu, list_columns
 from dbat.skills import Skill, Spell, is_spell, label_of
+from dbat.storage import history
 from dbat.storage.boards import create_board, save_board
 from dbat.storage.world import save_objects
 from dbat.structs import ExtraDescription, obj_vnum
@@ -616,7 +617,11 @@ class ObjectEditor(Editor):
     def confirm_delete(self, line: str) -> None:
         sure = yes_or_no(line)
         if sure is True:
-            deleted = self.world.delete_object_prototype(self.obj.item_number) is not None
+            number = self.obj.item_number
+            before = None if number is None else history.snapshot(self.world, "object", number.value)
+            deleted = self.world.delete_object_prototype(number) is not None
+            if deleted and number is not None:
+                history.record(self.world, self.who(), "object", number.value, before)
             self.send("Object deleted.\r\n" if deleted else "Couldn't delete the object!\r\n")
             self.leave()
         elif sure is False:
@@ -667,6 +672,7 @@ class ObjectEditor(Editor):
         ch = self.ch
         match line[:1]:
             case "y" | "Y":
+                before = history.snapshot(g, "object", self.vnum.value)
                 if g.put_object_prototype(self.obj, self.vnum) is None:
                     mud_log("oedit_save_internally: add_object failed.")
                 else:
@@ -677,6 +683,7 @@ class ObjectEditor(Editor):
                             continue
                         live.scripts.extract()
                         live.scripts.assign_from_prototype(proto)
+                    history.record(g, self.who(), "object", self.vnum.value, before)
                 mudlog(
                     g,
                     LogLevel.COMPLETE,

@@ -22,6 +22,7 @@ from dbat.olc.editor import Answer, Editor, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import smash_tilde
 from dbat.skills import Skill
+from dbat.storage import history
 from dbat.storage.world import save_guilds
 from dbat.structs import guild_vnum, mob_vnum
 from dbat.systems.spec_procs import guild as guild_proc
@@ -163,7 +164,9 @@ class GuildEditor(Editor):
         if save:
             ch.send("Saving Guild to memory.\r\n")
             self.guild.vnum = self.number
+            before = history.snapshot(g, "guild", self.number.value)
             self.world.put_guild(self.guild)
+            history.record(g, self.who(), "guild", self.number.value, before)
             mudlog(
                 g,
                 LogLevel.COMPLETE,

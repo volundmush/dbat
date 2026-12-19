@@ -23,6 +23,7 @@ from dbat.olc.editor import Editor, text_or_undefined, wiznet_text
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.olc.widgets import FlagMenu
+from dbat.storage import history
 from dbat.storage.world import save_triggers
 from dbat.structs import trig_vnum
 from dbat.util.args import skip_spaces
@@ -209,6 +210,7 @@ class TriggerEditor(Editor):
         g = self.world
         trig = self.trig
         trig.program = lex(self.script, "* No script")
+        before = history.snapshot(g, "trigger", self.vnum.value)
         index = g.trigger_prototypes.find(self.vnum)
         if index is not None:
             proto = index
@@ -229,6 +231,7 @@ class TriggerEditor(Editor):
             trig.prototype = added
             added.vnum = self.vnum
             added.copy_from(trig)
+        history.record(g, self.who(), "trigger", self.vnum.value, before)
         report_compile_errors(nn(g.trigger_prototypes.find(self.vnum)), self.d)
         saved = save_triggers(nn(self.zone))
         self.send(

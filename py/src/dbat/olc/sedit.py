@@ -23,6 +23,7 @@ from dbat.entities.shop import ShopBuyType
 from dbat.olc.editor import Editor, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import smash_tilde
+from dbat.storage import history
 from dbat.storage.world import save_shops
 from dbat.structs import mob_vnum, obj_vnum, shop_vnum
 from dbat.systems.spec_procs import shop_keeper
@@ -198,7 +199,9 @@ class ShopEditor(Editor):
         ch = self.ch
         if save:
             self.shop.vnum = self.number
+            before = history.snapshot(g, "shop", self.number.value)
             self.world.put_shop(self.shop)
+            history.record(g, self.who(), "shop", self.number.value, before)
             mudlog(
                 g,
                 LogLevel.COMPLETE,

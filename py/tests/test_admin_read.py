@@ -189,6 +189,7 @@ def test_reading_through_the_panel(admin_site: AdminSite) -> None:
         only = c.get("/admin/history", headers=probe, params={"kind": "account", "key": "Player", "limit": 5})
         assert [h["key"] for h in only.json()] == ["Player"]
         assert c.get("/admin/history", headers=probe, params={"kind": "room"}).json() == []
-        is_refused(c.get("/admin/history", headers=probe, params={"kind": "mob"}), 422, "malformed")
+        assert c.get("/admin/history", headers=probe, params={"kind": "mob"}).json() == []
+        is_refused(c.get("/admin/history", headers=probe, params={"kind": "dragon"}), 422, "malformed")
 
     admin_site.run(client)
