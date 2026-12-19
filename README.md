@@ -87,6 +87,26 @@ first. It goes in the zone with the most space rooms, or the one `--zone` names.
 rooms' resets) is left out and listed. To make it again, delete its file. Builders can look at it with `arealist` and
 `goto #A<number>`.
 
+### Ships and houses as Structures and Vehicles, as a test (optional)
+
+The players' ships and houses can be made into Structures and Vehicles, beside the rooms they are today, to try them
+out on real data. Nothing in the game uses them yet: they stand nowhere, and the rooms and the ship objects stay. On a
+converted world, with the game shut down:
+
+```sh
+py/.venv/bin/python -m dbat.convert_property data
+```
+
+It takes a few seconds and writes a prototype for each capsule house kind and each ship model
+(`data/world/structure_prototypes/`, `data/world/vehicle_prototypes/`), and a Vehicle for each player ship and a
+Structure for each other house with what lay in its rooms (`data/structures/`, `data/vehicles/`). Every tile is
+checked against its room, and every object against its room's, before anything is written; it prints counts only, and
+what it left out. A ship's owner comes from its house records (none, for an "unowned" one), and whoever holds its key
+is authorized. To make them again, delete those four folders. Staff can visit one with `goto #V1`.
+
+New ones need no conversion: an Admin makes a prototype in the admin panel, and then one of it, standing where they
+are, with `structure make <prototype> [owner]` or `vehicle make <prototype> [owner]`.
+
 ### Starting the game
 
 The game is two processes: the **server**, which is the game itself, and the **Portal**, which telnet players connect
@@ -142,7 +162,8 @@ saved to its file, and recorded in a history it can be undone from. The telnet e
 admin levels: the panel goes by the account's own level.
 
 - **Who may:** a Builder, for the zones that name one of the account's characters as a builder; an Admin or higher,
-  for every zone. Only an Implementor makes zones, changes a zone's range, or changes an account's level.
+  for every zone, and for the prototypes of Structures and Vehicles and the Structures and Vehicles themselves (their
+  owner, authorized players, place and prototype). Only an Implementor makes zones, changes a zone's range, or changes an account's level.
 - **The first boot** gives each account the highest admin level among its characters, so an account with an
   Implementor character is an Implementor. That level is the account's from then on: changing a character's level
   later doesn't change it.

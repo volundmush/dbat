@@ -17,7 +17,10 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
   in and play over a WebSocket.
 - **Accounts are in a database** with hashed passwords, and **zones, rooms and Areas in JSON files**. Everything else is
   still saved in the old text files.
-- **Admin mode has begun:** a web panel at `/admin/`, entered by an account, edits zones, rooms and Areas.
+- **Admin mode has begun:** a web panel at `/admin/`, entered by an account, edits zones, rooms, Areas, and
+  Structures and Vehicles with their prototypes.
+- **Houses and ships can be places of their own** (Structures and Vehicles), but today's are still rooms: a converted
+  copy waits for the switch.
 - **Not started:** GMCP and other structured data, the new character creation, permanent ids, and a world that
   persists.
 
@@ -116,6 +119,15 @@ Under `py/src/dbat`:
 - **`g.find_location(word)` reads every place someone types,** in a command, an editor or a script: `300` or `#R300`,
   `#A2` (an Area's destination) or `#A2:59:399:2`. It gives `None` if there's no such place. `str(location)` writes one
   it can read, and the files write a tile so.
+- **A Structure or a Vehicle is a Grid that stands in a Location** (`entities/structures.py`), entered through its
+  hatch, at its destination tile. Its tiles are its prototype's Layout, shared by every one made from it, unless it has
+  a special one of its own. Each kind is numbered on its own, prototypes too: `world/structure_prototypes/<n>.json`
+  and `world/vehicle_prototypes/<n>.json`, edited in the admin panel; the instances are game state, in
+  `structures/<n>.json` and `vehicles/<n>.json` with what lies on their tiles. A tile is written `#S5:0:1:0`, `#S5`
+  is its destination, and a prototype's exit to `#S:1:0:0` leads to that tile of whichever one it's in.
+- **Its owner and the players they authorize** lock and unlock it, with no key (`property`, `authorize`); staff make,
+  move and destroy them (`structure`, `vehicle`). A Vehicle is driven from its controls tile (`pilot`), burning its
+  own fuel. Its zone is where it stands', however deeply nested.
 - **A vnum is still a room's only name,** so a room can't exist without one. Rooms and players have ids that never
   change; objects and mobs get a new one each time they're loaded.
 
@@ -142,7 +154,8 @@ Under `py/src/dbat`:
   highest level; after that an Implementor changes it (`PUT /api/v1/admin/accounts/{name}/level`, or
   `python -m dbat.staff_level` for the first one). A Builder may use the panel, for the zones that name one of the
   account's characters as a builder; an Admin, for every zone (`net/staff.py`).
-- **The API** is under `/api/v1/admin` (`net/admin.py`): zones, rooms and Areas listed, read with an ETag, and put,
+- **The API** is under `/api/v1/admin` (`net/admin.py`): zones, rooms, Areas, the prototypes of Structures and
+  Vehicles, and the Structures and Vehicles themselves (their owner, authorized players, place and prototype) listed, read with an ETag, and put,
   made or deleted with it as `If-Match`; the history, and undo. A document is the file's own model
   (`storage/world_json.py`), and its JSON Schema (`net/admin_schema.py`) draws the page's form.
 - **A change is live at once:** it goes through what the editors use, is saved to its file, and is recorded in the
@@ -211,8 +224,8 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 
 ### Places: zones, Locations and Grids
 
-*Approved, and under way.* Space becomes one Grid instead of 40,000 rooms, and player houses and ships become places of
-their own. A player needn't notice whether they are in a room or a Grid.
+*The five phases are done; moving space, and houses and ships, over for real waits for a plan of its own.* Space
+becomes one Grid instead of 40,000 rooms, and player houses and ships become places of their own. A player needn't notice whether they are in a room or a Grid.
 
 1. **Zones and resets:** done.
 2. **Location** in place of `in_room`: done.
@@ -223,10 +236,15 @@ their own. A player needn't notice whether they are in a room or a Grid.
      their tiles (`Area.old_rooms` keeps them), and resets and triggers on overrides (32 space rooms have resets). Then
      `g.mapnums` and `update_space()` go.
 4. **Admin mode:** done for zones, rooms with their resets, and Areas, with a map of each Area (see "The admin panel").
-5. **Structures and Vehicles:** Grids that stand in a Location and can be entered, made from prototypes, with owners.
-   Today's houses and ships are converted.
-
-Structures and Vehicles will be written `#S5` and `#V7`, as rooms are `#R300` and Areas `#A2:59:399:2`.
+5. **Structures and Vehicles:** done (see "Data"), as a test copy. `dbat.convert_property` makes prototypes and
+   instances of the players' ships and houses beside their rooms, checked tile by tile and object by object; they stand
+   nowhere, and the game still uses the rooms.
+   - **Still wanted, for the switch:** capsule houses (deploy and pack make Structures; none is deployed in play, three
+     old house files hold a door the game doesn't load, and the small houses' rooms have records and leftovers);
+     warp, land, launch, the radar and buoys on Vehicles; driving into one of today's ship objects; the converted ones
+     standing where they stood (`stood`), and the ship and hatch objects, controls, keys and old rooms gone; resets on
+     tiles (173 in the converted rooms); help entries for `property`, `authorize`, `structure` and `vehicle`; the
+     panel showing what lies inside one; the world's own ships (the Shooting Star, the Falcon), still rooms.
 
 ### Ids, and a world that persists
 
@@ -272,6 +290,9 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 
 | Date | Decision |
 |---|---|
+| 2026-12-19 | A house record whose mode is "unowned" gives a converted ship no owner: its key holders are authorized. |
+| 2026-12-19 | Capsule houses wait: deploy and pack are to be reworked in the code first. |
+| 2026-12-18 | Structures and Vehicles: a test copy first; the record's owner owns one, its guests and key holders are authorized; no keys; players' houses and ships only. |
 | 2026-12-18 | Admin mode doesn't change the game: characters keep their levels and the editors. Accounts get a level for the panel. |
 | 2026-12-18 | A panel change is live at once, with a history and undo; no drafts. |
 | 2026-12-18 | The panel is a static page with no build step, for now. zedit, redit and areaedit stay. |
