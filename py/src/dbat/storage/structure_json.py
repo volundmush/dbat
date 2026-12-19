@@ -28,7 +28,15 @@ from dbat.storage.world_json import (
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 
-__all__ = ["StructureFile", "structure_document", "structure_dumps", "structure_loads"]
+__all__ = [
+    "StructureDocument",
+    "StructureFile",
+    "fill_structure",
+    "panel_document",
+    "structure_document",
+    "structure_dumps",
+    "structure_loads",
+]
 
 
 class StructureFile(BaseModel):
@@ -128,3 +136,63 @@ def structure_loads(g: GameWorld, kind: GridKind, path: str, text: str) -> Struc
         houses.loads_at(g, TextReader(f"{path} {at}", records), where)
     s.contents_changed = moved  # (putting them back marked it changed)
     return s
+
+
+class StructureDocument(BaseModel):
+    """One as the admin panel has it: its owner and those authorized by name, without what lies inside it."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", strict=True)
+
+    number: int
+    prototype: int  # its kind's
+    standing: int | str | None = None  # a room's number, or a tile's place
+    owner: str = ""  # a player's name; empty, nobody
+    authorized: list[str] = []  # players' names
+    hatch: Literal["open", "closed", "locked"] = "closed"
+    fuel: int = 0  # a Vehicle's
+    special: bool = False  # whether it has a layout of its own (shown, not changed, here: the structure command's)
+
+
+def panel_document(s: Structure) -> StructureDocument:
+    g = s.world
+    return StructureDocument(
+        number=s.number,
+        prototype=s.prototype,
+        standing=place_value(s.standing),
+        owner="" if s.owner is None else g.player_name_or(s.owner, str(s.owner)),
+        authorized=sorted(g.player_name_or(i, str(i)) for i in s.authorized),
+        hatch=s.hatch.value,
+        fuel=s.fuel,
+        special=s.special is not None,
+    )
+
+
+def _player(g: GameWorld, name: str) -> int:
+    id_ = g.player_id(name)
+    if id_ < 0:
+        if name.isdecimal() and g.player_name(int(name)) is None:  # (one who is gone, kept by number)
+            return int(name)
+        raise BadDocument(f"there is no player {name!r}")
+    return id_
+
+
+def fill_structure(g: GameWorld, s: Structure, d: StructureDocument) -> None:
+    """What the panel's document says put into it (where it stands, through place_at()); BadDocument if it can't be,
+    before anything is changed."""
+    if g.prototypes(s.kind).get(d.prototype) is None:
+        raise BadDocument(f"there is no {g.prototypes(s.kind).label} {d.prototype}")
+    where = place_read(g, d.standing)
+    if not where.exists():
+        raise BadDocument(f"there is no place {d.standing}")
+    if s.would_hold_itself(where):
+        raise BadDocument("it can't stand inside itself")
+    if d.fuel < 0:
+        raise BadDocument("its fuel can't be below 0")
+    owner = None if not d.owner else _player(g, d.owner)
+    authorized = {_player(g, name) for name in d.authorized}
+    s.prototype = d.prototype
+    if where != s.standing:
+        s.place_at(where)
+    s.owner, s.authorized = owner, authorized
+    s.hatch = Hatch(d.hatch)
+    s.fuel = d.fuel

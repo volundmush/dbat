@@ -19,7 +19,7 @@ from dbat.entities import Room, Zone
 from dbat.entities import areas as area_edits
 from dbat.entities.areas import Area
 from dbat.entities.location import GridKind
-from dbat.entities.structures import Prototype, delete_prototype, put_prototype
+from dbat.entities.structures import Prototype, Structure, delete_prototype, put_prototype
 from dbat.net import admin_rules, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
@@ -28,7 +28,9 @@ from dbat.olc.redit import RoomEditor, redit_save_internally
 from dbat.olc.zedit import ZoneEditor
 from dbat.storage import history
 from dbat.storage.changes import Change
-from dbat.storage.history import PROTOTYPE_KINDS, Thing, thing_of
+from dbat.storage.history import INSTANCE_KINDS, PROTOTYPE_KINDS, Thing, thing_of
+from dbat.storage.structure_json import StructureDocument, fill_structure
+from dbat.storage.structures import make_structure, save_structure
 from dbat.storage.world import delete_area_file, delete_prototype_file, save_area, save_prototype, save_zone
 from dbat.storage.world_json import (
     AreaFile,
@@ -46,20 +48,24 @@ from dbat.storage.world_json import (
 )
 from dbat.structs import GameWorld
 from dbat.systems.maputils import update_space
+from dbat.systems.structures import destroy_structure, settle_tiles
 from dbat.util.log import mudlog
 from dbat.vnum import room_vnum, zone_vnum
 
 __all__ = [
     "MODELS",
     "create_area",
+    "create_instance",
     "create_prototype_document",
     "create_room",
     "create_zone",
     "delete_area",
+    "delete_instance",
     "delete_prototype_document",
     "delete_room",
     "etag",
     "put_area",
+    "put_instance",
     "put_prototype_document",
     "put_room",
     "put_zone",
@@ -72,6 +78,8 @@ MODELS: dict[Thing, type[BaseModel]] = {
     "area": AreaFile,
     "structure_prototype": prototype_file_model(GridKind.STRUCTURE),
     "vehicle_prototype": prototype_file_model(GridKind.VEHICLE),
+    "structure": StructureDocument,
+    "vehicle": StructureDocument,
 }
 
 
@@ -113,7 +121,7 @@ def editing(g: GameWorld, kind: Thing, number: int) -> str | None:
                 )
             case "area":
                 found = isinstance(session, AreaEditor) and not session.new and session.area.number == number
-            case "structure_prototype" | "vehicle_prototype":
+            case "structure_prototype" | "vehicle_prototype" | "structure" | "vehicle":
                 found = False  # (no telnet editor has them)
         if found and d.character is not None:
             return d.character.name
@@ -426,7 +434,11 @@ def _write_prototype(g: GameWorld, kind: GridKind, document: StructurePrototypeF
         edited = prototype_from_document(g, kind, document)
     except BadDocument as e:
         raise _bad(e) from None
-    save_prototype(g, put_prototype(g, edited))
+    live = put_prototype(g, edited)
+    save_prototype(g, live)
+    for made in g.instances(kind).values():  # (who stood on a tile it no longer has)
+        if made.layout is live:
+            settle_tiles(g, made)
 
 
 def _as_kind(kind: GridKind, document: StructurePrototypeFile) -> StructurePrototypeFile:
@@ -491,6 +503,79 @@ def delete_prototype_document(
     return _record(g, account, thing, number, before)
 
 
+# ---- Structures and Vehicles ----
+
+
+def _instance_thing(kind: GridKind) -> Thing:
+    return "vehicle" if kind is GridKind.VEHICLE else "structure"
+
+
+def _instance(g: GameWorld, kind: GridKind, number: int) -> Structure:
+    s = g.instances(kind).get(number)
+    if s is None:
+        raise Refused("no_such_structure", f"There is no {_instance_thing(kind)} {number}.")
+    return s
+
+
+def _write_instance(g: GameWorld, s: Structure, document: StructureDocument) -> None:
+    try:
+        fill_structure(g, s, document)
+    except BadDocument as e:
+        raise _bad(e) from None
+    settle_tiles(g, s)
+    save_structure(g, s)
+
+
+def put_instance(
+    g: GameWorld, account: Account, kind: GridKind, number: int, document: StructureDocument, if_match: str | None
+) -> Change | None:
+    """A Structure's or Vehicle's owner, those authorized, where it stands, its prototype, hatch and fuel changed."""
+    _must_edit_prototypes(account)
+    s = _instance(g, kind, number)
+    if document.number != number:
+        raise Refused("bad_document", "Its number can't be changed.")
+    thing = _instance_thing(kind)
+    _unchanged(g, thing, number, if_match)
+    before = history.snapshot(g, thing, number)
+    _write_instance(g, s, document)
+    return _record(g, account, thing, number, before)
+
+
+def _make_instance(g: GameWorld, kind: GridKind, document: StructureDocument, number: int | None) -> Structure:
+    """A new one as the document says (with the next number, or that one, put back by an undo)."""
+    probe = Structure(g, kind=kind, number=-1)
+    try:
+        fill_structure(g, probe, document)  # (to see that it can be, before a number is used up)
+    except BadDocument as e:
+        raise _bad(e) from None
+    made = make_structure(g, kind, document.prototype, probe.standing, number=number)
+    if isinstance(made, str):
+        raise Refused("exists", made)
+    kept = {"number": made.number} | ({} if "fuel" in document.model_fields_set else {"fuel": made.fuel})  # (full)
+    _write_instance(g, made, document.model_copy(update=kept))
+    return made
+
+
+def create_instance(
+    g: GameWorld, account: Account, kind: GridKind, document: StructureDocument
+) -> tuple[int, Change | None]:
+    """A new Structure or Vehicle: its number is the next one, whatever the document says."""
+    _must_edit_prototypes(account)
+    made = _make_instance(g, kind, document, None)
+    return made.number, _record(g, account, _instance_thing(kind), made.number, None)
+
+
+def delete_instance(g: GameWorld, account: Account, kind: GridKind, number: int, if_match: str | None) -> Change | None:
+    """Destroys one: whoever is inside comes out, and what lies inside goes with it."""
+    _must_edit_prototypes(account)
+    s = _instance(g, kind, number)
+    thing = _instance_thing(kind)
+    _unchanged(g, thing, number, if_match)
+    before = history.snapshot(g, thing, number)
+    destroy_structure(g, s)
+    return _record(g, account, thing, number, before)
+
+
 # ---- undoing ----
 
 
@@ -546,6 +631,15 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
         case "structure_prototype" | "vehicle_prototype", StructurePrototypeFile():
             _must_edit_prototypes(account)
             _write_prototype(g, PROTOTYPE_KINDS[kind], target)
+        case "structure" | "vehicle", None:
+            _must_edit_prototypes(account)
+            destroy_structure(g, _instance(g, INSTANCE_KINDS[kind], number))
+        case "structure" | "vehicle", StructureDocument() if now is None:  # (made again, empty: what lay in it is gone)
+            _must_edit_prototypes(account)
+            _make_instance(g, INSTANCE_KINDS[kind], target, number)
+        case "structure" | "vehicle", StructureDocument():
+            _must_edit_prototypes(account)
+            _write_instance(g, _instance(g, INSTANCE_KINDS[kind], number), target)
         case _:
             raise Refused("cannot_undo", "That change can't be undone.")
     return _record(g, account, kind, number, now, action)

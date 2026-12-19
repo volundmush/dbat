@@ -24,6 +24,7 @@ from dbat.olc import areaedit, redit, zedit
 from dbat.olc.fields import Field, FieldKind, fields_of
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.skills import Skill
+from dbat.storage.structure_json import StructureDocument
 from dbat.storage.text import NO_HELP
 from dbat.storage.world_json import (
     AreaFile,
@@ -37,7 +38,9 @@ lazy from dbat.commands.informative.help import search_help
 
 __all__ = ["DOCUMENTS", "DocumentKind", "Limits", "limits", "schema"]
 
-type DocumentKind = Literal["zones", "rooms", "areas", "structure_prototypes", "vehicle_prototypes"]
+type DocumentKind = Literal[
+    "zones", "rooms", "areas", "structure_prototypes", "vehicle_prototypes", "structures", "vehicles"
+]
 type Json = dict[str, Any]
 
 DOCUMENTS: dict[DocumentKind, type[BaseModel]] = {
@@ -46,6 +49,8 @@ DOCUMENTS: dict[DocumentKind, type[BaseModel]] = {
     "areas": AreaFile,
     "structure_prototypes": StructurePrototypeFile,
     "vehicle_prototypes": VehiclePrototypeFile,
+    "structures": StructureDocument,
+    "vehicles": StructureDocument,
 }
 
 _EDITORS = (areaedit, redit, zedit)  # (imported for their field tables)
@@ -165,6 +170,16 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "overrides": _As(Area, "overrides"),
         "old_rooms": _As(title="Old rooms"),
     },
+    "StructureDocument": {
+        "number": _As(title="Number", fixed=True),
+        "prototype": _As(title="Prototype (its kind's number)"),
+        "standing": _As(title='Where it stands (a room\'s number, "#A2:1:0:0", "#S5")'),
+        "owner": _As(title="Owner (a player's name; empty, nobody)"),
+        "authorized": _As(title="Authorized players (who may enter it locked, and lock it)"),
+        "hatch": _As(title="Hatch"),
+        "fuel": _As(title="Fuel (a Vehicle's)", least=0),
+        "special": _As(title="Special (a layout of its own: the structure command makes one)", fixed=True),
+    },
     "StructurePrototypeFile": _STRUCTURE_PROTOTYPE,
     "VehiclePrototypeFile": {
         **_STRUCTURE_PROTOTYPE,
@@ -228,6 +243,7 @@ _TITLES = {
     "RoomDocument": "Room",
     "ZoneSettings": "Zone",
     "AreaFile": "Area",
+    "StructureDocument": "Structure",
     "StructurePrototypeFile": "Structure prototype",
     "VehiclePrototypeFile": "Vehicle prototype",
     "ExitFile": "Exit",

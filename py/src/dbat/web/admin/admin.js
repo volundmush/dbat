@@ -1,4 +1,4 @@
-// The admin page (PYTHON_PORT.md, "Admin mode"): zones, rooms, Areas and the prototypes of Structures and Vehicles,
+// The admin page (PYTHON_PORT.md, "Admin mode"): zones, rooms, Areas, Structures and Vehicles and their prototypes,
 // read and changed through /api/v1/admin, with forms drawn by json-editor from each kind's schema. No build step: a module the browser runs as it is.
 //
 // The account's tokens are kept in the tab (sessionStorage), the access token refreshed when it runs out. Everything
@@ -340,7 +340,7 @@ function makeEditor(holder, schema, startval, root = "root") {
 
 // The form of a document, with its Save (and Delete) buttons. The fields in `omit` aren't in the form, and are saved as
 // they are in `doc` (an Area's overrides, changed from its map); `onSaved` is called after each save.
-async function documentForm(doc, { deletable = false, afterDelete = "#/", omit = [], onSaved } = {}) {
+async function documentForm(doc, { deletable = false, afterDelete = "#/", omit = [], onSaved, warning = "" } = {}) {
   const schema = structuredClone(await schemaOf(doc.kind));
   for (const name of omit) delete schema.properties[name];
   if (schema.required) schema.required = schema.required.filter((name) => !omit.includes(name));
@@ -359,7 +359,7 @@ async function documentForm(doc, { deletable = false, afterDelete = "#/", omit =
     });
   };
   const remove = async () => {
-    if (!confirm(`Delete ${singular} ${doc.number}? (It can be undone from the history.)`)) return;
+    if (!confirm(`Delete ${singular} ${doc.number}? ${warning || "(It can be undone from the history.)"}`)) return;
     await trying(async () => {
       await call("DELETE", `/admin/${doc.kind}/${doc.number}`, { etag: doc.etag });
       say(`Deleted ${singular} ${doc.number}.`);
@@ -524,6 +524,60 @@ async function newPrototype(kind, title) {
   });
 }
 
+// ---- Structures and Vehicles ----
+
+async function structuresView() {
+  const [structures, vehicles] = await Promise.all([json("GET", "/admin/structures"), json("GET", "/admin/vehicles")]);
+  const section = (kind, title, list) => [
+    h("h2", {}, `${title}s (${list.length})`),
+    me.edits_prototypes ? h("div", { class: "actions" },
+      h("button", { type: "button", onclick: () => newStructure(kind, title) }, `New ${title.toLowerCase()}`)) : null,
+    list.length ? h("ul", {}, list.map((s) => h("li", {},
+      h("a", { href: `#/${kind.slice(0, -1)}/${s.number}` }, `${s.number}: ${s.short}`),
+      h("span", { class: "muted" },
+        ` — prototype ${s.prototype}${s.special ? " (special)" : ""}, at ${s.standing}, owned by ${s.owner || "nobody"}`))))
+      : h("p", { class: "muted" }, "None."),
+  ];
+  return [
+    h("h1", {}, "Structures and Vehicles"),
+    h("p", {}, "Houses and ships: each stands in a place, is entered by its hatch, and lets in, locked, only its owner "
+      + "and those authorized."),
+    ...section("structures", "Structure", structures),
+    ...section("vehicles", "Vehicle", vehicles),
+  ];
+}
+
+// A new one: of which prototype, and where it stands. (Its owner and the rest are set in its form.)
+async function newStructure(kind, title) {
+  const prototype = Number(prompt(`Make a ${title.toLowerCase()} of the prototype numbered:`));
+  if (!Number.isInteger(prototype) || prototype <= 0) return;
+  const where = prompt('Standing where (a room\'s number, or a place such as "#A2:1:0:0")?', "300");
+  if (!where) return;
+  const standing = /^\d+$/.test(where.trim()) ? Number(where.trim()) : where.trim();
+  await trying(async () => {
+    const made = await json("POST", `/admin/${kind}`, { body: { number: 0, prototype, standing } });
+    say(`${title} ${made.number} made.`);
+    location.hash = `#/${kind.slice(0, -1)}/${made.number}`;
+  });
+}
+
+async function structureView(kind, number) {
+  const doc = await load(kind, number);
+  const letter = kind === "vehicles" ? "V" : "S";
+  const title = kind === "vehicles" ? "Vehicle" : "Structure";
+  const history = await liveHistory(kind.slice(0, -1), `#${letter}${number}`);
+  return [
+    h("p", {}, h("a", { href: "#/structures" }, "← Structures and Vehicles")),
+    h("h1", {}, `${title} ${number} (#${letter}${number})`),
+    h("p", { class: "muted" }, "What lies inside it isn't shown here."),
+    await documentForm(doc, {
+      deletable: me.edits_prototypes, afterDelete: "#/structures", onSaved: history.refresh,
+      warning: "Whoever is inside comes out where it stood, and what lies inside is gone: an undo makes it again empty.",
+    }),
+    history.element,
+  ];
+}
+
 // ---- finding the way ----
 
 let routed = 0; // the routes begun: a view is shown only if no other was begun while it was being made
@@ -553,6 +607,9 @@ async function route() {
     prototypes: prototypesView,
     structure_prototype: (n) => layoutView("structure_prototypes", n),
     vehicle_prototype: (n) => layoutView("vehicle_prototypes", n),
+    structures: structuresView,
+    structure: (n) => structureView("structures", n),
+    vehicle: (n) => structureView("vehicles", n),
     history: historyView,
   };
   const chosen = views[what] ?? zonesView;

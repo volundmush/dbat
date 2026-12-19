@@ -176,6 +176,7 @@ _STATUS = {
     "no_such_room": 404,
     "no_such_area": 404,
     "no_such_prototype": 404,
+    "no_such_structure": 404,
     "no_such_change": 404,
     "being_edited": 409,
     "exists": 409,

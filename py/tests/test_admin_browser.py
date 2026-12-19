@@ -23,6 +23,7 @@ import pytest
 from admin_serving import PASSWORD, AdminSite, admin_site_fixture
 
 from dbat.entities.areas import Coordinates
+from dbat.entities.location import GridKind
 from dbat.storage import world_json
 from dbat.util.asserts import nn
 from dbat.vnum import room_vnum
@@ -373,6 +374,40 @@ def test_prototypes_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
             assert "change prototype #VP1 overrides" in b.wait_text(".history", "#VP1 overrides")
             b.shot("6-vehicle-prototype")
             assert not b.text_of("#notice") or "Saved" in nn(b.text_of("#notice"))
+        finally:
+            b.close()
+
+    admin_site.run(client)
+
+
+def test_structures_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
+    g = admin_site.served.g
+    house = {"format": 1, "number": 1, "name": "A house", "keywords": "house", "short_description": "a little house",
+             "shapes": [{"sector": "inside", "name": "A hall"}]}  # fmt: skip
+    world_json.prototype_loads(g, GridKind.STRUCTURE, "1.json", json.dumps(house))
+    g.structure_prototypes.next = 2
+
+    def client(c: httpx.Client) -> None:
+        root = str(c.base_url).removesuffix("/api/v1/")
+        b = Browser(tmp_path)
+        try:
+            _sign_in(b, root, "Boss")
+            b.click("#nav a[href='#/structures']")
+            assert "Structures (0)" in b.wait_text("main", "Structures (0)")
+            b.js("const answers = ['1', '300']; window.prompt = () => answers.shift();")
+            b.click("main button:nth-of-type(1)")  # (a new Structure: of prototype 1, at room 300)
+            assert b.wait_text("main h1", "Structure 1") == "Structure 1 (#S1)"
+            assert g.structures[1].standing == g.at(300)
+            b.find("input[name='root[standing]'], select[name='root[standing]']")
+            b.js("const hatch = document.querySelector(\"select[name='root[hatch]']\");"
+                 "hatch.value = 'open'; hatch.dispatchEvent(new Event('change'));")  # fmt: skip
+            b.click("main button.primary")
+            assert b.wait_text("#notice", "Saved") == "Saved."
+            assert g.structures[1].hatch.value == "open"
+            assert "change structure #S1" in b.wait_text(".history", "#S1")
+            b.go(f"{root}/admin/#/structures")
+            assert "1: a little house" in b.wait_text("main ul", "a little house")
+            b.shot("7-structures")
         finally:
             b.close()
 

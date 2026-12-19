@@ -17,6 +17,7 @@ from dbat.util.log import mud_log, mudlog
 lazy from dbat.storage import structure_json, world_json  # lazy: pydantic
 
 __all__ = [
+    "delete_structure_file",
     "instance_folder",
     "load_structures",
     "make_structure",
@@ -74,19 +75,33 @@ def save_changed_structures(g: GameWorld) -> None:
 
 
 def make_structure(
-    g: GameWorld, kind: GridKind, prototype: int, where: Location, owner: int | None = None
+    g: GameWorld, kind: GridKind, prototype: int, where: Location, owner: int | None = None, number: int | None = None
 ) -> Structure | str:
-    """A new one of the prototype, standing there, with the next number (used up), saved; or why it can't be."""
+    """A new one of the prototype, standing there, with the next number (used up), saved; or why it can't be. (With a
+    number, that one: a destroyed one put back by an undo.)"""
     p = g.prototypes(kind).get(prototype)
     if p is None:
         return f"There is no {g.prototypes(kind).label} {prototype}."
     if not where.exists():
         return "There is no such place."
     shelf = g.instances(kind)
-    s = Structure(g, kind=kind, number=shelf.next, prototype=prototype, owner=owner, fuel=p.fuel)  # (a Vehicle full)
+    if number is not None and number in shelf:
+        return f"There is a {kind.name.lower()} {number} already."
+    n = shelf.next if number is None else number
+    s = Structure(g, kind=kind, number=n, prototype=prototype, owner=owner, fuel=p.fuel)  # (a Vehicle full)
     s.place_at(where)
     s.hatch = Hatch.CLOSED
     shelf[s.number] = s
-    shelf.next += 1
+    shelf.next = max(shelf.next, n + 1)
     save_structure(g, s)
     return s
+
+
+def delete_structure_file(s: Structure) -> None:
+    """Its file taken away (its kind's index keeps the next number)."""
+    try:
+        os.remove(f"{instance_folder(s.kind)}{s.number:d}.json")
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        mud_log(f"SYSERR: Can't delete {s.label}'s file: {e}")

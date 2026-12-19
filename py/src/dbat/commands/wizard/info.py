@@ -121,6 +121,7 @@ from dbat.systems.search import (
 )
 from dbat.systems.shop import show_shops
 from dbat.systems.spell_parser import skill_name
+from dbat.systems.structures import found_here, named, stat_structure
 from dbat.systems.time import real_time_passed
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
@@ -908,6 +909,8 @@ def _stat_anything(ch: Character, name: str) -> None:
         _do_stat_character(ch, victim)
     elif (obj := get_obj_vis(ch, t)) is not None:
         _do_stat_object(ch, obj)
+    elif (structure := found_here(ch, name)) is not None:
+        stat_structure(ch, structure)
     else:
         ch.send("Nothing around by that name.\r\n")
 
@@ -933,6 +936,10 @@ class CmdStat(Command):
 
         if not kind:
             ch.send("Stats on who or what or where?\r\n")
+            return
+        structure = named(self.g, kind)  # "#S5", "#V7"
+        if structure is not None:
+            stat_structure(ch, structure)
             return
         for word, stat in _STAT_KINDS:
             if is_abbrev(kind, word):

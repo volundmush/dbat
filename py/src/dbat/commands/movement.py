@@ -76,7 +76,7 @@ from dbat.systems.search import (
     isname,
 )
 from dbat.systems.spells import roll_skill
-from dbat.systems.structures import found_here, hatch_from_outside, inside_of, safe, way_out
+from dbat.systems.structures import NOT_YOURS, found_here, hatch_from_outside, inside_of, may_lock, safe, way_out
 from dbat.systems.vehicles import drive_in_direction, find_control
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -1715,10 +1715,10 @@ class DoorCommand(Command):
         if found is None and not dir_ and not _door_named(ch, type_):
             structure = found_here(ch, type_)
             if structure is not None:  # its hatch, from outside
-                if self.act in (DoorAct.OPEN, DoorAct.CLOSE):
-                    hatch_from_outside(ch, structure, self.act is DoorAct.OPEN)
+                if self.act is DoorAct.PICK:
+                    ch.send("It can't be picked.\r\n")
                 else:
-                    ch.send("You can't do that from out here.\r\n")
+                    hatch_from_outside(ch, structure, _CMD_DOOR[self.act])
                 return
         if found is None:
             door = _find_door(ch, type_, dir_, _CMD_DOOR[self.act])
@@ -1734,6 +1734,8 @@ class DoorCommand(Command):
                 obj.value[VAL_DOOR_DCLOCK] = 20
             else:
                 _door_exit(ch, door).dclock = 20
+        hatch_of = inside_of(ch.location) if obj is None and door is not None else None
+        hatch = hatch_of if hatch_of is not None and ch.exit(nn(door)) is hatch_of.hatch_exit else None
         closed = _door_flagged(ch, obj, door, ContainerFlag.CLOSED, ExitFlag.CLOSED)
         locked = _door_flagged(ch, obj, door, ContainerFlag.LOCKED, ExitFlag.LOCKED)
         needs = _FLAGS_DOOR[self.act]
@@ -1748,8 +1750,11 @@ class DoorCommand(Command):
             ch.send("Oh.. it wasn't locked, after all..\r\n")
         elif locked and needs.unlocked:
             ch.send("It seems to be locked.\r\n")
+        elif hatch is not None and self.act in (DoorAct.LOCK, DoorAct.UNLOCK) and not may_lock(ch, hatch):
+            ch.send(NOT_YOURS)  # (its owner's and those they authorize, with no key)
         elif (
-            not _has_key(ch, keynum)
+            hatch is None
+            and not _has_key(ch, keynum)
             and not has_flag(ch, AdminFlag.NOKEYS)
             and self.act in (DoorAct.LOCK, DoorAct.UNLOCK)
         ):
@@ -1759,9 +1764,8 @@ class DoorCommand(Command):
             dclock = obj.value[VAL_DOOR_DCLOCK] if obj is not None else _door_exit(ch, door).dclock
             if _ok_pick(ch, keynum, pickproof, dclock, self.act, obj):
                 _do_doorcmd(ch, obj, door, self.act)
-                inside = inside_of(ch.location)
-                if inside is not None and door is not None and ch.exit(door) is inside.hatch_exit:
-                    save_structure(ch.world, inside)  # (its hatch, from inside)
+                if hatch is not None:
+                    save_structure(ch.world, hatch)  # (its hatch, from inside)
 
 
 class CmdOpen(DoorCommand):

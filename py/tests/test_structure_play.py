@@ -144,7 +144,7 @@ def test_the_hatch_from_inside(world: GameWorld) -> None:
     _typed(ch, "east")
     _typed(ch, "leave")  # (from anywhere inside, the hatch closed or not)
     assert ch.location == world.at(300)
-    assert "You can't do that from out here." in _typed(ch, "lock house")
+    assert "Only its owner, and those they authorize, may lock or unlock it." in _typed(ch, "lock house")
 
 
 def test_its_zone_and_nesting(world: GameWorld) -> None:

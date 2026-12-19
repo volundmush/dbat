@@ -83,8 +83,8 @@ changes = Table(  # what was changed through the admin panel or an editor, for i
     Column("id", Integer, primary_key=True),
     Column("account", String(99), nullable=False),  # by name: the history outlives an account
     Column("time", Integer, nullable=False),  # in seconds
-    Column("kind", String(16), nullable=False),  # "zone", "room", "area", "prototype", "account"
-    Column("key", String(32), nullable=False),  # which: "30", "#R300", "#A2", "#SP2", "#VP2", an account's name
+    Column("kind", String(16), nullable=False),  # "zone", "room", "area", "prototype", "structure"...
+    Column("key", String(32), nullable=False),  # which: "30", "#R300", "#A2", "#SP2", "#S5", an account's name
     Column("action", String(16), nullable=False),  # "create", "change", "delete", "undo"
     Column("before", Text),  # the document, as JSON; none: there was none
     Column("after", Text),

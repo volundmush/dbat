@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from dbat.entities import Room, Zone
 from dbat.entities.areas import Area
 from dbat.entities.location import GridKind
-from dbat.entities.structures import Prototype
+from dbat.entities.structures import Prototype, Structure
 from dbat.net import admin_writes, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
@@ -26,6 +26,7 @@ from dbat.net.rest import API, Bearer, RestApi
 from dbat.storage import history
 from dbat.storage.changes import Change, Kind
 from dbat.storage.history import Thing
+from dbat.storage.structure_json import StructureDocument, panel_document
 from dbat.storage.world_json import (
     AreaFile,
     RoomDocument,
@@ -113,13 +114,23 @@ class PrototypeListed(BaseModel):
     editable: bool
 
 
+class InstanceListed(BaseModel):
+    number: int
+    short: str = Field(description="How it is listed where it stands")
+    prototype: int
+    standing: str = Field(description='Where it stands ("#R300", "#A2:1:0:0", "#S5:0:0:0")')
+    owner: str = Field(description='Its owner\'s name ("" for nobody)')
+    special: bool = Field(description="Whether it has a layout of its own, copied from its prototype's")
+    editable: bool
+
+
 class ChangeBody(BaseModel):
     id: int
     account: str = Field(description="Who made it")
     time: int = Field(description="When, in seconds since 1970")
-    kind: str = Field(description="zone, room, area, prototype or account")
-    key: str = Field(description='Which: "30" (a zone), "#R300", "#A2", "#SP2" (a structure prototype), "#VP2", or an '
-                     "account's name")  # fmt: skip
+    kind: str = Field(description="zone, room, area, prototype, structure, vehicle or account")
+    key: str = Field(description='Which: "30" (a zone), "#R300", "#A2", "#SP2" (a structure prototype), "#VP2", '
+                     '"#S5" (a Structure), "#V7", or an account\'s name')  # fmt: skip
     action: str = Field(description="create, change, delete or undo")
     before: Any = Field(description="The document before; null if it was made")
     after: Any = Field(description="The document after; null if it was deleted")
@@ -206,12 +217,29 @@ def _vehicle_prototype_read(g: GameWorld, number: int) -> BaseModel:
     return prototype_document(find_prototype(g, GridKind.VEHICLE, number))
 
 
+def find_instance(g: GameWorld, kind: GridKind, number: int) -> Structure:
+    s = g.instances(kind).get(number)
+    if s is None:
+        raise Refused("no_such_structure", f"There is no {kind.name.lower()} {number}.")
+    return s
+
+
+def _structure_read(g: GameWorld, number: int) -> BaseModel:
+    return panel_document(find_instance(g, GridKind.STRUCTURE, number))
+
+
+def _vehicle_read(g: GameWorld, number: int) -> BaseModel:
+    return panel_document(find_instance(g, GridKind.VEHICLE, number))
+
+
 _READERS: dict[DocumentKind, Callable[[GameWorld, int], BaseModel]] = {
     "zones": _zone_read,
     "rooms": _room_read,
     "areas": _area_read,
     "structure_prototypes": _structure_prototype_read,
     "vehicle_prototypes": _vehicle_prototype_read,
+    "structures": _structure_read,
+    "vehicles": _vehicle_read,
 }
 _MODELS: tuple[tuple[DocumentKind, type[BaseModel]], ...] = (
     ("zones", ZoneSettings),
@@ -219,6 +247,8 @@ _MODELS: tuple[tuple[DocumentKind, type[BaseModel]], ...] = (
     ("areas", AreaFile),
     ("structure_prototypes", StructurePrototypeFile),
     ("vehicle_prototypes", VehiclePrototypeFile),
+    ("structures", StructureDocument),
+    ("vehicles", StructureDocument),
 )
 
 
@@ -226,6 +256,7 @@ _PROTOTYPE_THINGS: dict[GridKind, Thing] = {
     GridKind.STRUCTURE: "structure_prototype",
     GridKind.VEHICLE: "vehicle_prototype",
 }
+_INSTANCE_THINGS: dict[GridKind, Thing] = {GridKind.STRUCTURE: "structure", GridKind.VEHICLE: "vehicle"}
 
 
 class AdminApi:
@@ -249,6 +280,8 @@ class AdminApi:
         routes.add_api_route(
             f"{ADMIN}/vehicle_prototypes", self.vehicle_prototypes, methods=["GET"], responses=signed_in
         )
+        routes.add_api_route(f"{ADMIN}/structures", self.structures, methods=["GET"], responses=signed_in)
+        routes.add_api_route(f"{ADMIN}/vehicles", self.vehicles, methods=["GET"], responses=signed_in)
         for kind, model in _MODELS:
             routes.add_api_route(
                 f"{ADMIN}/{kind}/schema", self._schema_of(kind), methods=["GET"], responses=signed_in,
@@ -268,6 +301,8 @@ class AdminApi:
              self.delete_structure_prototype),
             ("vehicle_prototypes", self.put_vehicle_prototype, self.create_vehicle_prototype,
              self.delete_vehicle_prototype),
+            ("structures", self.put_structure, self.create_structure, self.delete_structure),
+            ("vehicles", self.put_vehicle, self.create_vehicle, self.delete_vehicle),
         ):  # fmt: skip
             routes.add_api_route(f"{ADMIN}/{kind}/{{number}}", put, methods=["PUT"], responses=writing)
             routes.add_api_route(f"{ADMIN}/{kind}", post, methods=["POST"], status_code=201, responses=writing)
@@ -427,6 +462,39 @@ class AdminApi:
     async def vehicle_prototypes(self, request: Request, bearer: Bearer, q: Search = None) -> list[PrototypeListed]:
         """The prototypes of Vehicles, in number order."""
         return await self._prototypes(request, bearer, GridKind.VEHICLE, q)
+
+    async def _instances(self, request: Request, bearer: Bearer, kind: GridKind, q: str | None) -> list[InstanceListed]:
+        find = self._staff(request, bearer)
+
+        def listed(g: GameWorld) -> list[InstanceListed]:
+            editable = staff.level_of(find(g)) >= staff.ANY_ZONE  # (as their prototypes)
+            found: list[InstanceListed] = []
+            for _, s in sorted(g.instances(kind).items()):
+                owner = "" if s.owner is None else g.player_name_or(s.owner, str(s.owner))
+                if not _matches(q, s.short_description, owner, s.label):
+                    continue
+                found.append(
+                    InstanceListed(
+                        number=s.number,
+                        short=s.short_description,
+                        prototype=s.prototype,
+                        standing=str(s.standing),
+                        owner=owner,
+                        special=s.special is not None,
+                        editable=editable,
+                    )
+                )
+            return found
+
+        return await self.rest.game.ask(listed)
+
+    async def structures(self, request: Request, bearer: Bearer, q: Search = None) -> list[InstanceListed]:
+        """The Structures, in number order."""
+        return await self._instances(request, bearer, GridKind.STRUCTURE, q)
+
+    async def vehicles(self, request: Request, bearer: Bearer, q: Search = None) -> list[InstanceListed]:
+        """The Vehicles, in number order."""
+        return await self._instances(request, bearer, GridKind.VEHICLE, q)
 
     def _schema_of(self, kind: DocumentKind) -> Callable[[Request, Bearer], Any]:
         async def schema_of(request: Request, bearer: Bearer) -> dict[str, Any]:
@@ -650,3 +718,60 @@ class AdminApi:
             return None if made is None else _change_body(made)
 
         return await self.rest.game.ask(run)
+
+    async def _put_instance(
+        self, request: Request, bearer: Bearer, kind: GridKind, number: int, document: StructureDocument,
+        if_match: str | None,
+    ) -> Response:  # fmt: skip
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.put_instance(g, account, kind, number, document, if_match)
+            return number
+
+        return await self._changed(request, bearer, _INSTANCE_THINGS[kind], work)
+
+    async def _create_instance(
+        self, request: Request, bearer: Bearer, kind: GridKind, document: StructureDocument
+    ) -> Response:
+        def work(g: GameWorld, account: Account) -> int:
+            return admin_writes.create_instance(g, account, kind, document)[0]
+
+        return await self._changed(request, bearer, _INSTANCE_THINGS[kind], work, made=True)
+
+    async def _delete_instance(
+        self, request: Request, bearer: Bearer, kind: GridKind, number: int, if_match: str | None
+    ) -> Response:
+        def work(g: GameWorld, account: Account) -> int:
+            admin_writes.delete_instance(g, account, kind, number, if_match)
+            return number
+
+        return await self._changed(request, bearer, _INSTANCE_THINGS[kind], work)
+
+    async def put_structure(
+        self, request: Request, bearer: Bearer, number: int, document: StructureDocument, if_match: IfMatch = None
+    ) -> Response:
+        """Changes a Structure: its owner, those authorized, where it stands, its prototype, hatch."""
+        return await self._put_instance(request, bearer, GridKind.STRUCTURE, number, document, if_match)
+
+    async def create_structure(self, request: Request, bearer: Bearer, document: StructureDocument) -> Response:
+        """Makes a Structure, numbered the next (whatever the document's number), empty."""
+        return await self._create_instance(request, bearer, GridKind.STRUCTURE, document)
+
+    async def delete_structure(
+        self, request: Request, bearer: Bearer, number: int, if_match: IfMatch = None
+    ) -> Response:
+        """Destroys a Structure: whoever is inside comes out where it stood, and what lies inside goes with it."""
+        return await self._delete_instance(request, bearer, GridKind.STRUCTURE, number, if_match)
+
+    async def put_vehicle(
+        self, request: Request, bearer: Bearer, number: int, document: StructureDocument, if_match: IfMatch = None
+    ) -> Response:
+        """Changes a Vehicle: its owner, those authorized, where it stands, its prototype, hatch and fuel."""
+        return await self._put_instance(request, bearer, GridKind.VEHICLE, number, document, if_match)
+
+    async def create_vehicle(self, request: Request, bearer: Bearer, document: StructureDocument) -> Response:
+        """Makes a Vehicle, numbered the next (whatever the document's number), empty and full of fuel."""
+        return await self._create_instance(request, bearer, GridKind.VEHICLE, document)
+
+    async def delete_vehicle(self, request: Request, bearer: Bearer, number: int, if_match: IfMatch = None) -> Response:
+        """Destroys a Vehicle: whoever is inside comes out where it stood, and what lies inside goes with it."""
+        return await self._delete_instance(request, bearer, GridKind.VEHICLE, number, if_match)

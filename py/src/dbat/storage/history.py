@@ -1,6 +1,6 @@
-"""The world's side of the history of changes (storage/changes.py): each zone's, room's, Area's and prototype's document
-as JSON, as the admin panel has it (storage/world_json.py), and a change to one recorded with what it was before and is
-after.
+"""The world's side of the history of changes (storage/changes.py): each zone's, room's, Area's, prototype's,
+Structure's and Vehicle's document as JSON, as the admin panel has it (storage/world_json.py,
+storage/structure_json.py), and a change to one recorded with what it was before and is after.
 
 The admin panel records its changes here, and so do the telnet editors (redit, zedit, areaedit) when they save, so that
 the history has both while both exist. Who made one is an account's name.
@@ -21,16 +21,17 @@ if TYPE_CHECKING:
     from dbat.entities import Character
     from dbat.storage.changes import Action, Change, Kind
     from dbat.structs import GameWorld
-lazy from dbat.storage import world_json  # lazy: pydantic
+lazy from dbat.storage import structure_json, world_json  # lazy: pydantic
 
 __all__ = ["Thing", "document_of", "key_of", "record", "snapshot", "thing_of", "who"]
 
-type Thing = Literal["zone", "room", "area", "structure_prototype", "vehicle_prototype"]
+type Thing = Literal["zone", "room", "area", "structure_prototype", "vehicle_prototype", "structure", "vehicle"]
 
 PROTOTYPE_KINDS: dict[Thing, GridKind] = {
     "structure_prototype": GridKind.STRUCTURE,
     "vehicle_prototype": GridKind.VEHICLE,
 }
+INSTANCE_KINDS: dict[Thing, GridKind] = {"structure": GridKind.STRUCTURE, "vehicle": GridKind.VEHICLE}
 
 
 def who(ch: Character) -> str:
@@ -49,6 +50,10 @@ def key_of(kind: Thing, number: int) -> str:
             return str(number)
         case "structure_prototype" | "vehicle_prototype":
             return f"#{PROTOTYPE_KINDS[kind].value}P{number}"
+        case "structure":
+            return f"#S{number}"
+        case "vehicle":
+            return f"#V{number}"
 
 
 def _stored(kind: Thing) -> Kind:
@@ -74,6 +79,8 @@ def thing_of(change: Change) -> tuple[Thing, int] | None:
         case "prototype":
             kind: Thing = "vehicle_prototype" if key.startswith("#VP") else "structure_prototype"
             return kind, int(key[3:])
+        case "structure" | "vehicle":
+            return change.kind, int(key[2:])
 
 
 def document_of(g: GameWorld, kind: Thing, number: int) -> BaseModel | None:
@@ -91,6 +98,9 @@ def document_of(g: GameWorld, kind: Thing, number: int) -> BaseModel | None:
         case "structure_prototype" | "vehicle_prototype":
             p = g.prototypes(PROTOTYPE_KINDS[kind]).get(number)
             return None if p is None else world_json.prototype_document(p)
+        case "structure" | "vehicle":
+            s = g.instances(INSTANCE_KINDS[kind]).get(number)
+            return None if s is None else structure_json.panel_document(s)
 
 
 def snapshot(g: GameWorld, kind: Thing, number: int) -> str | None:
