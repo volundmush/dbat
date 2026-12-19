@@ -55,14 +55,14 @@ def inside_of(where: Location) -> Structure | None:
     return grid if isinstance(grid, Structure) else None
 
 
-def found_here(ch: Character, word: str) -> Structure | None:
-    """The one standing where ch is that the word names by its keywords ("2.house": the second); "hatch" names the
-    first. None if there's none."""
+def found_here(ch: Character, word: str, where: Location | None = None) -> Structure | None:
+    """The one standing where ch is (or there) that the word names by its keywords ("2.house": the second); "hatch"
+    names the first. None if there's none."""
     t = SearchTarget(word)
     n = get_number(t)
     if not n or not t.name:
         return None
-    here = standing_at(ch.world, ch.location)
+    here = standing_at(ch.world, ch.location if where is None else where)
     if t.name.lower() == "hatch":
         return here[n - 1] if len(here) >= n else None
     matching = [s for s in here if s.keywords and isname(t.name, s.keywords)]

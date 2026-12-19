@@ -1,6 +1,6 @@
 """Structures and Vehicles (PYTHON_PORT.md, "Places"): Grids that stand in a place, made from a prototype. A prototype
 is a Layout (what tiles there are and what each is like, as an Area has) with what the thing looks like from outside;
-a Vehicle's also says where its controls are and how much fuel it holds.
+a Vehicle's also says where its controls are, how much fuel it holds and how fast it goes.
 
 A Structure (a Vehicle is one that moves) stands in a place, its Location, where it is listed after the objects, looked
 at and entered by its prototype's keywords; it is never an object, so nothing picks it up. Its tiles are its own, as an
@@ -60,6 +60,7 @@ class Prototype(Layout):
     outside_description: str = ""  # what looking at it shows
     controls: Coordinates | None = None  # a Vehicle's: the tile it is driven from
     fuel: int = 0  # a Vehicle's: how much it holds
+    speed: int = 0  # a Vehicle's: 1 (slowest) to 5, how long its pilot waits after a move; 0, not at all
 
     @property
     def key(self) -> str:
@@ -140,6 +141,7 @@ class Structure:
     owner: int | None = None  # a player's id
     authorized: set[int] = field(default_factory=lambda: set())  # players' ids
     fuel: int = 0  # a Vehicle's
+    burned: int = 0  # a Vehicle's moves since it last burned a unit of fuel (it burns one every sixth)
     tiles: dict[Coordinates, Tile] = field(default_factory=lambda: {}, repr=False)  # those in play
     contents_changed: bool = False  # what lies on a tile changed since it was saved
     hatch_exit: Exit = field(

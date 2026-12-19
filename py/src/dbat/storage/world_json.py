@@ -284,6 +284,7 @@ class StructurePrototypeFile(_Model):
 class VehiclePrototypeFile(StructurePrototypeFile):
     controls: Triple | None = None  # the tile it's driven from
     fuel: int = 0  # how much it holds
+    speed: int = 0  # 1 (slowest) to 5: how long its pilot waits after a move; 0, not at all
 
 
 class AreaIndex(_Model):
@@ -578,6 +579,7 @@ def prototype_from_document(g: GameWorld, kind: GridKind, f: StructurePrototypeF
     if isinstance(f, VehiclePrototypeFile):
         p.controls = None if f.controls is None else _at(f.controls)
         p.fuel = f.fuel
+        p.speed = f.speed
     return p
 
 
@@ -820,7 +822,8 @@ def prototype_document(p: Prototype) -> StructurePrototypeFile:
         **_layout_fields(p),
     }
     if p.kind is GridKind.VEHICLE:
-        return VehiclePrototypeFile(controls=None if p.controls is None else _triple(p.controls), fuel=p.fuel, **fields)
+        controls = None if p.controls is None else _triple(p.controls)
+        return VehiclePrototypeFile(controls=controls, fuel=p.fuel, speed=p.speed, **fields)
     return StructurePrototypeFile(**fields)
 
 

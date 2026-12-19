@@ -1,4 +1,7 @@
-"""Vehicles, as libs/dbat/src/systems/vehicles.cpp: so far finding a ship's controls."""
+"""Vehicles, as libs/dbat/src/systems/vehicles.cpp: ships (a VEHICLE object, the rooms it leads to, and their controls
+object) piloted, flown, warped, landed and launched; and Vehicles (entities/structures.py) driven from their controls
+tile: a direction, into a Vehicle that carries them and out of the one they're in, burning their own fuel. (Warping,
+landing, launching, the radar and the buoys still want room numbers: they wait for the switch to Vehicles.)"""
 
 from __future__ import annotations
 
@@ -18,7 +21,8 @@ from dbat.consts import (
 from dbat.entities import Character, Object
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.location import NOWHERE, Location
+from dbat.entities.location import NOWHERE, GridKind, Location
+from dbat.entities.structures import Hatch, Structure
 from dbat.net.messages import To, act
 from dbat.registry import IdList
 from dbat.structs import GameWorld, obj_vnum, room_vnum
@@ -31,8 +35,10 @@ from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas, fname, is_abbrev
 from dbat.vnum import raw_or_none
+lazy from dbat.storage.structures import save_structure
+lazy from dbat.systems.structures import found_here, inside_of
 
-__all__ = ["do_drive", "do_warp", "drive_in_direction", "find_control"]
+__all__ = ["do_drive", "do_warp", "drive_in_direction", "find_control", "vehicle_at_controls"]
 
 
 def _get_obj_in_list_type(g: GameWorld, type_: ItemType, list_: IdList) -> Object | None:
@@ -53,6 +59,9 @@ def find_control(ch: Character) -> Object | None:
     if controls is None:
         controls = next((eq for eq in ch.equipment if ch.can_see_object(eq) and eq.type_flag is ItemType.CONTROL), None)
     return controls
+
+
+_ROAR = "@wThe @De@Wn@wg@Di@wn@We@Ds@w of the ship @rr@Ro@ra@Rr@w as it moves."
 
 
 def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
@@ -797,6 +806,132 @@ def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
     ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else '@Y' if fuel >= 100 else '@r'}{add_commas(fuel)}@n\r\n")
 
 
+# ---- Vehicles ----
+
+
+def vehicle_at_controls(ch: Character) -> Structure | None:
+    """The Vehicle whose controls tile ch is on, if they are."""
+    where = ch.location
+    if where.grid is None or where.grid.kind is not GridKind.VEHICLE or where.at is None:
+        return None
+    v = inside_of(where)
+    layout = v.layout if v is not None else None
+    return v if layout is not None and layout.controls == where.at else None
+
+
+def _burn_fuel(v: Structure) -> None:
+    """A unit of fuel every sixth move, as a ship's controls burn it."""
+    if v.burned < 5:
+        v.burned += 1
+    else:
+        v.burned = 0
+        v.fuel = max(0, v.fuel - 1)
+
+
+def _moved(ch: Character, v: Structure, saw: str) -> None:
+    """After it moved: saved; those inside hear its engines, its pilot sees where it is, and those there see it come
+    (saw: what they see)."""
+    save_structure(ch.world, v)
+    for tile in list(v.tiles.values()):
+        for other in list(tile.occupants):
+            if other is not ch:
+                other.send(f"{_ROAR}\r\n")
+    ch.send("@wThe ship flies onward:\r\n")
+    look_at_room(v.standing, ch, 0)
+    if v.layout is not None and v.layout.fuel:
+        ch.send(f"@RFUEL@D: {'@G' if v.fuel >= 200 else '@Y' if v.fuel >= 100 else '@r'}{add_commas(v.fuel)}@n\r\n")
+    v.standing.send(saw)
+
+
+def _vehicle_in_direction(ch: Character, v: Structure, dir_: Direction) -> None:
+    """The Vehicle driven a step that way, if the place there takes vehicles (a VEHICLE or SPACE room, or a tile of a
+    space Area)."""
+    was_in = v.standing
+    ex = was_in.exit(dir_)
+    if ex is None or not ex.to_room or not ex.to_room.exists():
+        ch.send(f"@wApparently {dir_.label} doesn't exist there.\r\n")
+    elif ExitFlag.CLOSED in ex.exit_info:
+        ch.send(f"@wThe {fname(ex.keyword)} seems to be closed.\r\n" if ex.keyword else "@wIt seems to be closed.\r\n")
+    elif not ex.to_room.room_flags & (RoomFlag.VEHICLE | RoomFlag.SPACE) or v.would_hold_itself(ex.to_room):
+        ch.send("@wThe ship can't fit there!\r\n")
+    else:
+        to = ex.to_room
+        name = v.short_description
+        was_in.send(f"{name.capitalize()} @wflies {dir_.label}.\r\n")
+        v.place_at(to)
+        _burn_fuel(v)
+        _moved(ch, v, f"{name.capitalize()} @wflies in from the {dir_.reverse().label}.\r\n")
+
+
+def _vehicle_into(ch: Character, v: Structure, word: str) -> None:
+    """Driven into a Vehicle standing where it is, one whose entrance takes vehicles."""
+    if not word:
+        ch.send("@wDrive into what?\r\n")
+        return
+    carrier = found_here(ch, word, v.standing)
+    entrance = carrier.entrance() if carrier is not None else None
+    if carrier is None:
+        ch.send("@wNothing here by that name!\r\n")
+    elif carrier is v:
+        ch.send("@wMy, we are in a clever mood today, aren't we.\r\n")
+    elif carrier.kind is not GridKind.VEHICLE:
+        ch.send("@wThat's not a ship.\r\n")
+    elif entrance is None or RoomFlag.VEHICLE not in entrance.location.room_flags:
+        ch.send("@wThat ship can't carry other ships.\r\n")
+    elif v.would_hold_itself(entrance.location):
+        ch.send("@wMy, we are in a clever mood today, aren't we.\r\n")
+    else:
+        name, its = v.short_description, carrier.short_description
+        v.standing.send(f"{name.capitalize()} @wenters {its}.\r\n")
+        v.place_at(entrance.location)
+        _moved(ch, v, f"{name.capitalize()} @wenters.\r\n")
+
+
+def _vehicle_out(ch: Character, v: Structure, carrier: Structure) -> None:
+    """Driven out of the one it's in, to where that stands."""
+    name, its = v.short_description, carrier.short_description
+    v.standing.send(f"{name.capitalize()} @wexits {its}.\r\n")
+    v.place_at(carrier.standing)
+    _moved(ch, v, f"{name.capitalize()} @wflies out of {its}.\r\n")
+
+
+def _drive_vehicle(ch: Character, argument: str, v: Structure) -> None:
+    arg, rest = take_word(argument)
+    arg2 = skip_spaces(rest)
+    if v.fuel <= 0:
+        ch.send("Your ship doesn't have enough fuel to move.\r\n")
+        return
+    if not arg:
+        ch.send("@wPilot, yes, but where?\r\n")
+        return
+    if is_abbrev(arg, "into") or is_abbrev(arg, "onto"):
+        _vehicle_into(ch, v, arg2)
+        return
+    carrier = inside_of(v.standing)
+    if is_abbrev(arg, "out") and carrier is not None:
+        _vehicle_out(ch, v, carrier)
+        return
+    if v.hatch is Hatch.OPEN:
+        ch.send("@wThe hatch is open, are you insane!?\r\n")
+        return
+    for words, dir_ in _DRIVE_DIRS:
+        if any(arg.lower() == w.lower() for w in words):
+            _vehicle_in_direction(ch, v, dir_)
+            wait = _DRIVE_WAITS.get(v.layout.speed if v.layout is not None else 0)
+            if wait is not None:
+                ch.wait = wait
+            return
+    if arg.lower() in ("land", "launch", "mark", "deactivate"):
+        ch.send("@wThis ship can't do that yet.\r\n")  # (they want room numbers: see the module's docstring)
+        return
+    ch.send("@wThats not a valid direction.\r\n")
+    ch.send("Try one of these.\r\n")
+    ch.send("[ north/n  | south/s  | east/e  |  west/w  ]\r\n")
+    ch.send("[ up/u | down/d | northeast/ne/northe | northwest/nw/northw]\r\n")
+    ch.send("[  southeast/se/southe  |  southwest/sw/southw]\r\n")
+    ch.send("[  into  |  onto  |  inside  |  outside  |  out  ]@n\r\n")
+
+
 def do_drive(ch: Character, argument: str) -> None:
     g = ch.world
     arg3, _ = take_arg(argument)
@@ -815,7 +950,7 @@ def do_drive(ch: Character, argument: str) -> None:
         set_flag(ch, PlayerFlag.PILOTING, False)
         return
     if arg3.lower() == "ready" and not ch.is_npc():
-        if find_control(ch) is None:
+        if find_control(ch) is None and vehicle_at_controls(ch) is None:
             ch.send("@wYou have nothing to control here!\r\n")
             return
         if has_flag(ch, PlayerFlag.PILOTING):
@@ -853,6 +988,10 @@ def do_drive(ch: Character, argument: str) -> None:
         return
     if ch.location.is_dark() and not ch.can_see_in_dark():
         ch.send("@wIt is pitch black...\r\n")
+        return
+    driven = vehicle_at_controls(ch)
+    if driven is not None:
+        _drive_vehicle(ch, argument, driven)
         return
     controls = find_control(ch)
     if controls is None:

@@ -185,6 +185,9 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         **_STRUCTURE_PROTOTYPE,
         "controls": _As(title="Where it is driven from (x, y, z)"),
         "fuel": _As(title="How much fuel it holds", least=0),
+        "speed": _As(
+            title="Speed: 1 (slowest) to 5, how long its pilot waits after a move (0: not at all)", least=0, most=5
+        ),
     },
     "ShapeFile": {
         "kind": _As(Shape, "kind"),

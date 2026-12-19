@@ -50,6 +50,7 @@ class StructureFile(BaseModel):
     authorized: list[int] = []
     hatch: Literal["open", "closed", "locked"] = "closed"
     fuel: int = 0  # a Vehicle's
+    burned: int = 0  # a Vehicle's moves since it last burned fuel
     special: dict[str, Any] | None = None  # its own Layout, if it has one: its kind's prototype's file
     contents: dict[str, str] = {}  # by tile, "x:y:z": the records of the objects on it
 
@@ -83,6 +84,7 @@ def structure_document(s: Structure) -> StructureFile:
         authorized=sorted(s.authorized),
         hatch=s.hatch.value,
         fuel=s.fuel,
+        burned=s.burned,
         special=_layout_file(s),
         contents=contents,
     )
@@ -119,6 +121,7 @@ def structure_loads(g: GameWorld, kind: GridKind, path: str, text: str) -> Struc
             owner=f.owner,
             authorized=set(f.authorized),
             fuel=f.fuel,
+            burned=f.burned,
         )
         s.place_at(place_read(g, f.standing))
         s.hatch = Hatch(f.hatch)
