@@ -1,11 +1,12 @@
 """Areas (PYTHON_PORT.md, "Places"): Grids that belong to a zone. Like a zone with its rooms, an Area gives many
-room-like places, one at each coordinate of a contiguous space: its tiles.
+room-like places, one at each coordinate of a contiguous space: its tiles. (Structures and Vehicles are Grids too, whose
+layout is their prototype's: a Grid is what has tiles in play; a Layout, what says which tiles there are.)
 
-What tile is at a coordinate, and what it is like, comes from the Area's Shapes (Boxes and Rounds, the highest priority
-winning, and the later one between equals) and its TileOverrides (one coordinate each, taking what they don't set from
-the Shape under them). With a default sector, every coordinate is a tile; without one, only those in a Shape or with an
-override. A tile's exits are worked out when asked for: one each of the ten ways to a tile next door, unless an
-override says otherwise (only an override has In and Out).
+What tile is at a coordinate, and what it is like, comes from the Layout's Shapes (Boxes and Rounds, the highest
+priority winning, and the later one between equals) and its TileOverrides (one coordinate each, taking what they
+don't set from the Shape under them). With a default sector, every coordinate is a tile; without one, only those in a
+Shape or with an override. A tile's exits are worked out when asked for: one each of the ten ways to a tile next door,
+unless an override says otherwise (only an override has In and Out).
 
     area.look(Coordinates(3, 4, 0))        # what the tile there is like, or None if there's none
     area.ways(Coordinates(3, 4, 0))        # its ways out
@@ -19,7 +20,7 @@ import copy
 import dataclasses
 import enum
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from dbat.consts import Direction, RoomFlag, Sector
 from dbat.entities.place import PlaceBehaviour
@@ -27,18 +28,21 @@ from dbat.registry import IdList
 
 if TYPE_CHECKING:
     from dbat.entities import Room, Zone
-    from dbat.entities.location import Location
+    from dbat.entities.location import GridRef, Location
     from dbat.entities.room import Exit
     from dbat.structs import ExtraDescription, GameWorld
     from dbat.vnum import room_vnum, zone_vnum
 lazy from dbat.commands.informative.look import look_at_room
-lazy from dbat.entities.location import NOWHERE
+lazy from dbat.entities.location import NOWHERE, GridKind
+lazy from dbat.entities.location import GridRef as Ref
 lazy from dbat.entities.room import Exit
 
 __all__ = [
     "STEPS",
     "Area",
     "Coordinates",
+    "Grid",
+    "Layout",
     "Shape",
     "ShapeKind",
     "Tile",
@@ -143,11 +147,12 @@ class TileLook:
 
 
 @dataclass(slots=True, eq=False)
-class Area:
+class Layout:
+    """Which tiles there are, and what each is like: an Area's own, or a prototype's (shared by the Structures or
+    Vehicles made from it)."""
+
     world: GameWorld = field(repr=False)
-    number: int = 0
     name: str = ""
-    zone_number: zone_vnum | None = None  # the zone it belongs to: who may edit it, and (later) what resets it
     description: str = ""  # a tile's, where nothing else gives one
     tile_name: str = ""
     sector: Sector | None = None  # the default sector: with one, every coordinate is a tile
@@ -155,13 +160,6 @@ class Area:
     destination: Coordinates = Coordinates()  # where "#A<number>" leads
     shapes: list[Shape] = field(default_factory=lambda: [])  # in order: between equal priorities, the later wins
     overrides: dict[Coordinates, TileOverride] = field(default_factory=lambda: {})
-    # the room each tile was, where it was made from rooms (dbat.convert_space): kept for when the rooms go, unused till
-    old_rooms: dict[Coordinates, room_vnum] = field(default_factory=lambda: {})
-    tiles: dict[Coordinates, Tile] = field(default_factory=lambda: {}, repr=False, compare=False)  # those in play
-
-    @property
-    def zone(self) -> Zone | None:
-        return self.world.zone(self.zone_number) if self.zone_number is not None else None
 
     def shape_at(self, at: Coordinates) -> Shape | None:
         """The Shape that decides the tile there: the highest priority, and the later of equals."""
@@ -211,19 +209,68 @@ class Area:
         """Its ways out, as way() gives them; a blocked one is left out."""
         return {way: out for way in Direction if (out := self.way(at, way)) is not None}
 
+
+class Grid(Protocol):
+    """What has tiles in play, made from a Layout: an Area, a Structure or a Vehicle. A Tile asks its Grid what it is
+    like and where its ways lead."""
+
+    @property
+    def world(self) -> GameWorld: ...
+    @property
+    def ref(self) -> GridRef: ...
+    @property
+    def zone(self) -> Zone | None: ...
+    @property
+    def tiles(self) -> dict[Coordinates, Tile]: ...
+    @property
+    def destination(self) -> Coordinates: ...
+    def has_tile(self, at: Coordinates) -> bool: ...
+    def look(self, at: Coordinates) -> TileLook | None: ...
+    def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None: ...
+    def tile(self, at: Coordinates) -> Tile | None: ...
+
+
+def tile_of(grid: Grid, at: Coordinates) -> Tile | None:
+    """The Grid's tile there in play, made if it isn't yet; None if there's no tile there."""
+    made = grid.tiles.get(at)
+    if made is None and grid.has_tile(at):
+        made = grid.tiles[at] = Tile(grid, at)
+    return made
+
+
+def sweep_grid(grid: Grid) -> int:
+    """Forgets the Grid's tiles where nothing matters any more; how many."""
+    idle = [at for at, t in grid.tiles.items() if not t.matters()]
+    for at in idle:
+        del grid.tiles[at]
+    return len(idle)
+
+
+@dataclass(slots=True, eq=False)
+class Area(Layout):
+    """A Grid of its own Layout, belonging to a zone."""
+
+    number: int = 0
+    zone_number: zone_vnum | None = None  # the zone it belongs to: who may edit it, and (later) what resets it
+    # the room each tile was, where it was made from rooms (dbat.convert_space): kept for when the rooms go, unused till
+    old_rooms: dict[Coordinates, room_vnum] = field(default_factory=lambda: {})
+    tiles: dict[Coordinates, Tile] = field(default_factory=lambda: {}, repr=False, compare=False)  # those in play
+
+    @property
+    def ref(self) -> GridRef:
+        return Ref(GridKind.AREA, self.number)
+
+    @property
+    def zone(self) -> Zone | None:
+        return self.world.zone(self.zone_number) if self.zone_number is not None else None
+
     def tile(self, at: Coordinates) -> Tile | None:
         """The tile there in play, made if it isn't yet; None if there's no tile there."""
-        made = self.tiles.get(at)
-        if made is None and self.has_tile(at):
-            made = self.tiles[at] = Tile(self, at)
-        return made
+        return tile_of(self, at)
 
     def sweep(self) -> int:
         """Forgets the tiles where nothing matters any more; how many."""
-        idle = [at for at, t in self.tiles.items() if not t.matters()]
-        for at in idle:
-            del self.tiles[at]
-        return len(idle)
+        return sweep_grid(self)
 
 
 _NO_TILE = TileLook(Sector.INSIDE, "", "", RoomFlag(0), 0)
@@ -231,10 +278,10 @@ _NO_TILE = TileLook(Sector.INSIDE, "", "", RoomFlag(0), 0)
 
 @dataclass(slots=True, eq=False)
 class Tile(PlaceBehaviour):
-    """A tile in play: a place in an Area, answering what a Room does (entities/place.py). What it is like comes from
-    its Area, unless changed here; who and what is there, its light and its damage are its own."""
+    """A tile in play: a place in a Grid, answering what a Room does (entities/place.py). What it is like comes from
+    its Grid, unless changed here; who and what is there, its light and its damage are its own."""
 
-    area: Area
+    grid: Grid
     at: Coordinates
     contents: IdList = field(default_factory=lambda: IdList())
     people: IdList = field(default_factory=lambda: IdList())
@@ -249,16 +296,16 @@ class Tile(PlaceBehaviour):
 
     @property
     def world(self) -> GameWorld:
-        return self.area.world
+        return self.grid.world
 
     @property
     def location(self) -> Location:
         """The place this tile is, for what takes one, or is sent there."""
-        return self.area.world.tile_at(self.area.number, self.at)
+        return self.grid.world.grid_tile(self.grid.ref, self.at)
 
     def _look(self) -> TileLook:
-        """What its Area says it's like (if an edit took the tile away, a plain one)."""
-        return self.area.look(self.at) or _NO_TILE
+        """What its Grid says it's like (if an edit took the tile away, a plain one)."""
+        return self.grid.look(self.at) or _NO_TILE
 
     def matters(self) -> bool:
         """Whether it is to stay in play: someone or something is there, or it has been changed."""
@@ -289,7 +336,7 @@ class Tile(PlaceBehaviour):
 
     @property
     def zone(self) -> Zone | None:
-        return self.area.zone
+        return self.grid.zone
 
     @property
     def sector_type(self) -> Sector:
@@ -318,12 +365,12 @@ class Tile(PlaceBehaviour):
     def exit(self, d: Direction) -> Exit | None:
         """Its exit that way: an override's own (its door's state kept there), or one worked out to the tile next
         door."""
-        way = self.area.way(self.at, d)
+        way = self.grid.way(self.at, d)
         if way is None or isinstance(way, Exit):
             return way
         made = self._exits.get(d)
         if made is None or made.to_room.at != way:
-            made = self._exits[d] = Exit(to_room=self.area.world.tile_at(self.area.number, way))
+            made = self._exits[d] = Exit(to_room=self.grid.world.grid_tile(self.grid.ref, way))
         return made
 
 

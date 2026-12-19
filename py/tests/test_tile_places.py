@@ -13,7 +13,7 @@ from dbat.entities.areas import Area, Coordinates, Shape, Tile, TileOverride
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_world_create
-from dbat.entities.location import NOWHERE, Location
+from dbat.entities.location import NOWHERE, GridKind, GridRef, Location
 from dbat.entities.room import Exit
 from dbat.legacy.pfile import PFILE_TAGS, PfileWriter, loads, reset
 from dbat.legacy.text import TextReader
@@ -61,7 +61,7 @@ def _tile(g: GameWorld, at: Coordinates) -> Tile:
 def test_a_tiles_place_is_written_and_read_back() -> None:
     g = _world()
     where = g.tile_at(2, C(-1, 1, 0))
-    assert str(where) == "#A2:-1:1:0" and repr(where) == "Location(area=2, at=Coordinates(x=-1, y=1, z=0))"
+    assert str(where) == "#A2:-1:1:0" and repr(where) == "Location(grid=#A2, at=Coordinates(x=-1, y=1, z=0))"
     assert g.find_location("#A2:-1:1:0") == where and g.find_location("#a2:-1:1:0") == where
     assert g.find_location("#A2") == g.tile_at(2, C(1, 1, 0))  # its destination
     assert where and where != g.at(300) and where != g.tile_at(2, C(-1, 1, 1))
@@ -226,5 +226,5 @@ def test_a_player_in_a_tile_comes_back_there() -> None:
 
 def test_a_location_made_by_hand_is_the_same_place() -> None:
     g = _world()
-    assert Location(g, None, 2, C(0, 0, 0)) == g.tile_at(2, C(0, 0, 0))
-    assert hash(Location(g, None, 2, C(0, 0, 0))) == hash(g.tile_at(2, C(0, 0, 0)))
+    assert Location(g, None, GridRef(GridKind.AREA, 2), C(0, 0, 0)) == g.tile_at(2, C(0, 0, 0))
+    assert hash(Location(g, None, GridRef(GridKind.AREA, 2), C(0, 0, 0))) == hash(g.tile_at(2, C(0, 0, 0)))

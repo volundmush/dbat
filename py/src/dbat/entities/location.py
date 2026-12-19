@@ -10,12 +10,14 @@ exits, nobody there. Changing a place is done to it
     if here.sector_type is Sector.WATER and here.exit(Direction.DOWN) is not None:
         here.send("The water churns.\\r\\n")
 
-A place is a room, by its number, or a tile of an Area, at Coordinates. `g.at(300)` is the Location of a room,
-`g.tile_at(2, Coordinates(59, 399, 2))` of a tile; `g.find_location()` reads what someone typed, "300", "#R300", "#A2"
-(the Area's destination) or "#A2:59:399:2", and `str()` writes it back that way."""
+A place is a room, by its number, or a tile of a Grid (an Area, a Structure or a Vehicle, each kind numbered on its
+own), at Coordinates. `g.at(300)` is the Location of a room, `g.tile_at(2, Coordinates(59, 399, 2))` of an Area's tile,
+`g.grid_tile(GridRef(GridKind.STRUCTURE, 5), at)` of any Grid's; `g.find_location()` reads what someone typed, "300",
+"#R300", "#A2" (the Area's destination), "#A2:59:399:2", "#S5" or "#V7:0:1:0", and `str()` writes it back that way."""
 
 from __future__ import annotations
 
+import enum
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -37,10 +39,30 @@ lazy from dbat.skills import Skill
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.rng import rand_number
 
-__all__ = ["NOWHERE", "Location", "means_place", "read_place", "read_tile"]
+__all__ = ["NOWHERE", "GridKind", "GridRef", "Location", "means_place", "read_place", "read_tile"]
 
 _ROOM = re.compile(r"(?:#[Rr])?([0-9]{1,9})")
-_TILE = re.compile(r"#[Aa]([0-9]{1,9})(?::(-?[0-9]{1,9}):(-?[0-9]{1,9}):(-?[0-9]{1,9}))?")
+_TILE = re.compile(r"#([AaSsVv])([0-9]{1,9})(?::(-?[0-9]{1,9}):(-?[0-9]{1,9}):(-?[0-9]{1,9}))?")
+
+
+class GridKind(enum.Enum):
+    """The kinds of Grid, each numbered on its own (an #A2 and a #V2 are different places), by the letter they're
+    written with."""
+
+    AREA = "A"
+    STRUCTURE = "S"
+    VEHICLE = "V"
+
+
+@dataclass(frozen=True, slots=True)
+class GridRef:
+    """A Grid, by its kind and number: "#A2" written."""
+
+    kind: GridKind
+    number: int
+
+    def __str__(self) -> str:
+        return f"#{self.kind.value}{self.number}"
 
 
 def read_place(word: str) -> room_vnum | None:
@@ -49,13 +71,14 @@ def read_place(word: str) -> room_vnum | None:
     return room_vnum(int(m[1])) if m is not None else None
 
 
-def read_tile(word: str) -> tuple[int, tuple[int, int, int] | None] | None:
-    """The Area and coordinates a whole word names, "#A2:59:399:2", or only the Area, "#A2" (its destination),
-    whether or not there is one; None if it names none."""
+def read_tile(word: str) -> tuple[GridRef, tuple[int, int, int] | None] | None:
+    """The Grid and coordinates a whole word names, "#A2:59:399:2", or only the Grid, "#A2" (its destination), whether
+    or not there is one; None if it names none."""
     m = _TILE.fullmatch(word)
     if m is None:
         return None
-    return int(m[1]), None if m[2] is None else (int(m[2]), int(m[3]), int(m[4]))
+    ref = GridRef(GridKind(m[1].upper()), int(m[2]))
+    return ref, None if m[3] is None else (int(m[3]), int(m[4]), int(m[5]))
 
 
 def means_place(word: str) -> bool:
@@ -68,33 +91,38 @@ def means_place(word: str) -> bool:
 class Location:
     world: GameWorld = field(repr=False, compare=False)
     vnum: room_vnum | None  # the room's number; None: a tile, or nowhere
-    area: int | None = None  # a tile's Area, by number
-    at: Coordinates | None = None  # a tile's place in its Area
+    grid: GridRef | None = None  # a tile's Grid
+    at: Coordinates | None = None  # a tile's place in its Grid
 
     def __bool__(self) -> bool:
         """Whether it is somewhere."""
-        return self.vnum is not None or self.area is not None
+        return self.vnum is not None or self.grid is not None
 
     def __eq__(self, other: object) -> bool:
         """The same place (which, for a room, is usually the very same Location: see g.at())."""
         return self is other or (
-            isinstance(other, Location) and self.vnum == other.vnum and self.area == other.area and self.at == other.at
+            isinstance(other, Location) and self.vnum == other.vnum and self.grid == other.grid and self.at == other.at
         )
 
     def __hash__(self) -> int:
-        return hash(self.vnum) if self.area is None else hash((self.area, self.at))
+        return hash(self.vnum) if self.grid is None else hash((self.grid, self.at))
 
     def __repr__(self) -> str:
-        """Its number, or its Area and coordinates: not its world."""
-        if self.area is not None:
-            return f"Location(area={self.area}, at={self.at!r})"
+        """Its number, or its Grid and coordinates: not its world."""
+        if self.grid is not None:
+            return f"Location(grid={self.grid}, at={self.at!r})"
         return f"Location(vnum={self.vnum!r})"
 
     def __str__(self) -> str:
         """As g.find_location() reads it."""
-        if self.area is not None:
-            return f"#A{self.area}:{self.at}"
+        if self.grid is not None:
+            return f"{self.grid}:{self.at}"
         return "nowhere" if self.vnum is None else f"#R{self.vnum}"
+
+    @property
+    def area(self) -> int | None:
+        """The number of the Area it is a tile of; None for a room, nowhere, or another kind of Grid's tile."""
+        return self.grid.number if self.grid is not None and self.grid.kind is GridKind.AREA else None
 
     def __copy__(self) -> Self:
         return self
@@ -106,7 +134,7 @@ class Location:
     @property
     def shown(self) -> int | str:
         """How staff are shown it: a room's number (-1 for nowhere), or a tile as "#A2:59:399:2"."""
-        if self.area is not None:
+        if self.grid is not None:
             return str(self)
         return -1 if self.vnum is None else self.vnum.value
 
@@ -121,19 +149,19 @@ class Location:
         there is no such place."""
         if self.vnum is not None:
             return self.world.rooms.find(self.vnum)
-        if self.area is None or self.at is None:
+        if self.grid is None or self.at is None:
             return None
-        area = self.world.areas.get(self.area)
-        return area.tile(self.at) if area is not None else None
+        grid = self.world.grid(self.grid)
+        return grid.tile(self.at) if grid is not None else None
 
     def exists(self) -> bool:
         """Whether there is such a place (without making its tile)."""
         if self.vnum is not None:
             return self.world.rooms.find(self.vnum) is not None
-        if self.area is None or self.at is None:
+        if self.grid is None or self.at is None:
             return False
-        area = self.world.areas.get(self.area)
-        return area is not None and area.has_tile(self.at)
+        grid = self.world.grid(self.grid)
+        return grid is not None and grid.has_tile(self.at)
 
     # ---- what the place is like ----
 

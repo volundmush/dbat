@@ -157,8 +157,8 @@ class PfileWriter:
             self.number(tag, value)
 
     def place(self, tag: str, where: Location, fallback: room_vnum | None) -> None:
-        """A place: a room as its number (unless it's fallback), a tile of an Area as "#A2:59:399:2"."""
-        if where.area is not None:
+        """A place: a room as its number (unless it's fallback), a tile as "#A2:59:399:2" (or "#S5:...", "#V7:...")."""
+        if where.grid is not None:
             self.text(tag, str(where))
         else:
             self.unless(tag, where.vnum, fallback)

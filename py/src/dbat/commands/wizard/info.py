@@ -371,7 +371,7 @@ def _do_stat_room(ch: Character) -> None:
             continue
 
         to = ex.to_room
-        buf1 = " @cNONE@n" if not to else f"@c{to}@n" if to.area is not None else f"@c{to.vnum:>5}@n"
+        buf1 = " @cNONE@n" if not to else f"@c{to}@n" if to.grid is not None else f"@c{to.vnum:>5}@n"
 
         buf2 = ex.exit_info.mask_label_list() or "None "
 

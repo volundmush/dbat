@@ -320,7 +320,7 @@ def _place(g: GameWorld, v: int | str | None) -> Location:
     if not isinstance(v, str):
         return g.at(_vnum(room_vnum, v))
     where = g.place_named(v)
-    if where is None or where.area is None:
+    if where is None or where.grid is None:
         raise BadDocument(f"{v!r} isn't a tile's place (a room is written as its number)")
     return where
 
@@ -546,7 +546,7 @@ def _number(v: vnum | None) -> int | None:
 
 def _place_value(where: Location) -> int | str | None:
     """A place as a file holds it (see _place())."""
-    return str(where) if where.area is not None else _number(where.vnum)
+    return str(where) if where.grid is not None else _number(where.vnum)
 
 
 def _plain(text: str) -> str:

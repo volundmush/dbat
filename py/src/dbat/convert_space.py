@@ -275,7 +275,7 @@ def _convert(zone: int | None, size: tuple[int, int], report: SpaceReport) -> No
     report.number, report.zone, report.tiles = area.number, zone or 0, len(rooms)
     report.overrides = len(area.overrides)
     report.exits_out = sum(
-        1 for o in area.overrides.values() for e in o.exits.values() if e is not None and e.to_room.area is None
+        1 for o in area.overrides.values() for e in o.exits.values() if e is not None and e.to_room.grid is None
     )
     report.left_out = list(_left_out(g, rooms))
 

@@ -34,8 +34,8 @@ from dbat.consts import (
     Sky,
     Sun,
 )
-from dbat.entities.areas import Area, Coordinates
-from dbat.entities.location import NOWHERE, Location, means_place, read_place, read_tile
+from dbat.entities.areas import Area, Coordinates, Grid
+from dbat.entities.location import NOWHERE, GridKind, GridRef, Location, means_place, read_place, read_tile
 from dbat.entities.world_edits import WorldEdits
 from dbat.loop.jobs import Jobs, JobsAtOnce
 from dbat.registry import IdList, IdTable, VnumTable
@@ -719,7 +719,18 @@ class GameWorld(WorldEdits):
 
     def tile_at(self, area: int, at: Coordinates) -> Location:
         """The place that is the tile at those coordinates of that Area (whether or not there is one)."""
-        return Location(self, None, area, at)
+        return Location(self, None, GridRef(GridKind.AREA, area), at)
+
+    def grid_tile(self, grid: GridRef, at: Coordinates) -> Location:
+        """The place that is the tile at those coordinates of that Grid, of any kind (whether or not there is one)."""
+        return Location(self, None, grid, at)
+
+    def grid(self, ref: GridRef) -> Grid | None:
+        """The Grid of that kind and number, if there is one (only Areas, so far: Structures and Vehicles come with
+        phase 5's P3)."""
+        if ref.kind is GridKind.AREA:
+            return self.areas.get(ref.number)
+        return None
 
     def sweep_tiles(self) -> None:
         """Forgets the tiles in play where nothing matters any more (Area.sweep())."""
@@ -727,24 +738,25 @@ class GameWorld(WorldEdits):
             area.sweep()
 
     def place_named(self, word: str) -> Location | None:
-        """The place a whole word names, as str() writes it, "#R300" (or "300"), "#A2:59:399:2" or "#A2", whether or
-        not there is one, for files; None if it names none ("#A2" also if there's no Area 2, to have a destination)."""
+        """The place a whole word names, as str() writes it, "#R300" (or "300"), "#A2:59:399:2" or "#A2" (or "#S5:..."
+        and "#V7:..." for a Structure's and a Vehicle's), whether or not there is one, for files; None if it names none
+        ("#A2" also if there's no Area 2, to have a destination)."""
         vnum = read_place(word)
         if vnum is not None:
             return self.at(vnum)
         tile = read_tile(word)
         if tile is None:
             return None
-        number, at = tile
+        ref, at = tile
         if at is not None:
-            return self.tile_at(number, Coordinates(*at))
-        area = self.areas.get(number)
-        return self.tile_at(number, area.destination) if area is not None else None
+            return self.grid_tile(ref, Coordinates(*at))
+        grid = self.grid(ref)
+        return self.grid_tile(ref, grid.destination) if grid is not None else None
 
     def find_location(self, word: str) -> Location | None:
         """The place a whole word names, as someone typed it: a room, as "300" or "#R300", or a tile of an Area, as
-        "#A2:59:399:2", or "#A2" for its destination. None if it names none, or there is no such place. Everything that
-        takes a place reads it with this."""
+        "#A2:59:399:2", or "#A2" for its destination (and so on for "#S" and "#V"). None if it names none, or there is
+        no such place. Everything that takes a place reads it with this."""
         where = self.place_named(word)
         return where if where is not None and where.exists() else None
 
