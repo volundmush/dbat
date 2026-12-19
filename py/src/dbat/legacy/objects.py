@@ -57,7 +57,7 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import CAP
 from dbat.vnum import obj_vnum, raw_or_none
 
-__all__ = ["dumps", "loads"]
+__all__ = ["check_object", "dumps", "loads"]
 
 
 # The checks of what an object's values mean, logged but loaded all the same. Checking a spell number needs the
@@ -74,7 +74,7 @@ def _check_object_level(obj: ObjectTemplate, val: int) -> bool:
     return True
 
 
-def _check_object(obj: ObjectTemplate) -> None:
+def check_object(obj: ObjectTemplate) -> None:
     vnum = raw_or_none(obj.item_number)
     if obj.weight < 0:
         mud_log(f"SYSERR: Object #{vnum} ({obj.short_description}) has negative weight ({obj.weight}).")
@@ -198,7 +198,7 @@ def _read_object(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> None:
             case "$" | "#":  # the end of the object, and the start of what is next
                 reader.go_back(before)
                 object_charm_cleared(obj, vnum)
-                _check_object(obj)
+                check_object(obj)
                 return
             case _:
                 raise reader.fail(

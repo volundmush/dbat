@@ -29,14 +29,15 @@ _index: dict[str, Callable[..., Any]] | None = None
 # Where a name is in more than one module, the first of these wins; these come last
 _LAST: tuple[str, ...] = ()
 
-# Not looked in: the process's settings, the message protocol and the zone files' format define no game function, and
-# import pydantic (a tenth of a second, in each forked case that asks for the index)
+# Not looked in: the process's settings, the message protocol and the world's files' formats define no game function,
+# and import pydantic (a tenth of a second, in each forked case that asks for the index)
 _SKIP: tuple[str, ...] = ("dbat.settings", "dbat.net.protocol", "dbat.net.message_link", "dbat.net.web",
                           "dbat.net.rest", "dbat.net.admin", "dbat.net.admin_schema", "dbat.net.admin_rules",
                           "dbat.net.admin_writes",
                           "dbat.database", "dbat.portal", "dbat.import_accounts", "dbat.staff_level",
                           "dbat.convert_world",
-                          "dbat.storage.world_json", "dbat.storage.structure_json")  # fmt: skip
+                          "dbat.storage.world_json", "dbat.storage.structure_json",
+                          "dbat.storage.content_json")  # fmt: skip
 
 
 def game_index() -> dict[str, Callable[..., Any]]:

@@ -53,6 +53,8 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 [tool.ruff.lint.per-file-ignores]
 # generated: a vnum default is a frozen value, safe to share
 "src/dbat/structs.py" = ["RUF009"]
+# pydantic models (through world_json's FileModel, which ruff can't follow): their list defaults are copied per instance
+"src/dbat/storage/content_json.py" = ["RUF012"]
 
 [tool.ruff.lint.flake8-bugbear]
 # a vnum is a frozen value, safe as a shared dataclass default

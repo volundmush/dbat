@@ -48,6 +48,8 @@ from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum, zone_vnum
 __all__ = [
     "AreaFile",
     "BadDocument",
+    "ExtraFile",
+    "FileModel",
     "RoomDocument",
     "StructurePrototypeFile",
     "VehiclePrototypeFile",
@@ -58,11 +60,17 @@ __all__ = [
     "area_from_document",
     "area_loads",
     "dumps",
+    "file_text",
     "fill_room",
     "fill_zone",
+    "flag_names",
+    "flags_named",
+    "game_text",
     "index_dumps",
     "index_loads",
     "loads",
+    "member_named",
+    "name_of",
     "new_room_rules",
     "place_read",
     "place_value",
@@ -79,11 +87,11 @@ __all__ = [
 # ---- the format --------------------------------------------------------------------------------------------------
 
 
-class _Model(BaseModel):
+class FileModel(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", strict=True)
 
 
-class MobFile(_Model):
+class MobFile(FileModel):
     do: Literal["load_mob"]
     mob: int
     limit: int = 1
@@ -92,7 +100,7 @@ class MobFile(_Model):
     then: list[ResetFile] = []
 
 
-class ObjectFile(_Model):
+class ObjectFile(FileModel):
     do: Literal["load_object"]
     obj: int
     limit: int = 1
@@ -101,7 +109,7 @@ class ObjectFile(_Model):
     then: list[ResetFile] = []
 
 
-class GiveFile(_Model):
+class GiveFile(FileModel):
     do: Literal["give"]
     obj: int
     limit: int = 1
@@ -109,7 +117,7 @@ class GiveFile(_Model):
     then: list[ResetFile] = []
 
 
-class WearFile(_Model):
+class WearFile(FileModel):
     do: Literal["wear"]
     obj: int
     slot: str
@@ -118,7 +126,7 @@ class WearFile(_Model):
     then: list[ResetFile] = []
 
 
-class PutFile(_Model):
+class PutFile(FileModel):
     do: Literal["put"]
     obj: int
     limit: int = 1
@@ -126,23 +134,23 @@ class PutFile(_Model):
     then: list[ResetFile] = []
 
 
-class RemoveFile(_Model):
+class RemoveFile(FileModel):
     do: Literal["remove_object"]
     obj: int
 
 
-class DoorFile(_Model):
+class DoorFile(FileModel):
     do: Literal["door"]
     way: str
     state: Literal["open", "closed", "locked"]
 
 
-class TriggerFile(_Model):
+class TriggerFile(FileModel):
     do: Literal["trigger"]
     trigger: int
 
 
-class VariableFile(_Model):
+class VariableFile(FileModel):
     do: Literal["variable"]
     name: str
     value: str
@@ -155,7 +163,7 @@ type ResetFile = Annotated[
 ]
 
 
-class ExitFile(_Model):
+class ExitFile(FileModel):
     to: int | str | None = None  # the room, or a tile as "#A2:59:399:2"; none: it leads nowhere
     description: str = ""
     keyword: str = ""
@@ -173,12 +181,12 @@ class ExitFile(_Model):
     total_fail_room: int | str | None = 0
 
 
-class ExtraFile(_Model):
+class ExtraFile(FileModel):
     keyword: str
     description: str
 
 
-class RoomFile(_Model):
+class RoomFile(FileModel):
     number: int
     name: str
     description: str
@@ -196,7 +204,7 @@ class RoomDocument(RoomFile):
     zone: int
 
 
-class ZoneSettings(_Model):
+class ZoneSettings(FileModel):
     """A zone's file without its rooms: the admin panel's document of a zone."""
 
     format: Literal[1]
@@ -226,7 +234,7 @@ def _as_tuple(v: object) -> object:
 type Triple = Annotated[tuple[int, int, int], BeforeValidator(_as_tuple)]
 
 
-class ShapeFile(_Model):
+class ShapeFile(FileModel):
     kind: Literal["box", "round"] = "box"
     centre: Triple = (0, 0, 0)
     reach: dict[str, int] = {}  # north, east, south, west, up, down
@@ -238,7 +246,7 @@ class ShapeFile(_Model):
     gravity: int | None = None
 
 
-class OverrideFile(_Model):
+class OverrideFile(FileModel):
     at: Triple
     sector: str | None = None
     name: str | None = None
@@ -249,7 +257,7 @@ class OverrideFile(_Model):
     exits: dict[str, ExitFile | None] = {}  # null: blocked
 
 
-class AreaFile(_Model):
+class AreaFile(FileModel):
     format: Literal[1]
     number: int
     name: str
@@ -264,7 +272,7 @@ class AreaFile(_Model):
     old_rooms: dict[str, int] = {}  # "x:y:z": the room the tile was made from
 
 
-class StructurePrototypeFile(_Model):
+class StructurePrototypeFile(FileModel):
     format: Literal[1]
     number: int
     name: str
@@ -287,7 +295,7 @@ class VehiclePrototypeFile(StructurePrototypeFile):
     speed: int = 0  # 1 (slowest) to 5: how long its pilot waits after a move; 0, not at all
 
 
-class AreaIndex(_Model):
+class AreaIndex(FileModel):
     next: int  # the next Area's (or prototype's) number: one is never used again
 
 
@@ -298,14 +306,14 @@ class BadDocument(ValueError):
     """What a file or document holds that the game can't have: a name it doesn't know, a room twice..."""
 
 
-def _member[E: GameEnum](family: type[E], name: str, what: str) -> E:
+def member_named[E: GameEnum](family: type[E], name: str, what: str) -> E:
     member = family.__members__.get(name.upper())
     if member is None or name != name.lower():
         raise BadDocument(f"there is no {what} {name!r}")
     return member
 
 
-def _flags[F: GameFlag](family: type[F], names: Iterable[str], what: str) -> F:
+def flags_named[F: GameFlag](family: type[F], names: Iterable[str], what: str) -> F:
     out = family(0)
     for name in names:
         flag = family.__members__.get(name.upper())
@@ -319,7 +327,7 @@ def _vnum[V: vnum](family: type[V], n: int | None) -> V | None:
     return None if n is None else family(n)
 
 
-def _text(text: str) -> str:
+def game_text(text: str) -> str:
     return text.replace("\n", "\r\n") if "\n" in text else text
 
 
@@ -332,14 +340,14 @@ def _reset(f: ResetFile) -> Reset:
         case GiveFile():
             return GiveObject(obj_vnum(f.obj), f.limit, f.miss, _resets(f.then))
         case WearFile():
-            slot = _member(WearSlot, f.slot, "place to wear things called")
+            slot = member_named(WearSlot, f.slot, "place to wear things called")
             return WearObject(obj_vnum(f.obj), slot, f.limit, f.miss, _resets(f.then))
         case PutFile():
             return PutObject(obj_vnum(f.obj), f.limit, f.miss, _resets(f.then))
         case RemoveFile():
             return RemoveObject(obj_vnum(f.obj))
         case DoorFile():
-            return SetDoor(_member(Direction, f.way, "direction"), DoorState[f.state.upper()])
+            return SetDoor(member_named(Direction, f.way, "direction"), DoorState[f.state.upper()])
         case TriggerFile():
             return AttachTrigger(trig_vnum(f.trigger))
         case VariableFile():
@@ -373,14 +381,14 @@ def _exit(g: GameWorld, f: ExitFile, here: GridKind | None = None) -> Exit:
         if f.secret:
             door |= ExitFlag.SECRET
     return Exit(
-        general_description=_text(f.description),
+        general_description=game_text(f.description),
         keyword=f.keyword,
         exit_info=door,
         key=_vnum(obj_vnum, f.key),
         to_room=_place(g, f.to, here),
         dclock=f.lock_dc,
         dchide=f.hide_dc,
-        dcskill=None if f.skill is None else _member(Skill, f.skill, "skill"),
+        dcskill=None if f.skill is None else member_named(Skill, f.skill, "skill"),
         dcmove=f.move_dc,
         failsavetype=f.save_type,
         dcfailsave=f.save_dc,
@@ -394,13 +402,13 @@ def fill_room(g: GameWorld, room: Room, f: RoomFile) -> list[trig_vnum]:
     names; BadDocument if it can't be. Its zone and triggers are the caller's to give it."""
     room.number = room_vnum(f.number)
     room.name = f.name
-    room.description = _text(f.description)
-    room.sector_type = _member(Sector, f.sector, "sector")
-    room.room_flags = _flags(RoomFlag, f.flags, "room flag")
-    room.exits = {_member(Direction, way, "direction"): _exit(g, e) for way, e in f.exits.items()}
+    room.description = game_text(f.description)
+    room.sector_type = member_named(Sector, f.sector, "sector")
+    room.room_flags = flags_named(RoomFlag, f.flags, "room flag")
+    room.exits = {member_named(Direction, way, "direction"): _exit(g, e) for way, e in f.exits.items()}
     room.ex_description = []
     for x in f.extra_descriptions:
-        extra = ExtraDescription(x.keyword, _text(x.description))
+        extra = ExtraDescription(x.keyword, game_text(x.description))
         extra_description_ends_a_line(extra)
         room.ex_description.append(extra)
     room.resets = _resets(f.resets)
@@ -446,7 +454,7 @@ def _problem(text: str, error: ValidationError) -> str:
 
 def fill_zone(zone: Zone, f: ZoneSettings) -> None:
     """A zone's file's or document's settings put into it; BadDocument if they can't be (nothing is changed then)."""
-    flags = _flags(ZoneFlag, f.flags, "zone flag")
+    flags = flags_named(ZoneFlag, f.flags, "zone flag")
     if f.lowest > f.highest:
         raise BadDocument(f"its lowest number ({f.lowest}) is above its highest ({f.highest})")
     zone.number = zone_vnum(f.number)
@@ -496,12 +504,12 @@ def _shape(f: ShapeFile) -> Shape:
     return Shape(
         kind=ShapeKind(f.kind),
         centre=_at(f.centre),
-        reach={_member(Direction, way, "direction"): n for way, n in f.reach.items()},
+        reach={member_named(Direction, way, "direction"): n for way, n in f.reach.items()},
         priority=f.priority,
-        sector=_member(Sector, f.sector, "sector"),
+        sector=member_named(Sector, f.sector, "sector"),
         name=f.name,
-        description=_text(f.description),
-        flags=None if f.flags is None else _flags(RoomFlag, f.flags, "room flag"),
+        description=game_text(f.description),
+        flags=None if f.flags is None else flags_named(RoomFlag, f.flags, "room flag"),
         gravity=f.gravity,
     )
 
@@ -509,16 +517,17 @@ def _shape(f: ShapeFile) -> Shape:
 def _override(g: GameWorld, f: OverrideFile, here: GridKind | None = None) -> TileOverride:
     extras = None
     if f.extra_descriptions is not None:
-        extras = [ExtraDescription(x.keyword, _text(x.description)) for x in f.extra_descriptions]
+        extras = [ExtraDescription(x.keyword, game_text(x.description)) for x in f.extra_descriptions]
     return TileOverride(
-        sector=None if f.sector is None else _member(Sector, f.sector, "sector"),
+        sector=None if f.sector is None else member_named(Sector, f.sector, "sector"),
         name=f.name,
-        description=None if f.description is None else _text(f.description),
-        flags=None if f.flags is None else _flags(RoomFlag, f.flags, "room flag"),
+        description=None if f.description is None else game_text(f.description),
+        flags=None if f.flags is None else flags_named(RoomFlag, f.flags, "room flag"),
         gravity=f.gravity,
         extra_descriptions=extras,
         exits={
-            _member(Direction, way, "direction"): None if e is None else _exit(g, e, here) for way, e in f.exits.items()
+            member_named(Direction, way, "direction"): None if e is None else _exit(g, e, here)
+            for way, e in f.exits.items()
         },
     )
 
@@ -552,10 +561,10 @@ def _fill_layout(
 ) -> None:
     """What an Area's or a prototype's file says of its Layout put into it."""
     layout.name = f.name
-    layout.description = _text(f.description)
+    layout.description = game_text(f.description)
     layout.tile_name = f.tile_name
-    layout.sector = None if f.sector is None else _member(Sector, f.sector, "sector")
-    layout.flags = _flags(RoomFlag, f.flags, "room flag")
+    layout.sector = None if f.sector is None else member_named(Sector, f.sector, "sector")
+    layout.flags = flags_named(RoomFlag, f.flags, "room flag")
     layout.destination = _at(f.destination)
     layout.shapes = [_shape(s) for s in f.shapes]
     for o in f.overrides:
@@ -574,8 +583,8 @@ def prototype_from_document(g: GameWorld, kind: GridKind, f: StructurePrototypeF
     _fill_layout(g, p, f, kind)
     p.keywords = f.keywords
     p.short_description = f.short_description
-    p.long_description = _text(f.long_description)
-    p.outside_description = _text(f.outside_description)
+    p.long_description = game_text(f.long_description)
+    p.outside_description = game_text(f.outside_description)
     if isinstance(f, VehiclePrototypeFile):
         p.controls = None if f.controls is None else _at(f.controls)
         p.fuel = f.fuel
@@ -611,11 +620,11 @@ def index_loads(path: str, text: str) -> int:
 # ---- writing -----------------------------------------------------------------------------------------------------
 
 
-def _name(member: GameEnum) -> str:
+def name_of(member: GameEnum) -> str:
     return member.name.lower()
 
 
-def _flag_names(flags: GameFlag) -> list[str]:
+def flag_names(flags: GameFlag) -> list[str]:
     """In the order of their bits."""
     return [m.name.lower() for m in flags if m.name is not None]
 
@@ -639,7 +648,7 @@ def place_read(g: GameWorld, v: int | str | None) -> Location:
     return _place(g, v)
 
 
-def _plain(text: str) -> str:
+def file_text(text: str) -> str:
     """Text as a file holds it. (A byte that was never text, kept as a lone surrogate, can't be in one.)"""
     if "\r" in text:
         text = text.replace("\r\n", "\n")
@@ -657,7 +666,7 @@ def _reset_file(r: Reset) -> ResetFile:
         case GiveObject():
             return GiveFile(do="give", obj=r.obj.value, limit=r.limit, miss=r.miss, then=_reset_files(r.then))
         case WearObject():
-            return WearFile(do="wear", obj=r.obj.value, slot=_name(r.slot), limit=r.limit, miss=r.miss,
+            return WearFile(do="wear", obj=r.obj.value, slot=name_of(r.slot), limit=r.limit, miss=r.miss,
                             then=_reset_files(r.then))  # fmt: skip
         case PutObject():
             return PutFile(do="put", obj=r.obj.value, limit=r.limit, miss=r.miss, then=_reset_files(r.then))
@@ -667,11 +676,11 @@ def _reset_file(r: Reset) -> ResetFile:
             state: Literal["open", "closed", "locked"] = (
                 "open" if r.state is DoorState.OPEN else "closed" if r.state is DoorState.CLOSED else "locked"
             )
-            return DoorFile(do="door", way=_name(r.way), state=state)
+            return DoorFile(do="door", way=name_of(r.way), state=state)
         case AttachTrigger():
             return TriggerFile(do="trigger", trigger=r.trigger.value)
         case SetVariable():
-            return VariableFile(do="variable", name=_plain(r.name), value=_plain(r.value), context=r.context)
+            return VariableFile(do="variable", name=file_text(r.name), value=file_text(r.value), context=r.context)
 
 
 def _reset_files(resets: list[Reset]) -> list[ResetFile]:
@@ -682,15 +691,15 @@ def _exit_file(e: Exit) -> ExitFile:
     door = ExitFlag.ISDOOR in e.exit_info  # (whether it's closed or locked is a reset's)
     return ExitFile(
         to=_place_value(e.to_room),
-        description=_plain(e.general_description),
-        keyword=_plain(e.keyword),
+        description=file_text(e.general_description),
+        keyword=file_text(e.keyword),
         door=door,
         pickproof=door and ExitFlag.PICKPROOF in e.exit_info,
         secret=door and ExitFlag.SECRET in e.exit_info,
         key=_number(e.key),
         lock_dc=e.dclock,
         hide_dc=e.dchide,
-        skill=None if e.dcskill is None else _name(e.dcskill),
+        skill=None if e.dcskill is None else name_of(e.dcskill),
         move_dc=e.dcmove,
         save_type=e.failsavetype,
         save_dc=e.dcfailsave,
@@ -703,13 +712,13 @@ def _room_file(room: Room) -> RoomFile:
     exits = ((way, room.exit(way)) for way in Direction)
     return RoomFile(
         number=room.number.value,
-        name=_plain(room.name),
-        description=_plain(room.description),
-        sector=_name(room.sector_type),
-        flags=_flag_names(room.room_flags),
-        exits={_name(way): _exit_file(e) for way, e in exits if e is not None},
+        name=file_text(room.name),
+        description=file_text(room.description),
+        sector=name_of(room.sector_type),
+        flags=flag_names(room.room_flags),
+        exits={name_of(way): _exit_file(e) for way, e in exits if e is not None},
         extra_descriptions=[
-            ExtraFile(keyword=_plain(x.keyword), description=_plain(x.description)) for x in room.ex_description
+            ExtraFile(keyword=file_text(x.keyword), description=file_text(x.description)) for x in room.ex_description
         ],
         triggers=[t.value for t in room.proto_script],
         resets=_reset_files(room.resets),
@@ -727,13 +736,13 @@ def zone_document(zone: Zone) -> ZoneSettings:
     return ZoneSettings(
         format=1,
         number=zone.number.value,
-        name=_plain(zone.name),
-        builders=_plain(zone.builders),
+        name=file_text(zone.name),
+        builders=file_text(zone.builders),
         lowest=zone.bot,
         highest=zone.top,
         lifespan=zone.lifespan,
         reset_mode=zone.reset_mode,
-        flags=_flag_names(zone.zone_flags),
+        flags=flag_names(zone.zone_flags),
         min_level=zone.min_level,
         max_level=zone.max_level,
     )
@@ -753,12 +762,12 @@ def _shape_file(s: Shape) -> ShapeFile:
     return ShapeFile(
         kind=s.kind.value,
         centre=_triple(s.centre),
-        reach={_name(way): s.reach[way] for way in Direction if s.reach.get(way)},
+        reach={name_of(way): s.reach[way] for way in Direction if s.reach.get(way)},
         priority=s.priority,
-        sector=_name(s.sector),
-        name=_plain(s.name),
-        description=_plain(s.description),
-        flags=None if s.flags is None else _flag_names(s.flags),
+        sector=name_of(s.sector),
+        name=file_text(s.name),
+        description=file_text(s.description),
+        flags=None if s.flags is None else flag_names(s.flags),
         gravity=s.gravity,
     )
 
@@ -766,17 +775,19 @@ def _shape_file(s: Shape) -> ShapeFile:
 def _override_file(at: Coordinates, o: TileOverride) -> OverrideFile:
     extras = None
     if o.extra_descriptions is not None:
-        extras = [ExtraFile(keyword=_plain(x.keyword), description=_plain(x.description)) for x in o.extra_descriptions]
+        extras = [
+            ExtraFile(keyword=file_text(x.keyword), description=file_text(x.description)) for x in o.extra_descriptions
+        ]
     return OverrideFile(
         at=_triple(at),
-        sector=None if o.sector is None else _name(o.sector),
-        name=None if o.name is None else _plain(o.name),
-        description=None if o.description is None else _plain(o.description),
-        flags=None if o.flags is None else _flag_names(o.flags),
+        sector=None if o.sector is None else name_of(o.sector),
+        name=None if o.name is None else file_text(o.name),
+        description=None if o.description is None else file_text(o.description),
+        flags=None if o.flags is None else flag_names(o.flags),
         gravity=o.gravity,
         extra_descriptions=extras,
         exits={
-            _name(way): None if (e := o.exits[way]) is None else _exit_file(e) for way in Direction if way in o.exits
+            name_of(way): None if (e := o.exits[way]) is None else _exit_file(e) for way in Direction if way in o.exits
         },
     )
 
@@ -784,11 +795,11 @@ def _override_file(at: Coordinates, o: TileOverride) -> OverrideFile:
 def _layout_fields(layout: Area | Prototype) -> dict[str, Any]:
     """An Area's or a prototype's Layout, as its file has it: its overrides in order of their coordinates."""
     return {
-        "name": _plain(layout.name),
-        "description": _plain(layout.description),
-        "tile_name": _plain(layout.tile_name),
-        "sector": None if layout.sector is None else _name(layout.sector),
-        "flags": _flag_names(layout.flags),
+        "name": file_text(layout.name),
+        "description": file_text(layout.description),
+        "tile_name": file_text(layout.tile_name),
+        "sector": None if layout.sector is None else name_of(layout.sector),
+        "flags": flag_names(layout.flags),
         "destination": _triple(layout.destination),
         "shapes": [_shape_file(s) for s in layout.shapes],
         "overrides": [_override_file(at, layout.overrides[at]) for at in sorted(layout.overrides)],
@@ -816,9 +827,9 @@ def prototype_document(p: Prototype) -> StructurePrototypeFile:
         "format": 1,
         "number": p.number,
         "keywords": p.keywords,
-        "short_description": _plain(p.short_description),
-        "long_description": _plain(p.long_description),
-        "outside_description": _plain(p.outside_description),
+        "short_description": file_text(p.short_description),
+        "long_description": file_text(p.long_description),
+        "outside_description": file_text(p.outside_description),
         **_layout_fields(p),
     }
     if p.kind is GridKind.VEHICLE:
