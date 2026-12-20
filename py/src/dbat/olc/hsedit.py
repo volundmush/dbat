@@ -23,6 +23,7 @@ from dbat.entities.location import NOWHERE
 from dbat.name_table import NameTable
 from dbat.olc.editor import Answer, Editor
 from dbat.olc.fields import Field, FieldKind, fields
+from dbat.storage import history
 from dbat.storage.etc import save_house_control
 from dbat.storage.houses import delete_house
 from dbat.structs import GameWorld, House, room_vnum
@@ -230,8 +231,10 @@ class HouseEditor(Editor):
         else:
             set_flag(g.room(room), RoomFlag.HOUSE, False)
             set_flag(g.room(room), RoomFlag.HOUSE_CRASH, False)
+        before = history.snapshot(g, "house", raw_or_none(found.vnum))
         delete_house(found.vnum)
         g.houses.remove(found)
+        history.record(g, self.who(), "house", raw_or_none(found.vnum), before)
         self.ch.send("House deleted.\r\n")
         save_house_control(g)
         self.leave()
@@ -241,7 +244,9 @@ class HouseEditor(Editor):
         ch = self.ch
         match line[:1]:
             case "y" | "Y":
+                before = history.snapshot(g, "house", self.number.value)
                 self.save()
+                history.record(g, self.who(), "house", self.number.value, before)
                 mudlog(
                     g,
                     LogLevel.COMPLETE,

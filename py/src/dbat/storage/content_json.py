@@ -56,6 +56,7 @@ from dbat.entities import Character, Guild, MobPrototype, ObjectPrototype, Shop,
 from dbat.entities.affect import Affect, affect_checked_specific, affect_is_loadable
 from dbat.entities.characters import clear_char
 from dbat.entities.flags import set_flag
+from dbat.entities.object import ObjectTemplate
 from dbat.entities.objects import clear_object
 from dbat.entities.shop import ShopBuyType
 from dbat.legacy.load_rules import (
@@ -98,6 +99,7 @@ __all__ = [
     "CONTENT_KINDS",
     "ContentKind",
     "GuildFile",
+    "LiveObjectDocument",
     "MobPrototypeFile",
     "ObjectPrototypeFile",
     "ShopFile",
@@ -106,6 +108,7 @@ __all__ = [
     "content_loads",
     "empty_dumps",
     "guild_document",
+    "live_object_document",
     "mob_document",
     "object_document",
     "read_guild",
@@ -203,6 +206,11 @@ class ObjectPrototypeFile(FileModel):
     affects: list[ObjectAffectFile] = []  # by place: one at its default is a blank place
     spells: list[SpellFile] = []
     triggers: list[int] = []
+
+
+class LiveObjectDocument(ObjectPrototypeFile):
+    """An object in the game, as iedit edits it: as its prototype's document (its number the prototype's, its triggers
+    the prototype's: neither changed here)."""
 
 
 class BuysFile(FileModel):
@@ -660,13 +668,14 @@ def mob_document(mob: MobPrototype) -> MobPrototypeFile:
     )
 
 
-def object_document(obj: ObjectPrototype) -> ObjectPrototypeFile:
-    """The object prototype as its zone's file has it."""
+def object_document(obj: ObjectTemplate) -> ObjectPrototypeFile:
+    """The object prototype as its zone's file has it (or an object in the game, as iedit edits it: its prototype's
+    number, -1 if it has none)."""
     values = list(obj.value)
     while values and values[-1] == 0:
         values.pop()
     return ObjectPrototypeFile(
-        number=obj.vnum.value,
+        number=obj.item_number.value if obj.item_number is not None else -1,
         keywords=file_text(obj.name),
         short_description=file_text(obj.short_description),
         long_description=file_text(obj.description),
@@ -692,6 +701,11 @@ def object_document(obj: ObjectPrototype) -> ObjectPrototypeFile:
         spells=[SpellFile(spell=s.spellname, pages=s.pages) for s in obj.spellbook],
         triggers=[t.value for t in obj.proto_script],
     )
+
+
+def live_object_document(obj: ObjectTemplate) -> LiveObjectDocument:
+    """An object in the game, as iedit edits it."""
+    return LiveObjectDocument.model_validate(dict(object_document(obj)))
 
 
 def shop_document(shop: Shop) -> ShopFile:

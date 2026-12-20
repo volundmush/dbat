@@ -13,20 +13,27 @@ isn't there, a message that would be an unsafe format).
 Deleting a mob or object is as medit's and oedit's delete (every copy in the game extracted), but refused while a reset
 loads it, or a shop keeps or makes it, or a guild has it as master: the editors take those out with it, and the
 history's undo couldn't put them back. Shops, guilds and triggers have no delete in their editors: here a shop or guild
-is deleted (its keeper or master given back its own procedure), and a trigger while nothing has it or attaches it."""
+is deleted (its keeper or master given back its own procedure), and a trigger while nothing has it or attaches it.
+
+Houses, by their rooms, are here too (the zone rule, as hsedit), saved as hsedit saves (etc/hcontrol written if OLC
+saves itself); and the objects in the game, by their ids, as iedit edits one (an Implementor only; none made or
+deleted)."""
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from typing import cast
 
 from pydantic import BaseModel
 
-from dbat.consts import ItemType
+from dbat.consts import MAX_HOUSES, AdminLevel, HouseMode, ItemType, LogLevel, RoomFlag
 from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.olc import TriggerEditor
 from dbat.dg.triggers import TriggerPrototype
 from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Shop, Zone
+from dbat.entities.flags import set_flag
+from dbat.entities.objects import obj_assign
 from dbat.entities.resets import (
     AttachTrigger,
     GiveObject,
@@ -37,18 +44,20 @@ from dbat.entities.resets import (
     WearObject,
     each_reset,
 )
-from dbat.net import admin_rules, admin_writes
+from dbat.net import admin_rules, admin_writes, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.net.admin_kinds import PanelKind, register
 from dbat.olc.gedit import GuildEditor
+from dbat.olc.hsedit import HouseEditor
 from dbat.olc.medit import MobEditor
-from dbat.olc.oedit import ObjectEditor
+from dbat.olc.oedit import ObjectEditor, commit_individual
 from dbat.olc.sedit import ShopEditor
-from dbat.storage import history
+from dbat.storage import content_json, history
 from dbat.storage.boards import create_board, save_board
 from dbat.storage.content_json import (
     GuildFile,
+    LiveObjectDocument,
     MobPrototypeFile,
     ObjectPrototypeFile,
     ShopFile,
@@ -59,17 +68,26 @@ from dbat.storage.content_json import (
     read_shop,
     read_trigger,
 )
+from dbat.storage.etc import save_house_control
+from dbat.storage.game_json import HouseDocument, house_from_document
+from dbat.storage.houses import delete_house
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_triggers
 from dbat.storage.world_json import BadDocument
-from dbat.structs import GameWorld
+from dbat.structs import GameWorld, House
 from dbat.systems.spec_procs import guild as guild_proc
 from dbat.systems.spec_procs import shop_keeper
 from dbat.util.asserts import nn
-from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, shop_vnum, trig_vnum, zone_vnum
+from dbat.util.log import mudlog
+from dbat.value_semantics import assign
+from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
 __all__ = [
     "GuildListed",
     "Guilds",
+    "HouseListed",
+    "Houses",
+    "LiveObjectListed",
+    "LiveObjects",
     "MobListed",
     "Mobs",
     "ObjectListed",
@@ -518,3 +536,181 @@ def _editable(account: Account, zone: Zone | None) -> bool:
     except Refused:
         return False
     return True
+
+
+class HouseListed(BaseModel):
+    """A house, in its list: its owner's name, if it has one."""
+
+    number: int  # its room's
+    name: str  # the room's
+    owner: str
+    type: str
+    guests: int
+    zone: int | None
+    editable: bool
+
+
+@register
+class Houses(_InZone):
+    """The houses, each by its room (as hsedit edits them). A house's saved objects aren't changed here: deleted, as
+    in hsedit, its record and its rooms' house flags go, and its objects' file."""
+
+    thing = "house"
+    route = "houses"
+    singular = "house"
+    model = HouseDocument
+    listed = HouseListed
+
+    def number_of(self, document: BaseModel) -> int:
+        return cast("HouseDocument", document).room
+
+    def editor_number(self, session: object) -> int | None:
+        return session.number.value if isinstance(session, HouseEditor) else None
+
+    def write(self, g: GameWorld, account: Account, number: int, document: BaseModel, new: bool) -> None:
+        assert isinstance(document, HouseDocument)
+        now = history.document_of(g, "house", number)
+        admin_rules.must_be_better(
+            admin_rules.house_problems(g, cast("HouseDocument", now)) if now is not None else set(),
+            admin_rules.house_problems(g, document),
+        )
+        vnum = room_vnum(number)
+        existing = g.house(vnum)
+        if existing is None and len(g.houses) >= MAX_HOUSES:
+            raise Refused("bad_document", f"There are {MAX_HOUSES} houses, as many as there may be.")
+        base = existing or House(vnum=vnum, atrium=g.at(0), exit_num=-1, built_on=g.now(), mode=HouseMode.PRIVATE)
+        try:
+            house = house_from_document(g, document, base)
+        except BadDocument as e:
+            raise _bad(e) from None
+        if new and not document.built_on:
+            house.built_on = g.now()  # (as a new one in hsedit)
+        # As hsedit's save
+        if existing is not None:
+            assign(existing, house)
+        else:
+            g.houses.append(house)
+        set_flag(nn(g.room(vnum)), RoomFlag.HOUSE, True)
+        if house.atrium.room is not None:
+            set_flag(house.atrium.room, RoomFlag.ATRIUM, True)
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.BUILDER, True, f"OLC: {account.user} edits house {number}")
+        if g.config_info.operation.auto_save_olc:
+            save_house_control(g)
+
+    def remove(self, g: GameWorld, account: Account, number: int) -> None:
+        # As hsedit's delete
+        found = nn(g.house(room_vnum(number)))
+        room = g.room(found.vnum)
+        if room is not None:
+            set_flag(room, RoomFlag.HOUSE, False)
+            set_flag(room, RoomFlag.HOUSE_CRASH, False)
+        delete_house(found.vnum)
+        g.houses.remove(found)
+        save_house_control(g)
+
+    def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
+        def row(house: House, room: str, owner: str) -> Callable[[int | None, bool], BaseModel]:
+            return lambda zone, editable: HouseListed(
+                number=raw_or_none(house.vnum), name=room, owner=owner, type=house.mode.name.lower(),
+                guests=len(house.guests), zone=zone, editable=editable)  # fmt: skip
+
+        out: list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]] = []
+        for house in sorted(g.houses, key=lambda h: raw_or_none(h.vnum)):
+            room = g.room(house.vnum)
+            name = room.name if room is not None else ""
+            owner = g.player_name(house.owner) or "" if house.owner else ""
+            out.append((raw_or_none(house.vnum), (name, owner), row(house, name, owner)))
+        return out
+
+
+class LiveObjectListed(BaseModel):
+    """An object in the game, in its list: where it is."""
+
+    number: int  # its id
+    prototype: int | None
+    name: str
+    keywords: str
+    where: str
+    editable: bool
+
+
+def _where(obj: Object) -> str:
+    if obj.worn_by is not None:
+        return f"worn by {obj.worn_by.name}"
+    if obj.carried_by is not None:
+        return f"carried by {obj.carried_by.name}"
+    if obj.in_obj is not None:
+        return f"in {obj.in_obj.short_description} ({obj.in_obj.id})"
+    return str(obj.location)
+
+
+@register
+class LiveObjects(PanelKind[int]):
+    """The objects in the game, each by its id, as iedit edits one (an Implementor): it becomes the document, staying
+    where it is, the same object, saved as unique from then on. None is made or deleted here (that's play)."""
+
+    thing = "live_object"
+    route = "live_objects"
+    singular = "object in the game"
+    model = LiveObjectDocument
+    listed = LiveObjectListed
+
+    def number_of(self, document: BaseModel) -> int:
+        return -1  # (an object's id isn't in its document: none is made here)
+
+    def keeps_number(self, document: BaseModel, number: int) -> bool:
+        return True  # (its prototype's number is checked as it's written)
+
+    def may_edit(self, g: GameWorld, account: Account, number: int) -> None:
+        if staff.level_of(account) < AdminLevel.IMPLEMENTOR:
+            raise Refused("not_allowed", "Objects in the game are edited by Implementors and above.")
+
+    def editing(self, g: GameWorld, number: int) -> str | None:
+        for d in g.each_connection():
+            if isinstance(d.olc, ObjectEditor) and d.olc.individual and d.olc.individual_id == number:
+                return d.character.name if d.character is not None else "Someone"
+        return None
+
+    def write(self, g: GameWorld, account: Account, number: int, document: BaseModel, new: bool) -> None:
+        assert isinstance(document, LiveObjectDocument)
+        live = g.objects.find(number)
+        if new or live is None:
+            raise Refused("bad_document", "Objects in the game aren't made here.")
+        if live.item_number is None or document.number != live.item_number.value:
+            raise Refused("bad_document", f"Its prototype's number is {raw_or_none(live.item_number)}, and stays so.")
+        if document.triggers != [t.value for t in live.proto_script]:
+            raise Refused("bad_document", "Its triggers are its prototype's (iedit makes them again from it).")
+        now = content_json.live_object_document(live)
+        admin_rules.must_be_better(admin_rules.content_problems(g, now), admin_rules.content_problems(g, document))
+        read = ObjectPrototype(g)
+        try:
+            read_object(g, read, document)
+        except BadDocument as e:
+            raise _bad(e) from None
+        # As iedit: a copy of it, as the document has it, committed
+        edited = Object(g)
+        obj_assign(edited, live)
+        for attr in _DOCUMENTED:
+            setattr(edited, attr, copy.deepcopy(getattr(read, attr)))
+        commit_individual(live, edited)
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.BUILDER, True,
+               f"OLC: {account.user} iedit a unique #{document.number}")  # fmt: skip
+
+    def listing(self, g: GameWorld, account: Account, q: str | None, zone: int | None, limit: int) -> list[BaseModel]:
+        editable = staff.level_of(account) >= AdminLevel.IMPLEMENTOR
+        out: list[BaseModel] = []
+        for obj in g.each_object():
+            if not _matches(q, obj.id, obj.name, obj.short_description, str(raw_or_none(obj.item_number))):
+                continue
+            out.append(LiveObjectListed(number=obj.id, prototype=raw_or_none(obj.item_number),
+                                        name=obj.short_description, keywords=obj.name, where=_where(obj),
+                                        editable=editable))  # fmt: skip
+            if len(out) >= limit:
+                break
+        return out
+
+
+# What an object's document has of it (what read_object sets), and so what the panel's iedit changes
+_DOCUMENTED = ("name", "short_description", "description", "action_description", "extra_flags", "wear_flags",
+               "bitvector", "type_flag", "value", "weight", "cost", "cost_per_day", "level", "timer", "size",
+               "ex_description", "affected", "spellbook")  # fmt: skip

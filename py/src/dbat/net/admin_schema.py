@@ -23,6 +23,8 @@ from dbat.consts import (
     CreationMethod,
     Direction,
     ExtraFlag,
+    HouseFlag,
+    HouseMode,
     ItemType,
     MobFlag,
     Position,
@@ -43,7 +45,7 @@ from dbat.entities import Character, Guild, Object, Room, Shop, Zone
 from dbat.entities.areas import Area, Shape, TileOverride
 from dbat.entities.room import Exit
 from dbat.net.colour import colourize
-from dbat.olc import aedit, areaedit, assedit, cedit, gedit, hedit, medit, oedit, redit, sedit, zedit
+from dbat.olc import aedit, areaedit, assedit, cedit, gedit, hedit, hsedit, medit, oedit, redit, sedit, zedit
 from dbat.olc.fields import Field, FieldKind, fields_of
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.races import Race
@@ -59,7 +61,7 @@ from dbat.storage.world_json import (
     VehiclePrototypeFile,
     ZoneSettings,
 )
-from dbat.structs import Assembly, AssemblyComponent, GameWorld, HelpEntry, SocialMessages
+from dbat.structs import Assembly, AssemblyComponent, GameWorld, HelpEntry, House, SocialMessages
 lazy from dbat.commands.informative.help import search_help
 
 __all__ = ["DOCUMENTS", "DocumentKind", "Limits", "limits", "model_schema", "schema"]
@@ -85,6 +87,7 @@ _EDITORS = (
     assedit,
     gedit,
     hedit,
+    hsedit,
     medit,
     oedit,
     redit,
@@ -453,6 +456,21 @@ def _option(o: cedit.ConfigOption) -> _As:
 
 _PROPERTIES["ConfigDocument"] = {o.key: _option(o) for o in cedit.CEDIT_OPTIONS}
 _PROPERTIES["TextDocument"] = {"text": _As(title="Text", block=True)}
+_PROPERTIES["LiveObjectDocument"] = {
+    **_PROPERTIES["ObjectPrototypeFile"],
+    "number": _As(title="Prototype (its number)", fixed=True),
+    "triggers": _As(title="Triggers (its prototype's: iedit makes them again from it)", fixed=True),
+}
+_PROPERTIES["HouseDocument"] = {
+    "room": _As(House, "vnum", title="Room", fixed=True),
+    "owner": _As(House, "owner", title="Owner (a player's id; 0: nobody)"),
+    "direction": _As(House, "exit_num", title="Atrium (the direction of the exit to it)", one_of=Direction),
+    "type": _As(House, "mode", one_of=HouseMode),
+    "built_on": _As(House, "built_on", title="Built on (seconds since 1970)"),
+    "last_payment": _As(House, "last_payment", title="Last payment (seconds since 1970)"),
+    "guests": _As(House, "guests", title="Guests (players' ids)"),
+    "flags": _As(House, "bitvector", flags=HouseFlag),
+}
 
 # What each model is called, in the form (each kind of reset, in a list of them)
 _TITLES = {
@@ -490,6 +508,8 @@ _TITLES = {
     "ComponentFile": "Component",
     "ConfigDocument": "The game's configuration",
     "TextDocument": "Text page",
+    "LiveObjectDocument": "Object in the game",
+    "HouseDocument": "House",
 }
 
 

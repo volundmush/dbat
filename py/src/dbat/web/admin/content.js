@@ -1,6 +1,6 @@
 // The world's content: mob and object prototypes, shops, guilds and triggers, listed (all, or a zone's) and each edited
 // in its form, with its history; made new, copied to a new number, and deleted (a mob, object or trigger refused while
-// something uses it).
+// something uses it). The houses too, each by its room (made there, not copied).
 
 import { addViews, goTo, h, json, trying } from "./core.js";
 import { documentForm, editableMark, liveHistory, load } from "./forms.js";
@@ -48,6 +48,12 @@ const KINDS = {
       script: "%echo% This trigger commandlist is not complete!\n",
     }),
   },
+  houses: {
+    title: "House", plural: "Houses", view: "house", history: "house", key: (n) => `house:${n}`, noCopy: true,
+    columns: ["Owner", "Type", "Guests"], cells: (x) => [x.owner, x.type, String(x.guests)], found: (x) => x.owner,
+    heading: (d) => `${d.type}, owner ${d.owner || "nobody"}`,
+    numberName: "room", blank: (room) => ({ room }),
+  },
 };
 
 // A kind's list: all of them, or a zone's (#/mobs/3), searched as it's typed.
@@ -91,7 +97,7 @@ function listView(kind) {
 // A new one, numbered as asked, from `document(number)`: a blank one, or a copy.
 async function make(kind, document, what = "") {
   const k = KINDS[kind];
-  const number = Number(prompt(`The new ${k.title.toLowerCase()}'s number${what}:`));
+  const number = Number(prompt(`The new ${k.title.toLowerCase()}'s ${k.numberName ?? "number"}${what}:`));
   if (!Number.isInteger(number) || number < 0) return;
   await trying(async () => {
     await json("POST", `/admin/${kind}`, { body: document(number) });
@@ -112,7 +118,7 @@ function oneView(kind) {
         warning: kind === "mobs" || kind === "objects"
           ? "Its copies in the game go too. (It can be made again from the history.)" : "",
       }),
-      h("div", { class: "actions" }, h("button", {
+      k.noCopy ? null : h("div", { class: "actions" }, h("button", {
         type: "button", class: "copy",
         onclick: () => make(kind, (n) => ({ ...doc.value, number: n }), ` (a copy of ${number})`),
       }, `Copy to a new ${k.title.toLowerCase()}`)),

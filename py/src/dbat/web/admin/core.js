@@ -92,7 +92,7 @@ export function say(text, kind = "good") {
 }
 
 function show(...children) {
-  view.replaceChildren(...children);
+  view.replaceChildren(...children.flat().filter((c) => c != null && c !== false));
 }
 
 export function when(seconds) {

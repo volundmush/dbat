@@ -1,15 +1,15 @@
 """The world's side of the history of changes (storage/changes.py): each zone's, room's, Area's, prototype's,
-Structure's and Vehicle's document as JSON, and each mob's, object's, shop's, guild's and trigger's, as the admin panel
-has it (storage/world_json.py, storage/structure_json.py, storage/content_json.py), and each help entry's, social's and
-assembly's, the configuration's and each text page's (storage/game_json.py), and a change to one recorded with what it
-was before and is after.
+Structure's and Vehicle's document as JSON, and each mob's, object's, shop's, guild's and trigger's, and each object's
+in the game (as iedit edits it), as the admin panel has it (storage/world_json.py, storage/structure_json.py,
+storage/content_json.py), and each help entry's, social's and assembly's, the configuration's, each text page's and
+each house's (storage/game_json.py), and a change to one recorded with what it was before and is after.
 
-Most are known by a number; a help entry by its first keyword, a social by its command, a text page by its name, the
-configuration as "game" (their Key is a str).
+Most are known by a number (a house by its room, an object in the game by its id); a help entry by its first keyword,
+a social by its command, a text page by its name, the configuration as "game" (their Key is a str).
 
 The admin panel records its changes here, and so do the telnet editors (redit, zedit, areaedit, medit, oedit, sedit,
-gedit, trigedit, hedit, aedit, assedit, cedit, tedit) when they save, so that the history has both while both exist.
-Who made one is an account's name.
+gedit, trigedit, hedit, aedit, assedit, cedit, tedit, hsedit, iedit) when they save, so that the history has both
+while both exist. Who made one is an account's name.
 
 A prototype's change is recorded as kind "prototype", its key saying which kind: "#SP2" (structure prototype 2), "#VP2"
 (the history's kinds are short)."""
@@ -52,6 +52,8 @@ type Thing = Literal[
     "assembly",
     "config",
     "text",
+    "house",
+    "live_object",
 ]
 
 # the world's content: its key's letters ("#M100" a mob prototype, "#SH30" a shop)
@@ -72,7 +74,7 @@ def who(ch: Character) -> str:
 def key_of(kind: Thing, number: Key) -> str:
     """How a change names it: "30" (a zone), "#R300", "#A2", "#SP2", "#VP2", "#S5", "#V7"; the world's content
     "#M100", "#O100", "#SH100", "#G100", "#T100"; "help:armor", "social:smile", "#O100" (an assembly), "config",
-    "text:motd"."""
+    "text:motd", "house:300" (by its room), "#I5023" (an object in the game, by its id)."""
     match kind:
         case "room":
             return f"#R{number}"
@@ -94,6 +96,10 @@ def key_of(kind: Thing, number: Key) -> str:
             return f"#O{number}"
         case "config":
             return "config"
+        case "house":
+            return f"house:{number}"
+        case "live_object":
+            return f"#I{number}"
 
 
 def _stored(kind: Thing) -> Kind:
@@ -129,6 +135,10 @@ def thing_of(change: Change) -> tuple[Thing, Key] | None:
             return "assembly", int(key.removeprefix("#O"))
         case "config":
             return "config", "game"
+        case "house":
+            return "house", int(key.removeprefix("house:"))
+        case "live_object":
+            return "live_object", int(key.removeprefix("#I"))
 
 
 def document_of(g: GameWorld, kind: Thing, number: Key) -> BaseModel | None:
@@ -169,6 +179,12 @@ def document_of(g: GameWorld, kind: Thing, number: Key) -> BaseModel | None:
         case "assembly":
             a = g.assembly(obj_vnum(number)) if number >= 0 else None
             return None if a is None else game_json.assembly_document(a)
+        case "house":
+            house = g.house(room_vnum(number)) if number >= 0 else None
+            return None if house is None else game_json.house_document(house)
+        case "live_object":
+            obj = g.objects.find(number)
+            return None if obj is None else content_json.live_object_document(obj)
         case _:
             return None
 

@@ -1,7 +1,7 @@
 // The game's tables: help entries, socials and assemblies, listed and each edited in its form, with its history; made
 // new and deleted. A help entry is known by its first keyword (in lowercase), a social by its command, an assembly by
 // the object it makes. The text pages are listed and edited the same way, but neither made nor deleted; the game's
-// configuration, which is one, is a form of its own.
+// configuration, which is one, is a form of its own. So are the objects in the game, each by its id, as iedit edits one.
 
 import { addViews, call, goTo, h, json, trying } from "./core.js";
 import { documentForm, editableMark, liveHistory, load } from "./forms.js";
@@ -35,9 +35,16 @@ const KINDS = {
     columns: ["File", "Longest"], cells: (r) => [r.file, String(r.longest)],
     heading: () => "", fixed: true,
   },
+  live_objects: {
+    title: "Object in the game", plural: "Objects in the game", view: "live", history: "live_object",
+    key: (r) => String(r.number), columns: ["Name", "Prototype", "Where"],
+    cells: (r) => [r.name, r.prototype === -1 ? "" : String(r.prototype), r.where],
+    heading: (d) => d.short_description, fixed: true,
+  },
 };
 
-const historyKey = (kind, key) => (kind === "assemblies" ? `#O${key}` : `${KINDS[kind].history}:${key}`);
+const historyKey = (kind, key) => (kind === "assemblies" ? `#O${key}`
+  : kind === "live_objects" ? `#I${key}` : `${KINDS[kind].history}:${key}`);
 const link = (k, key) => `#/${k.view}/${encodeURIComponent(key)}`;
 
 function listView(kind) {
@@ -64,7 +71,7 @@ function listView(kind) {
       h("div", { class: "actions" }, search,
         k.fixed ? "" : h("button", { type: "button", onclick: () => make(kind) }, `New ${k.title.toLowerCase()}`)),
       h("table", {}, h("thead", {}, h("tr", {},
-        h("th", {}, k.title === "Assembly" ? "Number" : "Name"), ...k.columns.map((c) => h("th", {}, c)),
+        h("th", {}, k.title === "Assembly" || kind === "live_objects" ? "Number" : "Name"), ...k.columns.map((c) => h("th", {}, c)),
         h("th", {}, "You may edit"))), body),
     ];
   };

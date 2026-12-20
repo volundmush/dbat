@@ -73,7 +73,7 @@ from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 lazy from dbat.net.session import GameSession
 
-__all__ = ["ObjectEditor", "start_iedit", "start_object_editor"]
+__all__ = ["ObjectEditor", "commit_individual", "start_iedit", "start_object_editor"]
 
 _INT_MIN, _INT_MAX = -(2**31), 2**31 - 1
 _SAVE_QUESTION = "Do you wish to save your changes? : "
@@ -722,27 +722,9 @@ class ObjectEditor(Editor):
             self.leave()
             return
         ch.send("\r\nCommitting iedit changes.\r\n")
-        live.scripts.extract()  # remove any old scripts
-
-        was = Object(g)
-        obj_assign(was, live)
-        obj_assign(live, self.obj)
-        live.location = was.location
-        live.carried_by = was.carried_by
-        live.worn_by = was.worn_by
-        live.worn_on = was.worn_on
-        live.in_obj = was.in_obj
-        live.contains = was.contains
-        live.sitting = was.sitting
-        live.user = was.user
-        live.target = was.target
-        live.id = was.id  # the same object still: whatever refers to it by id keeps it
-        live.weight_changed(live.weight - was.weight)
-
-        proto_vnum = live.item_number
-        if proto_vnum is not None:
-            live.scripts.assign_from_prototype(nn(g.obj_proto(proto_vnum)))
-        set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
+        before = history.snapshot(g, "live_object", live.id)
+        commit_individual(live, self.obj)
+        history.record(g, self.who(), "live_object", live.id, before)
         mudlog(
             g,
             LogLevel.COMPLETE,
@@ -982,6 +964,33 @@ def start_object_editor(d: GameSession, editor: ObjectEditor, number: int) -> No
         f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
         f"{raw_or_none(ch.olc_zone)}",
     )
+
+
+def commit_individual(live: Object, edited: Object) -> None:
+    """iedit's commit (and the admin panel's): the object in the game becomes the edited copy, but stays where it is
+    and who uses it, the same object still; its scripts made again from its prototype; saved as unique."""
+    g = live.world
+    live.scripts.extract()  # remove any old scripts
+
+    was = Object(g)
+    obj_assign(was, live)
+    obj_assign(live, edited)
+    live.location = was.location
+    live.carried_by = was.carried_by
+    live.worn_by = was.worn_by
+    live.worn_on = was.worn_on
+    live.in_obj = was.in_obj
+    live.contains = was.contains
+    live.sitting = was.sitting
+    live.user = was.user
+    live.target = was.target
+    live.id = was.id  # the same object still: whatever refers to it by id keeps it
+    live.weight_changed(live.weight - was.weight)
+
+    proto_vnum = live.item_number
+    if proto_vnum is not None:
+        live.scripts.assign_from_prototype(nn(g.obj_proto(proto_vnum)))
+    set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
 
 
 def start_iedit(d: GameSession, k: Object) -> None:
