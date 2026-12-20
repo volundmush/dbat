@@ -15,10 +15,11 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
   rewritten piece by piece as ordinary Python. The C++ is frozen, and kept as a reference.
 - **The networking is redone:** telnet players come through the Portal, a process of its own, and web clients can log
   in and play over a WebSocket.
-- **Accounts are in a database** with hashed passwords, and **zones, rooms and Areas in JSON files**. Everything else is
-  still saved in the old text files.
-- **Admin mode has begun:** a web panel at `/admin/`, entered by an account, edits zones, rooms, Areas, and
-  Structures and Vehicles with their prototypes.
+- **Accounts are in a database** with hashed passwords, and **the world's content in JSON files**: zones with their
+  rooms, Areas, mobs, objects, shops, guilds and triggers. Players, houses, help, socials and the rest are still saved
+  in the old text files.
+- **Admin mode covers every OasisOLC editor:** a web panel at `/admin/`, entered by an account, edits what the telnet
+  editors do, and Structures and Vehicles with their prototypes.
 - **Houses and ships can be places of their own** (Structures and Vehicles), but today's are still rooms: a converted
   copy waits for the switch.
 - **Not started:** GMCP and other structured data, the new character creation, permanent ids, and a world that
@@ -100,7 +101,8 @@ Under `py/src/dbat`:
 - **Mobs, objects, shops, guilds and triggers** are JSON too, one file a zone of each kind (`world/mobs/<zone>.json`
   and the rest). The models in `storage/content_json.py` are the format. `dbat.convert_content` makes them from the
   old files, once, after `convert_world`. A zone's range says which file holds a record.
-- **The rest** (players, houses, mail, boards) is in the old text formats. The game calls only `storage/`, so another
+- **The rest** (players, houses, mail, boards, help, socials, assemblies, the configuration, the text pages) is in the
+  old text formats. The game calls only `storage/`, so another
   format can come in behind it.
 - **A room knows its zone** (`room.zone`, changed with `move_to_zone()`, or in `redit`), whatever its number. A
   zone's number range is only for its mobs, objects, shops, guilds and triggers, and for new rooms.
@@ -158,16 +160,26 @@ Under `py/src/dbat`:
   `python -m dbat.staff_level` for the first one). A Builder may use the panel, for the zones that name one of the
   account's characters as a builder; an Admin, for every zone (`net/staff.py`).
 - **The API** is under `/api/v1/admin` (`net/admin.py`): zones, rooms, Areas, the prototypes of Structures and
-  Vehicles, and the Structures and Vehicles themselves (their owner, authorized players, place and prototype) listed, read with an ETag, and put,
-  made or deleted with it as `If-Match`; the history, and undo. A document is the file's own model
-  (`storage/world_json.py`), and its JSON Schema (`net/admin_schema.py`) draws the page's form.
-- **A change is live at once:** it goes through what the editors use, is saved to its file, and is recorded in the
-  `changes` table with the document before and after (`storage/history.py`). Undo puts back the before, if nothing has
+  Vehicles, and the Structures and Vehicles themselves (their owner, authorized players, place and prototype); and
+  every other editor's kind, each a `PanelKind` (`net/admin_kinds.py`, the kinds in `net/admin_content.py` and
+  `net/admin_game.py`): mobs, objects, shops, guilds, triggers, houses, objects in the game, help, socials,
+  assemblies, text pages and the configuration. Each is listed, read with an ETag, and put, made or deleted with it as
+  `If-Match`; the history, and undo. A document is the file's own model where there is one (`storage/world_json.py`,
+  `storage/content_json.py`), else one made for the panel (`storage/game_json.py`), and its JSON Schema
+  (`net/admin_schema.py`) draws the page's form.
+- **Who may** is the zone rule for what a zone holds (rooms, mobs, objects, shops, guilds, triggers, houses), and the
+  telnet editor's level for the rest (help Immortal, socials Builder, assemblies God, text pages tedit's level for each,
+  the configuration and objects in the game Implementor).
+- **A change is live at once:** it goes through what the editors use (their save steps are shared functions where they
+  were long: `install_config`, `write_text_page`, `commit_individual`), is saved as its editor saves it, and is
+  recorded in the `changes` table with the document before and after (`storage/history.py`). Undo puts back the before, if nothing has
   changed since. The editors' saves are recorded too, and each panel change is logged to staff.
-- **It refuses what the editors refuse** (`net/admin_rules.py`): a thing open in redit, zedit or areaedit, the
-  editors' limits, exits and resets naming what isn't there, and a zone's builders or range changed by those zedit
-  wouldn't let. What a thing already has is let be, so a thing can always be saved as it was loaded.
-- **The page** (`web/admin/`) has no build step. Forms are drawn by json-editor, kept in `web/admin/vendor/` at a
+- **It refuses what the editors refuse** (`net/admin_rules.py`): a thing open in its telnet editor, the editors'
+  limits, what names a room, mob, object, trigger or player that isn't there, what would break a file read back (help
+  text's `#` lines, a `~` in the configuration's texts, a social's message of more than one line), and a zone's
+  builders or range changed by those zedit wouldn't let. What a thing already has is let be, so a thing can always be saved as it was loaded.
+- **The page** (`web/admin/`) has no build step: ES modules, one for each family of views (`places.js`, `content.js`,
+  `game.js`) beside the shared `core.js` and `forms.js`. Forms are drawn by json-editor, kept in `web/admin/vendor/` at a
   pinned version. An Area's map (`map.js`) works out its tiles as `entities/areas.py` does; a browser test checks
   the two agree.
 
@@ -215,15 +227,22 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 
 ### Admin mode
 
-*Begun: zones, rooms and Areas are done (see "The admin panel").*
+*Every OasisOLC editor is in the panel (see "The admin panel"). What's left:*
 
-- **More kinds:** mobs, objects, shops, guilds, triggers and help.
+- **Deletes that differ from the editors', for Andrew to settle:** a mob or object is refused while a reset, shop or
+  guild uses it (medit and oedit take those out with it, which undo couldn't put back); shops, guilds, triggers, help
+  entries, socials and assemblies may be deleted in the panel, which their editors can't do.
 - **What the editors do that the panel doesn't yet:**
-  - names beside the numbers in resets, as zedit lists them;
+  - names beside the numbers in resets, as zedit lists them, and players' names beside a house's owner and guests,
+    which are ids (dates are seconds since 1970);
   - redit's warning for a trigger meant for something other than a room;
-  - undoing a room's delete puts back the room, but not the exits that led to it from other rooms.
+  - undoing a room's delete puts back the room, but not the exits that led to it from other rooms;
+  - the news (newsedit adds an entry; it isn't a page to edit);
+  - an object's values by what they mean for its type (they are a list of numbers, as oedit's "C" shows them).
+- **The configuration and house records** are written to their files only if OLC saves itself, as cedit and hsedit
+  do.
 - **Accounts' levels** can be changed only through the API so far: the page has no screen for them.
-- **zedit, redit and areaedit stay** until Andrew decides otherwise.
+- **The telnet editors stay** until Andrew decides otherwise.
 
 ### Places: zones, Locations and Grids
 
@@ -255,7 +274,8 @@ becomes one Grid instead of 40,000 rooms, and player houses and ships become pla
 
 - **S7, permanent ids** for objects and mobs. Areas took over its part about rooms.
 - **S8, characters in the database,** with what they carry.
-- **S9, the rest of the world's content as JSON files in git:** mobs, objects, shops and triggers.
+- **S9, the rest of the world's content as JSON files in git:** done for mobs, objects, shops, guilds and triggers
+  (see "Data").
 - **S10, what is lying about survives a reboot:** dropped items, corpses, mobs where they stood, and waiting scripts.
 
 ### Further off
@@ -293,6 +313,8 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 
 | Date | Decision |
 |---|---|
+| 2026-12-19 | Every OasisOLC editor comes to the admin panel, cedit, tedit, hsedit and iedit too. |
+| 2026-12-19 | Mobs, objects, shops, guilds and triggers move to JSON first (S9 brought forward), so the panel edits their files' records. |
 | 2026-12-19 | A house record whose mode is "unowned" gives a converted ship no owner: its key holders are authorized. |
 | 2026-12-19 | Capsule houses wait: deploy and pack are to be reworked in the code first. |
 | 2026-12-18 | Structures and Vehicles: a test copy first; the record's owner owns one, its guests and key holders are authorized; no keys; players' houses and ships only. |

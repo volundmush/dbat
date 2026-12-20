@@ -164,14 +164,21 @@ Passwords travel over the web port, so give it TLS, or a proxy that has it, befo
 
 ### The admin panel
 
-Staff edit zones, rooms (with their exits, resets and triggers) and Areas in a browser, at
-`http://127.0.0.1:4080/admin/`, signing in with their **account's** name and password. Each change is live at once,
-saved to its file, and recorded in a history it can be undone from. The telnet editors stay, and characters keep their
-admin levels: the panel goes by the account's own level.
+Staff edit the world in a browser, at `http://127.0.0.1:4080/admin/`, signing in with their **account's** name and
+password: zones, rooms (with their exits, resets and triggers), Areas, mobs, objects, shops, guilds, triggers, houses,
+help entries, socials, assemblies, the text pages, the game's configuration, and single objects in the game, as each
+telnet editor does. Each change is live at once, saved as its editor saves it, and recorded in a history it can be
+undone from (the editors' saves are in it too). The telnet editors stay, and characters keep their admin levels: the
+panel goes by the account's own level.
 
-- **Who may:** a Builder, for the zones that name one of the account's characters as a builder; an Admin or higher,
-  for every zone, and for the prototypes of Structures and Vehicles and the Structures and Vehicles themselves (their
-  owner, authorized players, place and prototype). Only an Implementor makes zones, changes a zone's range, or changes an account's level.
+- **Who may:** what a zone holds (its rooms, mobs, objects, shops, guilds, triggers and houses), a Builder, for the
+  zones that name one of the account's characters as a builder, and an Admin or higher, for every zone. Only an Admin
+  or higher edits the prototypes of Structures and Vehicles and the Structures and Vehicles themselves (their owner,
+  authorized players, place and prototype). The rest go by their telnet editor's level: help an Immortal, socials a
+  Builder, assemblies a God, each text page tedit's level for it, the configuration and objects in the game an
+  Implementor. Only an Implementor makes zones, changes a zone's range, or changes an account's level.
+- **The configuration and the house records** are written to their files (`etc/config`, `etc/hcontrol`) only if OLC
+  saves itself (cedit's "Operation options"), as the editors do; otherwise `saveall` writes them.
 - **The first boot** gives each account the highest admin level among its characters, so an account with an
   Implementor character is an Implementor. That level is the account's from then on: changing a character's level
   later doesn't change it.
