@@ -212,6 +212,7 @@ def _remove_player_files(g: GameWorld, name: str) -> None:
         if path is not None and os.path.exists(path):
             os.unlink(path)
     g.world_store.delete("characters", name.lower())
+    g.world_store.delete("rents", name.lower())
     delete_variables(name, g)
     delete_aliases(name, g)
 

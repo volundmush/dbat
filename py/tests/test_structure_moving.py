@@ -125,6 +125,7 @@ def test_its_pilot_drives_it_where_ships_go(world: GameWorld) -> None:
     assert "FUEL: 3" in seen and pilot.wait == PULSE_1SEC  # (speed 4)
     assert "A little ship flies east." in _heard(watcher)
     assert "engines of the ship roar as it moves" in _heard(passenger)
+    th.th_state_files(world)  # (its file, as the database has it)
     with open("vehicles/1.json", encoding="utf-8") as f:
         assert json.loads(f.read())["standing"] == 307  # (saved at once)
 

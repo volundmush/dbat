@@ -232,7 +232,7 @@ class HouseEditor(Editor):
             set_flag(g.room(room), RoomFlag.HOUSE, False)
             set_flag(g.room(room), RoomFlag.HOUSE_CRASH, False)
         before = history.snapshot(g, "house", raw_or_none(found.vnum))
-        delete_house(found.vnum)
+        delete_house(g, found.vnum)
         g.houses.remove(found)
         history.record(g, self.who(), "house", raw_or_none(found.vnum), before)
         self.ch.send("House deleted.\r\n")

@@ -1,7 +1,8 @@
-"""The game's state as files (the migration's M2a): read_state_files() reads a data folder's player files (the player
-index, each player's file, aliases, script variables, introductions and sense memory, and the lockout list), as the
-game before M2 wrote them, for dbat.import_state to put in the database; write_state_files() writes the database's
-back out as those files, as the game wrote them (dbat.export, and the harness before it compares them)."""
+"""The game's state as files (the migration's M2): read_state_files() reads a data folder's player files (the player
+index, each player's file, aliases, script variables, introductions and sense memory, and the lockout list) and what
+is kept of objects (rent files, house files, and the Structures' and Vehicles'), as the game before M2 wrote them,
+for dbat.import_state to put in the database; write_state_files() writes the database's back out as those files, as
+the game wrote them (dbat.export, and the harness before it compares them)."""
 
 from __future__ import annotations
 
@@ -9,11 +10,13 @@ import os
 from pathlib import Path
 from typing import cast
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from dbat.consts import INDEX_FILE, LIB_PLRFILES
+from dbat.consts import INDEX_FILE, LIB_HOUSE, LIB_PLRFILES, LIB_STRUCTURES, LIB_VEHICLES
 from dbat.legacy import aliases, player_index, script_vars, senses
+from dbat.load_error import LoadError
 from dbat.storage import character_json as cj
+from dbat.storage import kept_json, structure_json, world_json
 from dbat.storage.files import open_text, read, replace
 from dbat.storage.paths import PlayerFile, player_file
 from dbat.storage.players import lockout_path
@@ -30,7 +33,9 @@ _KINDS: dict[WorldKind, PlayerFile] = {
     "variables": PlayerFile.VARIABLES,
     "intros": PlayerFile.INTRO,
     "senses": PlayerFile.SENSE,
+    "rents": PlayerFile.RENT,
 }
+_STRUCTURES: dict[WorldKind, str] = {"structures": LIB_STRUCTURES, "vehicles": LIB_VEHICLES}
 
 
 def _owned(data: Path, kind: PlayerFile) -> list[tuple[str, Path]]:
@@ -46,9 +51,32 @@ def _owned(data: Path, kind: PlayerFile) -> list[tuple[str, Path]]:
     )  # (in their names' order, as the database gives them)
 
 
-def read_state_files(data: Path) -> dict[WorldKind, list[BaseModel]]:
-    """A data folder's player files as documents; LoadError if one can't be read."""
+def _houses(data: Path) -> list[tuple[int, Path]]:
+    top = data / LIB_HOUSE
+    found = [(int(p.stem), p) for p in top.glob("*.house") if p.stem.lstrip("-").isdecimal()] if top.is_dir() else []
+    return sorted(found)
+
+
+def _numbered(data: Path, folder: str) -> list[tuple[int, Path]]:
+    top = data / folder
+    return sorted((int(p.stem), p) for p in top.glob("*.json") if p.stem.isdecimal()) if top.is_dir() else []
+
+
+def _structure(path: Path, number: int) -> kept_json.KeptStructureDocument:
+    try:
+        f = structure_json.StructureFile.model_validate_json(read(str(path)))
+    except ValidationError as e:
+        raise LoadError(str(path), 0, str(e).splitlines()[0]) from None
+    if f.number != number:
+        raise LoadError(str(path), 0, f"holds #{f.number}: its name and its number must agree")
+    return kept_json.kept_structure(f)
+
+
+def read_state_files(data: Path) -> tuple[dict[WorldKind, list[BaseModel]], dict[WorldKind, int]]:
+    """A data folder's player files and what it keeps of objects as documents, and the Structures' and Vehicles' next
+    numbers; LoadError if one can't be read."""
     found: dict[WorldKind, list[BaseModel]] = {}
+    following: dict[WorldKind, int] = {}
     index = data / _INDEX
     found["player_index"] = [cj.index_document(player_index.loads(open_text(str(index))))] if index.exists() else []
     found["characters"] = [cj.character_document(k, read(str(p))) for k, p in _owned(data, PlayerFile.PLAYER)]
@@ -61,7 +89,14 @@ def read_state_files(data: Path) -> dict[WorldKind, list[BaseModel]]:
     ]
     lockout = data / (lockout_path() or "")
     found["lockout"] = [cj.lockout_document(read(str(lockout)))] if lockout.is_file() else []
-    return found
+    found["rents"] = [kept_json.rent_document(k, read(str(p))) for k, p in _owned(data, PlayerFile.RENT)]
+    found["houses"] = [kept_json.house_document(n, read(str(p))) for n, p in _houses(data)]
+    for kind, folder in _STRUCTURES.items():
+        found[kind] = [_structure(p, n) for n, p in _numbered(data, folder)]
+        index = data / folder / "index.json"
+        if index.is_file():
+            following[kind] = world_json.index_loads(str(index), read(str(index)))
+    return found, following
 
 
 def _text(kind: WorldKind, document: BaseModel) -> str:
@@ -74,6 +109,8 @@ def _text(kind: WorldKind, document: BaseModel) -> str:
             return cj.variables_text(cast("cj.VariablesDocument", document))
         case "intros":
             return cj.intros_text(cast("cj.IntrosDocument", document))
+        case "rents":
+            return kept_json.rent_text(cast("kept_json.RentDocument", document))
         case _:
             return cj.senses_text(cast("cj.SensesDocument", document))
 
@@ -101,9 +138,36 @@ def write_state_files(store: WorldStore, data: Path) -> None:
         for _, path in _owned(data, file_kind):
             if path not in written:
                 os.remove(path)
+    _write_kept(store, data)
     lockout = cast("list[cj.LockoutDocument]", store.all("lockout"))
     path = data / (lockout_path() or "")
     if lockout:
         _write(path, cj.lockout_text(lockout[0]))
     elif path.is_file():
         os.remove(path)
+
+
+def _write_kept(store: WorldStore, data: Path) -> None:
+    """The houses' files and the Structures' and Vehicles' (with their kind's index), each folder holding those
+    alone."""
+    written: set[Path] = set()
+    for document in cast("list[kept_json.HouseDocument]", store.all("houses")):
+        path = data / LIB_HOUSE / f"{document.room:d}.house"
+        _write(path, kept_json.house_text(document))
+        written.add(path)
+    for _, path in _houses(data):
+        if path not in written:
+            os.remove(path)
+    for kind, folder in _STRUCTURES.items():
+        written = set()
+        for document in cast("list[kept_json.KeptStructureDocument]", store.all(kind)):
+            path = data / folder / f"{document.number:d}.json"
+            text = kept_json.structure_file(document).model_dump_json(indent=2, exclude_defaults=True) + "\n"
+            _write(path, text)
+            written.add(path)
+        for _, path in _numbered(data, folder):
+            if path not in written:
+                os.remove(path)
+        following = store.counter(kind)
+        if following is not None:
+            _write(data / folder / "index.json", world_json.index_dumps(following))

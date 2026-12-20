@@ -17,9 +17,9 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
   in and play over a WebSocket.
 - **Accounts and the world's content are in one database** (accounts with hashed passwords; zones with their rooms,
   Areas, prototypes, mobs, objects, shops, guilds and triggers; help, socials, assemblies, the configuration and the
-  text pages; the players' files, aliases, script variables, introductions and sense memory), and the world and the
-  players can be written out as files and read back. What players carry, houses and the rest of `etc/` are still
-  saved in the old text files.
+  text pages; the players' files, aliases, script variables, introductions and sense memory; what they carry, what
+  lies in houses, and the Structures and Vehicles), and the world and the players can be written out as files and read
+  back. Mail, boards and the rest of `etc/` are still saved in the old text files.
 - **Admin mode covers every OasisOLC editor:** a web panel at `/admin/`, entered by an account, edits what the telnet
   editors do, and Structures and Vehicles with their prototypes.
 - **Houses and ships can be places of their own** (Structures and Vehicles), but today's are still rooms: a converted
@@ -122,8 +122,13 @@ Under `py/src/dbat`:
   document of a kind where they had no file of it. No foreign keys yet: the files have index entries without players,
   places that are no rooms now, and sense memory that mixes players' ids with mobs' numbers (M8 converts them).
   `dbat.import_state` puts the files in (the world's import leaves the players), and `dbat.export` writes them out.
-- **The rest** (what players carry, houses, mail, boards, the time file and the rest of `etc/`) is in the old text
-  formats. The game calls only `storage/`, so another format can come in behind it.
+- **So is what's kept of objects** (`storage/kept_json.py`): a rent file, a house's, and what lies on a Structure's or
+  Vehicle's tiles are object records, a row each (values by name for the item type, affects, extra descriptions and
+  spells as rows), read by the grammar the game writes them in and written back to check; one that isn't so (13 rent
+  and 13 house files of the C++'s on live) is kept as its text until the game saves it again. Structures and Vehicles
+  name their prototype by a foreign key (one in use can't be deleted); where they stand is as their files have it
+  (M8). No backups: a save is whole or not at all, so a crash save cleared no longer comes back from its `.bak`.
+- **The rest** (mail, boards, the time file and the rest of `etc/`) is in the old text formats. The game calls only `storage/`, so another format can come in behind it.
 - **A room knows its zone** (`room.zone`, changed with `move_to_zone()`, or in `redit`), whatever its number. A
   zone's number range is only for its mobs, objects, shops, guilds and triggers, and for new rooms.
 - **A room holds its resets** (`room.resets`, `entities/resets.py`): what comes back there when its zone resets. A mob

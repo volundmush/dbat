@@ -64,9 +64,10 @@ the configuration and the text pages. It gets there from files:
   read from the files the game always had.
 
 The players are in the same database: each player's file, the player index, their aliases, script variables,
-introductions and sense memory, and the lockout list, read from the files the game always had (`plrfiles/`, with its
-`index`, `plralias/`, `plrvars/`, `intro/` and `sense/`). What players carry, houses, mail, boards and the rest of
-`etc/` are still files.
+introductions and sense memory, and the lockout list; what they carry and wear; what lies in houses; and the
+Structures and Vehicles, with what lies on their tiles. They are read from the files the game always had
+(`plrfiles/`, with its `index`, `plralias/`, `plrvars/`, `intro/`, `sense/`, `plrobjs/` and `house/`), and
+`structures/` and `vehicles/`. Mail, boards and the rest of `etc/` are still files.
 
 A world from before that has them in the old text files (`data/world/zon/`, `wld/`, `mob/`, `obj/`, `shp/`, `gld/` and
 `trg/`), and the server won't start on it until it is converted and imported. With the game shut down, from the same
@@ -130,12 +131,11 @@ converted world, its players imported too (it needs them, for whose each is), wi
 py/.venv/bin/python -m dbat.convert_property data
 ```
 
-It takes a few seconds and saves a prototype for each capsule house kind and each ship model in the database, and
-writes a Vehicle for each player ship and a
-Structure for each other house with what lay in its rooms (`data/structures/`, `data/vehicles/`). Every tile is
+It takes a few seconds and saves a prototype for each capsule house kind and each ship model in the database, and a
+Vehicle for each player ship and a Structure for each other house with what lay in its rooms. Every tile is
 checked against its room, and every object against its room's, before anything is written; it prints counts only, and
 what it left out. A ship's owner comes from its house records (none, for an "unowned" one), and whoever holds its key
-is authorized. To make them again, delete those two folders, and the prototypes in the admin panel. Staff can visit one with `goto #V1`.
+is authorized. To make them again, delete them and the prototypes in the admin panel. Staff can visit one with `goto #V1`.
 
 New ones need no conversion: an Admin makes a prototype in the admin panel, and then one of it, standing where they
 are, with `structure make <prototype> [owner]` or `vehicle make <prototype> [owner]`.
@@ -260,7 +260,8 @@ sqlite3 data/dbat.sqlite3 ".backup 'game-backup.sqlite3'"
 
 It holds everyone's email address, and the players, so keep the copy private. To restore it, shut the game down, put
 the copy in place of `data/dbat.sqlite3`, and delete `dbat.sqlite3-wal` and `dbat.sqlite3-shm` if they are there.
-Saving a player no longer leaves a `.bak` of their last file beside it: each save is whole, or not at all.
+Saving a player, what they carry or a house no longer leaves a `.bak` of the last file beside it: each save is whole,
+or not at all.
 
 ### Running it for real: `autorun.sh` and `portal.sh`
 

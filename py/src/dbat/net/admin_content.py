@@ -604,7 +604,7 @@ class Houses(_InZone):
         if room is not None:
             set_flag(room, RoomFlag.HOUSE, False)
             set_flag(room, RoomFlag.HOUSE_CRASH, False)
-        delete_house(found.vnum)
+        delete_house(g, found.vnum)
         g.houses.remove(found)
         save_house_control(g)
 

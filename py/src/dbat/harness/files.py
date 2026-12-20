@@ -309,7 +309,7 @@ def _kinds() -> list[kind]:
         load_toplist,
         read_time,
     )
-    from dbat.storage.houses import load_house
+    from dbat.storage.houses import load_house_file
     from dbat.storage.players import (
         intro_name_file,
         load_player_file,
@@ -318,7 +318,7 @@ def _kinds() -> list[kind]:
         read_variables_file,
         sensed_file,
     )
-    from dbat.storage.rent import load_rent
+    from dbat.storage.rent import load_rent_file
     from dbat.storage.text import load_context_help, load_levels, load_socials_file, read_page
     from dbat.storage.world import read_index
     from dbat.vnum import obj_vnum, room_vnum
@@ -350,7 +350,7 @@ def _kinds() -> list[kind]:
         return load_board(c.g, obj_vnum(3099))
 
     def house(vnum: int) -> Callable[[case_context], object]:
-        return lambda c: load_house(c.g, room_vnum(vnum))
+        return lambda c: load_house_file(c.g, room_vnum(vnum))
 
     def account_file(c: case_context) -> object:
         c.account = Account()
@@ -522,7 +522,7 @@ def _kinds() -> list[kind]:
             a / "plrobjs/K-O/kelvarin.new",
             "plrobjs/K-O/kelvarin.new",
             "protos",
-            lambda c: load_rent(c.ch),
+            lambda c: load_rent_file(c.ch),
             _rent_roots,
             player="Kelvarin",
         ),

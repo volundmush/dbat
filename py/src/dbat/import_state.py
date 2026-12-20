@@ -1,5 +1,6 @@
-"""Puts the players' files (plrfiles, with its index, plralias, plrvars, intro and sense, as the game before M2 wrote
-them, or dbat.export) into the database, in place of the players it had:
+"""Puts the players' files (plrfiles, with its index, plralias, plrvars, intro and sense) and what is kept of objects
+(plrobjs, house, structures and vehicles), as the game before M2 wrote them, or dbat.export, into the database, in
+place of the state it had:
 
     python -m dbat.import_state DATA_DIR [--database FILE]
 
@@ -30,16 +31,19 @@ def import_state(data_dir: Path, database: Path | None = None) -> dict[WorldKind
     """The players' files in data_dir put into the database, in place of its players: how many of each kind went in.
     ImportFailed if nothing did."""
     try:
-        documents = read_state_files(data_dir)
+        documents, following = read_state_files(data_dir)
     except LoadError as e:
         raise ImportFailed(e.text()) from None
     engine = open_database(str(database or data_dir / DATABASE_FILE))
     try:
         store = SqlWorld(engine)
-        store.replace_state(documents)
+        store.replace_state(documents, following)
         for kind, docs in documents.items():
             if store.all(kind) != docs:
                 raise ImportFailed(f"the {kind} didn't come back from the database as they are in their files")
+        for kind, n in following.items():
+            if store.counter(kind) != n:
+                raise ImportFailed(f"the {kind}' next number didn't come back from the database as its index has it")
     except SQLAlchemyError as e:
         raise ImportFailed(f"the database refused: {e.__cause__ or e}") from e
     finally:

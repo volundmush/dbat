@@ -103,6 +103,7 @@ def test_entering_through_the_hatch_and_leaving(world: GameWorld) -> None:
     assert "Its hatch is closed." in _typed(ch, "enter house") and ch.location == world.at(300)
     assert "You open the hatch of a small capsule house." in _typed(ch, "open house")
     assert house.hatch is Hatch.OPEN and "opens the hatch of a small capsule house" in th.th_output(other)
+    th.th_state_files(world)  # (its file, as the database has it)
     with open("structures/1.json", encoding="utf-8") as f:
         assert json.loads(f.read())["hatch"] == "open"  # (saved at once)
     th.th_take_output(other)
@@ -138,6 +139,7 @@ def test_the_hatch_from_inside(world: GameWorld) -> None:
     assert nn(ch.exit(Direction.OUTSIDE)) is house.hatch_exit and house.hatch_exit.to_room == world.at(300)
     _typed(ch, "close hatch")
     assert house.hatch is Hatch.CLOSED
+    th.th_state_files(world)  # (its file, as the database has it)
     with open("structures/1.json", encoding="utf-8") as f:
         assert "hatch" not in json.loads(f.read())  # (closed, the default, isn't written)
     assert "closed" in _typed(ch, "out") and ch.location == hall
@@ -212,6 +214,7 @@ def test_saved_with_what_lies_inside_and_back_after_a_reboot(world: GameWorld) -
     assert house.contents_changed
     save_changed_structures(world)
     assert not house.contents_changed
+    th.th_state_files(world)  # (its file, as the database has it)
     with open("structures/1.json", encoding="utf-8") as f:
         saved = json.loads(f.read())
     assert list(saved["contents"]) == ["1:0:0"] and saved["standing"] == 300 and saved["hatch"] == "open"

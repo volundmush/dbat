@@ -1,22 +1,29 @@
-"""Houses' files: the objects left in each, house/<vnum>.house (dbat.legacy.houses), and booting the houses with
-their control records (PORT_HISTORY.md §8.15)."""
+"""Houses: the objects left in each, in the database (the migration's M2b: dbat.storage.kept_json.HouseDocument, what
+was its file, house/<vnum>.house, dbat.legacy.houses'), and booting the houses with their control records
+(PORT_HISTORY.md §8.15). The game still writes and reads them as dbat.legacy.houses' text; load_house_file() reads
+the old file, as dbat.harness.files compares it with the C++'s."""
 
 from __future__ import annotations
 
 import os
+from typing import cast
 
 from dbat.consts import HCONTROL_FILE, LIB_HOUSE, MAX_HOUSES, RoomFlag
 from dbat.entities.flags import set_flag
 from dbat.legacy import houses
+from dbat.legacy.text import TextReader
 from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.storage.etc import load_house_control, save_house_control
 from dbat.storage.paths import why_unreadable
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log
-from dbat.vnum import raw_or_none, room_vnum
+from dbat.vnum import room_vnum
+lazy from dbat.storage import kept_json
+lazy from dbat.storage.world import stored
 
-__all__ = ["boot_houses", "delete_house", "house_path", "load_house", "save_all_houses", "save_house"]
+__all__ = ["boot_houses", "delete_house", "house_path", "load_house", "load_house_file", "save_all_houses",
+           "save_house"]  # fmt: skip
 
 
 def house_path(vnum: room_vnum | None) -> str | None:
@@ -32,7 +39,9 @@ def save_house(g: GameWorld, vnum: room_vnum | None) -> None:
     p = house_path(vnum)
     if p is None:
         return
-    if files.replace(p, houses.dumps(g, room.contents), True):
+    assert vnum is not None
+    document = kept_json.house_document(vnum.value, houses.dumps(g, room.contents))
+    if stored(g, lambda: g.world_store.save("houses", [document]), f"SYSERR: Couldn't write {p}"):
         set_flag(g.room(vnum), RoomFlag.HOUSE_CRASH, False)
 
 
@@ -42,19 +51,33 @@ def save_all_houses(g: GameWorld) -> None:
             save_house(g, h.vnum)
 
 
-def delete_house(vnum: room_vnum | None) -> None:
-    """Deletes a house's save_house file."""
-    p = house_path(vnum)
-    if p is None or not os.path.exists(p):
-        return
-    try:
-        os.remove(p)
-    except OSError as e:
-        mud_log(f"SYSERR: Error deleting house file #{raw_or_none(vnum)}. (2): {e.strerror or str(e)}")
+def delete_house(g: GameWorld, vnum: room_vnum | None) -> None:
+    """Deletes what save_house() kept of a house."""
+    if vnum is not None:
+        stored(g, lambda: g.world_store.delete("houses", vnum.value), f"SYSERR: Error deleting house #{vnum.value}.")
 
 
 def load_house(g: GameWorld, vnum: room_vnum | None) -> bool:
-    """The objects of a house, put back in it; False if they couldn't be (as logged, unless it has no file)."""
+    """The objects of a house, put back in it; False if they couldn't be (as logged, unless it has none kept)."""
+    if g.room(vnum) is None:
+        return False
+    p = house_path(vnum)
+    if p is None:
+        return False
+    assert vnum is not None
+    document = g.world_store.get("houses", vnum.value)
+    if document is None:
+        return False
+    try:
+        houses.loads(g, TextReader(p, kept_json.house_text(cast("kept_json.HouseDocument", document))), vnum)
+    except LoadError as e:
+        mud_log(f"SYSERR: {e.text()}")
+        return False
+    return True
+
+
+def load_house_file(g: GameWorld, vnum: room_vnum | None) -> bool:
+    """load_house() from its old file (house/<vnum>.house)."""
     if g.room(vnum) is None:
         return False
     p = house_path(vnum)

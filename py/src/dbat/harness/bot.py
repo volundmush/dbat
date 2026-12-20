@@ -433,6 +433,7 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
     _save_zones(g)
     _note_changes("../first", ".", out, skip="plrobjs")
     _return_all_players(g)
+    th.th_state_files(g)  # (what they carry, as its files)
     for root, _, files in os.walk("../first/plrobjs"):
         for file in sorted(files):
             if not file.endswith(".new"):
@@ -450,6 +451,7 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
     th.th_stop(g)
     g = th.th_start_again(when)
     _return_all_players(g)
+    th.th_state_files(g)
     _note_changes("../first/plrobjs", "plrobjs", out)
 
 

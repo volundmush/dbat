@@ -1,9 +1,11 @@
-"""The players in the database (the migration's M2a): their files as documents (dbat/storage/character_json.py), read
-and written as the game wrote them; no document where there was no file; dbat.import_state and dbat.export, from
-files to the database and back; and an import of the world, which leaves them."""
+"""The players and what is kept of objects in the database (the migration's M2a and M2b): their files as documents
+(dbat/storage/character_json.py, kept_json.py), read and written as the game wrote them; no document where there was
+no file; dbat.import_state and dbat.export, from files to the database and back; and an import of the world, which
+leaves them."""
 
 from __future__ import annotations
 
+import json
 import shutil
 import sqlite3
 from collections.abc import Iterator
@@ -18,6 +20,7 @@ from dbat.database.engine import DATABASE_FILE, open_database
 from dbat.database.world import SqlWorld
 from dbat.entities import Character
 from dbat.entities.affect import Affect
+from dbat.entities.areas import Coordinates
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char
 from dbat.harness import th
@@ -26,6 +29,7 @@ from dbat.legacy.text import TextReader
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
+from dbat.storage import kept_json
 from dbat.storage.character_json import character_document, pfile_text
 from dbat.storage.players import (
     delete_player_files,
@@ -43,7 +47,9 @@ from dbat.storage.players import (
 )
 from dbat.structs import GameWorld
 from dbat.systems.aliases import Alias
+from dbat.systems.rent import save_belongings
 from dbat.util.asserts import nn
+from dbat.vnum import obj_vnum
 
 CPP_PLAYERS = Path(__file__).resolve().parents[2] / "libs/dbat/tests/fixtures/accounts/plrfiles"
 
@@ -178,5 +184,48 @@ def test_an_import_of_the_world_leaves_the_players(world: GameWorld, tmp_path: P
     try:
         assert sorted(cast("Any", c).key for c in store.all("characters")) == ["alpha", "bio", "imma", "mutie"]
         assert store.get("intros", "alpha") is not None
+    finally:
+        store.close()
+
+
+def test_what_a_player_carries_comes_back_as_its_file(world: GameWorld) -> None:
+    """Rented and worn, each object a row with its values by name; a record the game wouldn't write kept as text"""
+    ch = th.th_player(world, "Alpha", AdminLevel.MORTAL)
+    for vnum in (301, 302, 313):
+        ch.inventory.add(world.read_object(obj_vnum(vnum)))
+    save_belongings(ch)
+    kept = cast("kept_json.RentDocument", world.world_store.get("rents", "alpha"))
+    assert kept.text is None and kept.rent_code == "crash" and {301, 302, 313} <= {o.object for o in kept.objects}
+    th.th_state_files(world)
+    text = Path("plrobjs/A-E/alpha.new").read_text(encoding="latin-1")
+    assert kept_json.rent_text(kept_json.rent_document("alpha", text)) == text
+    # a record of the C++'s, its fourth flags word a copy of its third: kept as it was, and read the same
+    odd = text.replace(" 0 0 0 0 0 0 0 0 0\n", " 0 n 0 0 0 0 0 0 0\n", 1).replace(" 0 n 0 0", " n n 0 0", 1)
+    as_text = kept_json.rent_document("alpha", odd)
+    assert as_text.text == odd and kept_json.rent_text(as_text) == odd
+
+
+def test_a_structure_and_its_number_stay_through_an_import_of_the_world(world: GameWorld, tmp_path: Path) -> None:
+    from dbat.entities.location import GridKind
+    from dbat.storage import world_json
+    from dbat.storage.structures import make_structure, save_structure
+    from dbat.storage.world import save_prototype
+
+    house = {"format": 1, "number": 1, "name": "A hut", "shapes": [{"reach": {"east": 1}, "sector": "inside"}]}
+    save_prototype(world, world_json.prototype_loads(world, GridKind.STRUCTURE, "1.json", json.dumps(house)))
+    s = make_structure(world, GridKind.STRUCTURE, 1, world.at(300))
+    assert not isinstance(s, str)
+    tile = nn(s.tile(Coordinates(1, 0, 0)))
+    nn(world.read_object(obj_vnum(301))).put_at(tile.location)
+    assert save_structure(world, s)
+    th.th_world_files(world)
+    copy = tmp_path / "copy"
+    shutil.copytree(Path.cwd(), copy)
+    import_world.import_world(copy)  # the world again, its prototypes too: the Structure and its number stay
+    store = SqlWorld(open_database(str(copy / DATABASE_FILE)))
+    try:
+        kept = cast("kept_json.KeptStructureDocument", store.get("structures", 1))
+        assert kept.contents[0].tile == "1:0:0" and kept.contents[0].objects[0].object == 301
+        assert store.counter("structures") == 2
     finally:
         store.close()

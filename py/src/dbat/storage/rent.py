@@ -1,10 +1,13 @@
-"""Players' rent files, plrobjs/<bucket>/<name>.new (dbat.legacy.rent): saving what a player has, loading it again
-(from the file's backup if it can't be read), listing it, and deleting the files that have timed out
-(PORT_HISTORY.md §8.15)."""
+"""What players carry and wear, in the database (the migration's M2b: dbat.storage.kept_json.RentDocument, what was
+their rent file, plrobjs/<bucket>/<name>.new, dbat.legacy.rent's): saving what a player has, loading it again,
+listing it, and deleting those that have timed out (PORT_HISTORY.md §8.15). The game still writes and reads it as
+dbat.legacy.rent's text; load_rent_file() reads the old file (from its backup if it can't be), as dbat.harness.files
+compares it with the C++'s."""
 
 from __future__ import annotations
 
 import os
+from typing import cast
 
 from dbat.consts import SECS_PER_REAL_DAY, AdminLevel, LogLevel, Rent
 from dbat.entities import Character, Object
@@ -17,10 +20,13 @@ from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
+from dbat.util.ctype import lower
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import take_int
 from dbat.vnum import obj_vnum
+lazy from dbat.storage import kept_json
 lazy from dbat.storage.players import save_player
+lazy from dbat.storage.world import stored
 lazy from dbat.systems.rent import unpack_rented
 
 __all__ = [
@@ -31,56 +37,42 @@ __all__ = [
     "delete_rent_file",
     "list_rent",
     "load_rent",
+    "load_rent_file",
     "write_rent",
 ]
 
 
-def _open(name: str, doing: str, number: int) -> tuple[TextReader | None, str | None]:
-    """The rent file of name, open, and its path; no reader, logging why with the message's number if it is there but
-    can't be read (unless doing is empty)."""
+def _open(g: GameWorld, name: str) -> tuple[TextReader | None, str | None]:
+    """What name keeps, as their rent file's text, and its file's name; no reader if they keep nothing."""
     path = player_file(PlayerFile.RENT, name)
     if path is None:
         return None, None
-    try:
-        return files.open_text(path), path
-    except LoadError:
-        if doing and os.path.exists(path):
-            mud_log(f"SYSERR: {doing} {path} ({number}): {why_unreadable(path)}")
+    document = g.world_store.get("rents", lower(name))
+    if document is None:
         return None, path
+    return TextReader(path, kept_json.rent_text(cast("kept_json.RentDocument", document))), path
 
 
 def write_rent(ch: Character, rentcode: Rent, cost: int, save_type: str) -> bool:
-    """ch's things saved (the file it replaces kept as <name>.bak, which load_rent() falls back to); False if they
-    couldn't be."""
+    """ch's things saved; False if they couldn't be."""
+    g = ch.world
     path = player_file(PlayerFile.RENT, ch.display_name())
     if path is None:
         mud_log(f"SYSERR: {'objsave.cpp'}:{0}: get_filename failed for {save_type} of {ch.display_name()}")
         return False
-    return files.replace(path, rent.dumps(ch, rentcode, cost), True)
+    document = kept_json.rent_document(lower(ch.display_name()), rent.dumps(ch, rentcode, cost))
+    return stored(g, lambda: g.world_store.save("rents", [document]), f"SYSERR: Couldn't write {path}")
 
 
 def delete_backup(ch: Character) -> None:
-    path = player_file(PlayerFile.RENT, ch.display_name())
-    if path is None:
-        return
-    try:
-        os.remove(path + ".bak")
-    except FileNotFoundError:
-        pass
-    except OSError:
-        mud_log("ERROR: Couldn't delete_rent_file backup inv.")
+    """(What the file's backup was: a save to the database is whole, or not at all, and leaves none.)"""
 
 
-def delete_rent_file(name: str) -> bool:
-    reader, path = _open(name, "deleting crash file", 1)
-    if reader is None or path is None:
+def delete_rent_file(g: GameWorld, name: str) -> bool:
+    """What name keeps, deleted; False if they kept nothing."""
+    if _open(g, name)[0] is None:
         return False
-    try:
-        os.remove(path)
-    except FileNotFoundError:
-        pass
-    except OSError as e:
-        mud_log(f"SYSERR: deleting crash file {path} (2): {e.strerror or str(e)}")
+    stored(g, lambda: g.world_store.delete("rents", lower(name)), f"SYSERR: deleting {name}'s things")
     return True
 
 
@@ -92,24 +84,24 @@ def _header(reader: TextReader, rentcode: Rent | None) -> tuple[rent.Header, Lin
 
 def delete_if_crash(ch: Character) -> bool:
     """ch's rent file deleted if it is a crash save; False if there's none."""
-    reader, _ = _open(ch.display_name(), "checking for crash file", 3)
+    reader, _ = _open(ch.world, ch.display_name())
     if reader is None:
         return False
     if _header(reader, Rent.UNDEFINED)[0].rentcode == Rent.CRASH:
-        delete_rent_file(ch.display_name())
+        delete_rent_file(ch.world, ch.display_name())
     return True
 
 
 def clean_rent_file(g: GameWorld, name: str) -> bool:
     """name's rent file deleted if it has timed out; whether it was."""
-    reader, _ = _open(name, "OPENING OBJECT FILE", 4)
+    reader, _ = _open(g, name)
     if reader is None:
         return False
     h, _ = _header(reader, Rent.UNDEFINED)
     csd = g.config_info.csd
     if h.rentcode in (Rent.CRASH, Rent.FORCED, Rent.TIMED_OUT):
         if h.timed < g.now() - (csd.crash_file_timeout * SECS_PER_REAL_DAY):
-            delete_rent_file(name)
+            delete_rent_file(g, name)
             filetype = (
                 "crash" if h.rentcode == Rent.CRASH else "forced rent" if h.rentcode == Rent.FORCED else "idlesave"
             )
@@ -117,7 +109,7 @@ def clean_rent_file(g: GameWorld, name: str) -> bool:
             return True
         # Must retrieve rented items w/in 30 days
     elif h.rentcode == Rent.RENTED and h.timed < g.now() - (csd.rent_file_timeout * SECS_PER_REAL_DAY):
-        delete_rent_file(name)
+        delete_rent_file(g, name)
         mud_log(f"    Deleting {name}'s rent file.")
         return True
     return False
@@ -130,8 +122,14 @@ def clean_all(g: GameWorld) -> None:
 
 
 def load_rent(ch: Character) -> int:
-    """Loads ch's objects from their rent file (or its backup, if it can't be read): 1 if they have none, -1 if
-    neither could be read, else whether they should be charged for them (0) or not (1)."""
+    """Loads ch's objects: 1 if they have none, else whether they should be charged for them (0) or not (1); -1
+    (for the old file) if it couldn't be read."""
+    reader, _ = _open(ch.world, ch.display_name())
+    return 1 if reader is None else _load_file(ch, reader)
+
+
+def load_rent_file(ch: Character) -> int:
+    """load_rent() from their old file (or its backup, if it can't be read): -1 if neither could be."""
     g = ch.world
     path = player_file(PlayerFile.RENT, ch.display_name())
     if path is None:
@@ -238,7 +236,7 @@ def _load_file(ch: Character, reader: TextReader) -> int:
 def list_rent(ch: Character, name: str) -> None:
     """What name's rent file holds (show rent): its kind, then each object and what it costs."""
     g = ch.world
-    reader, path = _open(name, "", 0)
+    reader, path = _open(g, name)
     if reader is None:
         ch.send(f"{name} has no rent file.\r\n")
         return

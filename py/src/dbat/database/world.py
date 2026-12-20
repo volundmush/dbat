@@ -245,16 +245,21 @@ class SqlWorld:
         with self._engine.begin() as connection:
             for spec in KINDS.values():
                 connection.execute(delete(spec.t))
-            connection.execute(delete(counters))
+            connection.execute(delete(counters).where(counters.c.kind.in_(list(KINDS))))
             for kind, docs in documents.items():
                 write_all(connection, KINDS[kind], docs)
             if following:
                 connection.execute(insert(counters), [{"kind": k, "next": n} for k, n in following.items()])
 
-    def replace_state(self, documents: Mapping[WorldKind, Sequence[BaseModel]]) -> None:
-        """The game's whole state made these documents, in one go (an import)."""
+    def replace_state(self, documents: Mapping[WorldKind, Sequence[BaseModel]],
+                      following: Mapping[WorldKind, int] | None = None) -> None:  # fmt: skip
+        """The game's whole state made these documents and next numbers (the Structures' and Vehicles'), in one go (an
+        import)."""
         with self._engine.begin() as connection:
             for spec in STATE_KINDS.values():
                 connection.execute(delete(spec.t))
+            connection.execute(delete(counters).where(counters.c.kind.in_(list(STATE_KINDS))))
             for kind, docs in documents.items():
                 write_all(connection, STATE_KINDS[kind], docs)
+            if following:
+                connection.execute(insert(counters), [{"kind": k, "next": n} for k, n in following.items()])

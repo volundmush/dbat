@@ -95,6 +95,7 @@ def test_its_owner_locks_and_unlocks_it_with_no_key(world: GameWorld) -> None:
     _typed(owner, "close hatch")
     assert "You lock the hatch" in _typed(owner, "lock hatch")  # from inside, no key
     assert house.hatch is Hatch.LOCKED
+    th.th_state_files(world)  # (its file, as the database has it)
     with open("structures/1.json", encoding="utf-8") as f:
         assert json.loads(f.read())["hatch"] == "locked"
     assert "Owner comes out" not in _typed(owner, "leave") and owner.location == world.at(300)  # (locked or not)
@@ -111,6 +112,7 @@ def test_authorize_and_property(world: GameWorld) -> None:
     _typed(owner, "enter house")
     assert "Friend may lock and unlock it now." in _typed(owner, "authorize friend")
     assert house.authorized == {friend.idnum}
+    th.th_state_files(world)  # (its file, as the database has it)
     with open("structures/1.json", encoding="utf-8") as f:
         assert json.loads(f.read())["authorized"] == [friend.idnum]
     assert "Those you authorize: Friend." in _typed(owner, "authorize")
@@ -161,7 +163,7 @@ def test_staff_destroy_one(world: GameWorld) -> None:
     asked = _typed(imm, "structure destroy #S1")
     assert "holds 1 people, who will come out, and 1 things" in asked and 1 in world.structures
     assert "Structure #S1 destroyed." in _typed(imm, "structure destroy #S1 confirm")
-    assert 1 not in world.structures and not os.path.exists("structures/1.json")
+    assert 1 not in world.structures and not _written(world, "structures/1.json")
     assert visitor.location == world.at(300) and "The walls around you vanish!" in th.th_output(visitor)
     assert inner.standing == world.at(300)  # what stood inside, moved out
     assert thing.location != world.grid_tile(house.ref, C(1, 0, 0))
@@ -208,6 +210,7 @@ def test_the_panel_changes_one(world: GameWorld) -> None:
     assert (house.owner, house.authorized, house.prototype) == (friend.idnum, {owner.idnum}, 2)
     assert house.standing == g.at(301) and house.hatch is Hatch.LOCKED
     assert friend.location == nn(house.entrance()).location  # (moved off the tile that's gone)
+    th.th_state_files(world)  # (its file, as the database has it)
     with open("structures/1.json", encoding="utf-8") as f:
         saved = json.loads(f.read())
     assert (saved["owner"], saved["standing"], saved["prototype"]) == (friend.idnum, 301, 2)
@@ -251,15 +254,15 @@ def test_the_panel_makes_and_destroys_one(world: GameWorld) -> None:
     )
     ship = g.vehicles[number]
     assert number == 1 and ship.owner == ch.idnum and ship.fuel == 50 and ship.hatch is Hatch.OPEN
-    assert os.path.exists("vehicles/1.json")
+    assert _written(world, "vehicles/1.json")
     _typed(ch, "enter ship")
     assert ch.location.grid == ship.ref
     tag = admin_writes.etag(nn(document_of(g, "vehicle", 1)))
     admin_writes.delete_instance(g, GOD, V, 1, tag)
-    assert 1 not in g.vehicles and ch.location == g.at(300) and not os.path.exists("vehicles/1.json")
+    assert 1 not in g.vehicles and ch.location == g.at(300) and not _written(world, "vehicles/1.json")
     deleted = g.changes.history("vehicle", "#V1")[0]
     admin_writes.undo(g, GOD, deleted.id)  # (made again, with its number: empty)
-    assert g.vehicles[1].owner == ch.idnum and g.vehicles.next == 2 and os.path.exists("vehicles/1.json")
+    assert g.vehicles[1].owner == ch.idnum and g.vehicles.next == 2 and _written(world, "vehicles/1.json")
     made, _ = admin_writes.create_instance(g, GOD, V, StructureDocument(number=5, prototype=1, standing=300))
     assert made == 2
 
@@ -305,3 +308,9 @@ def test_structures_through_the_panel(admin_site: AdminSite) -> None:
 
     admin_site.run(client)
     assert not g.structures and g.structures.next == 2
+
+
+def _written(g: GameWorld, path: str) -> bool:
+    """Whether its file is written out, as the database has it."""
+    th.th_state_files(g)
+    return os.path.exists(path)

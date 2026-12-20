@@ -36,6 +36,7 @@ __all__ = [
     "panel_document",
     "structure_document",
     "structure_dumps",
+    "structure_from_file",
     "structure_loads",
 ]
 
@@ -112,6 +113,12 @@ def structure_loads(g: GameWorld, kind: GridKind, path: str, text: str) -> Struc
         f = StructureFile.model_validate_json(text)
     except ValidationError as e:
         raise LoadError(path, 0, str(e).splitlines()[0]) from None
+    return structure_from_file(g, kind, path, f)
+
+
+def structure_from_file(g: GameWorld, kind: GridKind, path: str, f: StructureFile) -> Structure:
+    """structure_loads()'s, from the file's document (the database's, as dbat.storage.kept_json has it); path names
+    it in the errors."""
     shelf = g.instances(kind)
     if f.number in shelf:
         raise LoadError(path, 0, f"{kind.name.lower()} #{f.number} is defined twice")

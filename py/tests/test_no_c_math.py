@@ -20,6 +20,7 @@ BIT_LAYOUTS = {
     "util/cscan.py",  # ascii_flags(): a flag word
     "entities/object_utils.py",  # a container's flags, a word
     "legacy/object_records.py",  # the wear flags, saved as signed words
+    "storage/kept_json.py",  # the same, as the object records write them
     "legacy/shops.py",  # the shop flags, and the keeper's packed field
     "legacy/guilds.py",  # the guild's trade flags
     "legacy/triggers.py",  # the attach type byte and the trigger flags

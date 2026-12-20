@@ -77,6 +77,7 @@ ON_PURPOSE = {
     'systems/search.py': _SCANNER,
     'util/args.py': _SCANNER,
     'util/stringutils.py': _SCANNER,
+    'storage/kept_json.py': ({'C integer'}, "writes an object's wear flags as its file has them: signed, as the C++ did"),
     'storage/character_json.py': (
         {'scanf()', 'c_atol()'}, "reads a player file's lines as dbat.legacy.pfile does, so its document reads the same"),
     'database/migrations/versions/0005_world.py': (
@@ -85,6 +86,8 @@ ON_PURPOSE = {
         {'long function'}, "made from the game's tables (database/world.py): every table, made and dropped"),
     'database/migrations/versions/0007_players.py': (
         {'long function'}, "made from the players' tables (database/state.py): every table, made and dropped"),
+    'database/migrations/versions/0008_kept_objects.py': (
+        {'long function'}, "made from the kept objects' tables (database/state.py): every table, made and dropped"),
 }
 
 

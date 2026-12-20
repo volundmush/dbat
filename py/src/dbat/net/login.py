@@ -1228,7 +1228,7 @@ def _confirm_character_delete(d: GameSession, arg: str) -> None:
         if ch.admlevel < AdminLevel.GREATER_GOD:
             set_flag(ch, PlayerFlag.DELETED, True)
         save_player(ch)
-        delete_rent_file(ch.display_name())
+        delete_rent_file(g, ch.display_name())
         # If the selfdelete_fastwipe flag is set (in config.c), remove all the player's immediately
         if selfdelete_fastwipe:
             player_i = g.player_index(ch.display_name())

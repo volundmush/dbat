@@ -26,8 +26,8 @@ with a record and no ship in play.
 
 Before anything is written, every tile is checked against its room (name, description, sector, flags, gravity, extra
 descriptions, exits) and the objects on it against its room's, object by object, as read back from the files. It prints
-counts only. The world must be in JSON (dbat.convert_world) first; shut the game down first: it writes
-world/structure_prototypes/, world/vehicle_prototypes/, structures/ and vehicles/."""
+counts only. The world and the players must be in the database (dbat.import_world, dbat.import_state) first; shut the
+game down first: it writes the prototypes, Structures and Vehicles there."""
 
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 from dbat.boot import boot_world
 from dbat.consts import (
@@ -71,7 +72,6 @@ from dbat.load_error import LoadError
 from dbat.registry import IdList
 from dbat.storage.etc import load_config, load_house_control
 from dbat.storage.houses import load_house
-from dbat.storage.paths import PlayerFile, player_file
 from dbat.storage.players import load_index
 from dbat.storage.structures import instance_folder, load_structures, save_structure
 from dbat.storage.world import NOT_IMPORTED, prototype_folder, save_prototype
@@ -80,7 +80,7 @@ from dbat.util.log import set_logfile
 from dbat.vnum import obj_vnum, room_vnum
 lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database  # lazy: SQLAlchemy
 lazy from dbat.database.world import SqlWorld
-lazy from dbat.storage import structure_json, world_json  # lazy: pydantic
+lazy from dbat.storage import kept_json, structure_json, world_json  # lazy: pydantic
 
 __all__ = ["CAPSULES", "PropertyReport", "convert_property", "main"]
 
@@ -468,11 +468,11 @@ def _key_holders(g: GameWorld, keys: set[int]) -> dict[int, set[int]]:
     """By key, the players holding one in their rent file."""
     out: dict[int, set[int]] = {k: set() for k in keys}
     for p in g.player_table:
-        path = player_file(PlayerFile.RENT, p.name, quiet=True)
-        if path is None or not os.path.exists(path):
+        kept = g.world_store.get("rents", p.name.lower()) if p.name else None
+        if kept is None:
             continue
-        with open(path, encoding="latin-1") as f:
-            held = {int(v) for v in re.findall(r"^#(\d+)\s*$", f.read(), re.M)}
+        text = kept_json.rent_text(cast("kept_json.RentDocument", kept))
+        held = {int(v) for v in re.findall(r"^#(\d+)\s*$", text, re.M)}
         for k in held & keys:
             out[k].add(p.id)
     return out
@@ -633,10 +633,10 @@ def _left_out(g: GameWorld, records: dict[room_vnum, House], made: list[_Made]) 
     doors = 0
     for first, size, _ in CAPSULES:
         for raw in range(first, first + 99, size):
-            path = f"house/{raw}.house"
-            if raw not in {n.value for n in pool} and os.path.exists(path):
-                with open(path, encoding="latin-1") as f:
-                    doors += bool(re.search(r"^#18801\s*$", f.read(), re.M))
+            kept = None if raw in {n.value for n in pool} else g.world_store.get("houses", raw)
+            if kept is not None:
+                text = kept_json.house_text(cast("kept_json.HouseDocument", kept))
+                doors += bool(re.search(r"^#18801\s*$", text, re.M))
     yield (
         f"the capsule houses: none is deployed in play; {_count(len(pool), 'record')} in their rooms, with "
         f"{_count(pool_objects, 'object')}, and {_count(doors, 'house file')} with a door the game doesn't load"
@@ -682,8 +682,8 @@ def _convert_in(g: GameWorld, report: PropertyReport) -> None:
     kept = _boot(g)
     if any(s.old_rooms for kind in GridKind if kind is not GridKind.AREA for s in g.instances(kind).values()):
         raise ConvertFailed(
-            f"some were made from rooms already: to make them again, delete {instance_folder(GridKind.STRUCTURE)}, "
-            f"{instance_folder(GridKind.VEHICLE)} and the prototypes they were made from"
+            "some were made from rooms already: to make them again, delete them and the prototypes they were made "
+            "from in the admin panel"
         )
     records = {h.vnum: h for h in kept if isinstance(h.vnum, room_vnum)}
     candidates = {n: h for n, h in records.items() if not _in_zone(g, n, _GAME_ZONE) and n.value not in POOL}

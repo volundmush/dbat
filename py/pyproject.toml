@@ -56,6 +56,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 # pydantic models (through world_json's FileModel, which ruff can't follow): their list defaults are copied per instance
 "src/dbat/storage/content_json.py" = ["RUF012"]
 "src/dbat/storage/game_json.py" = ["RUF012"]
+"src/dbat/storage/kept_json.py" = ["RUF012"]
 # generated from the tables: a CHECK's condition is one string
 "src/dbat/database/migrations/versions/0005_world.py" = ["E501"]
 

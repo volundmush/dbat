@@ -181,7 +181,7 @@ def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
         set_flag(g.room(real_house), RoomFlag.HOUSE, False)
         set_flag(g.room(real_house), RoomFlag.HOUSE_CRASH, False)
 
-    houses.delete_house(house.vnum)
+    houses.delete_house(g, house.vnum)
 
     g.houses.remove(house)
 

@@ -35,6 +35,10 @@ type WorldKind = Literal[
     "intros",
     "senses",
     "lockout",
+    "rents",
+    "houses",
+    "structures",
+    "vehicles",
 ]
 
 
@@ -77,6 +81,8 @@ class WorldStore(Protocol):
         """The whole world made these documents and next numbers, in one go (an import)."""
         ...
 
-    def replace_state(self, documents: Mapping[WorldKind, Sequence[BaseModel]]) -> None:
-        """The game's whole state made these documents, in one go (an import)."""
+    def replace_state(self, documents: Mapping[WorldKind, Sequence[BaseModel]],
+                      following: Mapping[WorldKind, int] | None = None) -> None:  # fmt: skip
+        """The game's whole state made these documents and next numbers (the Structures' and Vehicles'), in one go (an
+        import)."""
         ...
