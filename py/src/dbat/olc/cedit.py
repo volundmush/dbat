@@ -27,6 +27,7 @@ from dbat.olc.editor import Editor, text_or_undefined, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.text_editor import TextSlot, smash_tilde
+from dbat.storage import history
 from dbat.storage.files import TextFile
 from dbat.structs import Config, GameWorld
 from dbat.systems.spec_assign import assign_rooms
@@ -40,8 +41,8 @@ from dbat.value_semantics import assign
 from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
 lazy from dbat.net.session import GameSession
 
-__all__ = ["CEDIT_OPTIONS", "ConfigEditor", "ConfigOption", "OptionType", "config_load_option", "save_config",
-           "start_config_editor"]  # fmt: skip
+__all__ = ["CEDIT_OPTIONS", "ConfigEditor", "ConfigOption", "OptionType", "config_load_option", "install_config",
+           "save_config", "start_config_editor"]  # fmt: skip
 
 UINT16_MAX = 65535
 
@@ -929,6 +930,17 @@ def config_load_option(g: GameWorld, tag: str, value: str, read_text: Callable[[
             o.set(c, read_text(f"config option {o.key}"))
 
 
+def install_config(g: GameWorld, config: Config) -> None:
+    """An edited copy put in place of the configuration (cedit's save, and the admin panel's)."""
+    # see if we need to reassign spec procs on rooms
+    reassign = g.config_info.play.dts_are_dumps != config.play.dts_are_dumps
+    config.CONFFILE = g.config_info.CONFFILE
+    assign(g.config_info, config)
+    if reassign:  # if we changed the dts to/from dumps, reassign - Welcor
+        _reassign_rooms(g)
+    g.mark_unsaved(None, SaveKind.CFG)
+
+
 def save_config(g: GameWorld, zone: Zone | None = None) -> bool:
     """Writes the configuration to its file; False if it couldn't (and it stays listed as unsaved)."""
     out = TextFile(g.config_info.CONFFILE)
@@ -1034,14 +1046,7 @@ class ConfigEditor(Editor):
 
     def install(self) -> None:
         """Puts the edited copy in place of the configuration"""
-        g = self.world
-        # see if we need to reassign spec procs on rooms
-        reassign = g.config_info.play.dts_are_dumps != self.config.play.dts_are_dumps
-        self.config.CONFFILE = g.config_info.CONFFILE
-        assign(g.config_info, self.config)
-        if reassign:  # if we changed the dts to/from dumps, reassign - Welcor
-            _reassign_rooms(g)
-        g.mark_unsaved(None, SaveKind.CFG)
+        install_config(self.world, self.config)
 
     def menu(self) -> None:
         self.clear_screen()
@@ -1199,7 +1204,9 @@ class ConfigEditor(Editor):
             self.leave()
             return
         ch = self.ch
+        before = history.snapshot(g, "config", "game")
         self.install()
+        history.record(g, self.who(), "config", "game", before)
         mudlog(
             g,
             LogLevel.COMPLETE,

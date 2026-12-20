@@ -28,9 +28,11 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act
 from dbat.olc.editor import Editor
 from dbat.olc.improved_edit import send_editor_help
+from dbat.storage import history
 from dbat.storage.etc import save_time
 from dbat.storage.files import TextFile
 from dbat.storage.files import append as append_file
+from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.util.stringutils import asctime_text
@@ -38,7 +40,8 @@ lazy from dbat.commands.wizard.server import CmdReload
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
-__all__ = ["TEDIT_FILES", "TextFileEditor", "news_string_cleanup", "start_text_file_editor"]
+__all__ = ["TEDIT_FILES", "TEDIT_LEVELS", "TextFileEditor", "news_string_cleanup", "start_text_file_editor",
+           "write_text_page"]  # fmt: skip
 
 
 def news_string_cleanup(d: GameSession, terminator: StringAdd) -> None:
@@ -90,6 +93,10 @@ class TextFileEditor(Editor):
     def __init__(self, d: GameSession, path: str) -> None:
         super().__init__(d)
         self.file = path  # where the text is written
+        # its page (by tedit's name, not the news), and its document when opened, for the history: the text editor
+        # changes the game's copy as it goes
+        self.page = next((name for name, (attr, _, at) in TEDIT_FILES.items() if at == path and attr != "news"), None)
+        self.before = None if self.page is None else history.snapshot(d.world, "text", self.page)
 
     def log_leave(self) -> None:
         mudlog(
@@ -121,6 +128,8 @@ class TextFileEditor(Editor):
             return False
         mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, f"OLC: {ch.display_name()} saves '{self.file}'.")
         self.send("Saved.\r\n")
+        if self.page is not None:
+            history.record(g, self.who(), "text", self.page, self.before)
         if news:
             g.NEWSUPDATE = g.now()
             save_time(g, g.time_info)
@@ -159,6 +168,35 @@ TEDIT_FILES = {
     "update": ("policies", 24000, POLICIES_FILE),
     "ihelp": ("ihelp", 24000, IHELP_PAGE_FILE),
 }
+
+
+# Who may edit each (do_tedit()'s levels: edit them to your own needs)
+TEDIT_LEVELS: dict[str, int] = {
+    "credits": AdminLevel.IMPLEMENTOR,
+    "donottouch": 6,
+    "motd": AdminLevel.IMPLEMENTOR,
+    "imotd": AdminLevel.IMPLEMENTOR,
+    "help": AdminLevel.GREATER_GOD,
+    "info": AdminLevel.GREATER_GOD,
+    "background": AdminLevel.IMPLEMENTOR,
+    "handbook": AdminLevel.IMPLEMENTOR,
+    "update": AdminLevel.IMPLEMENTOR,
+    "ihelp": AdminLevel.GREATER_GOD,
+}
+
+
+def write_text_page(g: GameWorld, name: str, text: str) -> bool:
+    """A text page (not the news) written to its file, as tedit's save writes it, and then the game's copy changed;
+    False, with nothing changed, if the file couldn't be written."""
+    attr, _, path = TEDIT_FILES[name]
+    text = text.replace("\r", "")
+    fl = TextFile(path)
+    if text:
+        fl.write(text)
+    if not fl.commit():
+        return False
+    setattr(g, attr, text)
+    return True
 
 
 def start_text_file_editor(ch: Character, which: str) -> None:

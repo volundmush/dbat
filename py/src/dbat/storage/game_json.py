@@ -1,32 +1,51 @@
 """The game's tables the admin panel edits, as documents: help entries, socials and assemblies (as hedit, aedit and
-assedit edit them). They are still saved in their own files' forms (storage/text.py, storage/etc.py); these are what
-the panel reads and writes, and what the history keeps.
+assedit edit them), the game's configuration (cedit's) and its text pages (tedit's). They are still saved in their own
+files' forms (storage/text.py, storage/etc.py, etc/config, text/); these are what the panel reads and writes, and what
+the history keeps.
 
 A help entry is known by its first keyword, a social by its command (storage/game_keys.py); an assembly by the object
-it makes."""
+it makes; a text page by tedit's name for it ("motd"); the configuration, which is one, as "game".
+
+The configuration's document is made from cedit's options (olc/cedit.py's CEDIT_OPTIONS), a property for each by its
+key in etc/config: a room as its number (-1: none, where it may be), the creation method by name, a message without its
+line end."""
 
 from __future__ import annotations
 
-from dbat.consts import AssemblyType, Position
+import copy
+from typing import Any, cast
+
+from pydantic import BaseModel, create_model
+
+from dbat.consts import AssemblyType, CreationMethod, Position
+from dbat.olc.cedit import CEDIT_OPTIONS, ConfigOption, OptionType
+from dbat.olc.tedit import TEDIT_FILES
 from dbat.storage.world_json import FileModel, file_text, member_named, name_of
-from dbat.structs import Assembly, HelpEntry, SocialMessages
+from dbat.structs import Assembly, Config, GameWorld, HelpEntry, SocialMessages
 from dbat.util.args import take_quoted
 from dbat.vnum import obj_vnum
 
 __all__ = [
+    "CONFIG_KEY",
     "MESSAGES",
+    "PAGES",
     "AssemblyDocument",
     "ComponentFile",
+    "ConfigDocument",
     "HelpDocument",
     "SocialDocument",
+    "TextDocument",
     "assembly_document",
     "assembly_product",
     "assembly_type",
+    "config_document",
+    "config_from_document",
     "first_keyword",
     "help_document",
     "help_text",
     "social_document",
     "social_from_document",
+    "text_document",
 ]
 
 # A social's messages, by their fields' names (each None if it hasn't one)
@@ -139,3 +158,77 @@ def assembly_type(document: AssemblyDocument) -> AssemblyType:
 
 def assembly_product(document: AssemblyDocument) -> obj_vnum:
     return obj_vnum(document.product)
+
+
+# ---- the configuration ----
+
+CONFIG_KEY = "game"  # (the configuration is one)
+
+_TYPES: dict[OptionType, type] = {
+    OptionType.BOOL: bool, OptionType.INT: int, OptionType.ROOM: int, OptionType.METHOD: str, OptionType.PORT: int,
+    OptionType.FLOAT: float, OptionType.MSG: str, OptionType.STR: str, OptionType.TEXT: str,
+}  # fmt: skip
+
+
+def _config_fields() -> dict[str, Any]:
+    return {o.key: (_TYPES[o.type], ...) for o in CEDIT_OPTIONS}
+
+
+ConfigDocument = cast("type[BaseModel]", create_model("ConfigDocument", __base__=FileModel, **_config_fields()))
+
+
+def _option_value(g: GameWorld, o: ConfigOption, c: Config) -> object:
+    match o.type:
+        case OptionType.ROOM:
+            return o.room_number(c)
+        case OptionType.METHOD:
+            return name_of(_method(cast("int", o.get(c))))
+        case OptionType.MSG:
+            return file_text(cast("str", o.get(c))).removesuffix("\n")
+        case OptionType.TEXT | OptionType.STR:
+            return file_text(cast("str", o.get(c)))
+        case _:
+            return o.get(c)
+
+
+def _method(n: int) -> CreationMethod:
+    method = CreationMethod.by_id(n)
+    return method if method is not None else CreationMethod.METHOD_1
+
+
+def config_document(g: GameWorld) -> BaseModel:
+    c = g.config_info
+    return ConfigDocument.model_validate({o.key: _option_value(g, o, c) for o in CEDIT_OPTIONS})
+
+
+def config_from_document(g: GameWorld, document: BaseModel) -> Config:
+    """A copy of the configuration as the document has it; BadDocument if it can't be."""
+    c = copy.deepcopy(g.config_info)
+    for o in CEDIT_OPTIONS:
+        v: Any = getattr(document, o.key)
+        match o.type:
+            case OptionType.ROOM:
+                o.set_room(g, c, v)
+            case OptionType.METHOD:
+                o.set(c, member_named(CreationMethod, v, "creation method").id)
+            case OptionType.MSG:
+                o.set(c, f"{v}\r\n")  # (as it's read)
+            case OptionType.TEXT:  # (as typed: its file's "~" may follow on the same line)
+                o.set(c, v.replace("\r\n", "\n").replace("\n", "\r\n"))
+            case _:
+                o.set(c, v)
+    return c
+
+
+# ---- the text pages ----
+
+PAGES = {name: (attr, longest, path) for name, (attr, longest, path) in TEDIT_FILES.items() if attr != "news"}
+
+
+class TextDocument(FileModel):
+    text: str = ""
+
+
+def text_document(g: GameWorld, name: str) -> TextDocument | None:
+    page = PAGES.get(name)
+    return None if page is None else TextDocument(text=file_text(getattr(g, page[0]) or ""))

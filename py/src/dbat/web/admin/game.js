@@ -1,6 +1,7 @@
 // The game's tables: help entries, socials and assemblies, listed and each edited in its form, with its history; made
 // new and deleted. A help entry is known by its first keyword (in lowercase), a social by its command, an assembly by
-// the object it makes.
+// the object it makes. The text pages are listed and edited the same way, but neither made nor deleted; the game's
+// configuration, which is one, is a form of its own.
 
 import { addViews, call, goTo, h, json, trying } from "./core.js";
 import { documentForm, editableMark, liveHistory, load } from "./forms.js";
@@ -29,6 +30,11 @@ const KINDS = {
     ask: "The number of the object it makes:",
     blank: (asked) => ({ product: Number(asked), type: "make", components: [] }),
   },
+  texts: {
+    title: "Text page", plural: "Text pages", view: "text", history: "text", key: (r) => r.name,
+    columns: ["File", "Longest"], cells: (r) => [r.file, String(r.longest)],
+    heading: () => "", fixed: true,
+  },
 };
 
 const historyKey = (kind, key) => (kind === "assemblies" ? `#O${key}` : `${KINDS[kind].history}:${key}`);
@@ -56,7 +62,7 @@ function listView(kind) {
     return [
       h("h1", {}, `${k.plural} (${all.length})`),
       h("div", { class: "actions" }, search,
-        h("button", { type: "button", onclick: () => make(kind) }, `New ${k.title.toLowerCase()}`)),
+        k.fixed ? "" : h("button", { type: "button", onclick: () => make(kind) }, `New ${k.title.toLowerCase()}`)),
       h("table", {}, h("thead", {}, h("tr", {},
         h("th", {}, k.title === "Assembly" ? "Number" : "Name"), ...k.columns.map((c) => h("th", {}, c)),
         h("th", {}, "You may edit"))), body),
@@ -82,16 +88,31 @@ function oneView(kind) {
     const history = await liveHistory(k.history, historyKey(kind, key));
     return [
       h("p", {}, h("a", { href: `#/${kind}` }, `← ${k.plural}`)),
-      h("h1", {}, `${k.title} ${key}: ${k.heading(doc.value)}`),
+      h("h1", {}, `${k.title} ${key}` + (k.heading(doc.value) ? `: ${k.heading(doc.value)}` : "")),
       await documentForm(doc, {
-        deletable: true, afterDelete: `#/${kind}`, onSaved: history.refresh, singular: k.title.toLowerCase(),
+        deletable: !k.fixed, afterDelete: `#/${kind}`, onSaved: history.refresh, singular: k.title.toLowerCase(),
       }),
       history.element,
     ];
   };
 }
 
-addViews(Object.fromEntries(Object.entries(KINDS).flatMap(([kind, k]) => [
-  [kind, listView(kind)],
-  [k.view, oneView(kind)],
-])));
+// The configuration: cedit's options, each with its file's comment as help.
+async function configView() {
+  const doc = await load("config", "game");
+  const history = await liveHistory("config", "config");
+  return [
+    h("h1", {}, "The game's configuration"),
+    h("p", {}, "Saved to etc/config if OLC saves itself (Operation options); otherwise by saveall."),
+    await documentForm(doc, { deletable: false, onSaved: history.refresh, singular: "configuration" }),
+    history.element,
+  ];
+}
+
+addViews({
+  ...Object.fromEntries(Object.entries(KINDS).flatMap(([kind, k]) => [
+    [kind, listView(kind)],
+    [k.view, oneView(kind)],
+  ])),
+  config: configView,
+});

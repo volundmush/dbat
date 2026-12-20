@@ -27,6 +27,8 @@ type Kind = Literal[
     "help",
     "social",
     "assembly",
+    "config",
+    "text",
 ]  # (a prototype's key says which: "#SP2", "#VP2")
 type Action = Literal["create", "change", "delete", "undo"]
 

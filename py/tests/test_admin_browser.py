@@ -544,3 +544,45 @@ def test_help_socials_and_assemblies_in_firefox(admin_site: AdminSite, tmp_path:
             b.close()
 
     admin_site.run(client)
+
+
+def test_config_and_text_pages_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
+    g = admin_site.served.g
+
+    def client(c: httpx.Client) -> None:
+        root = str(c.base_url).removesuffix("/api/v1/")
+        b = Browser(tmp_path)
+        try:
+            _sign_in(b, root, "Boss")
+            b.click("#nav a[href='#/config']")
+            assert b.wait_text("main h1", "configuration") == "The game's configuration"
+            ok = b.find("input[name='root[ok]']")
+            b.cmd("POST", f"/element/{ok}/clear", {})
+            b.cmd("POST", f"/element/{ok}/value", {"text": "Very well."})
+            b.js("arguments[0].dispatchEvent(new Event('change'))", {EL: ok})
+            b.click("button.primary")
+            assert b.wait_text("#notice", "Saved") == "Saved."
+            assert g.config_info.play.OK == "Very well.\r\n"
+            assert "change config config" in b.wait_text(".history", "config")
+            b.shot("16-config")
+
+            b.click("#nav a[href='#/texts']")
+            assert b.wait_text("main h1", "Text pages (") == "Text pages (9)"
+            assert not b.js("return document.querySelector('main .actions button') !== null")  # (none made)
+            b.click("main a[href='#/text/motd']")
+            assert b.wait_text("main h1", "Text page motd") == "Text page motd"
+            text = b.find("textarea[name='root[text]']")
+            b.cmd("POST", f"/element/{text}/clear", {})
+            b.cmd("POST", f"/element/{text}/value", {"text": "Welcome back."})
+            b.js("arguments[0].dispatchEvent(new Event('change'))", {EL: text})
+            b.click("button.primary")
+            assert b.wait_text("#notice", "Saved") == "Saved."
+            assert g.motd == "Welcome back."
+            assert not b.js(
+                "return [...document.querySelectorAll('main button')].some(x => x.textContent === 'Delete')"
+            )
+            b.shot("17-text")
+        finally:
+            b.close()
+
+    admin_site.run(client)

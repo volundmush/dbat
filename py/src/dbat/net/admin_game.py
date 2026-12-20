@@ -1,16 +1,21 @@
-"""The game's tables in the admin panel (PYTHON_PORT.md, "Admin mode"): help entries, socials and assemblies, each a
-kind of net/admin_kinds.py's, its document storage/game_json.py's.
+"""The game's tables in the admin panel (PYTHON_PORT.md, "Admin mode"): help entries, socials and assemblies, the
+game's configuration and its text pages, each a kind of net/admin_kinds.py's, its document storage/game_json.py's.
 
 Who may edit them is who may use their telnet editors: help an Immortal or higher (hedit), socials a Builder (aedit),
-assemblies a God (assedit). A document is put into the game as its editor's save puts it, and saved:
+assemblies a God (assedit), the configuration an Implementor (cedit), a text page whom tedit lets (by the page). A
+document is put into the game as its editor's save puts it, and saved:
 
 - a help entry into the help table, which is written out and read back (so its keywords each find it again);
 - a social into the socials, the command table made again (its socials sorted), and the socials written out;
-- an assembly made again from its components, and the assemblies written out.
+- an assembly made again from its components, and the assemblies written out;
+- the configuration put in place of the game's (its rooms' procedures given again if dumps changed), and written to
+  etc/config if OLC saves itself (as cedit: otherwise "saveall" does);
+- a text page into the game and its file (the news isn't here: newsedit adds to it).
 
 What the editors refuse is refused (net/admin_rules.py). While anyone has hedit or aedit open, help or the socials
 aren't changed here: those editors hold their entry by its place in the table, which a change here would move. None of
-the three editors deletes; here each may be (and made again from the history)."""
+the first three editors deletes; here each may be (and made again from the history). The configuration and the text
+pages are neither made nor deleted."""
 
 from __future__ import annotations
 
@@ -19,7 +24,7 @@ from typing import cast
 from pydantic import BaseModel
 
 from dbat.commands.socials import create_command_list
-from dbat.consts import AEDIT_PERMISSION, HEDIT_PERMISSION, AdminLevel, SaveKind
+from dbat.consts import AEDIT_PERMISSION, HEDIT_PERMISSION, AdminLevel, LogLevel, SaveKind
 from dbat.entities.assemblies import assemblyAddComponent, assemblyCreate, assemblyDestroy
 from dbat.net import admin_rules, staff
 from dbat.net.account_service import Refused
@@ -27,15 +32,22 @@ from dbat.net.accounts import Account
 from dbat.net.admin_kinds import PanelKind, register
 from dbat.olc.aedit import SocialEditor, find_named_command
 from dbat.olc.assedit import AssemblyEditor
+from dbat.olc.cedit import ConfigEditor, install_config, save_config
 from dbat.olc.hedit import HelpEditor, save_help_to_disk
+from dbat.olc.tedit import TEDIT_LEVELS, TextFileEditor, write_text_page
 from dbat.storage import history
 from dbat.storage.etc import save_assemblies
 from dbat.storage.game_json import (
+    CONFIG_KEY,
+    PAGES,
     AssemblyDocument,
+    ConfigDocument,
     HelpDocument,
     SocialDocument,
+    TextDocument,
     assembly_product,
     assembly_type,
+    config_from_document,
     first_keyword,
     help_text,
     social_from_document,
@@ -45,9 +57,11 @@ from dbat.storage.text import save_socials
 from dbat.storage.world_json import BadDocument
 from dbat.structs import GameWorld, HelpEntry
 from dbat.util.asserts import nn
+from dbat.util.log import mudlog
 from dbat.vnum import obj_vnum
 
-__all__ = ["Assemblies", "AssemblyListed", "Help", "HelpListed", "SocialListed", "Socials"]
+__all__ = ["Assemblies", "AssemblyListed", "ConfigListed", "Configuration", "Help", "HelpListed", "SocialListed",
+           "Socials", "TextListed", "Texts"]  # fmt: skip
 
 
 class HelpListed(BaseModel):
@@ -72,9 +86,9 @@ class AssemblyListed(BaseModel):
     editable: bool
 
 
-def _at_least(account: Account, level: AdminLevel, who: str) -> None:
+def _at_least(account: Account, level: AdminLevel, who: str, are: str = "are") -> None:
     if staff.level_of(account) < level:
-        raise Refused("not_allowed", f"{who} are edited by {level.name.replace('_', ' ').title()}s and above.")
+        raise Refused("not_allowed", f"{who} {are} edited by {level.name.replace('_', ' ').title()}s and above.")
 
 
 def _may(account: Account, level: AdminLevel) -> bool:
@@ -284,3 +298,102 @@ class Assemblies(PanelKind[int]):
             if len(out) >= limit:
                 break
         return out
+
+
+class ConfigListed(BaseModel):
+    key: str
+    editable: bool
+
+
+@register
+class Configuration(PanelKind[str]):
+    """The game's configuration, which is one ("game"): neither made nor deleted."""
+
+    thing = "config"
+    route = "config"
+    singular = "configuration"
+    model = ConfigDocument
+    listed = ConfigListed
+    key_type = str
+
+    def number_of(self, document: BaseModel) -> str:
+        return CONFIG_KEY
+
+    def may_edit(self, g: GameWorld, account: Account, number: str) -> None:
+        _at_least(account, AdminLevel.IMPLEMENTOR, "The game's configuration", "is")
+
+    def editing(self, g: GameWorld, number: str) -> str | None:
+        return _whose_editor(g, ConfigEditor)
+
+    def write(self, g: GameWorld, account: Account, number: str, document: BaseModel, new: bool) -> None:
+        now = history.document_of(g, "config", CONFIG_KEY)
+        admin_rules.must_be_better(
+            admin_rules.config_problems(g, now) if now is not None else set(), admin_rules.config_problems(g, document)
+        )
+        try:
+            config = config_from_document(g, document)
+        except BadDocument as e:
+            raise _bad(e) from None
+        # As cedit's save
+        install_config(g, config)
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.BUILDER, True, f"OLC: {account.user} modifies the game configuration.")
+        if g.config_info.operation.auto_save_olc:
+            save_config(g)
+
+    def listing(self, g: GameWorld, account: Account, q: str | None, zone: int | None, limit: int) -> list[BaseModel]:
+        return [ConfigListed(key=CONFIG_KEY, editable=_may(account, AdminLevel.IMPLEMENTOR))]
+
+
+class TextListed(BaseModel):
+    name: str
+    file: str
+    longest: int
+    editable: bool
+
+
+@register
+class Texts(PanelKind[str]):
+    """tedit's text pages (the news aside: newsedit adds to it), each by tedit's name for it. None is made or
+    deleted."""
+
+    thing = "text"
+    route = "texts"
+    singular = "text page"
+    model = TextDocument
+    listed = TextListed
+    key_type = str
+
+    def number_of(self, document: BaseModel) -> str:
+        return ""  # (a page's name isn't in its document: none is made here)
+
+    def keeps_number(self, document: BaseModel, number: str) -> bool:
+        return True
+
+    def may_edit(self, g: GameWorld, account: Account, number: str) -> None:
+        level = AdminLevel(TEDIT_LEVELS.get(number, AdminLevel.GREATER_GOD))
+        _at_least(account, level, f"The {number} page", "is")
+
+    def editing(self, g: GameWorld, number: str) -> str | None:
+        path = PAGES[number][2] if number in PAGES else None
+        for d in g.each_connection():
+            if isinstance(d.olc, TextFileEditor) and d.olc.file == path and d.character is not None:
+                return d.character.name
+        return None
+
+    def write(self, g: GameWorld, account: Account, number: str, document: BaseModel, new: bool) -> None:
+        assert isinstance(document, TextDocument)
+        if new or number not in PAGES:
+            raise Refused("bad_document", "Text pages are tedit's: none is made here.")
+        admin_rules.must_be_better(set(), admin_rules.text_problems(number, document))
+        # As tedit's save
+        if not write_text_page(g, number, document.text):
+            raise Refused("bad_document", "The file couldn't be written: nothing was changed.")
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, f"OLC: {account.user} saves '{PAGES[number][2]}'.")
+
+    def listing(self, g: GameWorld, account: Account, q: str | None, zone: int | None, limit: int) -> list[BaseModel]:
+        out: list[BaseModel] = []
+        for name, (_, longest, path) in PAGES.items():
+            if _matches(q, name, path):
+                level = AdminLevel(TEDIT_LEVELS.get(name, AdminLevel.GREATER_GOD))
+                out.append(TextListed(name=name, file=path, longest=longest, editable=_may(account, level)))
+        return out[:limit]

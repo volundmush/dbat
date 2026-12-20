@@ -64,7 +64,7 @@ lazy from dbat.olc.medit import MobEditor, start_mob_editor
 lazy from dbat.olc.oedit import ObjectEditor, start_iedit, start_object_editor
 lazy from dbat.olc.redit import RoomEditor, redit_save_internally, start_room_editor
 lazy from dbat.olc.sedit import ShopEditor, start_shop_editor
-lazy from dbat.olc.tedit import start_text_file_editor
+lazy from dbat.olc.tedit import TEDIT_LEVELS, start_text_file_editor
 lazy from dbat.olc.zedit import ZoneEditor, new_zone, start_zone_editor
 
 REMODEL_DROID = obj_vnum(19094)  # the R.A.D. a mortal remodels a room with
@@ -799,19 +799,7 @@ def do_assedit(ch: Character, argument: str) -> None:
 
 
 def do_tedit(ch: Character, argument: str) -> None:
-    # (cmd, level): edit the lvls to your own needs
-    fields = (
-        ("credits", AdminLevel.IMPLEMENTOR),
-        ("donottouch", 6),
-        ("motd", AdminLevel.IMPLEMENTOR),
-        ("imotd", AdminLevel.IMPLEMENTOR),
-        ("help", AdminLevel.GREATER_GOD),
-        ("info", AdminLevel.GREATER_GOD),
-        ("background", AdminLevel.IMPLEMENTOR),
-        ("handbook", AdminLevel.IMPLEMENTOR),
-        ("update", AdminLevel.IMPLEMENTOR),
-        ("ihelp", AdminLevel.GREATER_GOD),
-    )
+    fields = TEDIT_LEVELS.items()  # (cmd, level)
     if ch.desc is None:
         return
 

@@ -20,6 +20,7 @@ from dbat.consts import (
     Apply,
     AssemblyType,
     ContextHelp,
+    CreationMethod,
     Direction,
     ExtraFlag,
     ItemType,
@@ -42,7 +43,7 @@ from dbat.entities import Character, Guild, Object, Room, Shop, Zone
 from dbat.entities.areas import Area, Shape, TileOverride
 from dbat.entities.room import Exit
 from dbat.net.colour import colourize
-from dbat.olc import aedit, areaedit, assedit, gedit, hedit, medit, oedit, redit, sedit, zedit
+from dbat.olc import aedit, areaedit, assedit, cedit, gedit, hedit, medit, oedit, redit, sedit, zedit
 from dbat.olc.fields import Field, FieldKind, fields_of
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.races import Race
@@ -111,6 +112,7 @@ class _As:
     fixed: bool = False  # not to be changed here
     least: int | None = None  # a number's least, and most, where the editors' field doesn't say (zedit's resets')
     most: int | None = None
+    help: str = ""  # its help, where the editors' field has none
 
 
 @dataclass(frozen=True, slots=True)
@@ -422,6 +424,36 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
     },
 }
 
+# The server's settings (server.toml) over these, when they're set; and two the game no longer reads
+_SET_BY_SERVER = {
+    "DFLT_DIR": "Read when the game starts, unless server.toml's data_dir (or DBAT_DATA_DIR) is set.",
+    "LOGNAME": "Read when the game starts, unless server.toml's log_file (or DBAT_LOG_FILE) is set.",
+    "DFLT_PORT": "Not used: telnet is the Portal's (portal.toml).",
+    "DFLT_IP": "Not used: telnet is the Portal's (portal.toml).",
+}
+
+
+def _option(o: cedit.ConfigOption) -> _As:
+    """A cedit option as a property of the configuration's document: its menu label, its file's comment as help."""
+    comment = " ".join(line.removeprefix("*").strip() for line in o.comment.splitlines()).strip()
+    note = _SET_BY_SERVER.get(o.key, "")
+    if o.type is cedit.OptionType.PORT:
+        least, most = 0, cedit.UINT16_MAX
+    else:
+        least, most = (o.min, o.max) if o.range else (None, None)
+    return _As(
+        title=(o.label.strip() or o.key) + (" (none: -1)" if o.or_none else ""),
+        help=f"{comment} {note}".strip(),
+        one_of=CreationMethod if o.type is cedit.OptionType.METHOD else None,
+        block=o.type is cedit.OptionType.TEXT,
+        least=least,
+        most=most,
+    )
+
+
+_PROPERTIES["ConfigDocument"] = {o.key: _option(o) for o in cedit.CEDIT_OPTIONS}
+_PROPERTIES["TextDocument"] = {"text": _As(title="Text", block=True)}
+
 # What each model is called, in the form (each kind of reset, in a list of them)
 _TITLES = {
     "RoomDocument": "Room",
@@ -456,6 +488,8 @@ _TITLES = {
     "SocialDocument": "Social",
     "AssemblyDocument": "Assembly",
     "ComponentFile": "Component",
+    "ConfigDocument": "The game's configuration",
+    "TextDocument": "Text page",
 }
 
 
@@ -609,7 +643,7 @@ def _describe(g: GameWorld, name: str, model: Json) -> None:
             continue
         field = _field(as_.thing, as_.attr) if as_.thing is not None else None
         prop["title"] = as_.title or (field.label if field is not None else prop_name.replace("_", " ").capitalize())
-        help = _help(g, field.help) if field is not None else ""
+        help = _help(g, field.help) if field is not None else as_.help
         if help:
             prop["description"] = help
         if as_.one_of is not None:

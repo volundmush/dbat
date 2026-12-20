@@ -14,6 +14,8 @@
   its text with # (in the help file, those end it, or the entry: it would be read back wrong, or not at all);
 - a social's command or sort that isn't one word, or a message more than one line (its file has a line for each);
 - an assembly's product or component that isn't there (assedit asks again);
+- the configuration's numbers beyond cedit's limits, a room of it that isn't there, a message of more than one line, a
+  ~ in a text (the file ends it with one); a text page longer than tedit lets it be;
 - a zone's builders changed by a Builder (zedit: "Access Denied"), its range changed by anyone below Implementor, or to
   one overlapping another zone's or leaving out a mob, object, trigger, shop or guild (which the next save would
   destroy: zedit.left_outside).
@@ -23,6 +25,7 @@ with a description longer than redit allows can still be saved."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 from typing import cast
 
@@ -32,6 +35,7 @@ from dbat.entities.location import GridKind
 from dbat.net import admin_schema, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
+from dbat.olc import cedit
 from dbat.olc.zedit import left_outside
 from dbat.storage.content_json import (
     GuildFile,
@@ -40,7 +44,7 @@ from dbat.storage.content_json import (
     ShopFile,
     TriggerPrototypeFile,
 )
-from dbat.storage.game_json import MESSAGES, AssemblyDocument, HelpDocument, SocialDocument
+from dbat.storage.game_json import MESSAGES, PAGES, AssemblyDocument, HelpDocument, SocialDocument, TextDocument
 from dbat.storage.world_json import (
     AreaFile,
     BadDocument,
@@ -65,11 +69,13 @@ from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
 __all__ = [
     "ContentDocument",
     "area_problems",
+    "config_problems",
     "content_problems",
     "game_problems",
     "must_be_better",
     "prototype_problems",
     "room_problems",
+    "text_problems",
     "zone_problems",
     "zone_refusal",
 ]
@@ -223,6 +229,42 @@ def game_problems(g: GameWorld, document: HelpDocument | SocialDocument | Assemb
                 if g.obj_proto(obj_vnum(c.object)) is None:
                     problems.add(f"components.{i}: there is no object {c.object}")
     return problems
+
+
+def config_problems(g: GameWorld, document: BaseModel) -> set[str]:
+    """The configuration's: its numbers' limits, and what cedit refuses (a room that isn't there, a message of more
+    than one line, a "~" where the file ends a text with one)."""
+    problems = set(_limits(document))
+    for o in cedit.CEDIT_OPTIONS:
+        v: object = getattr(document, o.key)
+        match o.type:
+            case cedit.OptionType.ROOM:
+                assert isinstance(v, int)
+                if not (o.or_none and v == -1) and (v < 0 or g.rooms.find(room_vnum(v)) is None):
+                    problems.add(f"{o.key}: there is no room {v}")
+            case cedit.OptionType.FLOAT:
+                assert isinstance(v, float)
+                if not math.isfinite(v):
+                    problems.add(f"{o.key}: a number is wanted")
+            case cedit.OptionType.MSG | cedit.OptionType.STR:
+                assert isinstance(v, str)
+                if "\n" in v or "\r" in v:
+                    problems.add(f"{o.key}: one line (the file has one for it)")
+                if "~" in v and o.type is cedit.OptionType.MSG:
+                    problems.add(f"{o.key}: no ~ (cedit takes them out)")
+            case cedit.OptionType.TEXT:
+                assert isinstance(v, str)
+                if "~" in v:
+                    problems.add(f"{o.key}: no ~ (it ends the text in the file)")
+            case _:
+                pass
+    return problems
+
+
+def text_problems(name: str, document: TextDocument) -> set[str]:
+    """A text page's: no longer than tedit lets it be."""
+    longest = PAGES[name][1]
+    return {f"text is longer than {longest} characters"} if len(document.text) > longest else set()
 
 
 def area_problems(g: GameWorld, document: AreaFile | StructurePrototypeFile) -> set[str]:
