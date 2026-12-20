@@ -16,8 +16,9 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
 - **The networking is redone:** telnet players come through the Portal, a process of its own, and web clients can log
   in and play over a WebSocket.
 - **Accounts and the world's content are in one database** (accounts with hashed passwords; zones with their rooms,
-  Areas, prototypes, mobs, objects, shops, guilds and triggers), and the world can be written out as JSON files and
-  read back. Players, houses, help, socials and the rest are still saved in the old text files.
+  Areas, prototypes, mobs, objects, shops, guilds and triggers; help, socials, assemblies, the configuration and the
+  text pages), and the world can be written out as files and read back. Players, houses and the rest are still saved
+  in the old text files.
 - **Admin mode covers every OasisOLC editor:** a web panel at `/admin/`, entered by an account, edits what the telnet
   editors do, and Structures and Vehicles with their prototypes.
 - **Houses and ships can be places of their own** (Structures and Vehicles), but today's are still rooms: a converted
@@ -100,13 +101,19 @@ Under `py/src/dbat`:
   triggers. Each kind's pydantic documents (`storage/world_json.py`, `storage/content_json.py`) are mapped to tables
   by `database/documents.py`, with foreign keys for every number naming a room, mob, object, trigger or zone, and a
   CHECK that a place is a room or a tile, not both. Boot reads each kind whole; a save writes its documents.
+- **So are help, socials, assemblies, the configuration and the text pages** (`storage/game_json.py`'s documents):
+  an assembly's product and components are objects (it goes with its product, a component with its object); the
+  configuration is one row, read after the accounts' database is open (the data folder and log come from the settings
+  and the line alone); a text page, the news too, is kept as its file had it. Context help and the level tables are
+  still files.
 - **The JSON files are for import and export:** `dbat.convert_world` and `dbat.convert_content` make them from the old
   files, once; `dbat.import_world` puts them in the database (the whole world replaced, or nothing), and
   `dbat.export` writes the database's world back out as the same files, byte for byte. One file a zone
   (`world/zones/<number>.json`), each kind of content a file a zone (a zone's range says which), an Area or prototype
-  a file. The tests' world is converted and imported each time it is used, and the drivers compare it as files.
-- **The rest** (players, houses, mail, boards, help, socials, assemblies, the configuration, the text pages) is in the
-  old text formats. The game calls only `storage/`, so another
+  a file; help, socials, assemblies, the configuration and the text pages in their old files (help all in
+  `text/help/help.hlp`). The tests' world is converted and imported each time it is used, and the drivers compare it
+  as files.
+- **The rest** (players, houses, mail, boards, the time file) is in the old text formats. The game calls only `storage/`, so another
   format can come in behind it.
 - **A room knows its zone** (`room.zone`, changed with `move_to_zone()`, or in `redit`), whatever its number. A
   zone's number range is only for its mobs, objects, shops, guilds and triggers, and for new rooms.

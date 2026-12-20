@@ -37,6 +37,7 @@ from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
 from dbat.storage.structures import save_changed_structures
 from dbat.structs import GameWorld, room_vnum
+from dbat.systems.config import load_default_config
 from dbat.systems.rent import save_changed_players
 from dbat.util.log import add_json_log, mud_log, route_standard_logging, setup_log
 from dbat.util.rng import circle_srandom
@@ -208,9 +209,9 @@ class LaunchOptions:
 
 
 def launch_options(g: GameWorld, program: str, settings: ServerSettings) -> LaunchOptions:
-    """What the settings say (dbat/settings.py), each falling back to etc/config's value (g's configuration, loaded);
-    the command line comes after, over both. None of it is written into the configuration, which a cedit save would
-    copy into etc/config."""
+    """What the settings say (dbat/settings.py), each falling back to the default configuration's (the database's
+    is in the data folder, so it comes after); the command line comes after, over both. None of it is written into
+    the configuration, which a cedit save would save."""
     op = g.config_info.operation
     return LaunchOptions(
         g,
@@ -404,6 +405,8 @@ def open_accounts(g: GameWorld, database: str | None) -> SqlAccounts:
     g.accounts = accounts
     g.changes = SqlChanges(engine)
     g.world_store = SqlWorld(engine)
+    mud_log("Using the database's configuration.")
+    load_config(g)
     return accounts
 
 
@@ -425,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
     read_config_option(g, args)
     if not g.config_info.CONFFILE:
         g.config_info.CONFFILE = CONFIG_FILE
-    load_config(g)
+    load_default_config(g)  # (the database's, over them, once it's open: it's in the data folder)
 
     launch = launch_options(g, args[0], settings)
     read_options(args, launch)
@@ -441,7 +444,6 @@ def main(argv: list[str] | None = None) -> int:
     route_standard_logging()  # asyncio's messages, and any library's, into the same log
     if settings.log_json:
         add_json_log(settings.log_json)
-    mud_log(f"Using {g.config_info.CONFFILE} for configuration.")
     try:
         os.chdir(launch.dir)
     except OSError as e:
@@ -452,6 +454,7 @@ def main(argv: list[str] | None = None) -> int:
     if g.scheck:
         try:
             g.world_store = SqlWorld(open_database(database or DATABASE_FILE))
+            load_config(g)
             boot_world(g)
         except (LoadError, DatabaseError) as e:
             _cant_load(e)

@@ -79,6 +79,8 @@ ON_PURPOSE = {
     'util/stringutils.py': _SCANNER,
     'database/migrations/versions/0005_world.py': (
         {'long function'}, "made from the world's tables (database/world.py): every table, made and dropped"),
+    'database/migrations/versions/0006_game_tables.py': (
+        {'long function'}, "made from the game's tables (database/world.py): every table, made and dropped"),
 }
 
 

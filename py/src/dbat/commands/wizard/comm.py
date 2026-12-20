@@ -126,8 +126,8 @@ class CmdNews(Command):
         lookup = parse_int(arg)
         try:
             # (the file is opened, and so its absence logged, whatever the argument, as it was)
-            buf = news_entry(lookup) if lookup > 0 else None
-            entries, listing = news_list() if lookup <= 0 else (0, "")
+            buf = news_entry(g, lookup) if lookup > 0 else None
+            entries, listing = news_list(g) if lookup <= 0 else (0, "")
         except LoadError:
             mud_log("SYSERR: opening news file for reading")
             return
@@ -174,7 +174,7 @@ class CmdNewsedit(Command):
             return
 
         try:
-            lookup = next_news_number()
+            lookup = next_news_number(g)
         except LoadError:
             mud_log("SYSERR: Couldn't open news file for reading")
             return

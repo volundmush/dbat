@@ -31,7 +31,7 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.storage import history
 from dbat.storage.etc import save_time
 from dbat.storage.files import TextFile
-from dbat.storage.files import append as append_file
+from dbat.storage.text import PAGES, add_news, page_keyword, save_page
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
@@ -59,7 +59,7 @@ def news_string_cleanup(d: GameSession, terminator: StringAdd) -> None:
                 f"#{g.TOP_OF_NEWS} {d.news_title}\n@cUpdated By@D: @C{ch.display_name():<13} @cDate@D: "
                 f"@Y{tmstr}@n\n{draft}\n"
             )
-            if not append_file(storage, entry):
+            if not add_news(g, entry):
                 mudlog(g, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, f"SYSERR: Can't write file '{storage}'.")
                 ch.send("The news file couldn't be opened; your entry was not saved.\r\n")
             else:
@@ -108,7 +108,8 @@ class TextFileEditor(Editor):
         )
 
     def save(self, slot: TextSlot) -> bool:
-        """Writes the text to the file (the news with a heading); False, and the builder told, if it couldn't"""
+        """Saves the text as its file would have it (the news with a heading), into the database; False, and the
+        builder told, if it couldn't"""
         g = self.world
         ch = self.ch
         news = self.file == "text/news"
@@ -123,7 +124,7 @@ class TextFileEditor(Editor):
                 fl.print(f"\n{rule}@Y{stamp} @cUpdated By@D: @C{ch.display_name()}@n\r\n{rule}{text}\n")
             else:
                 fl.write(text)
-        if not fl.commit():
+        if not save_page(g, next(keyword for keyword, path, *_ in PAGES if path == self.file), fl.text):
             self.send("Could not write the file; nothing was changed.\r\n")
             return False
         mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, f"OLC: {ch.display_name()} saves '{self.file}'.")
@@ -186,14 +187,11 @@ TEDIT_LEVELS: dict[str, int] = {
 
 
 def write_text_page(g: GameWorld, name: str, text: str) -> bool:
-    """A text page (not the news) written to its file, as tedit's save writes it, and then the game's copy changed;
-    False, with nothing changed, if the file couldn't be written."""
-    attr, _, path = TEDIT_FILES[name]
+    """A text page (not the news) saved, as tedit's save writes it (into the database, as its file would have it), and
+    then the game's copy changed; False, with nothing changed, if it couldn't be saved."""
+    attr, _, _ = TEDIT_FILES[name]
     text = text.replace("\r", "")
-    fl = TextFile(path)
-    if text:
-        fl.write(text)
-    if not fl.commit():
+    if not save_page(g, page_keyword(attr), text):
         return False
     setattr(g, attr, text)
     return True

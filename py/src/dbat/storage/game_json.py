@@ -45,6 +45,7 @@ __all__ = [
     "HouseDocument",
     "SocialDocument",
     "TextDocument",
+    "TextPageDocument",
     "assembly_document",
     "assembly_product",
     "assembly_type",
@@ -238,6 +239,13 @@ PAGES = {name: (attr, longest, path) for name, (attr, longest, path) in TEDIT_FI
 
 
 class TextDocument(FileModel):
+    text: str = ""
+
+
+class TextPageDocument(FileModel):
+    """A text page as the database keeps it: by its name (storage/text.py's PAGES), its file's text as it is."""
+
+    name: str
     text: str = ""
 
 

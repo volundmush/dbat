@@ -66,6 +66,7 @@ def _type(ch: Character, *lines: str) -> str:
 
 
 def _files(g: GameWorld) -> tuple[str, ...]:
+    th.th_world_files(g)  # (the database's, as dbat.export writes them)
     return tuple(Path(p).read_text(encoding="latin-1") for p in (g.config_info.CONFFILE, INFO_FILE))
 
 
@@ -108,6 +109,7 @@ def test_config(world: GameWorld) -> None:
     changed = nn(admin_kinds.put(g, BOSS, CONFIG, "game", _config(g, ok="Done.", MENU="Pick one:\n1) Play"), "*"))
     assert (changed.kind, changed.key) == ("config", "config")
     assert g.config_info.play.OK == "Done.\r\n" and g.config_info.operation.MENU == "Pick one:\r\n1) Play"
+    th.th_world_files(g)
     saved = Path(g.config_info.CONFFILE).read_text(encoding="latin-1")
     assert "ok = Done.\n" in saved and "MENU = \nPick one:\n1) Play~\n" in saved
     admin_writes.undo(g, BOSS, changed.id)
@@ -127,6 +129,7 @@ def test_texts(world: GameWorld) -> None:
     _refused("bad_document", admin_kinds.put, g, BOSS, TEXTS, "motd", TextDocument(text="x" * 24001), "*")
     _refused("cannot_delete", admin_kinds.delete, g, BOSS, TEXTS, "motd", "*")
     changed = nn(admin_kinds.put(g, BOSS, TEXTS, "motd", TextDocument(text="Welcome!\r\n"), "*"))
+    th.th_world_files(g)
     assert g.motd == "Welcome!\n" and Path(MOTD_FILE).read_text(encoding="latin-1") == "Welcome!\n"
     admin_writes.undo(g, BOSS, changed.id)
     assert nn(text_document(g, "motd")).text == "Fixture motd.\n"

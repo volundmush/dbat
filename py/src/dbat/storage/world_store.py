@@ -12,7 +12,20 @@ lazy from pydantic import BaseModel
 __all__ = ["WorldKind", "WorldStore"]
 
 type WorldKind = Literal[
-    "zones", "areas", "structure_prototypes", "vehicle_prototypes", "triggers", "mobs", "objects", "shops", "guilds"
+    "zones",
+    "areas",
+    "structure_prototypes",
+    "vehicle_prototypes",
+    "triggers",
+    "mobs",
+    "objects",
+    "shops",
+    "guilds",
+    "help",
+    "socials",
+    "assemblies",
+    "config",
+    "text_pages",
 ]
 
 
@@ -33,7 +46,12 @@ class WorldStore(Protocol):
         """The documents numbered from low to high made these (a zone's content, saved whole)."""
         ...
 
-    def delete(self, kind: WorldKind, number: int) -> None: ...
+    def replace(self, kind: WorldKind, documents: Sequence[BaseModel]) -> None:
+        """The kind's documents made these, whole (a table saved whole: help, socials, assemblies, the
+        configuration)."""
+        ...
+
+    def delete(self, kind: WorldKind, number: int | str) -> None: ...
 
     def counter(self, kind: WorldKind) -> int | None:
         """The next number of the kind, if one has been kept."""

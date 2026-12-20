@@ -7,6 +7,7 @@ import contextlib
 import os
 import sys
 from dataclasses import dataclass, field
+from typing import cast
 
 from dbat.consts import (
     ASSEMBLIES_FILE,
@@ -26,16 +27,22 @@ from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
 from dbat.structs import GameWorld, House, TimeInfo
 from dbat.util.log import mud_log
-from dbat.vnum import room_vnum
+from dbat.vnum import obj_vnum, room_vnum
 lazy from dbat.commands.table import commands_table
+lazy from dbat.entities.assemblies import assemblyAddComponent, assemblyCreate
+lazy from dbat.storage import game_json  # lazy: pydantic
+lazy from dbat.storage.world import DATABASE, stored
 lazy from dbat.systems.config import load_default_config
+lazy from dbat.value_semantics import assign
 
 __all__ = [
     "HouseFile",
     "load_assemblies",
+    "load_assemblies_file",
     "load_auction",
     "load_bans",
     "load_config",
+    "load_config_file",
     "load_disabled",
     "load_house_control",
     "load_invalid_names",
@@ -46,6 +53,7 @@ __all__ = [
     "save_assemblies",
     "save_auction",
     "save_bans",
+    "save_config",
     "save_disabled",
     "save_house_control",
     "save_mail",
@@ -67,8 +75,33 @@ AUCTION_ROOM = room_vnum(80)
 
 
 def load_config(g: GameWorld) -> None:
+    """The defaults, then the database's configuration over them (cedit's options); the game stops if it can't be
+    read."""
+    load_default_config(g)
+    found = g.world_store.all("config")
+    if not found:
+        mud_log("SYSERR: the database has no configuration: the defaults are used.")
+        return
+    try:
+        install = game_json.config_from_document(g, found[0])
+    except game_json.BadDocument as e:
+        mud_log(f"SYSERR: {DATABASE}: the configuration: {e}")
+        sys.exit(1)
+    install.CONFFILE = g.config_info.CONFFILE
+    assign(g.config_info, install)
+    if not g.config_info.operation.DFLT_DIR:  # an empty DFLT_DIR line
+        g.config_info.operation.DFLT_DIR = DFLT_DIR
+
+
+def save_config(g: GameWorld) -> bool:
+    """The configuration into the database; False, and logged, if it couldn't be."""
+    document = game_json.config_document(g)
+    return stored(g, lambda: g.world_store.replace("config", [document]), "SYSERR: Can't write the configuration.")
+
+
+def load_config_file(g: GameWorld) -> None:
     """The defaults, then g.config_info.CONFFILE over them (or DFLT_DIR's, if it isn't where the game starts); the
-    game stops if a setting can't be read."""
+    game stops if a setting can't be read (the import's, and the files driver's)."""
     load_default_config(g)
     try:
         reader = files.open_text(g.config_info.CONFFILE)
@@ -190,16 +223,28 @@ def save_disabled(g: GameWorld) -> None:
 
 
 def load_assemblies(g: GameWorld) -> None:
+    """The assemblies, from the database (after the objects: a component's must be there)."""
+    for d in cast("list[game_json.AssemblyDocument]", g.world_store.all("assemblies")):
+        product = game_json.assembly_product(d)
+        if not assemblyCreate(g, product, game_json.assembly_type(d)):
+            continue
+        for c in d.components:
+            assemblyAddComponent(g, product, obj_vnum(c.object), c.extract, c.in_the_room)
+
+
+def save_assemblies(g: GameWorld) -> bool:
+    documents = [game_json.assembly_document(a) for a in g.assemblies]
+    return stored(g, lambda: g.world_store.replace("assemblies", documents), "SYSERR: Can't write the assemblies.")
+
+
+def load_assemblies_file(g: GameWorld) -> None:
+    """The import's."""
     try:
         reader = files.open_text(ASSEMBLIES_FILE)
     except LoadError:
         mud_log(f"SYSERR: assemblyBootAssemblies(): Couldn't open file '{ASSEMBLIES_FILE}' for reading.")
         return
     assemblies.loads(g, reader)
-
-
-def save_assemblies(g: GameWorld) -> None:
-    files.replace(ASSEMBLIES_FILE, assemblies.dumps(g))
 
 
 def load_house_control(g: GameWorld) -> HouseFile:

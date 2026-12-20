@@ -4,8 +4,7 @@ Dragon Ball Advent Truth (DBAT) is a MUD: a text-based multiplayer game played o
 [CircleMUD](https://www.circlemud.org/) 3.1, with DG Scripts, Oasis OLC and much more added over the years.
 
 The game server is written in **Python**. It is a faithful port of the original C++ server: it plays the same game,
-down to the dice rolls, and reads the same files, except that accounts are now in a database, and zones and rooms in
-JSON. The C++ server is still in the repository, frozen, as a fallback and as the reference the port was checked
+down to the dice rolls, and reads the same files, except that accounts and the world are now in a database. The C++ server is still in the repository, frozen, as a fallback and as the reference the port was checked
 against.
 
 - [Running the game](#running-the-game)
@@ -55,11 +54,14 @@ Everyone's password still works.
 ### Converting the world (once)
 
 The game keeps its world in the database (`data/dbat.sqlite3`, with the accounts): zones, rooms and their resets, mobs,
-objects, shops, guilds, triggers, Areas, and the prototypes of Structures and Vehicles. It gets there from JSON files,
-one per zone of each kind:
+objects, shops, guilds, triggers, Areas, and the prototypes of Structures and Vehicles; and help, socials, assemblies,
+the configuration and the text pages. It gets there from files:
 
-- `data/world/zones/` holds zones, their rooms, and what resets put back in them;
-- `data/world/mobs/`, `objects/`, `shops/`, `guilds/` and `triggers/` hold the rest.
+- `data/world/zones/` holds zones, their rooms, and what resets put back in them, in JSON, one file per zone;
+- `data/world/mobs/`, `objects/`, `shops/`, `guilds/` and `triggers/` hold the rest of the world, the same way;
+- help (`text/help/`, the files its `index` names), socials (`misc/socials.new`, or `misc/socials`), assemblies
+  (`etc/assemblies`), the configuration (`etc/config`) and the text pages (`text/motd`, `text/news` and the rest) are
+  read from the files the game always had.
 
 A world from before that has them in the old text files (`data/world/zon/`, `wld/`, `mob/`, `obj/`, `shp/`, `gld/` and
 `trg/`), and the server won't start on it until it is converted and imported. With the game shut down, from the same
@@ -75,9 +77,9 @@ The first two take under a minute each, compare what they wrote with the old fil
 game couldn't use. The import takes about 20 seconds on a large world, and reads everything back to check it. Each
 puts in everything, or nothing.
 
-- **The database is the world from then on:** the editors and the admin panel save there, and the JSON files aren't
-  read again. To see the world as files, for review or for git, write them out (`world/` in the folder given, the
-  files as they were):
+- **The database is the world from then on:** the editors and the admin panel save there, and the files aren't read
+  again. To see the world as files, for review or for git, write them out (`world/` and the others in the folder
+  given, as they were; help all in `text/help/help.hlp`):
 
   ```sh
   py/.venv/bin/python -m dbat.export data some/folder
@@ -161,7 +163,8 @@ in place, and `shutdown reboot` ends it for `autorun.sh` to start again. Players
 both.
 
 Settings of the server's own (its port, its data folder, the log) can go in a `dbat.toml` in the folder it starts in:
-[`py/dbat.toml.example`](py/dbat.toml.example) lists them. None are needed. Its clients, the Portal among them, reach it
+[`py/dbat.toml.example`](py/dbat.toml.example) lists them. None are needed. They and the line are all it goes by for
+its data folder and log: the configuration is in the database, inside that folder, so cedit's are no longer used. Its clients, the Portal among them, reach it
 on its web port, 4080 unless `web_port` says otherwise, over a WebSocket that speaks the `dbat.v1` protocol
 (`PORT_HISTORY.md` §8.24). Only this machine can reach that port unless `web_ip` opens it.
 
@@ -192,8 +195,8 @@ panel goes by the account's own level.
   authorized players, place and prototype). The rest go by their telnet editor's level: help an Immortal, socials a
   Builder, assemblies a God, each text page tedit's level for it, the configuration and objects in the game an
   Implementor. Only an Implementor makes zones, changes a zone's range, or changes an account's level.
-- **The configuration and the house records** are written to their files (`etc/config`, `etc/hcontrol`) only if OLC
-  saves itself (cedit's "Operation options"), as the editors do; otherwise `saveall` writes them.
+- **The configuration** is saved in the database, and **the house records** to their file (`etc/hcontrol`), only if
+  OLC saves itself (cedit's "Operation options"), as the editors do; otherwise `saveall` saves them.
 - **The first boot** gives each account the highest admin level among its characters, so an account with an
   Implementor character is an Implementor. That level is the account's from then on: changing a character's level
   later doesn't change it.

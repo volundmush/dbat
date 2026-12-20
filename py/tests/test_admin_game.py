@@ -87,7 +87,8 @@ def _type(ch: Character, *lines: str) -> str:
     return th.th_output(ch)
 
 
-def _files() -> tuple[str, ...]:
+def _files(g: GameWorld) -> tuple[str, ...]:
+    th.th_world_files(g)  # (the database's, as dbat.export writes them)
     return tuple(Path(p).read_text(encoding="latin-1") for p in (HELP_FILE, SOCMESS_FILE_NEW, ASSEMBLIES_FILE))
 
 
@@ -97,7 +98,7 @@ def test_a_change_saves_as_the_editors_do() -> None:
     _type(ch, "hedit fixture", "y", "3", "5", "q", "y")
     _type(ch, "aedit nod", "y", "4", "3", "q", "y")
     _type(ch, "assedit 300", "t", "2", "q")
-    by_editor = (_files(), _help(g), _social(g), _assembly(g))
+    by_editor = (_files(g), _help(g), _social(g), _assembly(g))
     assert [(c.kind, c.key) for c in g.changes.history()][:3] == [
         ("assembly", "#O300"), ("social", "social:nod"), ("help", "help:fixture")]  # fmt: skip
     th.th_shutdown(g)
@@ -106,7 +107,7 @@ def test_a_change_saves_as_the_editors_do() -> None:
     admin_kinds.put(g, BOSS, HELP, "fixture", _help(g).model_copy(update={"min_level": 5}), "*")
     admin_kinds.put(g, BOSS, SOCIALS, "nod", _social(g).model_copy(update={"min_level_char": 3}), "*")
     admin_kinds.put(g, BOSS, ASSEMBLIES, 300, _assembly(g).model_copy(update={"type": "bake"}), "*")
-    assert (_files(), _help(g), _social(g), _assembly(g)) == by_editor
+    assert (_files(g), _help(g), _social(g), _assembly(g)) == by_editor
     th.th_shutdown(g)
 
 
@@ -124,6 +125,7 @@ def test_help(world: GameWorld) -> None:
     made = nn(admin_kinds.create(g, BOSS, HELP, HelpDocument(keywords='DRAGONS "GREAT WYRMS"', text="Big.\n")))
     assert (made.kind, made.key, made.action) == ("help", "help:dragons", "create")  # (a keyword's in lowercase)
     assert {h.keywords for h in g.help_table} >= {"dragons", "great wyrms"}  # (read back: each keyword finds it)
+    th.th_world_files(g)
     assert 'DRAGONS "GREAT WYRMS"' in Path(HELP_FILE).read_text(encoding="latin-1")
     assert _help(g, "dragons") == HelpDocument(keywords='DRAGONS "GREAT WYRMS"', text="Big.\n")
     assert _refused("bad_document", admin_kinds.put, g, BOSS, HELP, "dragons",
@@ -180,6 +182,7 @@ def test_socials(world: GameWorld) -> None:
     assert made.key == "social:grin"
     match = g.commands.match("grin")
     assert match is not None and match.name == "grin"  # (the command table made again)
+    th.th_world_files(g)
     assert "grin" in Path(SOCMESS_FILE_NEW).read_text(encoding="latin-1")
     gone = nn(admin_kinds.delete(g, BOSS, SOCIALS, "grin", "*"))
     after = g.commands.match("grin")

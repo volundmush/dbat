@@ -1,11 +1,12 @@
-"""Writes the database's world out as JSON files, as they were before the world was in the database (one a zone, each
-kind of content a file a zone, an Area or prototype a file): for review, for git, or to import elsewhere with
-dbat.import_world.
+"""Writes the database's world out as files, as they were before the world was in the database (JSON: one a zone, each
+kind of content a file a zone, an Area or prototype a file; help, socials, assemblies, the configuration and the text
+pages in their old files): for review, for git, or to import elsewhere with dbat.import_world.
 
     python -m dbat.export DATA_DIR OUT_DIR [--database FILE]
 
 The database is dbat.sqlite3 in DATA_DIR, or the one the settings name (dbat/settings.py), or --database's. OUT_DIR
-gets world/zones, world/mobs and the rest; a file there of a zone or record the database hasn't is removed."""
+gets world/zones, world/mobs and the rest (a file there of a zone or record the database hasn't is removed), and
+text/help/help.hlp with its index, misc/socials.new, etc/assemblies, etc/config and text/motd and the other pages."""
 
 from __future__ import annotations
 

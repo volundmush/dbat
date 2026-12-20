@@ -7,7 +7,6 @@ from dbat.commands.socials import create_command_list
 from dbat.consts import (
     LIB_PLROBJS,
     AdminLevel,
-    BootMode,
     Direction,
     LogLevel,
     Sky,
@@ -25,8 +24,8 @@ from dbat.storage.paths import ensure_directory
 from dbat.storage.players import load_index
 from dbat.storage.rent import clean_all
 from dbat.storage.structures import load_structures
-from dbat.storage.text import load_context_help, load_levels, load_socials, load_text_pages
-from dbat.storage.world import boot_index, load_areas, load_content, load_prototypes, load_zones
+from dbat.storage.text import load_context_help, load_help, load_levels, load_socials, load_text_pages
+from dbat.storage.world import load_areas, load_content, load_prototypes, load_zones
 from dbat.structs import GameWorld
 from dbat.systems.guild import assign_the_guilds
 from dbat.systems.player_index import clean_pfiles
@@ -60,7 +59,7 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
     boot_world(g)
 
     mud_log("Loading help entries.")
-    boot_index(g, BootMode.HLP)
+    load_help(g)
 
     mud_log("Setting up context sensitive help system for OLC")
     load_context_help(g)

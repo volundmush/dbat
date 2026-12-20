@@ -24,6 +24,14 @@ from dbat.storage.content_json import (
     SpellFile,
     TriggerPrototypeFile,
 )
+from dbat.storage.game_json import (
+    AssemblyDocument,
+    ComponentFile,
+    ConfigDocument,
+    HelpDocument,
+    SocialDocument,
+    TextPageDocument,
+)
 from dbat.storage.world_json import (
     AreaFile,
     DoorFile,
@@ -50,6 +58,7 @@ __all__ = ["KINDS", "SqlWorld", "WorldKind", "counters", "metadata"]  # (metadat
 
 _PLACES = frozenset({"to", "fail_room", "total_fail_room"})
 _TRIGGERS = {"triggers": Ref("triggers")}
+_GONE_WITH_IT = Ref("objects", ondelete="CASCADE")
 
 
 def _exits(table: str) -> Spec:
@@ -147,6 +156,21 @@ KINDS: dict[WorldKind, Spec] = {
         places=frozenset({"rooms"}),
     ),
     "guilds": Spec("guilds", GuildFile, refs={"guildmaster": Ref("mobs", ondelete="SET NULL")}),
+    # the game's tables, each saved whole: help and socials in their order (the help table's sorted at boot)
+    "help": Spec("help_entries", HelpDocument, key=None, singular="help_entry"),
+    "socials": Spec("socials", SocialDocument, key=None),
+    "assemblies": Spec(
+        "assemblies",
+        AssemblyDocument,
+        key="product",
+        singular="assembly",
+        children={  # a component whose object is deleted goes, as the boot would leave it out
+            "components": Spec("assembly_components", ComponentFile, key=None, refs={"object": _GONE_WITH_IT})
+        },
+        refs={"product": Ref("objects", ondelete="CASCADE")},
+    ),
+    "config": Spec("config", ConfigDocument, key=None),  # one row: cedit's options
+    "text_pages": Spec("text_pages", TextPageDocument, key="name"),
 }
 for _spec in KINDS.values():
     build(metadata, _spec)
@@ -186,7 +210,15 @@ class SqlWorld:
         with self._engine.begin() as connection:
             replace_range(connection, KINDS[kind], low, high, documents)
 
-    def delete(self, kind: WorldKind, number: int) -> None:
+    def replace(self, kind: WorldKind, documents: Sequence[BaseModel]) -> None:
+        """The kind's documents made these, whole (a table saved whole: help, socials, assemblies, the
+        configuration)."""
+        spec = KINDS[kind]
+        with self._engine.begin() as connection:
+            connection.execute(delete(spec.t))
+            write_all(connection, spec, documents)
+
+    def delete(self, kind: WorldKind, number: int | str) -> None:
         with self._engine.begin() as connection:
             remove(connection, KINDS[kind], number)
 

@@ -5,10 +5,14 @@ world as files.
 
 The files are as they were: a zone and its rooms a file (world/zones/<number>.json), each kind of content a file a
 zone (world/mobs/<zone>.json and the rest: the records in the zone's range, in number order), an Area or a prototype a
-file, with index.json for the next number."""
+file, with index.json for the next number. The game's tables (M1b) are their old files: text/help/help.hlp (read from
+every file text/help/index lists), misc/socials.new (read from the old form if the configuration says), etc/assemblies,
+etc/config and the text pages (text/motd and the rest)."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 from collections.abc import Sequence
 from pathlib import Path
@@ -18,19 +22,37 @@ from pydantic import BaseModel, ValidationError
 
 from dbat.consts import (
     AREA_FILES,
+    ASSEMBLIES_FILE,
+    CONFIG_FILE,
+    HELP_FILE,
+    HLP_PREFIX,
+    INDEX_FILE,
+    SOCMESS_FILE,
+    SOCMESS_FILE_NEW,
     STRUCTURE_PROTOTYPE_FILES,
     VEHICLE_PROTOTYPE_FILES,
     ZONE_FILES,
+    BootMode,
 )
+from dbat.entities.game_world import game_world_create
+from dbat.legacy import assemblies, config, help, socials
 from dbat.load_error import LoadError
-from dbat.storage import content_json, world_json
+from dbat.olc.cedit import config_text
+from dbat.storage import content_json, files, game_json, world_json
 from dbat.storage.content_json import CONTENT_KINDS
+from dbat.storage.etc import load_assemblies_file, load_config
 from dbat.storage.files import read as read_file
 from dbat.storage.files import replace
-from dbat.storage.world import NOT_CONVERTED, NOT_CONVERTED_CONTENT, content_folder
+from dbat.storage.text import PAGES as TEXT_PAGES
+from dbat.storage.text import load_help, load_socials, load_socials_file
+from dbat.storage.world import NOT_CONVERTED, NOT_CONVERTED_CONTENT, boot_index, content_folder
 from dbat.storage.world_store import WorldKind, WorldStore
+from dbat.structs import Assembly, AssemblyComponent, GameWorld
+from dbat.systems.config import load_default_config
+from dbat.util.log import set_logfile
+from dbat.vnum import obj_vnum
 
-__all__ = ["read_world_files", "write_world_files"]
+__all__ = ["read_game_files", "read_world_files", "write_game_files", "write_world_files"]
 
 _LAYOUTS: dict[WorldKind, tuple[str, type[BaseModel]]] = {
     "areas": (AREA_FILES, world_json.AreaFile),
@@ -105,6 +127,7 @@ def read_world_files(data: Path) -> tuple[dict[WorldKind, list[BaseModel]], dict
         index = data / folder / "index.json"
         if index.exists():
             following[kind] = world_json.index_loads(str(index), read_file(str(index)))
+    documents |= read_game_files(data, documents["triggers"], documents["objects"])
     return documents, following
 
 
@@ -139,7 +162,88 @@ def write_world_files(store: WorldStore, data: Path) -> None:
         for _, path in _numbered(data / folder):
             if path not in written:
                 os.remove(path)
+    write_game_files(store, data)
 
 
 def _in_range(records: Sequence[BaseModel], low: int, high: int) -> list[BaseModel]:
     return [r for r in records if low <= cast("int", getattr(r, "number")) <= high]  # noqa: B009
+
+
+# ---- the game's tables (help, socials, assemblies, the configuration, the text pages): their old files ----
+
+
+def read_game_files(
+    data: Path, triggers: Sequence[BaseModel], objects: Sequence[BaseModel]
+) -> dict[WorldKind, list[BaseModel]]:
+    """A data folder's help, socials, assemblies, configuration and text pages, read from their old files as the game
+    before M1b read them (an assembly's components by the objects given); LoadError if one can't be read. What isn't
+    there is none (the configuration: the defaults)."""
+    g = game_world_create()
+    with contextlib.chdir(data):
+        g.config_info.CONFFILE = CONFIG_FILE
+        load_default_config(g)
+        if os.path.exists(CONFIG_FILE):
+            config.loads(g, files.open_text(CONFIG_FILE))
+        found: dict[WorldKind, list[BaseModel]] = {"config": [game_json.config_document(g)]}
+        if os.path.exists(f"{HLP_PREFIX}{INDEX_FILE}"):
+            boot_index(g, BootMode.HLP)
+        found["help"] = [game_json.help_document(e) for e in g.help_table if not e.duplicate]
+        if os.path.exists(SOCMESS_FILE_NEW if g.config_info.operation.use_new_socials else SOCMESS_FILE):
+            load_socials_file(g)
+        found["socials"] = [game_json.social_document(s) for s in g.soc_mess_list[: g.top_of_socialt + 1]]
+        content_json.load_records(g, "triggers", "triggers", triggers)
+        content_json.load_records(g, "objects", "objects", objects)
+        if os.path.exists(ASSEMBLIES_FILE):
+            load_assemblies_file(g)
+        found["assemblies"] = [
+            game_json.assembly_document(a) for a in sorted(g.assemblies, key=lambda a: a.lVnum)
+        ]  # (in the database's order: their products', and the pages' names)
+        found["text_pages"] = [
+            game_json.TextPageDocument(name=keyword, text=files.read(path))
+            for keyword, path, *_ in sorted(TEXT_PAGES)
+            if os.path.exists(path)
+        ]
+    return found
+
+
+def _game_from(store: WorldStore) -> GameWorld:
+    """A game with the database's help, socials, assemblies and configuration, to write them out as their files."""
+    g = game_world_create()
+    g.world_store = store
+    g.config_info.CONFFILE = CONFIG_FILE
+    load_config(g)
+    if store.all("help"):
+        load_help(g)
+    load_socials(g)
+    g.assemblies = [  # (as they are: their objects aren't loaded, nor needed)
+        Assembly(
+            lVnum=game_json.assembly_product(d),
+            uchAssemblyType=game_json.assembly_type(d),
+            components=[AssemblyComponent(c.extract, c.in_the_room, obj_vnum(c.object)) for c in d.components],
+        )
+        for d in cast("list[game_json.AssemblyDocument]", store.all("assemblies"))
+    ]
+    return g
+
+
+def write_game_files(store: WorldStore, data: Path) -> None:
+    """The database's help, socials, assemblies, configuration and text pages written to a data folder as their old
+    files, as the game before M1b saved them; OSError if one can't be written."""
+    written: set[Path] = set()
+    before = set_logfile(io.StringIO())  # (making the game to write from logs what a boot would)
+    try:
+        g = _game_from(store)
+    finally:
+        set_logfile(before)
+    if g.help_table:
+        _write(data / HLP_PREFIX / HELP_FILE, help.dumps(g), written)
+        _write(data / f"{HLP_PREFIX}{INDEX_FILE}", f"{HELP_FILE}\n$~\n", written)  # (that file alone)
+    if g.top_of_socialt >= 0:
+        _write(data / SOCMESS_FILE_NEW, socials.dumps(g), written)
+    if g.assemblies:
+        _write(data / ASSEMBLIES_FILE, assemblies.dumps(g), written)
+    if store.all("config"):
+        _write(data / CONFIG_FILE, config_text(g), written)
+    for page in cast("list[game_json.TextPageDocument]", store.all("text_pages")):
+        path = next(p for keyword, p, *_ in TEXT_PAGES if keyword == page.name)
+        _write(data / path, page.text, written)

@@ -7,12 +7,8 @@ MAX_STRING_LENGTH isn't read.
 
 from __future__ import annotations
 
-from dbat.consts import (
-    BootMode,
-)
 from dbat.entities import Character
-from dbat.storage.text import PAGES, load_levels, reload_page
-from dbat.storage.world import index_boot
+from dbat.storage.text import PAGES, load_levels, reload_help, reload_page
 from dbat.structs import GameWorld
 from dbat.util.args import take_arg
 
@@ -44,8 +40,7 @@ _RELOAD_ALL_ORDER = ("greetings", "greetansi", "wizlist", "immlist", "news", "cr
 
 
 def _reload_help(g: GameWorld) -> None:
-    g.help_table.clear()
-    index_boot(g, BootMode.HLP)
+    reload_help(g)
 
 
 def do_reboot(ch: Character, argument: str) -> None:

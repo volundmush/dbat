@@ -22,7 +22,7 @@ from dbat.util.args import take_quoted
 from dbat.util.ctype import lower
 from dbat.util.log import mud_log
 
-__all__ = ["count", "dumps", "loads", "sort"]
+__all__ = ["add_entry", "count", "dumps", "loads", "sort"]
 
 _ENTRY_ROOM = 32384 - 1  # what an entry's text may hold, as the old reader's buffer held it
 _TRUNCATED = "\r\n*TRUNCATED*\r\n"
@@ -124,6 +124,17 @@ def loads(g: GameWorld, reader: TextReader) -> None:
         _each_keyword(entry.key, add)
 
     _read_entries(reader, True, add_entry)
+
+
+def add_entry(g: GameWorld, text: str, min_level: int) -> None:
+    """An entry (its keywords line, then its text, "\r\n" line ends) into g.help_table, once for each keyword, as
+    loads() puts a file's."""
+    key = text.partition("\r\n")[0] + "\r\n"
+
+    def add(keyword: str, n: int) -> None:
+        g.help_table.append(HelpEntry(keywords=keyword, entry=text, duplicate=n, min_level=min_level))
+
+    _each_keyword(key, add)
 
 
 def sort(g: GameWorld) -> None:

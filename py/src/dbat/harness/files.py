@@ -298,10 +298,10 @@ def _kinds() -> list[kind]:
     from dbat.net.accounts import Account
     from dbat.storage.boards import load_board
     from dbat.storage.etc import (
-        load_assemblies,
+        load_assemblies_file,
         load_auction,
         load_bans,
-        load_config,
+        load_config_file,
         load_disabled,
         load_house_control,
         load_invalid_names,
@@ -319,7 +319,7 @@ def _kinds() -> list[kind]:
         sensed,
     )
     from dbat.storage.rent import load_rent
-    from dbat.storage.text import load_context_help, load_levels, load_socials, read_page
+    from dbat.storage.text import load_context_help, load_levels, load_socials_file, read_page
     from dbat.storage.world import read_index
     from dbat.vnum import obj_vnum, room_vnum
 
@@ -329,11 +329,11 @@ def _kinds() -> list[kind]:
 
     def config(c: case_context) -> None:
         c.g.config_info.CONFFILE = c.path
-        load_config(c.g)
+        load_config_file(c.g)
 
     def socials(c: case_context) -> None:
         c.g.config_info.operation.use_new_socials = True
-        load_socials(c.g)
+        load_socials_file(c.g)
 
     def auction(c: case_context) -> object:
         objs: list[Any] = []
@@ -457,7 +457,7 @@ def _kinds() -> list[kind]:
             w / "etc/assemblies",
             "etc/assemblies",
             "protos",
-            lambda c: load_assemblies(c.g),
+            lambda c: load_assemblies_file(c.g),
             _world_roots("assemblies"),
         ),
         kind(

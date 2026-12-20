@@ -92,6 +92,7 @@ __all__ = [
     "save_shops",
     "save_triggers",
     "save_zone",
+    "stored",
 ]
 
 
@@ -384,7 +385,7 @@ def load_prototype_files(g: GameWorld, kind: GridKind, folder: str | None = None
         mud_log(f"   {len(shelf)} {shelf.label}s.")
 
 
-def _stored(g: GameWorld, work: Callable[[], None], failed: str) -> bool:
+def stored(g: GameWorld, work: Callable[[], None], failed: str) -> bool:
     """work done on the database; False, having logged failed and why, if it couldn't be."""
     try:
         work()
@@ -403,14 +404,14 @@ def save_prototype(g: GameWorld, p: Prototype) -> bool:
         g.world_store.save(kind, [world_json.prototype_document(p)])
         g.world_store.set_counter(kind, shelf.next)
 
-    return _stored(g, work, f"SYSERR: Can't write {shelf.label} {p.number}.")
+    return stored(g, work, f"SYSERR: Can't write {shelf.label} {p.number}.")
 
 
 def delete_prototype_file(g: GameWorld, kind: GridKind, number: int) -> bool:
     """The prototype taken away (its number is never used again); False, having logged why, if it couldn't be."""
     label = g.prototypes(kind).label
     work = lambda: g.world_store.delete(prototype_kind(kind), number)  # noqa: E731
-    return _stored(g, work, f"SYSERR: Can't delete {label} {number}.")
+    return stored(g, work, f"SYSERR: Can't delete {label} {number}.")
 
 
 def new_area(g: GameWorld, zone: Zone) -> Area:
@@ -429,13 +430,13 @@ def save_area(g: GameWorld, area: Area) -> bool:
         g.world_store.save("areas", [world_json.area_document(area)])
         g.world_store.set_counter("areas", g.next_area)
 
-    return _stored(g, work, f"SYSERR: OLC: Can't write Area {area.number}.")
+    return stored(g, work, f"SYSERR: OLC: Can't write Area {area.number}.")
 
 
 def delete_area_file(g: GameWorld, number: int) -> bool:
     """The Area taken away (its number is never used again); False, having logged why, if it couldn't be."""
     work = lambda: g.world_store.delete("areas", number)  # noqa: E731
-    return _stored(g, work, f"SYSERR: OLC: Can't delete Area {number}.")
+    return stored(g, work, f"SYSERR: OLC: Can't delete Area {number}.")
 
 
 def _zone_path(zone: zone_vnum) -> str:

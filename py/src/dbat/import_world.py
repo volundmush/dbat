@@ -1,5 +1,6 @@
-"""Puts the world's JSON files (world/zones, world/mobs and the rest, as dbat.convert_world and dbat.convert_content
-write them, or dbat.export) into the database, in place of the world it had:
+"""Puts the world's files (world/zones, world/mobs and the rest, as dbat.convert_world and dbat.convert_content
+write them, or dbat.export; and help, socials, assemblies, etc/config and the text pages, in the game's old files)
+into the database, in place of the world it had:
 
     python -m dbat.import_world DATA_DIR [--database FILE]
 

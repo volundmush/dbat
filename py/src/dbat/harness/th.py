@@ -145,9 +145,15 @@ def th_convert_world() -> None:
 
 
 def th_import_world() -> None:
-    """The world's JSON files in the current directory put in its database, as dbat.import_world does: the game boots
-    from that."""
+    """The world's files in the current directory put in its database, as dbat.import_world does: the game boots
+    from that. Then written out again, as the drivers compare them after a save (help and the assemblies, written by
+    the game, aren't quite as the fixture has them)."""
     import_world(Path())
+    store = SqlWorld(open_database(DATABASE_FILE))
+    try:
+        write_world_files(store, Path())
+    finally:
+        store.close()
 
 
 def th_store(g: GameWorld) -> GameWorld:

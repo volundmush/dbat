@@ -1,7 +1,11 @@
-"""The game's text files: the help (saved here, booted through dbat.storage.world's index), the socials, the text
-pages, the level tables and the OLC's context help (PORT_HISTORY.md §8.15)."""
+"""The game's texts: the help, the socials and the text pages, in the database (the migration's M1b), and read from
+their old files by the import (the *_file functions); the level tables and the OLC's context help, still files
+(PORT_HISTORY.md §8.15)."""
 
 from __future__ import annotations
+
+import sys
+from typing import cast
 
 from dbat.consts import (
     BACKGROUND_FILE,
@@ -10,9 +14,7 @@ from dbat.consts import (
     GREETANSI_FILE,
     GREETINGS_FILE,
     HANDBOOK_FILE,
-    HELP_FILE,
     HELP_PAGE_FILE,
-    HLP_PREFIX,
     IHELP_PAGE_FILE,
     IMMLIST_FILE,
     IMOTD_FILE,
@@ -27,27 +29,36 @@ from dbat.consts import (
     ContextHelp,
 )
 from dbat.legacy import context_help, help, levels, news, socials, text_pages
+from dbat.legacy.text import TextReader
 from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.storage.paths import why_unreadable
-from dbat.structs import GameWorld
+from dbat.storage.world import DATABASE, stored
+from dbat.structs import SIZEOF, GameWorld
 from dbat.util.log import mud_log
 from dbat.util.stringutils import prune_crlf
+lazy from dbat.storage import game_json  # lazy: pydantic
 
 __all__ = [
     "NO_HELP",
     "PAGES",
+    "add_news",
     "last_lines",
     "load_context_help",
+    "load_help",
     "load_levels",
     "load_socials",
+    "load_socials_file",
     "load_text_pages",
     "news_entry",
     "news_list",
     "next_news_number",
+    "page_keyword",
     "read_page",
+    "reload_help",
     "reload_page",
     "save_help",
+    "save_page",
     "save_socials",
 ]
 
@@ -72,23 +83,59 @@ PAGES = (
 )
 
 
+def load_help(g: GameWorld) -> None:
+    """The help table, from the database: each entry once for each of its keywords, sorted; LoadError if there's
+    none."""
+    g.help_table.clear()
+    for d in cast("list[game_json.HelpDocument]", g.world_store.all("help")):
+        help.add_entry(g, game_json.help_text(d), d.min_level)
+    if not g.help_table:
+        raise LoadError(DATABASE, 0, "there is no help")
+    mud_log(f"   {len(g.help_table):d} entries, {SIZEOF['help_index_element'] * len(g.help_table):d} bytes.")
+    help.sort(g)
+
+
+def reload_help(g: GameWorld) -> None:
+    """load_help(), stopping the game if it fails (after a save, or the reload command)."""
+    try:
+        load_help(g)
+    except LoadError as e:
+        mud_log(f"SYSERR: {e.text()}")
+        sys.exit(1)
+
+
 def save_help(g: GameWorld) -> bool:
-    """The help table to text/help/help.hlp; False, and logged, if it couldn't be written."""
-    return files.replace(f"{HLP_PREFIX}{HELP_FILE}", help.dumps(g))
+    """The help table, each entry once, in its order; False, and logged, if it couldn't be written."""
+    documents = [game_json.help_document(e) for e in g.help_table if not e.duplicate]
+    return stored(g, lambda: g.world_store.replace("help", documents), "SYSERR: Can't write the help.")
 
 
 def load_socials(g: GameWorld) -> None:
-    """The socials (the new form, or the old if the config says), into g; LoadError if they can't be read."""
+    """The socials, from the database, into g; LoadError if one can't be read."""
+    documents = cast("list[game_json.SocialDocument]", g.world_store.all("socials"))
+    g.top_of_socialt += len(documents)
+    mud_log(f"Social table contains {g.top_of_socialt} socials.")
+    try:
+        g.soc_mess_list = [game_json.social_from_document(d) for d in documents]
+    except game_json.BadDocument as e:
+        raise LoadError(DATABASE, 0, f"a social: {e}") from None
+    g.top_of_socialt = len(documents) - 1
+
+
+def load_socials_file(g: GameWorld) -> None:
+    """The socials from their file (the new form, or the old if the config says), into g; LoadError if they can't be
+    read (the import's)."""
     new_form = g.config_info.operation.use_new_socials
     socials.loads(g, files.open_text(SOCMESS_FILE_NEW if new_form else SOCMESS_FILE), new_form)
 
 
 def save_socials(g: GameWorld) -> bool:
-    return files.replace(SOCMESS_FILE_NEW, socials.dumps(g))
+    documents = [game_json.social_document(s) for s in g.soc_mess_list[: g.top_of_socialt + 1]]
+    return stored(g, lambda: g.world_store.replace("socials", documents), "SYSERR: Can't write the socials.")
 
 
 def read_page(path: str) -> str | None:
-    """The page at path, or None if it can't be read or is too long, as logged."""
+    """The page at path, or None if it can't be read or is too long, as logged (the import's)."""
     try:
         text = files.read(path)
     except OSError:
@@ -97,10 +144,25 @@ def read_page(path: str) -> str | None:
     return text_pages.loads(text, path)
 
 
+def _page_text(g: GameWorld, keyword: str) -> str | None:
+    """A page's text as its file had it, from the database; None if it has none."""
+    found = cast("list[game_json.TextPageDocument]", g.world_store.all("text_pages"))
+    return next((p.text for p in found if p.name == keyword), None)
+
+
+def page_keyword(field: str) -> str:
+    """The page that the GameWorld field holds."""
+    return next(p[0] for p in PAGES if p[2] == field)
+
+
 def reload_page(g: GameWorld, keyword: str) -> bool:
-    """Reads the page again, leaving what it held if it can't; False if it couldn't."""
+    """Reads the page again from the database, leaving what it held if it can't; False if it couldn't."""
     _, path, field, prune = next(p for p in PAGES if p[0] == keyword)
-    text = read_page(path)
+    raw = _page_text(g, keyword)
+    if raw is None:
+        mud_log(f"SYSERR: reading {path}: the database has no {keyword} page")
+        return False
+    text = text_pages.loads(raw, path)
     if text is None:
         return False
     setattr(g, field, prune_crlf(text) if prune else text)
@@ -110,6 +172,12 @@ def reload_page(g: GameWorld, keyword: str) -> bool:
 def load_text_pages(g: GameWorld) -> None:
     for keyword, *_ in PAGES:
         reload_page(g, keyword)
+
+
+def save_page(g: GameWorld, keyword: str, text: str) -> bool:
+    """A page's text, as its file would have it, into the database; False, and logged, if it couldn't be."""
+    document = game_json.TextPageDocument(name=keyword, text=text)
+    return stored(g, lambda: g.world_store.save("text_pages", [document]), f"SYSERR: Can't write the {keyword} page.")
 
 
 def load_levels(g: GameWorld) -> int:
@@ -137,19 +205,32 @@ def load_context_help(g: GameWorld) -> None:
         mud_log(f"SYSERR: {e.text()}; the contexts after it have no help.")
 
 
-def news_entry(lookup: int) -> str | None:
-    """The news entry numbered lookup, as shown, or None if there's none; LoadError if the news can't be read."""
-    return news.entry(files.open_text(NEWS_FILE), lookup)
+def _news(g: GameWorld) -> TextReader:
+    """The news as its file had it; LoadError if there's none."""
+    raw = _page_text(g, "news")
+    if raw is None:
+        raise LoadError(NEWS_FILE, 0, "the database has no news")
+    return TextReader(NEWS_FILE, raw)
 
 
-def news_list() -> tuple[int, str]:
-    """How many news entries there are, and their headings, as listed; LoadError if the news can't be read."""
-    return news.headings(files.open_text(NEWS_FILE))
+def news_entry(g: GameWorld, lookup: int) -> str | None:
+    """The news entry numbered lookup, as shown, or None if there's none; LoadError if there's no news."""
+    return news.entry(_news(g), lookup)
 
 
-def next_news_number() -> int:
-    """The number the next news entry takes (0 if the numbering is broken); LoadError if the news can't be read."""
-    return news.next_number(files.open_text(NEWS_FILE))
+def news_list(g: GameWorld) -> tuple[int, str]:
+    """How many news entries there are, and their headings, as listed; LoadError if there's no news."""
+    return news.headings(_news(g))
+
+
+def next_news_number(g: GameWorld) -> int:
+    """The number the next news entry takes (0 if the numbering is broken); LoadError if there's no news."""
+    return news.next_number(_news(g))
+
+
+def add_news(g: GameWorld, entry: str) -> bool:
+    """An entry added at the end of the news (as its file had it); False, and logged, if it couldn't be."""
+    return save_page(g, "news", (_page_text(g, "news") or "") + entry)
 
 
 def last_lines(path: str, wanted: int) -> str | None:

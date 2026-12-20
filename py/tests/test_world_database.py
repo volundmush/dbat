@@ -1,6 +1,7 @@
 """The world in the database (the migration's M1): its documents as tables (dbat/database/documents.py and world.py),
 read and written whole, the same as their files; the foreign keys and checks that keep it whole; a room moved to
-another zone; and dbat.import_world and dbat.export, from files to the database and back."""
+another zone; the game's tables (help, socials, assemblies, the configuration and the text pages); and
+dbat.import_world and dbat.export, from files to the database and back."""
 
 from __future__ import annotations
 
@@ -20,6 +21,8 @@ from dbat.database.world import SqlWorld
 from dbat.entities.location import GridKind
 from dbat.harness import th
 from dbat.storage import world_json
+from dbat.storage.etc import load_config
+from dbat.storage.text import add_news, reload_page, save_page
 from dbat.storage.world import save_area, save_prototype, save_zone
 from dbat.storage.world_files import read_world_files, write_world_files
 from dbat.structs import GameWorld
@@ -95,7 +98,7 @@ def test_the_fixture_comes_back_from_the_database_as_its_files(world: GameWorld,
     assert json.loads(exported["world/areas/2.json"]) == AREA
     # files to a database of their own, and out again: the same files, and the same documents
     copy = tmp_path / "copy"
-    shutil.copytree(Path.cwd() / "world", copy / "world")
+    shutil.copytree(Path.cwd(), copy, ignore=shutil.ignore_patterns(f"{DATABASE_FILE}*"))
     counts = import_world.import_world(copy)
     assert counts["zones"] == 3 and counts["areas"] == 1 and counts["vehicle_prototypes"] == 1
     _clean(copy / DATABASE_FILE)
@@ -103,6 +106,9 @@ def test_the_fixture_comes_back_from_the_database_as_its_files(world: GameWorld,
     export.export_world(copy / DATABASE_FILE, out)
     assert _tree(out) == exported
     assert read_world_files(out) == read_world_files(Path.cwd())
+    game = {str(p.relative_to(out)) for p in out.rglob("*") if p.is_file() and not p.is_relative_to(out / "world")}
+    assert {"etc/assemblies", "etc/config", "misc/socials.new", "text/help/help.hlp", "text/motd"} <= game
+    assert all((out / name).read_bytes() == Path(name).read_bytes() for name in game)
 
 
 def test_what_would_break_the_world_is_refused(world: GameWorld) -> None:
@@ -197,4 +203,36 @@ def test_what_names_a_deleted_thing_is_told(world: GameWorld) -> None:
     up = _zones(store)[4].rooms[0].exits["up"]
     assert (up.to, up.keyword) == (None, "ladder")
     assert cast("Any", store.all("shops")[0]).rooms == []
+    _clean(Path(DATABASE_FILE))
+
+
+def test_the_games_tables_are_read_from_the_database(world: GameWorld) -> None:
+    """The configuration, a text page and the news, read from the database as the game boots and as editors save"""
+    store = world.world_store
+    config = store.all("config")[0]
+    store.replace("config", [config.model_copy(update={"pk_allowed": True})])
+    load_config(world)
+    assert world.config_info.play.pk_allowed
+    assert save_page(world, "motd", "Welcome!\n") and reload_page(world, "motd")
+    assert world.motd == "Welcome!\r\n"  # (as the page was read from its file)
+    assert add_news(world, "More news.\n")
+    assert cast("Any", next(p for p in store.all("text_pages") if cast("Any", p).name == "news")).text == (
+        "Fixture news.\nMore news.\n"
+    )
+    _clean(Path(DATABASE_FILE))
+
+
+def test_an_assembly_goes_with_its_objects(world: GameWorld) -> None:
+    """A component's object deleted, and the assembly loses it; its product deleted, and the assembly goes"""
+    store = world.world_store
+
+    def without(*numbers: int) -> None:
+        kept = [o for o in store.all("objects") if 300 <= cast("Any", o).number <= 399]
+        store.save_range("objects", 300, 399, [o for o in kept if cast("Any", o).number not in numbers])
+
+    assert [c.object for c in cast("Any", store.all("assemblies")[0]).components] == [301, 302]
+    without(302)
+    assert [c.object for c in cast("Any", store.all("assemblies")[0]).components] == [301]
+    without(300)
+    assert store.all("assemblies") == []
     _clean(Path(DATABASE_FILE))

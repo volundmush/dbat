@@ -11,7 +11,6 @@ from dbat.consts import (
     MAX_HELP_KEYWORDS,
     MAX_MESSAGE_LENGTH,
     AdminLevel,
-    BootMode,
     ConnectionState,
     LogLevel,
     SaveKind,
@@ -22,8 +21,7 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.text_editor import TextSlot
 from dbat.storage import history
 from dbat.storage.game_keys import help_key
-from dbat.storage.text import save_help
-from dbat.storage.world import index_boot
+from dbat.storage.text import reload_help, save_help
 from dbat.structs import GameWorld, HelpEntry
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
@@ -45,8 +43,7 @@ def save_help_to_disk(g: GameWorld) -> None:
         return  # still listed as unsaved
     g.mark_saved(HEDIT_PERMISSION, SaveKind.HLP)
     # Reboot the help files.
-    g.help_table.clear()
-    index_boot(g, BootMode.HLP)
+    reload_help(g)
 
 
 class HelpEditor(Editor):

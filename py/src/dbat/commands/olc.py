@@ -15,7 +15,6 @@ from dbat.consts import (
     HEDIT_PERMISSION,
     AdminLevel,
     AssemblyType,
-    BootMode,
     ConnectionState,
     Direction,
     LogLevel,
@@ -35,8 +34,8 @@ from dbat.net.messages import To, act
 from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.editor import text_or_undefined
 from dbat.storage.etc import save_assemblies, save_house_control
-from dbat.storage.text import save_help, save_socials
-from dbat.storage.world import index_boot, save_guilds, save_mobiles, save_objects, save_shops, save_zone
+from dbat.storage.text import reload_help, save_help, save_socials
+from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_zone
 from dbat.structs import GameWorld, guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 from dbat.systems.guild import list_guilds
 from dbat.systems.maputils import update_space
@@ -484,8 +483,7 @@ def do_oasis_hedit(ch: Character, argument: str) -> None:
         if save_help(g):  # otherwise still listed as unsaved
             g.mark_saved(HEDIT_PERMISSION, SaveKind.HLP)
             # Reboot the help files.
-            g.help_table.clear()
-            index_boot(g, BootMode.HLP)
+            reload_help(g)
         ch.send("Saving help files.\r\n")
         return
 
