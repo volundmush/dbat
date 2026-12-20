@@ -204,20 +204,27 @@ def _in_zone_or_world(g: GameWorld, vnum: int, first: object) -> int:
     return found if found >= 0 else first(g, 0, 999999)  # type: ignore[operator]
 
 
-def _remove_player_files(name: str) -> None:
+def _remove_player_files(g: GameWorld, name: str) -> None:
+    from dbat.storage.players import delete_aliases, delete_variables
+
     for mode in (PLR_FILE, SCRIPT_VARS_FILE, NEW_OBJ_FILES, ALIAS_FILE):
         path = player_path(mode, name)
         if path is not None and os.path.exists(path):
             os.unlink(path)
+    g.world_store.delete("characters", name.lower())
+    delete_variables(name, g)
+    delete_aliases(name, g)
 
 
 def _player_in(g: GameWorld, name: str, admlevel: AdminLevel, room: room_vnum) -> Character:
-    _remove_player_files(name)
-    path = player_path(SCRIPT_VARS_FILE, name)
-    if saved_variables and name == "Actor" and path is not None:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as fl:
-            fl.write("savedvar 0 a saved value\nincontext 5 in context five\n\nbare\n")
+    from dbat.legacy import script_vars
+    from dbat.legacy.text import TextReader
+    from dbat.storage.character_json import variables_document
+
+    _remove_player_files(g, name)
+    if saved_variables and name == "Actor":
+        text = "savedvar 0 a saved value\nincontext 5 in context five\n\nbare\n"
+        g.world_store.save("variables", [variables_document("actor", script_vars.loads(TextReader("", text)))])
     ch = th.th_player(g, name, admlevel)
     ch.leave()
     char_to_room(ch, room)
@@ -535,6 +542,7 @@ def play(g: GameWorld, t: trigger) -> str:
     assert s.actor is not None and s.witness is not None
     out.append(th.th_write_case_record(g, [s.actor, s.witness], False))
     save_variables(s.actor)
+    th.th_state_files(g)
     path = player_path(SCRIPT_VARS_FILE, "Actor")
     if path is not None:
         out.append(f"== Actor's variables:\n{th.th_file_text(path)}")

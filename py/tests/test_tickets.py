@@ -130,7 +130,7 @@ def test_what_gets_no_ticket(site: Site, monkeypatch: pytest.MonkeyPatch) -> Non
             answer = c.post("/sessions", json={"character": character}, headers=bearer(who))
             is_refused(answer, 404, "no_such_character")
         late = _ticket(c, tokens, builder)
-        monkeypatch.setattr(account_service, "locked_out", lambda name: name == "Builder")  # pyright: ignore
+        monkeypatch.setattr(account_service, "locked_out", lambda name, g: name == "Builder")  # pyright: ignore
         answer = c.post("/sessions", json={"character": builder}, headers=bearer(tokens))
         is_refused(answer, 403, "locked_out")
         _refused(WebClient(_port(c), ticket=late), "locked out")  # locked out since it was given

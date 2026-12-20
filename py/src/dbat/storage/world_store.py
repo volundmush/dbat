@@ -1,4 +1,5 @@
-"""Where the world's documents are kept (the migration's M1): GameWorld.world_store, the database's
+"""Where the world's documents are kept (the migration's M1), and the game's state (M2): GameWorld.world_store, the
+database's
 (dbat.database.world.SqlWorld). What the game asks of it, here without the database, so that making a GameWorld
 imports neither SQLAlchemy nor pydantic."""
 
@@ -26,6 +27,14 @@ type WorldKind = Literal[
     "assemblies",
     "config",
     "text_pages",
+    # the game's state (dbat.database.state), which an import of the world leaves
+    "characters",
+    "player_index",
+    "aliases",
+    "variables",
+    "intros",
+    "senses",
+    "lockout",
 ]
 
 
@@ -36,6 +45,10 @@ class WorldStore(Protocol):
 
     def all(self, kind: WorldKind) -> list[BaseModel]:
         """Every document of the kind, in number order."""
+        ...
+
+    def get(self, kind: WorldKind, key: int | str) -> BaseModel | None:
+        """The document of the kind with that key (a number, or a player's name in lower case), or None."""
         ...
 
     def save(self, kind: WorldKind, documents: Sequence[BaseModel]) -> None:
@@ -62,4 +75,8 @@ class WorldStore(Protocol):
     def replace_all(self, documents: Mapping[WorldKind, Sequence[BaseModel]], following: Mapping[WorldKind, int]
                     ) -> None:  # fmt: skip
         """The whole world made these documents and next numbers, in one go (an import)."""
+        ...
+
+    def replace_state(self, documents: Mapping[WorldKind, Sequence[BaseModel]]) -> None:
+        """The game's whole state made these documents, in one go (an import)."""
         ...

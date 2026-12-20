@@ -44,6 +44,7 @@ from dbat.entities.flags import has_flag
 from dbat.harness import th
 from dbat.harness.web_client import WebClient
 from dbat.import_accounts import import_accounts
+from dbat.import_state import import_state
 from dbat.import_world import import_world
 from dbat.net import protocol as p
 from dbat.races import Race
@@ -79,15 +80,17 @@ def _prepare(dest: str, world: str | None) -> None:
     save_belongings(other)
     save_player(other)
     save_index(g)
+    th.th_state_files(g)  # (the players' files: the copy's database is made again from them)
     os.makedirs("user/P-T", exist_ok=True)
     with open("user/P-T/probe.usr", "w", encoding="utf-8", newline="") as fl:
         fl.write(ACCOUNT)
     with open("user/P-T/probeb.usr", "w", encoding="utf-8", newline="") as fl:
         fl.write(ACCOUNT.replace("Probe", "Probeb").replace("Builder", "Builderb"))
     shutil.copytree(os.getcwd(), dest, symlinks=True)
-    for old in Path(dest).glob(f"{DATABASE_FILE}*"):  # (made again: the world, and the accounts with these two)
+    for old in Path(dest).glob(f"{DATABASE_FILE}*"):  # (made again: world, players, these accounts)
         old.unlink()
     import_world(Path(dest))
+    import_state(Path(dest))
     import_accounts(Path(dest))
     th.th_shutdown(g)
     os.chdir(here)

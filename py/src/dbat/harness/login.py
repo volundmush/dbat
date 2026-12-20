@@ -392,6 +392,7 @@ def _play(
     # each journey plays in its own copy of the world, so the files one saves aren't there for the next
     shutil.copytree(".", os.path.join(own, "data"), symlinks=True)
     os.chdir(os.path.join(own, "data"))
+    th.th_reopen_world(g)  # (its own database: the copy's)
 
     circle_srandom(g, seed_for(j.name))
     if j.setup is not None:
@@ -403,6 +404,7 @@ def _play(
         run.drive(gr, j)
     run.lines(j.after)
     out.append(f"rng {g.rng_seed:d}\n")
+    th.th_state_files(g)  # (the players' files, as the game wrote them before M2)
     _list_files(out, "user")
     _list_files(out, "plrfiles")
     if world_audit(g, lambda problem: out.append(f"AUDIT: {problem}\n")):

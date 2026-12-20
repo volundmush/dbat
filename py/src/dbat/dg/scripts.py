@@ -165,8 +165,8 @@ def free_extracted(g: GameWorld) -> None:
     g.extracted_triggers = []
 
 
-def delete_saved(charname: str) -> None:
-    """A player's script variables file, removed."""
+def delete_saved(g: GameWorld, charname: str) -> None:
+    """A player's saved script variables, removed."""
     from dbat.storage.players import delete_variables
 
-    delete_variables(charname)
+    delete_variables(charname, g)

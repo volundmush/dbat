@@ -49,7 +49,8 @@ from sqlalchemy import (
 
 from dbat.entities.location import GridKind
 
-__all__ = ["Ref", "Spec", "build", "place_text", "read_all", "remove", "replace_range", "write", "write_all"]
+__all__ = ["Ref", "Spec", "build", "place_text", "read_all", "read_one", "remove", "replace_range", "write",
+           "write_all"]  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -475,9 +476,12 @@ def _put(connection: Connection, spec: Spec, rows: list[dict[str, Any]], fresh: 
     if key is None or not there:
         return list(made_ids), []
     columns = [c for c in rows[0] if c != key]
-    changing = update(spec.t).where(spec.t.c.id == bindparam("_id")).values({c: bindparam(f"_{c}") for c in columns})
-    changes = [{"_id": there[r[key]], **{f"_{c}": r[c] for c in columns}} for r in rows if r[key] in there]
-    connection.execute(changing, changes)
+    if columns:  # (a row of its key alone, a player's introductions, has nothing to change: only what it holds)
+        changing = (
+            update(spec.t).where(spec.t.c.id == bindparam("_id")).values({c: bindparam(f"_{c}") for c in columns})
+        )
+        changes = [{"_id": there[r[key]], **{f"_{c}": r[c] for c in columns}} for r in rows if r[key] in there]
+        connection.execute(changing, changes)
     ids = [there[r[key]] if r[key] in there else next(made_ids) for r in rows]
     return ids, list(there.values())
 
@@ -637,19 +641,22 @@ def _leaf_sql(spec: Spec) -> str:
     return f'CASE WHEN "blocked" THEN NULL ELSE {document} END' if spec.blockable else document
 
 
-def _load(connection: Connection, spec: Spec, out: _Loaded) -> None:
+def _load(connection: Connection, spec: Spec, out: _Loaded, ids: Sequence[int] | None = None) -> None:
     """A table's rows (and its children's) by their parent's id, in their places; a leaf's, as each parent's JSON
-    array. (Read with SQLite's own cursor: a world's rows are many, and SQLAlchemy's row objects slow.)"""
+    array. With ids, only the rows of those (the top table's) or theirs (a child's). (Read with SQLite's own cursor: a
+    world's rows are many, and SQLAlchemy's row objects slow.)"""
     grouped: dict[int | None, list[Any]] = defaultdict(list)
     t = spec.t
     raw = cast("sqlite3.Connection", connection.connection.driver_connection)
+    by = "id" if spec.parent is None else spec.owner
+    where = "" if ids is None else f' WHERE "{by}" IN ({", ".join(str(int(i)) for i in ids)})'
     if _leaf(spec):
         group = (
             f'json_group_object("{spec.named}", {_leaf_sql(spec)} ORDER BY position, id)'
             if spec.named is not None
             else f"json_group_array({_leaf_sql(spec)} ORDER BY position, id)"
         )
-        query = f'SELECT "{spec.owner}", {group} FROM "{t.name}" GROUP BY "{spec.owner}"'
+        query = f'SELECT "{spec.owner}", {group} FROM "{t.name}"{where} GROUP BY "{spec.owner}"'
         texts: dict[int | None, Any] = {}
         for owner, text in raw.execute(query):
             texts[cast("int", owner)] = text
@@ -660,16 +667,20 @@ def _load(connection: Connection, spec: Spec, out: _Loaded) -> None:
     order = "position, id" if spec.parent is not None else "id"
     owner = names.index(spec.owner) if spec.parent is not None else None
     columns = ", ".join(f'"{n}"' for n in names)
-    for found in raw.execute(f'SELECT {columns} FROM "{t.name}" ORDER BY {order}'):
+    mine: list[int] = []
+    for found in raw.execute(f'SELECT {columns} FROM "{t.name}"{where} ORDER BY {order}'):
         values = list(cast("tuple[Any, ...]", found))
         for i, conv in converters:
             values[i] = conv(values[i])
-        grouped[values[owner] if owner is not None else None].append(dict(zip(names, values, strict=True)))
+        row = dict(zip(names, values, strict=True))
+        mine.append(row["id"])
+        grouped[values[owner] if owner is not None else None].append(row)
     out[spec.table] = grouped
+    below = None if ids is None else mine
     for child in spec.children.values():
-        _load(connection, child, out)
+        _load(connection, child, out, below)
     for lst in spec.lists.values():
-        _load(connection, lst, out)
+        _load(connection, lst, out, below)
 
 
 def _model_of(spec: Spec, row: Mapping[str, Any]) -> type[BaseModel]:
@@ -745,6 +756,16 @@ def _documents(spec: Spec, held: Sequence[dict[str, Any]], rows: _Loaded) -> lis
             if r["parent_id"] is not None:
                 below[cast("int", r["parent_id"])].append(r)
     return ["null" if r.get("blocked") else _document(spec, r, rows, below) for r in held_tops(spec, held)]
+
+
+def read_one(connection: Connection, spec: Spec, key: object) -> BaseModel | None:
+    """The document of the kind with that key, or None if there's none."""
+    found = _ids_by_key(connection, spec, [key]).get(key)
+    if found is None:
+        return None
+    rows: _Loaded = {}
+    _load(connection, spec, rows, [found])
+    return spec.models[0].model_validate_json(_documents(spec, rows[spec.table].get(None, []), rows)[0])
 
 
 def read_all(connection: Connection, spec: Spec) -> list[BaseModel]:

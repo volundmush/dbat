@@ -38,7 +38,8 @@ _SKIP: tuple[str, ...] = ("dbat.settings", "dbat.net.protocol", "dbat.net.messag
                           "dbat.database", "dbat.portal", "dbat.import_accounts", "dbat.staff_level",
                           "dbat.convert_world", "dbat.import_world", "dbat.export", "dbat.storage.world_files",
                           "dbat.storage.world_json", "dbat.storage.structure_json",
-                          "dbat.storage.content_json")  # fmt: skip
+                          "dbat.storage.content_json", "dbat.storage.character_json", "dbat.storage.state_files",
+                          "dbat.import_state")  # fmt: skip
 
 
 def game_index() -> dict[str, Callable[..., Any]]:

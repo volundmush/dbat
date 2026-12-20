@@ -653,6 +653,12 @@ def _left_out(g: GameWorld, records: dict[room_vnum, House], made: list[_Made]) 
         yield f"triggers in {_count(len(triggered), 'room')}, as a tile can't have them yet"
 
 
+PLAYERS_NOT_IMPORTED = (
+    "the database has no players: with the game shut down, run python -m dbat.import_state on the data folder "
+    '(README.md, "Converting the world")'
+)
+
+
 def _count(n: int, what: str) -> str:
     return f"{n} {what}{'s' if n != 1 else ''}"
 
@@ -671,6 +677,8 @@ def _convert(report: PropertyReport) -> None:
 
 
 def _convert_in(g: GameWorld, report: PropertyReport) -> None:
+    if not g.world_store.all("player_index"):
+        raise ConvertFailed(PLAYERS_NOT_IMPORTED)  # (whose the houses and pods are)
     kept = _boot(g)
     if any(s.old_rooms for kind in GridKind if kind is not GridKind.AREA for s in g.instances(kind).values()):
         raise ConvertFailed(

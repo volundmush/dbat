@@ -1,16 +1,19 @@
-"""The players' files: the player index, each player's file, aliases, script variables, introductions and sense
-memory, and the lockout file (PORT_HISTORY.md §8.15).
+"""The players: the player index, each player's file, aliases, script variables, introductions and sense memory,
+and the lockout list, in the database (the migration's M2a: dbat.database.state, the documents of
+dbat.storage.character_json); the *_file functions read the old files, as dbat.harness.files compares them with the
+C++'s.
 
-Each kind of file is kept for a player in its directory, by the first letter of the name (dbat.storage.
-paths.player_file()); the formats are dbat.legacy's player_index, pfile, aliases, script_vars, intros, senses and
-accounts.
+The game still makes and reads a player's file as dbat.legacy.pfile's text, and their other files as dbat.legacy's
+aliases, script_vars, intros, senses and accounts read them: a document is what that text says, kept by name and
+written back as it was. A player's documents are theirs by their name in lower case, as their files were; a player
+with no document of a kind is one with no file of it.
 """
 
 from __future__ import annotations
 
-import contextlib
 import copy
 import os
+from typing import cast
 
 from dbat.consts import (
     INDEX_FILE,
@@ -28,13 +31,17 @@ from dbat.dg.scripts import ScriptData
 from dbat.entities import Character, Object
 from dbat.entities.affect import Affect
 from dbat.entities.flags import has_flag
-from dbat.legacy import accounts, aliases, intros, pfile, player_index, script_vars, senses
+from dbat.legacy import accounts, aliases, intros, pfile, script_vars, senses
+from dbat.legacy.text import TextReader
 from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
 from dbat.structs import GameWorld
+from dbat.util.ctype import lower
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import raw_or_none
+lazy from dbat.storage import character_json
+lazy from dbat.storage.world import stored
 
 __all__ = [
     "create_intros",
@@ -44,19 +51,25 @@ __all__ = [
     "delete_variables",
     "intro_known",
     "intro_name",
+    "intro_name_file",
     "introduced_name",
     "load_index",
     "load_player",
+    "load_player_file",
     "locked_out",
+    "locked_out_file",
     "lockout_names",
     "lockout_path",
     "read_aliases",
+    "read_aliases_file",
     "read_variables",
+    "read_variables_file",
     "remember_sensed",
     "save_index",
     "save_player",
     "save_variables",
     "sensed",
+    "sensed_file",
     "write_aliases",
     "write_intro",
     "write_lockout",
@@ -65,18 +78,22 @@ __all__ = [
 _INDEX = f"{LIB_PLRFILES}{INDEX_FILE}"
 
 
+def _key(name: str) -> str:
+    """Whose a player's documents are: their name in lower case, as their files' names have it."""
+    return lower(name)
+
+
 # ---- the player index ------------------------------------------------------------------------------------------
 
 
 def load_index(g: GameWorld) -> None:
-    """plrfiles/index, into g.player_table."""
-    try:
-        reader = files.open_text(_INDEX)
-    except LoadError:
+    """The player index, into g.player_table."""
+    document = _index_document(g)
+    if document is None:
         g.top_of_p_table = -1
         mud_log("No player index file!  First new char will be IMP!")
         return
-    g.player_table = player_index.loads(reader)
+    g.player_table = [character_json.entry_of(e) for e in document.players]
     if not g.player_table:
         g.top_of_p_table = -1
         return
@@ -84,12 +101,23 @@ def load_index(g: GameWorld) -> None:
     g.top_of_p_file = g.top_of_p_table = len(g.player_table) - 1
 
 
+def _index_document(g: GameWorld) -> character_json.PlayerIndexDocument | None:
+    found = g.world_store.all("player_index")
+    return found[0] if found else None  # type: ignore[return-value]  (the one there is)
+
+
 def save_index(g: GameWorld) -> None:
-    files.replace(_INDEX, player_index.dumps(g.player_table[: g.top_of_p_table + 1]), True)
+    document = character_json.index_document(g.player_table[: g.top_of_p_table + 1])
+    stored(g, lambda: g.world_store.replace("player_index", [document]), f"SYSERR: Couldn't write {_INDEX}")
 
 
-def delete_player_files(name: str) -> None:
-    """Every file kept for the player called name."""
+def delete_player_files(name: str, g: GameWorld | None = None) -> None:
+    """Everything kept for the player called name: their documents, and their files still kept as files."""
+    if g is not None:
+        for kind in ("characters", "aliases", "variables", "intros", "senses"):
+            stored(
+                g, lambda kind=kind: g.world_store.delete(kind, _key(name)), f"SYSERR: Couldn't delete {name}'s {kind}"
+            )
     for kind in dict.fromkeys(PlayerFile):  # (each kind once: rent and its old name were one file)
         path = player_file(kind, name)
         if path is not None and os.path.exists(path):
@@ -108,19 +136,39 @@ def load_player(name: str, ch: Character) -> int:
     path = player_file(PlayerFile.PLAYER, g.player_table[id_].name)
     if path is None:
         return -1
+    document = g.world_store.get("characters", _key(g.player_table[id_].name))
+    if document is None:
+        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: Couldn't open player file {path}")
+        return -1
+    return id_ if _load_text(ch, TextReader(path, character_json.pfile_text(document))) else -1
+
+
+def load_player_file(name: str, ch: Character) -> int:
+    """load_player() from the player's old file (plrfiles/<bucket>/<name>.plr)."""
+    g = ch.world
+    id_ = g.player_index(name)
+    if id_ < 0:
+        return -1
+    path = player_file(PlayerFile.PLAYER, g.player_table[id_].name)
+    if path is None:
+        return -1
     try:
         reader = files.open_text(path)
     except LoadError:
         mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: Couldn't open player file {path}")
         return -1
+    return id_ if _load_text(ch, reader) else -1
+
+
+def _load_text(ch: Character, reader: TextReader) -> bool:
     pfile.reset(ch)
     try:
         pfile.loads(ch, reader)
     except LoadError as e:
-        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: {e.text()}")
-        return -1
+        mudlog(ch.world, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: {e.text()}")
+        return False
     pfile.after_load(ch)
-    return id_
+    return True
 
 
 def save_player(ch: Character) -> None:
@@ -167,7 +215,8 @@ def save_player(ch: Character) -> None:
         ch.remove_affect(ch.affected[0])
     ch.reset_affected_abilities()
 
-    files.replace(path, pfile.dumps(ch, tmp_aff), True)
+    document = character_json.character_document(_key(ch.display_name()), pfile.dumps(ch, tmp_aff))
+    stored(g, lambda: g.world_store.save("characters", [document]), f"SYSERR: Couldn't write player file {path}")
 
     # add spell and eq affections back in now
     for af in tmp_aff:
@@ -205,18 +254,29 @@ def _update_index_entry(g: GameWorld, ch: Character) -> None:
 
 
 def write_aliases(ch: Character) -> None:
-    path = player_file(PlayerFile.ALIAS, ch.display_name())
-    if path is None:
+    g = ch.world
+    name = ch.display_name()
+    if player_file(PlayerFile.ALIAS, name) is None:
         return
     held = ch.aliases()
     if not held:
-        if os.path.exists(path):
-            os.remove(path)
+        stored(g, lambda: g.world_store.delete("aliases", _key(name)), f"SYSERR: Couldn't delete {name}'s aliases")
         return
-    files.replace(path, aliases.dumps(held), True)
+    document = character_json.aliases_document(_key(name), held)
+    stored(g, lambda: g.world_store.save("aliases", [document]), f"SYSERR: Couldn't write {name}'s aliases")
 
 
 def read_aliases(ch: Character) -> None:
+    if player_file(PlayerFile.ALIAS, ch.display_name()) is None:
+        return
+    document = ch.world.world_store.get("aliases", _key(ch.display_name()))
+    held = ch.aliases()
+    if document is not None and held is not None:
+        held[:] = character_json.aliases_of(document)  # type: ignore[arg-type]
+
+
+def read_aliases_file(ch: Character) -> None:
+    """read_aliases() from the player's old file (plralias/<bucket>/<name>.alias)."""
     path = player_file(PlayerFile.ALIAS, ch.display_name())
     if path is None:
         return
@@ -232,11 +292,9 @@ def read_aliases(ch: Character) -> None:
         held[:] = loaded
 
 
-def delete_aliases(name: str) -> None:
-    path = player_file(PlayerFile.ALIAS, name)
-    if path is not None:
-        with contextlib.suppress(OSError):
-            os.remove(path)
+def delete_aliases(name: str, g: GameWorld) -> None:
+    if player_file(PlayerFile.ALIAS, name) is not None:
+        stored(g, lambda: g.world_store.delete("aliases", _key(name)), f"SYSERR: Couldn't delete {name}'s aliases")
 
 
 def read_variables(ch: Character) -> None:
@@ -244,6 +302,21 @@ def read_variables(ch: Character) -> None:
     if ch.script is not None:  # from inside the game, the vars aren't removed: don't make them again
         return
     ch.script = ScriptData()  # the script, which holds the vars, comes first: later calls to "remote" need one
+    document = None
+    if player_file(PlayerFile.VARIABLES, ch.display_name()) is not None:
+        document = ch.world.world_store.get("variables", _key(ch.display_name()))
+    if document is None:
+        mud_log(f"{ch.display_name()} had no variable file")
+        return
+    for v in cast("character_json.VariablesDocument", document).variables:
+        ch.script.global_vars.set(v.name, v.value, v.context)
+
+
+def read_variables_file(ch: Character) -> None:
+    """read_variables() from the player's old file (plrvars/<bucket>/<name>.mem)."""
+    if ch.script is not None:
+        return
+    ch.script = ScriptData()
     path = player_file(PlayerFile.VARIABLES, ch.display_name())
     try:
         if path is None:
@@ -257,80 +330,96 @@ def read_variables(ch: Character) -> None:
 
 
 def save_variables(ch: Character) -> None:
-    """Saves a character's variables out to disk."""
+    """Saves a character's variables."""
     g = ch.world
     if ch.script is None or ch.is_npc():  # no script, and so no variables, while the player is logging in
         return
-    path = player_file(PlayerFile.VARIABLES, ch.display_name())
+    name = ch.display_name()
+    path = player_file(PlayerFile.VARIABLES, name)
     if path is None:
         return
     variables = ch.script.global_vars
     if variables.empty():
-        if os.path.exists(path):
-            os.remove(path)
+        stored(g, lambda: g.world_store.delete("variables", _key(name)), f"SYSERR: Couldn't delete {path}.")
         return
-    if not files.replace(path, script_vars.dumps(variables), True):
+    rows = [(v.name, v.value, v.context) for v in variables if not v.name.startswith("-")]
+    document = character_json.variables_document(_key(name), rows)
+    if not stored(g, lambda: g.world_store.save("variables", [document]), f"SYSERR: Couldn't save {path}"):
         mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"SYSERR: Could not write player variable file {path}.")
+
+
+def delete_variables(name: str, g: GameWorld) -> None:
+    """The saved script variables of the player called name."""
+    if player_file(PlayerFile.VARIABLES, name) is not None:
+        stored(g, lambda: g.world_store.delete("variables", _key(name)), f"SYSERR: deleting {name}'s variables")
 
 
 # ---- introductions and sense memory -------------------------------------------------------------------------------
 
 
-def create_intros(ch: Character) -> None:
+def _intros_text(ch: Character) -> tuple[str, str] | None:
+    """ch's introductions, as their file had them, with the file's name; None if they have none."""
     path = player_file(PlayerFile.INTRO, ch.display_name())
-    if path is None:
-        return
-    if not files.replace(path, intros.NEW_FILE, True):
-        mud_log(f"ERROR: could not save user, {ch.display_name()}, to filename, {path}.")
+    document = None if path is None else ch.world.world_store.get("intros", _key(ch.display_name()))
+    return None if path is None or document is None else (path, character_json.intros_text(document))  # type: ignore[arg-type]
+
+
+def _save_intros(ch: Character, text: str, failed: str) -> None:
+    g = ch.world
+    document = character_json.intros_document(_key(ch.display_name()), text)
+    stored(g, lambda: g.world_store.save("intros", [document]), failed)
+
+
+def create_intros(ch: Character) -> None:
+    if player_file(PlayerFile.INTRO, ch.display_name()) is not None:
+        _save_intros(ch, intros.NEW_FILE, f"ERROR: could not save user, {ch.display_name()}, to the database.")
 
 
 def intro_known(ch: Character, vict: Character | None) -> int:
-    """Whether ch knows vict by name (1, and always for an NPC), doesn't (0), or has no introductions file (2)."""
+    """Whether ch knows vict by name (1, and always for an NPC), doesn't (0), or has no introductions (2)."""
     if vict is None:
         return 0
     if ch.is_npc() or vict.is_npc():
         return 1
-    path = player_file(PlayerFile.INTRO, ch.display_name())
-    if path is None:
+    if player_file(PlayerFile.INTRO, ch.display_name()) is None:
         create_intros(ch)
         return 2
-    try:
-        reader = files.open_text(path)
-    except LoadError:
+    held = _intros_text(ch)
+    if held is None:
         return 2
     if vict is ch:
         return 0
-    return 1 if intros.knows(reader, vict.display_name()) else 0
+    return 1 if intros.knows(TextReader(*held), vict.display_name()) else 0
 
 
 def write_intro(ch: Character, vict: Character, name: str) -> None:
     """vict added to ch's introductions as name, in place of any naming of vict there already."""
-    path = player_file(PlayerFile.INTRO, ch.display_name())
-    if path is None:
+    if player_file(PlayerFile.INTRO, ch.display_name()) is None:
         create_intros(ch)
         return
-    try:
-        reader = files.open_text(path)
-    except LoadError:
+    held = _intros_text(ch)
+    if held is None:
         return
-    if not files.replace(path, intros.dumps(intros.entries(reader), vict.display_name(), name), True):
-        mud_log(f"ERROR: could not save intro file, {ch.display_name()}, to filename, {path}.")
+    text = intros.dumps(intros.entries(TextReader(*held)), vict.display_name(), name)
+    _save_intros(ch, text, f"ERROR: could not save intro file, {ch.display_name()}, to the database.")
 
 
 def introduced_name(ch: Character, vict: Character) -> str | None:
-    """What ch's introductions call vict, or None (if none do, or ch has no file)."""
-    path = player_file(PlayerFile.INTRO, ch.display_name())
-    if path is None:
-        return None
-    try:
-        reader = files.open_text(path)
-    except LoadError:
-        return None
-    return intros.called(reader, vict.display_name())
+    """What ch's introductions call vict, or None (if none do, or ch has none)."""
+    held = _intros_text(ch)
+    return None if held is None else intros.called(TextReader(*held), vict.display_name())
 
 
 def intro_name(ch: Character, called: str) -> str:
     """For transfering money or doing things with an offline player: whose name ch knows by called, or "NOTHING"."""
+    if ch.is_npc():
+        return "NOTHING"
+    held = _intros_text(ch)
+    return "NOTHING" if held is None else accounts.intro_name(held[1], called)
+
+
+def intro_name_file(ch: Character, called: str) -> str:
+    """intro_name() from the player's old file (intro/<bucket>/<name>.itr)."""
     if ch.is_npc():
         return "NOTHING"
     path = player_file(PlayerFile.INTRO, ch.display_name())
@@ -343,33 +432,43 @@ def intro_name(ch: Character, called: str) -> str:
     return accounts.intro_name(text, called)
 
 
-def locked_out(name: str) -> bool:
-    """Whether name is in the lockout file (characters locked out for rule violations)."""
-    path = player_file(PlayerFile.INTRO, "lockout")
-    if path is None:
-        return False
-    try:
-        text = files.read(path)
-    except OSError:
-        return False
-    return accounts.locked_out(text, name)
-
-
 def create_senses(ch: Character) -> None:
-    path = player_file(PlayerFile.SENSE, ch.display_name())
-    if path is None:
+    g = ch.world
+    if player_file(PlayerFile.SENSE, ch.display_name()) is None:
         return
-    if not files.replace(path, "0\n", True):
-        mud_log(f"ERROR: could not save sense memory of, {ch.display_name()}, to filename, {path}.")
+    document = character_json.senses_document(_key(ch.display_name()), [0])
+    failed = f"ERROR: could not save sense memory of, {ch.display_name()}, to the database."
+    stored(g, lambda: g.world_store.save("senses", [document]), failed)
 
 
 def _sense_id(vict: Character) -> int:
-    """What a sense file remembers vict by: a mob's vnum, a player's id."""
+    """What a sense memory remembers vict by: a mob's vnum, a player's id."""
     return raw_or_none(vict.mob_vnum()) if vict.is_npc() else vict.id
 
 
+def _sensed_ids(ch: Character) -> list[int] | None:
+    document = ch.world.world_store.get("senses", _key(ch.display_name()))
+    return None if document is None else list(document.sensed)  # type: ignore[attr-defined]
+
+
 def sensed(ch: Character, vict: Character | None) -> int:
-    """Whether ch has sensed vict before (1) or not (0), or has no sense file (2)."""
+    """Whether ch has sensed vict before (1) or not (0), or has no sense memory (2)."""
+    if vict is None:
+        mud_log("Noone.")
+        return 0
+    if player_file(PlayerFile.SENSE, ch.display_name()) is None:
+        create_senses(ch)
+        return 2
+    ids = _sensed_ids(ch)
+    if ids is None:
+        return 2
+    if vict is ch:
+        return 0
+    return 1 if _sense_id(vict) in ids else 0
+
+
+def sensed_file(ch: Character, vict: Character | None) -> int:
+    """sensed() from the player's old file (sense/<bucket>/<name>.sen)."""
     if vict is None:
         mud_log("Noone.")
         return 0
@@ -388,46 +487,56 @@ def sensed(ch: Character, vict: Character | None) -> int:
 
 def remember_sensed(ch: Character, vict: Character) -> None:
     """ch's sense memory with vict in it, remembered last."""
-    path = player_file(PlayerFile.SENSE, ch.display_name())
-    if path is None:
+    g = ch.world
+    if player_file(PlayerFile.SENSE, ch.display_name()) is None:
         create_senses(ch)
         return
-    try:
-        reader = files.open_text(path)
-    except LoadError:
+    ids = _sensed_ids(ch)
+    if ids is None:
         return
-    if not files.replace(path, senses.dumps(senses.remembered(reader), _sense_id(vict)), True):
-        mud_log(f"ERROR: could not save sense memory file, {ch.display_name()}, to filename, {path}.")
+    remembered = senses.sensed(TextReader("", senses.dumps(ids, _sense_id(vict))))
+    document = character_json.senses_document(_key(ch.display_name()), remembered)
+    failed = f"ERROR: could not save sense memory file, {ch.display_name()}, to the database."
+    stored(g, lambda: g.world_store.save("senses", [document]), failed)
 
 
-# ---- the lockout file ---------------------------------------------------------------------------------------------
+# ---- the lockout list ---------------------------------------------------------------------------------------------
 
 
 def lockout_path() -> str | None:
+    """Where the lockout list was kept, as a file (its messages name it so)."""
     return player_file(PlayerFile.INTRO, "lockout")
 
 
-def lockout_names() -> list[str] | None:
-    """The names in the lockout file (see dbat.legacy.accounts.lockout_names()); None if there's no file."""
-    try:
-        return accounts.lockout_names(files.open_text(lockout_path() or ""))
-    except LoadError:
-        return None
+def _lockout_text(g: GameWorld) -> str | None:
+    found = g.world_store.all("lockout")
+    return character_json.lockout_text(found[0]) if found else None  # type: ignore[arg-type]
 
 
-def write_lockout(names: list[str]) -> bool:
+def locked_out(name: str, g: GameWorld) -> bool:
+    """Whether name is in the lockout list (characters locked out for rule violations)."""
+    text = _lockout_text(g)
+    return text is not None and accounts.locked_out(text, name)
+
+
+def locked_out_file(name: str) -> bool:
+    """locked_out() from the old file (intro/K-O/lockout.itr)."""
     path = lockout_path()
-    return path is not None and files.replace(path, "".join(f"{n}\n" for n in names))
-
-
-def delete_variables(name: str) -> None:
-    """The saved script variables of the player called name."""
-    path = player_file(PlayerFile.VARIABLES, name)
     if path is None:
-        return
+        return False
     try:
-        os.remove(path)
-    except FileNotFoundError:
-        pass
-    except OSError as e:
-        mud_log(f"SYSERR: deleting variable file {path}: {e.strerror or ''}")
+        text = files.read(path)
+    except OSError:
+        return False
+    return accounts.locked_out(text, name)
+
+
+def lockout_names(g: GameWorld) -> list[str] | None:
+    """The names in the lockout list (see dbat.legacy.accounts.lockout_names()); None if there's no list."""
+    text = _lockout_text(g)
+    return None if text is None else accounts.lockout_names(TextReader(lockout_path() or "", text))
+
+
+def write_lockout(g: GameWorld, names: list[str]) -> bool:
+    document = character_json.lockout_document("".join(f"{n}\n" for n in names))
+    return stored(g, lambda: g.world_store.replace("lockout", [document]), "SYSERR: Couldn't write the lockout list")

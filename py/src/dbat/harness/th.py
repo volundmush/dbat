@@ -52,8 +52,10 @@ from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum
 lazy from dbat.database.engine import DATABASE_FILE, open_database  # lazy: SQLAlchemy
 lazy from dbat.database.world import SqlWorld
+lazy from dbat.import_state import import_state
 lazy from dbat.import_world import import_world
 lazy from dbat.net.session import GameSession
+lazy from dbat.storage.state_files import write_state_files
 lazy from dbat.storage.world_files import write_world_files
 
 __all__ = [
@@ -64,6 +66,7 @@ __all__ = [
     "th_convert_world",
     "th_existing_player",
     "th_file_text",
+    "th_files_here",
     "th_flush_log",
     "th_import_world",
     "th_mask_script_context",
@@ -76,6 +79,7 @@ __all__ = [
     "th_sent",
     "th_shutdown",
     "th_start_again",
+    "th_state_files",
     "th_stop",
     "th_store",
     "th_take_output",
@@ -147,11 +151,19 @@ def th_convert_world() -> None:
 def th_import_world() -> None:
     """The world's files in the current directory put in its database, as dbat.import_world does: the game boots
     from that. Then written out again, as the drivers compare them after a save (help and the assemblies, written by
-    the game, aren't quite as the fixture has them)."""
+    the game, aren't quite as the fixture has them). Its players too, as dbat.import_state puts them in."""
     import_world(Path())
+    import_state(Path())
+    th_files_here()
+
+
+def th_files_here() -> None:
+    """The world and the players in the current directory's database written out as their files (a stopped game's,
+    whose last saves came as its connections closed)."""
     store = SqlWorld(open_database(DATABASE_FILE))
     try:
         write_world_files(store, Path())
+        write_state_files(store, Path())
     finally:
         store.close()
 
@@ -164,8 +176,16 @@ def th_store(g: GameWorld) -> GameWorld:
 
 def th_world_files(g: GameWorld) -> None:
     """The world in the game's database written out as its JSON files, in the current directory, as dbat.export does:
-    what the comparisons of saved files look at (the game itself writes no world files)."""
+    what the comparisons of saved files look at (the game itself writes no world files); and its players' files, as
+    the game wrote them before M2."""
     write_world_files(g.world_store, Path())
+    write_state_files(g.world_store, Path())
+
+
+def th_state_files(g: GameWorld) -> None:
+    """The players in the game's database written out as their files, in the current directory, as dbat.export does
+    (th_world_files() does too, with the world)."""
+    write_state_files(g.world_store, Path())
 
 
 def th_reopen_world(g: GameWorld) -> None:
@@ -424,6 +444,7 @@ def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> st
         out.append(f"== {ch.display_name()} sees:\n{th_output(ch)}\n")
         save_belongings(ch)
         save_player(ch)
+        th_state_files(g)
         path = player_path(PLR_FILE, ch.display_name())
         if path is not None:
             out.append(f"== {ch.display_name()} saved: {_saved_text(th_file_text(path), full)}")

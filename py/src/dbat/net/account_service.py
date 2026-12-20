@@ -196,7 +196,7 @@ def _slot(g: GameWorld, account: Account, n: int) -> CharacterSlot:
     name = account.slots[n - 1]
     if not name or name.lower() == "empty":
         return CharacterSlot(n)
-    barred = account.level <= 0 and locked_out(name)
+    barred = account.level <= 0 and locked_out(name, g)
     at = g.player_index(name)
     if at < 0 or PindexFlag.DELETED in g.player_table[at].flags:
         return CharacterSlot(n, name, locked_out=barred)

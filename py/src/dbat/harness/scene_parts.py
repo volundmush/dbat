@@ -1067,14 +1067,10 @@ def missing_in_slot(g: GameWorld) -> None:
 
 
 def locked_out_testchar(g: GameWorld) -> None:
-    """(Python's own) Testchar is in the lockout file (for rule violations)."""
-    from dbat.storage.paths import PlayerFile, player_file
+    """(Python's own) Testchar is in the lockout list (for rule violations)."""
+    from dbat.storage.players import write_lockout
 
-    path = player_file(PlayerFile.INTRO, "lockout")
-    assert path is not None
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="") as fl:
-        fl.write("Testchar\n")
+    assert write_lockout(g, ["Testchar"])
 
 
 def other_account_with_testchar(g: GameWorld) -> None:

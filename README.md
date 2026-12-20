@@ -63,6 +63,11 @@ the configuration and the text pages. It gets there from files:
   (`etc/assemblies`), the configuration (`etc/config`) and the text pages (`text/motd`, `text/news` and the rest) are
   read from the files the game always had.
 
+The players are in the same database: each player's file, the player index, their aliases, script variables,
+introductions and sense memory, and the lockout list, read from the files the game always had (`plrfiles/`, with its
+`index`, `plralias/`, `plrvars/`, `intro/` and `sense/`). What players carry, houses, mail, boards and the rest of
+`etc/` are still files.
+
 A world from before that has them in the old text files (`data/world/zon/`, `wld/`, `mob/`, `obj/`, `shp/`, `gld/` and
 `trg/`), and the server won't start on it until it is converted and imported. With the game shut down, from the same
 folder, the zones first:
@@ -71,15 +76,17 @@ folder, the zones first:
 py/.venv/bin/python -m dbat.convert_world data
 py/.venv/bin/python -m dbat.convert_content data
 py/.venv/bin/python -m dbat.import_world data
+py/.venv/bin/python -m dbat.import_state data
 ```
 
 The first two take under a minute each, compare what they wrote with the old files, and list anything in them that the
-game couldn't use. The import takes about 20 seconds on a large world, and reads everything back to check it. Each
-puts in everything, or nothing.
+game couldn't use. The world's import takes about 20 seconds on a large world, the players' a few, and each reads
+everything back to check it. Each puts in everything, or nothing.
 
-- **The database is the world from then on:** the editors and the admin panel save there, and the files aren't read
-  again. To see the world as files, for review or for git, write them out (`world/` and the others in the folder
-  given, as they were; help all in `text/help/help.hlp`):
+- **The database is the world from then on,** and the players': the game, the editors and the admin panel save there,
+  and the files aren't read again. To see them as files, for review or for git, write them out (`world/`, `plrfiles/`
+  and the others in the folder given, as they were; help all in `text/help/help.hlp`, and the players' files as the
+  Python game writes them, which reads the same as the C++'s):
 
   ```sh
   py/.venv/bin/python -m dbat.export data some/folder
@@ -87,7 +94,8 @@ puts in everything, or nothing.
 
 - **To edit files by hand,** export them, edit them, and import that folder with the game shut down
   (`python -m dbat.import_world some/folder --database data/dbat.sqlite3`): it replaces the whole world in the
-  database, and leaves the accounts.
+  database, and leaves the accounts and the players. `dbat.import_state` replaces the players the same way, and
+  leaves the world.
 
 - **The old files aren't changed,** and the game no longer reads them. Keep them somewhere safe until you're happy with
   the result.
@@ -116,7 +124,7 @@ and listed. To make it again, delete the Area in the admin panel. Builders can l
 
 The players' ships and houses can be made into Structures and Vehicles, beside the rooms they are today, to try them
 out on real data. Nothing in the game uses them yet: they stand nowhere, and the rooms and the ship objects stay. On a
-converted world, with the game shut down:
+converted world, its players imported too (it needs them, for whose each is), with the game shut down:
 
 ```sh
 py/.venv/bin/python -m dbat.convert_property data
@@ -247,11 +255,12 @@ Back up the whole `data/` folder. The database in it can't safely be copied as a
 of it with SQLite's own command, and keep that with the rest:
 
 ```sh
-sqlite3 data/dbat.sqlite3 ".backup 'accounts-backup.sqlite3'"
+sqlite3 data/dbat.sqlite3 ".backup 'game-backup.sqlite3'"
 ```
 
-It holds everyone's email address, so keep the copy private. To restore it, shut the game down, put the copy in place of
-`data/dbat.sqlite3`, and delete `dbat.sqlite3-wal` and `dbat.sqlite3-shm` if they are there.
+It holds everyone's email address, and the players, so keep the copy private. To restore it, shut the game down, put
+the copy in place of `data/dbat.sqlite3`, and delete `dbat.sqlite3-wal` and `dbat.sqlite3-shm` if they are there.
+Saving a player no longer leaves a `.bak` of their last file beside it: each save is whole, or not at all.
 
 ### Running it for real: `autorun.sh` and `portal.sh`
 

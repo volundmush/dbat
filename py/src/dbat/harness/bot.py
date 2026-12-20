@@ -402,6 +402,7 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
     _save_everything(g)
     _note_saved(before, out)
     th.th_stop(g)
+    th.th_files_here()  # (as the connections closing saved them)
     shutil.rmtree("../first", ignore_errors=True)
     shutil.copytree(".", "../first", symlinks=True)
     g = th.th_start_again(when)

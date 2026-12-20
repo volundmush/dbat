@@ -1015,7 +1015,7 @@ def _choose_slot(d: GameSession, n: int) -> None:
         d.send("Enter New Character Name: \n")
         d.new_slot = n
         d.state = ConnectionState.GET_NAME
-    elif locked_out(name) and d.account.level <= 0:
+    elif locked_out(name, d.world) and d.account.level <= 0:
         d.send("That character has been locked out for rule violations. Play another character.\n")
     else:
         d.send(f"Loading character, {name}.\r\n***Press Return***\n")
@@ -1103,7 +1103,7 @@ def _enter_game(d: GameSession) -> None:
     """Menu 1: into the game."""
     g = d.world
     ch = nn(d.character)
-    if locked_out(ch.display_name()) and d.account.level <= 0:
+    if locked_out(ch.display_name(), g) and d.account.level <= 0:
         d.send("That character has been locked out for rule violations. Play another character.\n")
         return
     load_result = enter_player_game(d)
@@ -1235,8 +1235,8 @@ def _confirm_character_delete(d: GameSession, arg: str) -> None:
             if player_i >= 0:
                 g.player_table[player_i].flags = g.player_table[player_i].flags.with_flag(PindexFlag.SELFDELETE, True)
                 remove_player(g, player_i)
-        delete_aliases(ch.display_name())
-        delete_saved(ch.display_name())
+        delete_aliases(ch.display_name(), g)
+        delete_saved(g, ch.display_name())
         delete_backup(ch)
         d.send(f"Character '{ch.display_name()}' deleted!\r\n")
         _refund_deleted_character(d)

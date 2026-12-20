@@ -97,7 +97,7 @@ def _print_lockout(ch: Character) -> None:
     if ch.is_npc():
         return
 
-    names = lockout_names()
+    names = lockout_names(ch.world)
     if names is None:
         ch.send("The lockout file does not exist.")
         return
@@ -123,7 +123,7 @@ def _lock_write(ch: Character, name: str) -> None:
     g = ch.world
     capped = CAP(name)
 
-    names = lockout_names()
+    names = lockout_names(ch.world)
     if names is None:
         ch.send("The lockout file does not exist.")
         return
@@ -148,7 +148,7 @@ def _lock_write(ch: Character, name: str) -> None:
         )
     mud_log(f"LOCKOUT: {capped} sentenced by {ch.display_name()}.")
     g.log_imm_action(f"LOCKOUT: {capped} sentenced by {ch.display_name()}.")
-    if not write_lockout(kept):
+    if not write_lockout(g, kept):
         mud_log(f"ERROR: could not save Lockout File, {lockout_path() or ''}.")
 
 

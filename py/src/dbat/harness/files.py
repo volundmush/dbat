@@ -311,12 +311,12 @@ def _kinds() -> list[kind]:
     )
     from dbat.storage.houses import load_house
     from dbat.storage.players import (
-        intro_name,
-        load_player,
-        locked_out,
-        read_aliases,
-        read_variables,
-        sensed,
+        intro_name_file,
+        load_player_file,
+        locked_out_file,
+        read_aliases_file,
+        read_variables_file,
+        sensed_file,
     )
     from dbat.storage.rent import load_rent
     from dbat.storage.text import load_context_help, load_levels, load_socials_file, read_page
@@ -361,10 +361,10 @@ def _kinds() -> list[kind]:
         return th.th_sent(c.d).text
 
     def intros(c: case_context) -> object:
-        return [intro_name(c.ch, word) for word in ("tallguy", "redhair", "Nobody", "nothing")]
+        return [intro_name_file(c.ch, word) for word in ("tallguy", "redhair", "Nobody", "nothing")]
 
     def lockout(c: case_context) -> object:
-        return [locked_out(name) for name in ("Badplayer", "cheater", "Kelvarin", "")]
+        return [locked_out_file(name) for name in ("Badplayer", "cheater", "Kelvarin", "")]
 
     def senses(c: case_context) -> object:
         from dbat.entities import Character
@@ -373,7 +373,7 @@ def _kinds() -> list[kind]:
         for id_ in (7, 42, 99):
             v = Character(c.g)
             v.id = id_
-            found.append(sensed(c.ch, v))
+            found.append(sensed_file(c.ch, v))
         return found
 
     return [
@@ -531,7 +531,7 @@ def _kinds() -> list[kind]:
             a / "plrfiles/K-O/kelvarin.plr",
             "plrfiles/K-O/kelvarin.plr",
             "empty",
-            lambda c: load_player("kelvarin", c.ch),
+            lambda c: load_player_file("kelvarin", c.ch),
             _player_roots,
             player="Kelvarin",
         ),
@@ -568,7 +568,7 @@ def _kinds() -> list[kind]:
             s / "plralias/K-O/kelvarin.alias",
             "plralias/K-O/kelvarin.alias",
             "empty",
-            lambda c: read_aliases(c.ch),
+            lambda c: read_aliases_file(c.ch),
             _player_roots,
             player="Kelvarin",
         ),
@@ -577,7 +577,7 @@ def _kinds() -> list[kind]:
             s / "plrvars/K-O/kelvarin.mem",
             "plrvars/K-O/kelvarin.mem",
             "empty",
-            lambda c: read_variables(c.ch),
+            lambda c: read_variables_file(c.ch),
             _player_roots,
             player="Kelvarin",
         ),

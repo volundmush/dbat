@@ -11,7 +11,8 @@ from pydantic import BaseModel
 from sqlalchemy import Column, Engine, Integer, Table, Text, delete, insert, select
 from sqlalchemy.dialects.sqlite import insert as upsert
 
-from dbat.database.documents import Ref, Spec, build, read_all, remove, replace_range, write, write_all
+from dbat.database.documents import Ref, Spec, build, read_all, read_one, remove, replace_range, write, write_all
+from dbat.database.state import STATE_KINDS
 from dbat.database.tables import metadata
 from dbat.storage.content_json import BuysFile as BuysFile_
 from dbat.storage.content_json import (
@@ -172,7 +173,8 @@ KINDS: dict[WorldKind, Spec] = {
     "config": Spec("config", ConfigDocument, key=None),  # one row: cedit's options
     "text_pages": Spec("text_pages", TextPageDocument, key="name"),
 }
-for _spec in KINDS.values():
+_SPECS = KINDS | STATE_KINDS
+for _spec in _SPECS.values():
     build(metadata, _spec)
 
 counters = Table(  # the next number of a kind whose numbers are never used again (Areas, prototypes)
@@ -198,29 +200,34 @@ class SqlWorld:
     def all(self, kind: WorldKind) -> list[BaseModel]:
         """Every document of the kind, in number order."""
         with self._engine.begin() as connection:
-            return read_all(connection, KINDS[kind])
+            return read_all(connection, _SPECS[kind])
+
+    def get(self, kind: WorldKind, key: int | str) -> BaseModel | None:
+        """The document of the kind with that key (a number, or a player's name in lower case), or None."""
+        with self._engine.begin() as connection:
+            return read_one(connection, _SPECS[kind], key)
 
     def save(self, kind: WorldKind, documents: Sequence[BaseModel]) -> None:
         """Each document written, in place of the one with its number."""
         with self._engine.begin() as connection:
-            write(connection, KINDS[kind], documents)
+            write(connection, _SPECS[kind], documents)
 
     def save_range(self, kind: WorldKind, low: int, high: int, documents: Sequence[BaseModel]) -> None:
         """The documents numbered from low to high made these (a zone's content, saved whole)."""
         with self._engine.begin() as connection:
-            replace_range(connection, KINDS[kind], low, high, documents)
+            replace_range(connection, _SPECS[kind], low, high, documents)
 
     def replace(self, kind: WorldKind, documents: Sequence[BaseModel]) -> None:
         """The kind's documents made these, whole (a table saved whole: help, socials, assemblies, the
         configuration)."""
-        spec = KINDS[kind]
+        spec = _SPECS[kind]
         with self._engine.begin() as connection:
             connection.execute(delete(spec.t))
             write_all(connection, spec, documents)
 
     def delete(self, kind: WorldKind, number: int | str) -> None:
         with self._engine.begin() as connection:
-            remove(connection, KINDS[kind], number)
+            remove(connection, _SPECS[kind], number)
 
     def counter(self, kind: WorldKind) -> int | None:
         """The next number of the kind, if one has been kept."""
@@ -243,3 +250,11 @@ class SqlWorld:
                 write_all(connection, KINDS[kind], docs)
             if following:
                 connection.execute(insert(counters), [{"kind": k, "next": n} for k, n in following.items()])
+
+    def replace_state(self, documents: Mapping[WorldKind, Sequence[BaseModel]]) -> None:
+        """The game's whole state made these documents, in one go (an import)."""
+        with self._engine.begin() as connection:
+            for spec in STATE_KINDS.values():
+                connection.execute(delete(spec.t))
+            for kind, docs in documents.items():
+                write_all(connection, STATE_KINDS[kind], docs)
