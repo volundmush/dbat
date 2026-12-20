@@ -20,6 +20,8 @@ from dbat.olc.editor import Editor
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.text_editor import TextSlot
+from dbat.storage import history
+from dbat.storage.game_keys import help_key
 from dbat.storage.text import save_help
 from dbat.storage.world import index_boot
 from dbat.structs import GameWorld, HelpEntry
@@ -113,12 +115,21 @@ class HelpEditor(Editor):
         g = self.world
         self.send("Help saved to disk.\r\n")
         g.send_to_imm(f"@gHedit@D: @w{self.ch.name}@G has just edited and saved, @Y{self.help.keywords}@G.@n")
+        was = None if self.index is None else help_key(g, g.help_table[self.index])
+        before = None if was is None else history.snapshot(g, "help", was)
+        text = self.help.entry
         if self.index is None:
             g.help_table.append(copy.copy(self.help))
         else:
             g.help_table[self.index] = copy.copy(self.help)
         g.mark_unsaved(HEDIT_PERMISSION, SaveKind.HLP)
         save_help_to_disk(g)
+        # in the history: the entry as it was, and as it is now (by its new first keyword, if that changed)
+        now = help_key(g, text=text)
+        if was is not None:
+            history.record(g, self.who(), "help", was, before)
+        if now is not None and now != was:
+            history.record(g, self.who(), "help", now, None)
 
     def confirm_save(self, line: str) -> None:
         h = self.help

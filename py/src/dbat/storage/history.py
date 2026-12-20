@@ -1,10 +1,13 @@
 """The world's side of the history of changes (storage/changes.py): each zone's, room's, Area's, prototype's,
 Structure's and Vehicle's document as JSON, and each mob's, object's, shop's, guild's and trigger's, as the admin panel
-has it (storage/world_json.py, storage/structure_json.py, storage/content_json.py), and a change to one recorded with
-what it was before and is after.
+has it (storage/world_json.py, storage/structure_json.py, storage/content_json.py), and each help entry's, social's and
+assembly's (storage/game_json.py), and a change to one recorded with what it was before and is after.
+
+Most are known by a number; a help entry by its first keyword and a social by its command (their Key is a str).
 
 The admin panel records its changes here, and so do the telnet editors (redit, zedit, areaedit, medit, oedit, sedit,
-gedit, trigedit) when they save, so that the history has both while both exist. Who made one is an account's name.
+gedit, trigedit, hedit, aedit, assedit) when they save, so that the history has both while both exist. Who made one is
+an account's name.
 
 A prototype's change is recorded as kind "prototype", its key saying which kind: "#SP2" (structure prototype 2), "#VP2"
 (the history's kinds are short)."""
@@ -14,6 +17,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from dbat.entities.location import GridKind
+from dbat.storage import game_keys
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 
 if TYPE_CHECKING:
@@ -22,9 +26,11 @@ if TYPE_CHECKING:
     from dbat.entities import Character
     from dbat.storage.changes import Action, Change, Kind
     from dbat.structs import GameWorld
-lazy from dbat.storage import content_json, structure_json, world_json  # lazy: pydantic
+lazy from dbat.storage import content_json, game_json, structure_json, world_json  # lazy: pydantic
 
-__all__ = ["Thing", "document_of", "key_of", "record", "snapshot", "thing_of", "who"]
+__all__ = ["Key", "Thing", "document_of", "key_of", "record", "snapshot", "thing_of", "who"]
+
+type Key = int | str  # a thing's number, or its name (a help entry's, a social's)
 
 type Thing = Literal[
     "zone",
@@ -39,6 +45,9 @@ type Thing = Literal[
     "shop",
     "guild",
     "trigger",
+    "help",
+    "social",
+    "assembly",
 ]
 
 # the world's content: its key's letters ("#M100" a mob prototype, "#SH30" a shop)
@@ -56,9 +65,9 @@ def who(ch: Character) -> str:
     return ch.desc.account.user if ch.desc is not None and ch.desc.account.user else ch.name
 
 
-def key_of(kind: Thing, number: int) -> str:
+def key_of(kind: Thing, number: Key) -> str:
     """How a change names it: "30" (a zone), "#R300", "#A2", "#SP2", "#VP2", "#S5", "#V7"; the world's content
-    "#M100", "#O100", "#SH100", "#G100", "#T100"."""
+    "#M100", "#O100", "#SH100", "#G100", "#T100"; "help:ARMOR", "social:smile", "#O100" (an assembly)."""
     match kind:
         case "room":
             return f"#R{number}"
@@ -74,6 +83,10 @@ def key_of(kind: Thing, number: int) -> str:
             return f"#V{number}"
         case "mob" | "object" | "shop" | "guild" | "trigger":
             return f"#{CONTENT_LETTERS[kind]}{number}"
+        case "help" | "social":
+            return f"{kind}:{number}"
+        case "assembly":
+            return f"#O{number}"
 
 
 def _stored(kind: Thing) -> Kind:
@@ -84,8 +97,8 @@ def _stored(kind: Thing) -> Kind:
             return kind
 
 
-def thing_of(change: Change) -> tuple[Thing, int] | None:
-    """What a change changed, and its number; None for an account's."""
+def thing_of(change: Change) -> tuple[Thing, Key] | None:
+    """What a change changed, and its number (or name); None for an account's."""
     key = change.key
     match change.kind:
         case "account":
@@ -103,10 +116,16 @@ def thing_of(change: Change) -> tuple[Thing, int] | None:
             return change.kind, int(key[2:])
         case "mob" | "object" | "shop" | "guild" | "trigger":
             return change.kind, int(key.removeprefix(f"#{CONTENT_LETTERS[change.kind]}"))
+        case "help" | "social":
+            return change.kind, key.removeprefix(f"{change.kind}:")
+        case "assembly":
+            return "assembly", int(key.removeprefix("#O"))
 
 
-def document_of(g: GameWorld, kind: Thing, number: int) -> BaseModel | None:
-    """Its document now; None if there's no such thing."""
+def document_of(g: GameWorld, kind: Thing, number: Key) -> BaseModel | None:
+    """Its document now; None if there's no such thing (or the key is of the wrong sort for its kind)."""
+    if isinstance(number, str):
+        return _named_document(g, kind, number)
     match kind:
         case "room":
             room = g.room(room_vnum(number)) if number >= 0 else None
@@ -138,16 +157,33 @@ def document_of(g: GameWorld, kind: Thing, number: int) -> BaseModel | None:
         case "trigger":
             trig = g.trigger_prototypes.find(trig_vnum(number)) if number >= 0 else None
             return None if trig is None else content_json.trigger_document(trig)
+        case "assembly":
+            a = g.assembly(obj_vnum(number)) if number >= 0 else None
+            return None if a is None else game_json.assembly_document(a)
+        case _:
+            return None
 
 
-def snapshot(g: GameWorld, kind: Thing, number: int) -> str | None:
+def _named_document(g: GameWorld, kind: Thing, key: str) -> BaseModel | None:
+    match kind:
+        case "help":
+            entry = game_keys.help_entry(g, key)
+            return None if entry is None else game_json.help_document(entry)
+        case "social":
+            social = game_keys.socials_keyed(g).get(key)
+            return None if social is None else game_json.social_document(social)
+        case _:
+            return None
+
+
+def snapshot(g: GameWorld, kind: Thing, number: Key) -> str | None:
     """Its document now as JSON, as a change keeps it; None if there's no such thing."""
     document = document_of(g, kind, number)
     return None if document is None else document.model_dump_json()
 
 
 def record(
-    g: GameWorld, who: str, kind: Thing, number: int, before: str | None, action: Action | None = None
+    g: GameWorld, who: str, kind: Thing, number: Key, before: str | None, action: Action | None = None
 ) -> Change | None:
     """The change to it since its snapshot `before`, recorded as who's: made, changed or deleted, unless another action
     is given (an undo). None if nothing changed, or it couldn't be recorded (logged)."""

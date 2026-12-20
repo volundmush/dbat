@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from dbat.consts import (
     AffFlag,
     Apply,
+    AssemblyType,
     ContextHelp,
     Direction,
     ExtraFlag,
@@ -41,12 +42,13 @@ from dbat.entities import Character, Guild, Object, Room, Shop, Zone
 from dbat.entities.areas import Area, Shape, TileOverride
 from dbat.entities.room import Exit
 from dbat.net.colour import colourize
-from dbat.olc import areaedit, gedit, medit, oedit, redit, sedit, zedit
+from dbat.olc import aedit, areaedit, assedit, gedit, hedit, medit, oedit, redit, sedit, zedit
 from dbat.olc.fields import Field, FieldKind, fields_of
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
+from dbat.storage import game_json
 from dbat.storage.structure_json import StructureDocument
 from dbat.storage.text import NO_HELP
 from dbat.storage.world_json import (
@@ -56,7 +58,7 @@ from dbat.storage.world_json import (
     VehiclePrototypeFile,
     ZoneSettings,
 )
-from dbat.structs import GameWorld
+from dbat.structs import Assembly, AssemblyComponent, GameWorld, HelpEntry, SocialMessages
 lazy from dbat.commands.informative.help import search_help
 
 __all__ = ["DOCUMENTS", "DocumentKind", "Limits", "limits", "model_schema", "schema"]
@@ -76,7 +78,19 @@ DOCUMENTS: dict[DocumentKind, type[BaseModel]] = {
     "vehicles": StructureDocument,
 }
 
-_EDITORS = (areaedit, gedit, medit, oedit, redit, sedit, trigedit, zedit)  # (imported for their field tables)
+_EDITORS = (
+    aedit,
+    areaedit,
+    assedit,
+    gedit,
+    hedit,
+    medit,
+    oedit,
+    redit,
+    sedit,
+    trigedit,
+    zedit,
+)  # (imported for their field tables)
 _DRAFT = "http://json-schema.org/draft-07/schema#"
 _REF = "#/definitions/{model}"
 
@@ -373,6 +387,30 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "open": _As(Guild, "open", title="Opens (hour)"),
         "close": _As(Guild, "close", title="Closes (hour)"),
     },
+    "HelpDocument": {
+        "keywords": _As(HelpEntry, "keywords", title='Keywords (words, or "words in quotes"; the first names it)'),
+        "text": _As(HelpEntry, "entry", title="Text", block=True),
+        "min_level": _As(HelpEntry, "min_level", title="Min level (who may read it)"),
+    },
+    "SocialDocument": {
+        "command": _As(SocialMessages, "command"),
+        "sort_as": _As(SocialMessages, "sort_as"),
+        "hide": _As(SocialMessages, "hide", title="Shown even to whom can't see who does it"),
+        "min_char_position": _As(SocialMessages, "min_char_position", one_of=Position),
+        "min_victim_position": _As(SocialMessages, "min_victim_position", one_of=Position),
+        "min_level_char": _As(SocialMessages, "min_level_char"),
+        **{name: _As(SocialMessages, name) for name in game_json.MESSAGES},
+    },
+    "AssemblyDocument": {
+        "product": _As(Assembly, "lVnum", title="Product (the object made)", fixed=True),
+        "type": _As(Assembly, "uchAssemblyType", one_of=AssemblyType),
+        "components": _As(Assembly, "components"),
+    },
+    "ComponentFile": {
+        "object": _As(AssemblyComponent, "lVnum", title="Object"),
+        "extract": _As(title="Used up in the making"),
+        "in_the_room": _As(title="In the room (else carried)"),
+    },
     "TriggerPrototypeFile": {
         "number": _As(title="Number", fixed=True),
         "name": _As(Trigger, "name"),
@@ -414,6 +452,10 @@ _TITLES = {
     "BuysFile": "Buys",
     "GuildFile": "Guild",
     "TriggerPrototypeFile": "Trigger",
+    "HelpDocument": "Help entry",
+    "SocialDocument": "Social",
+    "AssemblyDocument": "Assembly",
+    "ComponentFile": "Component",
 }
 
 

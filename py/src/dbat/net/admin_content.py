@@ -174,7 +174,7 @@ def _in_use(uses: list[str], singular: str, number: int) -> None:
         raise Refused("in_use", f"{singular.capitalize()} {number} is used by {shown}: take those out first.")
 
 
-class _InZone(PanelKind):
+class _InZone(PanelKind[int]):
     """A kind numbered in its zone's range, whom the zone rule lets edit, listed by zone and by a search."""
 
     def may_edit(self, g: GameWorld, account: Account, number: int) -> None:
@@ -222,7 +222,7 @@ class Mobs(_InZone):
     def editor_number(self, session: object) -> int | None:
         return session.vnum.value if isinstance(session, MobEditor) else None
 
-    def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
+    def write(self, g: GameWorld, account: Account, number: int, document: BaseModel, new: bool) -> None:
         assert isinstance(document, MobPrototypeFile)
         _check(g, "mob", document)
         vnum = mob_vnum(document.number)
@@ -281,7 +281,7 @@ class Objects(_InZone):
             return session.vnum.value
         return None
 
-    def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
+    def write(self, g: GameWorld, account: Account, number: int, document: BaseModel, new: bool) -> None:
         assert isinstance(document, ObjectPrototypeFile)
         _check(g, "object", document)
         vnum = obj_vnum(document.number)
@@ -374,7 +374,7 @@ class Shops(_InZone):
     def editor_number(self, session: object) -> int | None:
         return session.number.value if isinstance(session, ShopEditor) else None
 
-    def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
+    def write(self, g: GameWorld, account: Account, number: int, document: BaseModel, new: bool) -> None:
         assert isinstance(document, ShopFile)
         _check(g, "shop", document)
         vnum = shop_vnum(document.number)
@@ -418,7 +418,7 @@ class Guilds(_InZone):
     def editor_number(self, session: object) -> int | None:
         return session.number.value if isinstance(session, GuildEditor) else None
 
-    def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
+    def write(self, g: GameWorld, account: Account, number: int, document: BaseModel, new: bool) -> None:
         assert isinstance(document, GuildFile)
         _check(g, "guild", document)
         vnum = guild_vnum(document.number)
@@ -462,7 +462,7 @@ class Triggers(_InZone):
     def editor_number(self, session: object) -> int | None:
         return session.vnum.value if isinstance(session, TriggerEditor) else None
 
-    def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
+    def write(self, g: GameWorld, account: Account, number: int, document: BaseModel, new: bool) -> None:
         assert isinstance(document, TriggerPrototypeFile)
         _check(g, "trigger", document)
         vnum = trig_vnum(document.number)

@@ -24,6 +24,9 @@ type Kind = Literal[
     "shop",
     "guild",
     "trigger",
+    "help",
+    "social",
+    "assembly",
 ]  # (a prototype's key says which: "#SP2", "#VP2")
 type Action = Literal["create", "change", "delete", "undo"]
 

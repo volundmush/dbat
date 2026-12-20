@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import importlib
 from abc import ABC, abstractmethod
-from typing import ClassVar
+from typing import Any, ClassVar, cast
 
 from pydantic import BaseModel
 
@@ -27,34 +27,39 @@ from dbat.structs import GameWorld
 __all__ = ["KINDS", "PanelKind", "create", "delete", "find", "kinds", "put", "register", "undo_to"]
 
 
-class PanelKind(ABC):
-    """A kind of thing the panel edits, each one known by its number (its document's "number")."""
+class PanelKind[K: (int, str)](ABC):
+    """A kind of thing the panel edits, each one known by its key K: its number (its document's "number"), or its name
+    (a help entry's first keyword, a social's command)."""
 
     thing: ClassVar[Thing]  # in the history
     route: ClassVar[str]  # in the API's paths: /admin/<route>/<number>
     singular: ClassVar[str]  # in what's said: "There is no mob 300."
     model: ClassVar[type[BaseModel]]  # its document
     listed: ClassVar[type[BaseModel]]  # what its list shows of one
+    key_type: ClassVar[type[int] | type[str]] = int  # K, for the API's paths
 
-    def number_of(self, document: BaseModel) -> int:
-        number = getattr(document, "number", None)
-        assert isinstance(number, int)
-        return number
+    def number_of(self, document: BaseModel) -> K:
+        return cast("K", vars(document)["number"])
+        return cast("K", document.number)
+
+    def keeps_number(self, document: BaseModel, number: K) -> bool:
+        """Whether the document is still of the one with this key (a document may not change it)."""
+        return self.number_of(document) == number
 
     @abstractmethod
-    def may_edit(self, g: GameWorld, account: Account, number: int) -> None:
+    def may_edit(self, g: GameWorld, account: Account, number: K) -> None:
         """Refused (not_allowed) unless the account may edit the one numbered so (or make it)."""
 
-    def editing(self, g: GameWorld, number: int) -> str | None:
+    def editing(self, g: GameWorld, number: K) -> str | None:
         """Who has it open in a telnet editor, if anyone."""
         return None
 
     @abstractmethod
-    def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
-        """The document put into the game, as its editor's save puts it, and saved; Refused (bad_document) if it
-        can't be, with nothing changed."""
+    def write(self, g: GameWorld, account: Account, number: K, document: BaseModel, new: bool) -> None:
+        """The document put into the game as the one with this key, as its editor's save puts it, and saved; Refused
+        (bad_document) if it can't be, with nothing changed."""
 
-    def remove(self, g: GameWorld, account: Account, number: int) -> None:
+    def remove(self, g: GameWorld, account: Account, number: K) -> None:
         """The one numbered so deleted, and saved; Refused if it can't be."""
         raise Refused("cannot_delete", f"{_a(self.singular).capitalize()} isn't deleted from the admin panel.")
 
@@ -63,18 +68,21 @@ class PanelKind(ABC):
         """Its list: those that match q (in their number or names), in the zone if one is given, up to limit."""
 
 
-KINDS: dict[Thing, PanelKind] = {}  # (as registered so far: kinds() has them all)
-_MODULES = ("dbat.net.admin_content",)  # where the kinds are, each registering itself as it's imported
+KINDS: dict[Thing, PanelKind[Any]] = {}  # (as registered so far: kinds() has them all)
+_MODULES = (
+    "dbat.net.admin_content",
+    "dbat.net.admin_game",
+)  # where the kinds are, each registering itself as it's imported
 
 
-def kinds() -> dict[Thing, PanelKind]:
+def kinds() -> dict[Thing, PanelKind[Any]]:
     """Every kind the panel edits, by its Thing."""
     for module in _MODULES:
         importlib.import_module(module)
     return KINDS
 
 
-def register[K: PanelKind](kind: type[K]) -> type[K]:
+def register[P: PanelKind[Any]](kind: type[P]) -> type[P]:
     """A class decorator: the kind is one the panel edits."""
     made = kind()
     KINDS[made.thing] = made
@@ -85,7 +93,7 @@ def _a(word: str) -> str:
     return ("an " if word[:1].lower() in "aeiou" else "a ") + word
 
 
-def find(g: GameWorld, kind: PanelKind, number: int) -> BaseModel:
+def find[K: (int, str)](g: GameWorld, kind: PanelKind[K], number: K) -> BaseModel:
     """The document of the one numbered so; Refused (no_such_thing) if there's none."""
     document = history.document_of(g, kind.thing, number)
     if document is None:
@@ -93,44 +101,46 @@ def find(g: GameWorld, kind: PanelKind, number: int) -> BaseModel:
     return document
 
 
-def _not_open(g: GameWorld, kind: PanelKind, number: int) -> None:
+def _not_open[K: (int, str)](g: GameWorld, kind: PanelKind[K], number: K) -> None:
     who = kind.editing(g, number)
     if who is not None:
         raise Refused("being_edited", f"{who} has it open in an editor: try again once they're done.")
 
 
-def put(
-    g: GameWorld, account: Account, kind: PanelKind, number: int, document: BaseModel, if_match: str | None
+def put[K: (int, str)](
+    g: GameWorld, account: Account, kind: PanelKind[K], number: K, document: BaseModel, if_match: str | None
 ) -> Change | None:
     """The one numbered so changed to the document."""
     find(g, kind, number)
     kind.may_edit(g, account, number)
     _not_open(g, kind, number)
     admin_writes.unchanged(g, kind.thing, number, if_match)
-    if kind.number_of(document) != number:
+    if not kind.keeps_number(document, number):
         raise Refused(
             "bad_document",
             f"{_a(kind.singular).capitalize()}'s number can't be changed: make a new one, and delete this.",
         )
     before = history.snapshot(g, kind.thing, number)
-    kind.write(g, account, document, new=False)
+    kind.write(g, account, number, document, new=False)
     return admin_writes.record(g, account, kind.thing, number, before)
 
 
-def create(g: GameWorld, account: Account, kind: PanelKind, document: BaseModel) -> Change | None:
+def create[K: (int, str)](g: GameWorld, account: Account, kind: PanelKind[K], document: BaseModel) -> Change | None:
     """A new one, numbered as its document says."""
     number = kind.number_of(document)
-    if number < 0:
+    if isinstance(number, int) and number < 0:
         raise Refused("bad_document", f"{_a(kind.singular).capitalize()}'s number can't be below 0.")
     if history.document_of(g, kind.thing, number) is not None:
         raise Refused("exists", f"There is {_a(kind.singular)} {number} already.")
     kind.may_edit(g, account, number)
     _not_open(g, kind, number)
-    kind.write(g, account, document, new=True)
+    kind.write(g, account, number, document, new=True)
     return admin_writes.record(g, account, kind.thing, number, None)
 
 
-def delete(g: GameWorld, account: Account, kind: PanelKind, number: int, if_match: str | None) -> Change | None:
+def delete[K: (int, str)](
+    g: GameWorld, account: Account, kind: PanelKind[K], number: K, if_match: str | None
+) -> Change | None:
     find(g, kind, number)
     kind.may_edit(g, account, number)
     _not_open(g, kind, number)
@@ -140,7 +150,9 @@ def delete(g: GameWorld, account: Account, kind: PanelKind, number: int, if_matc
     return admin_writes.record(g, account, kind.thing, number, before)
 
 
-def undo_to(g: GameWorld, account: Account, kind: PanelKind, number: int, target: BaseModel | None) -> None:
+def undo_to[K: (int, str)](
+    g: GameWorld, account: Account, kind: PanelKind[K], number: K, target: BaseModel | None
+) -> None:
     """The one numbered so made as target says (made again if it was deleted), or deleted if target is None. (The
     history's undo records it.)"""
     kind.may_edit(g, account, number)
@@ -150,4 +162,4 @@ def undo_to(g: GameWorld, account: Account, kind: PanelKind, number: int, target
         if exists:
             kind.remove(g, account, number)
         return
-    kind.write(g, account, target, new=not exists)
+    kind.write(g, account, number, target, new=not exists)

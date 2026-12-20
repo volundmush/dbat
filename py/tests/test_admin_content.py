@@ -88,7 +88,7 @@ def _trigger(g: GameWorld, n: int) -> TriggerPrototypeFile:
     return trigger_document(nn(g.trigger_prototypes.find(trig_vnum(n))))
 
 
-def _tag(g: GameWorld, kind: PanelKind, n: int) -> str:
+def _tag(g: GameWorld, kind: PanelKind[int], n: int) -> str:
     return etag(nn(document_of(g, kind.thing, n)))
 
 
@@ -313,7 +313,7 @@ def test_shops_guilds_and_triggers_refused(world: GameWorld) -> None:
     g = world
     shop = _shop(g, 300)
 
-    def refused(kind: PanelKind, number: int, document: Any) -> str:
+    def refused(kind: PanelKind[int], number: int, document: Any) -> str:
         return _refused("bad_document", admin_kinds.put, g, BOSS, kind, number, document, "*")
 
     assert refused(SHOPS, 300, shop.model_copy(update={"keeper": 999})) == "Keeper: there is no mob 999."

@@ -10,7 +10,7 @@ what the editors would refuse (net/admin_rules.py). Each is logged to staff, as 
 from __future__ import annotations
 
 import hashlib
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ValidationError
 
@@ -28,7 +28,7 @@ from dbat.olc.redit import RoomEditor, redit_save_internally
 from dbat.olc.zedit import ZoneEditor
 from dbat.storage import history
 from dbat.storage.changes import Change
-from dbat.storage.history import INSTANCE_KINDS, PROTOTYPE_KINDS, Thing, thing_of
+from dbat.storage.history import INSTANCE_KINDS, PROTOTYPE_KINDS, Key, Thing, thing_of
 from dbat.storage.structure_json import StructureDocument, fill_structure
 from dbat.storage.structures import make_structure, save_structure
 from dbat.storage.world import delete_area_file, delete_prototype_file, save_area, save_prototype, save_zone
@@ -109,11 +109,13 @@ def must_edit(account: Account, zone: Zone | None, number: int | None) -> None:
                   f"You may not edit zone {number}.")  # fmt: skip
 
 
-def editing(g: GameWorld, kind: Thing, number: int) -> str | None:
+def editing(g: GameWorld, kind: Thing, number: Key) -> str | None:
     """Who has it open in a telnet editor, if anyone: a room in redit (or its resets in zedit), a zone in zedit, an Area
     in areaedit; a kind of admin_kinds', as it says."""
     if kind in admin_kinds.kinds():
         return admin_kinds.kinds()[kind].editing(g, number)
+    if isinstance(number, str):
+        return None
     for d in g.each_connection():
         session = d.olc
         match kind:
@@ -134,13 +136,13 @@ def editing(g: GameWorld, kind: Thing, number: int) -> str | None:
     return None
 
 
-def _not_open(g: GameWorld, kind: Thing, number: int) -> None:
+def _not_open(g: GameWorld, kind: Thing, number: Key) -> None:
     who = editing(g, kind, number)
     if who is not None:
         raise Refused("being_edited", f"{who} has it open in an editor: try again once they're done.")
 
 
-def unchanged(g: GameWorld, kind: Thing, number: int, if_match: str | None) -> None:
+def unchanged(g: GameWorld, kind: Thing, number: Key, if_match: str | None) -> None:
     """Refused unless If-Match names the document as it is now ("*": whatever it is)."""
     if if_match is None:
         raise Refused(
@@ -152,7 +154,7 @@ def unchanged(g: GameWorld, kind: Thing, number: int, if_match: str | None) -> N
         raise Refused("changed", "It has changed since it was read: read it again.")
 
 
-def record(g: GameWorld, account: Account, kind: Thing, number: int, before: str | None,
+def record(g: GameWorld, account: Account, kind: Thing, number: Key, before: str | None,
             action: Literal["undo"] | None = None) -> Change | None:  # fmt: skip
     """The change recorded in the history, and logged to staff (as the editors' "OLC: ... edits room 300")."""
     change = history.record(g, account.user, kind, number, before, action)
@@ -611,6 +613,11 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
     except ValidationError:
         raise Refused("cannot_undo", "That change was recorded in a form the game no longer reads.") from None
     action: Literal["undo"] = "undo"
+    if kind in admin_kinds.kinds():
+        admin_kinds.undo_to(g, account, admin_kinds.kinds()[kind], cast("Any", number), target)
+        return record(g, account, kind, number, now, action)
+    if isinstance(number, str):
+        raise Refused("cannot_undo", "That change can't be undone.")
     match kind, target:
         case "zone", None:
             raise Refused("cannot_undo", "Zones aren't deleted.")
@@ -647,8 +654,6 @@ def undo(g: GameWorld, account: Account, change_id: int) -> Change | None:
         case "structure" | "vehicle", StructureDocument():
             _must_edit_prototypes(account)
             _write_instance(g, _instance(g, INSTANCE_KINDS[kind], number), target)
-        case _ if kind in admin_kinds.kinds():
-            admin_kinds.undo_to(g, account, admin_kinds.kinds()[kind], number, target)
         case _:
             raise Refused("cannot_undo", "That change can't be undone.")
     return record(g, account, kind, number, now, action)

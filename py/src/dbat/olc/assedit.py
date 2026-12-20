@@ -9,6 +9,7 @@ from dbat.consts import AssemblyType, ConnectionState
 from dbat.entities.assemblies import assemblyAddComponent, assemblyCreate, assemblyDestroy
 from dbat.olc.editor import Editor
 from dbat.olc.fields import Field, FieldKind, fields
+from dbat.storage import history
 from dbat.storage.etc import save_assemblies
 from dbat.structs import Assembly, AssemblyComponent, obj_vnum
 from dbat.util.asserts import nn
@@ -75,12 +76,14 @@ class AssemblyEditor(Editor):
         match line[:1]:
             case "q" | "Q":
                 # due to the infrequent use of this code and restricted use, I decided to copy over changes regardless.
+                before = history.snapshot(g, "assembly", self.vnum.value)
                 assemblyDestroy(g, self.vnum)
                 assemblyCreate(g, self.vnum, self.type)
                 for part in self.components:
                     assemblyAddComponent(g, self.vnum, part.lVnum, part.bExtract, part.bInRoom)
                 ch.send("\r\nSaving all assemblies\r\n")
                 save_assemblies(g)
+                history.record(g, self.who(), "assembly", self.vnum.value, before)
                 self.leave()
             case "t" | "T":
                 self.type_menu()

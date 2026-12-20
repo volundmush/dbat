@@ -25,6 +25,7 @@ from admin_serving import PASSWORD, AdminSite, admin_site_fixture
 from dbat.entities.areas import Coordinates
 from dbat.entities.location import GridKind
 from dbat.storage import world_json
+from dbat.storage.game_keys import help_entry
 from dbat.util.asserts import nn
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, trig_vnum
 
@@ -499,6 +500,46 @@ def test_shops_guilds_and_triggers_in_firefox(admin_site: AdminSite, tmp_path: P
             assert b.wait_text("main h1", "Guild 301") == "Guild 301: no master"
             assert nn(g.guild(guild_vnum(301))).charge == 1.0
             b.shot("12-guild")
+        finally:
+            b.close()
+
+    admin_site.run(client)
+
+
+def test_help_socials_and_assemblies_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
+    g = admin_site.served.g
+
+    def client(c: httpx.Client) -> None:
+        root = str(c.base_url).removesuffix("/api/v1/")
+        b = Browser(tmp_path)
+        try:
+            _sign_in(b, root, "Boss")
+            b.click("#nav a[href='#/help']")
+            assert b.wait_text("main h1", "Help (") == "Help (1)"
+            b.click("main .actions button")  # New help entry
+            b.cmd("POST", "/alert/text", {"text": '"great wyrms" dragons'})
+            b.cmd("POST", "/alert/accept", {})
+            assert b.wait_text("main h1", "Help entry great wyrms") == 'Help entry great wyrms: "GREAT WYRMS" DRAGONS'
+            assert b.wait_text("#notice", "made") == "Help entry great wyrms made."
+            text = b.find("textarea[name='root[text]']")
+            b.cmd("POST", f"/element/{text}/clear", {})
+            b.cmd("POST", f"/element/{text}/value", {"text": "They are large."})
+            b.js("arguments[0].dispatchEvent(new Event('change'))", {EL: text})
+            b.click("button.primary")
+            assert b.wait_text("#notice", "Saved") == "Saved."
+            assert "They are large." in nn(help_entry(g, "great wyrms")).entry
+            assert "change help help:great wyrms" in b.wait_text(".history", "help:great wyrms")
+            b.shot("13-help")
+
+            b.click("#nav a[href='#/socials']")
+            b.click("main a[href='#/social/nod']")
+            assert b.wait_text("main h1", "Social nod") == "Social nod: nod"
+            b.shot("14-social")
+
+            b.click("#nav a[href='#/assemblies']")
+            b.click("main a[href='#/assembly/300']")
+            assert b.wait_text("main h1", "Assembly 300") == "Assembly 300: object 300"
+            b.shot("15-assembly")
         finally:
             b.close()
 

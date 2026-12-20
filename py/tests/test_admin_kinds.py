@@ -41,7 +41,7 @@ class TriggerListed(BaseModel):
     name: str
 
 
-class _TestTriggers(PanelKind):
+class _TestTriggers(PanelKind[int]):
     """Triggers, as a kind of the panel's, for this test: only an Admin may edit them; one is open in an editor if
     `open` names it."""
 
@@ -59,7 +59,7 @@ class _TestTriggers(PanelKind):
     def editing(self, g: GameWorld, number: int) -> str | None:
         return "Mason" if number == self.open else None
 
-    def write(self, g: GameWorld, account: Account, document: BaseModel, new: bool) -> None:
+    def write(self, g: GameWorld, account: Account, number: int, document: BaseModel, new: bool) -> None:
         assert isinstance(document, TriggerPrototypeFile)
         trig = g.trigger_prototypes.find(trig_vnum(document.number)) or TriggerPrototype(
             vnum=trig_vnum(document.number)

@@ -15,6 +15,8 @@ from dbat.consts import (
 )
 from dbat.olc.editor import Editor
 from dbat.olc.fields import REFUSED, Field, FieldKind, fields
+from dbat.storage import history
+from dbat.storage.game_keys import social_key
 from dbat.storage.text import save_socials
 from dbat.structs import GameWorld, SocialMessages
 from dbat.util.log import mudlog
@@ -201,6 +203,9 @@ class SocialEditor(Editor):
     def save(self) -> None:
         """Puts the social into the table and writes the socials out"""
         g = self.world
+        saved = self.action
+        was = None if self.adding() else social_key(g, self.found())
+        before = None if was is None else history.snapshot(g, "social", was)
         if self.adding():
             g.top_of_socialt += 1
             if len(g.soc_mess_list) > g.top_of_socialt:
@@ -214,6 +219,12 @@ class SocialEditor(Editor):
         create_command_list(g)
         g.mark_unsaved(AEDIT_PERMISSION, SaveKind.ACT)
         _save_to_disk(g)  # autosave by Rumble
+        # in the history: the social as it was, and as it is now (by its new command, if that changed)
+        now = social_key(g, saved)
+        if was is not None:
+            history.record(g, self.who(), "social", was, before)
+        if now is not None and now != was:
+            history.record(g, self.who(), "social", now, None)
 
     def main_choice(self, line: str) -> None:
         answer = line[:1]

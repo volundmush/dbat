@@ -10,6 +10,10 @@
 - a mob's or object's trigger that isn't there (the script editor asks again); a shop's keeper, products or rooms, or
   a guild's master, that aren't there (sedit and gedit ask again); a shop's or guild's message that would be an unsafe
   format (npc_message() would refuse it, and the loader puts the default in its place);
+- a help entry with no keywords, or the placeholder's (hedit asks again); its keywords starting with $, or a line of
+  its text with # (in the help file, those end it, or the entry: it would be read back wrong, or not at all);
+- a social's command or sort that isn't one word, or a message more than one line (its file has a line for each);
+- an assembly's product or component that isn't there (assedit asks again);
 - a zone's builders changed by a Builder (zedit: "Access Denied"), its range changed by anyone below Implementor, or to
   one overlapping another zone's or leaving out a mob, object, trigger, shop or guild (which the next save would
   destroy: zedit.left_outside).
@@ -36,6 +40,7 @@ from dbat.storage.content_json import (
     ShopFile,
     TriggerPrototypeFile,
 )
+from dbat.storage.game_json import MESSAGES, AssemblyDocument, HelpDocument, SocialDocument
 from dbat.storage.world_json import (
     AreaFile,
     BadDocument,
@@ -61,6 +66,7 @@ __all__ = [
     "ContentDocument",
     "area_problems",
     "content_problems",
+    "game_problems",
     "must_be_better",
     "prototype_problems",
     "room_problems",
@@ -184,6 +190,38 @@ def content_problems(g: GameWorld, document: ContentDocument) -> set[str]:
             problems.update(_messages(document, ("no_such_skill", "not_enough_gold")))
         case TriggerPrototypeFile():
             pass
+    return problems
+
+
+def game_problems(g: GameWorld, document: HelpDocument | SocialDocument | AssemblyDocument) -> set[str]:
+    """A help entry's, social's or assembly's: its limits, and what its editor refuses."""
+    problems = set(_limits(document))
+    match document:
+        case HelpDocument():
+            keywords = document.keywords.strip()
+            if not keywords or "undefined" in keywords:
+                problems.add("keywords: a help entry needs keywords")
+            if "<<x<<" in keywords.lower():
+                problems.add("keywords: those are the placeholder's")
+            if keywords.startswith("$") or "\n" in keywords:
+                problems.add("keywords: one line, not starting with $ (which ends the help file)")
+            if any(line.startswith("#") for line in document.text.splitlines()):
+                problems.add("text: a line may not start with # (the help file's level line, it would end the entry)")
+        case SocialDocument():
+            for name in ("command", "sort_as"):
+                text: str = getattr(document, name)
+                if (name == "command" and not text) or len(text.split()) > 1:
+                    problems.add(f"{name}: a social's {name.replace('_', ' ')} is one word")
+            for name in MESSAGES:
+                message: str | None = getattr(document, name)
+                if message is not None and ("\n" in message or "\r" in message):
+                    problems.add(f"{name}: a social's message is one line (its file has one for each)")
+        case AssemblyDocument():
+            if g.obj_proto(obj_vnum(document.product)) is None:
+                problems.add(f"product: there is no object {document.product}")
+            for i, c in enumerate(document.components):
+                if g.obj_proto(obj_vnum(c.object)) is None:
+                    problems.add(f"components.{i}: there is no object {c.object}")
     return problems
 
 
