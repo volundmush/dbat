@@ -23,6 +23,7 @@ from dbat.combat.kinds import GroupAttack, Hold
 from dbat.consts import (
     VAL_ALL_HEALTH,
     VAL_ALL_MATERIAL,
+    VAL_ARMOR_APPLYAC,
     VAL_WEAPON_DAMTYPE,
     AdminLevel,
     AffFlag,
@@ -350,7 +351,7 @@ class Fight:
             obj = self.thing(300)
             obj.leave()
             obj.type_flag = r.choice((ItemType.ARMOR, ItemType.WORN))
-            obj.value[0] = r.choice((1, 40, 1000))
+            obj.value[VAL_ARMOR_APPLYAC] = r.choice((1, 40, 1000))
             obj.value[VAL_ALL_HEALTH] = r.choice((1, 5, 60, 100))
             obj.value[VAL_ALL_MATERIAL] = r.choice(MATERIALS).id
             obj.wear_flags = obj.wear_flags.with_flag(WearFlag.TAKE, True)

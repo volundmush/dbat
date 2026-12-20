@@ -8,7 +8,20 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from dbat.consts import AffFlag, BonusTrait, Condition, PlayerFlag, Position, RoomFlag, Sector, Sex, Sky
+from dbat.consts import (
+    VAL_CONTAINER_CORPSE,
+    VAL_HATCH_OUTSIDE,
+    VAL_OTHER_GRADE,
+    AffFlag,
+    BonusTrait,
+    Condition,
+    PlayerFlag,
+    Position,
+    RoomFlag,
+    Sector,
+    Sex,
+    Sky,
+)
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.harness import scene_kit as kit
@@ -491,7 +504,7 @@ def upkeep_objects(att: Character) -> None:
     def corpse(name: str, timer: int, carried: bool) -> Object:
         c = made(19095, name)
         c.type_flag = ItemType.CONTAINER
-        c.value[3] = 1  # a corpse
+        c.value[VAL_CONTAINER_CORPSE] = 1  # a corpse
         c.timer = timer
         c.inventory.add(made(19096, "a tooth"))
         if carried:
@@ -551,7 +564,7 @@ def upkeep_objects(att: Character) -> None:
     for _ in range(3):
         _no_idling(g)
         point_update(g)
-    att.send(f"tank charge: {tank.healcharge}, hatch at {hatch.value[3]}\r\n")
+    att.send(f"tank charge: {tank.healcharge}, hatch at {hatch.value[VAL_HATCH_OUTSIDE]}\r\n")
 
 
 def weather_days(att: Character) -> None:
@@ -655,7 +668,7 @@ def soil_growth(att: Character) -> None:
             att.leave()
             char_to_room(att, ARENA)
         kit.carries_as(att, obj_vnum(254), "item70 shovel")
-        kit.carries_as(att, obj_vnum(255), "item70 soil").value[0] = quality
+        kit.carries_as(att, obj_vnum(255), "item70 soil").value[VAL_OTHER_GRADE] = quality
         for _ in range(10):  # (until it's in the ground: a clumsy dig fails)
             att.wait = 0
             att.restore_stamina(False)  # (each dig tires: rested before the next)

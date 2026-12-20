@@ -6,6 +6,8 @@ from __future__ import annotations
 from dbat.consts import (
     VAL_DOOR_DCHIDE,
     VAL_DOOR_DCLOCK,
+    VAL_DRINKCON_HOWFULL,
+    VAL_WEAPON_SKILL,
     AffFlag,
     ItemType,
     MobFlag,
@@ -149,18 +151,18 @@ _SUNTZU = (
 
 def suntzu_weapon_types(obj: ObjectTemplate) -> None:
     """Weapons with CWG-SunTzu's weapon types (170-182) get today's."""
-    old = obj.value[0]
+    old = obj.value[VAL_WEAPON_SKILL]
     if obj.type_flag != ItemType.WEAPON or old <= 169:
         return
     now = _SUNTZU[old - 170] if old - 170 < len(_SUNTZU) else WeaponType.UNDEFINED
     mud_log(f"Converted weapon from [{old}] to [{now.id}].")
-    obj.value[0] = now.id
+    obj.value[VAL_WEAPON_SKILL] = now.id
 
 
 def drink_container_weight(obj: ObjectTemplate) -> None:
     """A drink container or fountain weighs more than what it holds."""
-    if obj.type_flag in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN) and obj.weight < obj.value[1]:
-        obj.weight = obj.value[1] + 5
+    if obj.type_flag in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN) and obj.weight < obj.value[VAL_DRINKCON_HOWFULL]:
+        obj.weight = obj.value[VAL_DRINKCON_HOWFULL] + 5
 
 
 def portal_timer(obj: ObjectTemplate) -> None:

@@ -41,11 +41,13 @@ class PlayerFile(Enum):
 
     @property
     def directory(self) -> str:
-        return self.value[0]
+        directory, _ = self.value
+        return directory
 
     @property
     def suffix(self) -> str:
-        return self.value[1]
+        _, suffix = self.value
+        return suffix
 
 
 _BUCKETS = (("a", "e", "A-E"), ("f", "j", "F-J"), ("k", "o", "K-O"), ("p", "t", "P-T"), ("u", "z", "U-Z"))

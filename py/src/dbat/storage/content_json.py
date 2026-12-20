@@ -19,9 +19,9 @@ Importing this loads pydantic (a tenth of a second)."""
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, cast
 
-from pydantic import ValidationError
+from pydantic import ValidationError, model_validator
 
 from dbat.consts import (
     MAX_OBJ_AFFECT,
@@ -59,6 +59,7 @@ from dbat.entities.flags import set_flag
 from dbat.entities.object import ObjectTemplate
 from dbat.entities.objects import clear_object
 from dbat.entities.shop import ShopBuyType
+from dbat.item_values import NamedValue, WrongValues, named_values, positional_values
 from dbat.legacy.load_rules import (
     article_in_lowercase,
     autobalance_starts_bare,
@@ -195,7 +196,8 @@ class ObjectPrototypeFile(FileModel):
     flags: list[str] = []
     wear: list[str] = []
     affect_flags: list[str] = []
-    values: list[int] = []  # up to 16; those left out are 0
+    values: dict[str, NamedValue] = {}  # by name, as dbat.item_values has them for its type; those left out are 0
+    unnamed_values: dict[str, int] = {}  # by place ("8"): those at a place its type names nothing
     weight: int = 0
     cost: int = 0
     rent: int = 0
@@ -206,6 +208,23 @@ class ObjectPrototypeFile(FileModel):
     affects: list[ObjectAffectFile] = []  # by place: one at its default is a blank place
     spells: list[SpellFile] = []
     triggers: list[int] = []
+
+    @model_validator(mode="before")
+    @classmethod
+    def _values_by_place(cls, data: object) -> object:
+        """The values as a list, by place, as the files had them before they had names: given their names."""
+        if not isinstance(data, dict):
+            return data
+        document = cast("dict[str, object]", data)
+        values = document.get("values")
+        item = ItemType.__members__.get(str(document.get("type", "undefined")).upper())
+        if not isinstance(values, list) or item is None:
+            return document
+        places = cast("list[object]", values)
+        if len(places) > NUM_OBJ_VAL_POSITIONS or not all(type(n) is int for n in places):
+            return document  # (refused as it's read)
+        named, unnamed = named_values(item, cast("list[int]", places))
+        return {**document, "values": named, "unnamed_values": {str(at): n for at, n in unnamed.items()}}
 
 
 class LiveObjectDocument(ObjectPrototypeFile):
@@ -414,14 +433,21 @@ def read_mob(g: GameWorld, proto: MobPrototype, f: MobPrototypeFile) -> None:
     proto.copy_template(mob)
 
 
+def _positional_values(item: ItemType, f: ObjectPrototypeFile) -> list[int]:
+    if any(not at.isdigit() for at in f.unnamed_values):
+        raise BadDocument("its unnamed values are by place: a number")
+    try:
+        return positional_values(item, f.values, {int(at): n for at, n in f.unnamed_values.items()})
+    except WrongValues as e:
+        raise BadDocument(str(e)) from None
+
+
 def read_object(g: GameWorld, obj: ObjectPrototype, f: ObjectPrototypeFile) -> None:
     """The object prototype as its file or document has it; BadDocument if it can't be (the prototype may then be
     half read: read into a fresh one)."""
     vnum = obj_vnum(f.number)
     if not f.keywords:
         raise BadDocument("it has no keywords")
-    if len(f.values) > NUM_OBJ_VAL_POSITIONS:
-        raise BadDocument(f"it has {len(f.values)} values, and an object has {NUM_OBJ_VAL_POSITIONS}")
     if len(f.affects) > MAX_OBJ_AFFECT:
         raise BadDocument(f"it has {len(f.affects)} affects, and an object may have {MAX_OBJ_AFFECT}")
     if len(f.spells) > SPELLBOOK_SIZE:
@@ -437,7 +463,7 @@ def read_object(g: GameWorld, obj: ObjectPrototype, f: ObjectPrototypeFile) -> N
     obj.wear_flags = flags_named(WearFlag, f.wear, "wear flag")
     obj.bitvector = flags_named(AffFlag, f.affect_flags, "affect flag")
     obj.type_flag = member_named(ItemType, f.type, "item type")
-    obj.value = f.values + [0] * (NUM_OBJ_VAL_POSITIONS - len(f.values))
+    obj.value = _positional_values(obj.type_flag, f)
     portal_and_hatch_dcs(obj)
     suntzu_weapon_types(obj)
     obj.weight, obj.cost, obj.cost_per_day, obj.level, obj.timer = f.weight, f.cost, f.rent, f.level, f.timer
@@ -671,9 +697,7 @@ def mob_document(mob: MobPrototype) -> MobPrototypeFile:
 def object_document(obj: ObjectTemplate) -> ObjectPrototypeFile:
     """The object prototype as its zone's file has it (or an object in the game, as iedit edits it: its prototype's
     number, -1 if it has none)."""
-    values = list(obj.value)
-    while values and values[-1] == 0:
-        values.pop()
+    values, unnamed = named_values(obj.type_flag, obj.value)
     return ObjectPrototypeFile(
         number=obj.item_number.value if obj.item_number is not None else -1,
         keywords=file_text(obj.name),
@@ -685,6 +709,7 @@ def object_document(obj: ObjectTemplate) -> ObjectPrototypeFile:
         wear=flag_names(obj.wear_flags),
         affect_flags=flag_names(obj.bitvector),
         values=values,
+        unnamed_values={str(at): n for at, n in unnamed.items()},
         weight=obj.weight,
         cost=obj.cost,
         rent=obj.cost_per_day,

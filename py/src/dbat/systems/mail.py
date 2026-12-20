@@ -10,6 +10,7 @@ from dbat.consts import (
     MAX_MAIL_SIZE,
     MIN_MAIL_LEVEL,
     STAMP_PRICE,
+    VAL_ALL_MATERIAL,
     VAL_NOTE_HEALTH,
     VAL_NOTE_MAXHEALTH,
     AdminFlag,
@@ -193,7 +194,7 @@ def _postmaster_receive_mail(ch: Character, mailman: Character | None, cmd: Matc
         obj.name = "mail paper letter"
         set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
         obj.add_unique_id()
-        obj.value[7] = Material.PAPER.id
+        obj.value[VAL_ALL_MATERIAL] = Material.PAPER.id
         obj.value[VAL_NOTE_HEALTH] = 100
         obj.value[VAL_NOTE_MAXHEALTH] = 100
 

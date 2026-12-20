@@ -10,6 +10,7 @@ from dbat.consts import (
     VAL_ALL_MATERIAL,
     VAL_ARMOR_SKILL,
     VAL_FOOD_FOODVAL,
+    VAL_FOOD_MAXFOODVAL,
     VAL_WEAPON_SKILL,
     AdminLevel,
     ExtraFlag,
@@ -153,9 +154,9 @@ def spawn_object(proto: ObjectPrototype) -> Object:
     if obj.item_number == obj_vnum(65):
         obj.healcharge = 20
     if obj.type_flag == ItemType.FOOD:
-        if obj.value[1] == 0:
-            obj.value[1] = obj.value[VAL_FOOD_FOODVAL]
-        obj.foob = obj.value[1]
+        if obj.value[VAL_FOOD_MAXFOODVAL] == 0:
+            obj.value[VAL_FOOD_MAXFOODVAL] = obj.value[VAL_FOOD_FOODVAL]
+        obj.foob = obj.value[VAL_FOOD_MAXFOODVAL]
     return obj
 
 

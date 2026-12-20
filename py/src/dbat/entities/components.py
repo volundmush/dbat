@@ -23,7 +23,10 @@ from dbat.consts import (
     VAL_ARMOR_APPLYAC,
     VAL_CONTAINER_CAPACITY,
     VAL_HATCH_DEST,
+    VAL_HATCH_OUTSIDE,
+    VAL_HATCH_SPOT,
     VAL_LIGHT_HOURS,
+    VAL_WORN_LEVEL,
     AffFlag,
     ContainerFlag,
     Direction,
@@ -176,8 +179,8 @@ def _check_registered(obj: Object, where: str) -> None:
 
 def _special_level(obj: Object) -> None:
     """The three objects whose level is their first value."""
-    if obj.value[0] != 0 and obj.item_number in (obj_vnum(16705), obj_vnum(16706), obj_vnum(16707)):
-        obj.level = obj.value[0]
+    if obj.value[VAL_WORN_LEVEL] != 0 and obj.item_number in (obj_vnum(16705), obj_vnum(16706), obj_vnum(16707)):
+        obj.level = obj.value[VAL_WORN_LEVEL]
 
 
 class Inventory(_ObjectList):
@@ -388,15 +391,15 @@ def object_to_room(obj: Object | None, where: Location) -> None:
         and not _vnum_above(vnum, 19199)
         and (_vnum_between(vnum, 18800, 18999) or _vnum_between(vnum, 19100, 19199))
     ):
-        house = g.read_object(obj_vnum(obj.value[0]))
-        object_to_room(house, g.at(obj.value[6]))
+        house = g.read_object(obj_vnum(obj.value[VAL_HATCH_DEST]))
+        object_to_room(house, g.at(obj.value[VAL_HATCH_SPOT]))
         obj.set_container_flags(obj.container_flags() | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
-    if obj.type_flag == ItemType.HATCH and obj.value[0] > 1 and _vnum_above(vnum, 19199):
+    if obj.type_flag == ItemType.HATCH and obj.value[VAL_HATCH_DEST] > 1 and _vnum_above(vnum, 19199):
         vehicle = g.vehicle(obj_vnum(obj.value[VAL_HATCH_DEST]))
         if vehicle is None:
-            if g.room(room_vnum(obj.value[3])) is not None:
-                vehicle = g.read_object(obj_vnum(obj.value[0]))
-                object_to_room(vehicle, g.at(obj.value[3]))
+            if g.room(room_vnum(obj.value[VAL_HATCH_OUTSIDE])) is not None:
+                vehicle = g.read_object(obj_vnum(obj.value[VAL_HATCH_DEST]))
+                object_to_room(vehicle, g.at(obj.value[VAL_HATCH_OUTSIDE]))
                 if obj.action_description:
                     if vehicle is None:
                         raise AssertionError("naming a vehicle with no prototype: the C++ dereferences null")

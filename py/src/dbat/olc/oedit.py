@@ -19,6 +19,11 @@ from dbat.consts import (
     VAL_ALL_HEALTH,
     VAL_ALL_MATERIAL,
     VAL_ALL_MAXHEALTH,
+    VAL_CONTAINER_FLAGS,
+    VAL_CONTROL_ENGINE,
+    VAL_SCROLL_SPELL1,
+    VAL_WEAPON_DAMDICE,
+    VAL_WINDOW_UNUSED1,
     AdminLevel,
     AffFlag,
     Apply,
@@ -260,7 +265,7 @@ def _crit_menu(e: ObjectEditor) -> None:
 
 def _window_viewport(e: ObjectEditor) -> None:
     """A window's viewport room is asked for only when it has no vehicle; otherwise the values are done"""
-    if e.obj.value[0] < 0:
+    if e.obj.value[VAL_WINDOW_UNUSED1] < 0:
         e.send("What is the viewport room vnum (-1 for default location) : ")
     else:
         e.menu()
@@ -269,6 +274,7 @@ def _window_viewport(e: ObjectEditor) -> None:
 # ---- the values, as each item type has them ----
 
 ANY_TYPE = None  # a question or range for every item type
+_SECOND_VALUE = 1  # where oedit's second value goes, for the types it asks no question of
 
 
 @dataclass(frozen=True, slots=True)
@@ -511,7 +517,7 @@ class ObjectEditor(Editor):
             "@gD@n) Applies menu@n\r\n"
             f"@gE@n) Extra descriptions menu {'Set.' if obj.ex_description else 'Not Set.'}\r\n"
             f"@gM@n) Min Level   : @c{obj.level}@n\r\n"
-            f"@gN@n) Material    : @c{Material.label_of(obj.value[7])}@n\r\n"
+            f"@gN@n) Material    : @c{Material.label_of(obj.value[VAL_ALL_MATERIAL])}@n\r\n"
             f"@gP@n) Perm Affects: @c{obj.bitvector.label_list() or 'None '}@n\r\n"
             f"@gS@n) Script      : @c{'Set.' if self.script.triggers else 'Not Set.'}@n\r\n"
             "@gT@n) Spellbook menu\r\n"
@@ -650,7 +656,7 @@ class ObjectEditor(Editor):
             toggle_flag(self.obj, flag)
 
     def set_material(self, line: str) -> None:
-        self.obj.value[7] = _limit(parse_int(line), 0, len(Material) - 1)
+        self.obj.value[VAL_ALL_MATERIAL] = _limit(parse_int(line), 0, len(Material) - 1)
         self.done()
 
     def toggle_perm(self, line: str) -> None:
@@ -774,7 +780,7 @@ class ObjectEditor(Editor):
             n = -n
         self.obj.value[self.value_number - 1] = _limit(n, lo, hi)
         if self.value_number == 5:
-            self.obj.value[5] = hi
+            self.obj.value[VAL_ALL_MAXHEALTH] = hi
         if st.next == 0:
             self.done()
         else:
@@ -785,25 +791,25 @@ class ObjectEditor(Editor):
         obj = self.obj
         t = obj.type_flag
         if t in (ItemType.SCROLL, ItemType.SENSU):
-            obj.value[1] = -1 if n in (0, -1) else _limit(n, 1, SKILL_TABLE_SIZE - 1)
+            obj.value[VAL_SCROLL_SPELL1] = -1 if n in (0, -1) else _limit(n, 1, SKILL_TABLE_SIZE - 1)
             self.ask_value(3)
         elif t == ItemType.CONTROL:
-            obj.value[1] = _limit(n, 1, 3)
+            obj.value[VAL_CONTROL_ENGINE] = _limit(n, 1, 3)
             self.ask_value(5)
         elif t in (ItemType.CONTAINER, ItemType.VEHICLE, ItemType.WINDOW, ItemType.HATCH, ItemType.PORTAL):
             if n < 0 or n > 4:  # flags, toggled until 0
                 _container_flags_menu(self)
             elif n != 0:
-                obj.value[1] = obj.value[1] ^ (1 << (n - 1))
+                obj.value[VAL_CONTAINER_FLAGS] = obj.value[VAL_CONTAINER_FLAGS] ^ (1 << (n - 1))
                 self.changed = True
                 self.ask_value(2)
             else:
                 self.ask_value(3)
         elif t == ItemType.WEAPON:
-            obj.value[1] = _limit(n, 1, MAX_WEAPON_NDICE)
+            obj.value[VAL_WEAPON_DAMDICE] = _limit(n, 1, MAX_WEAPON_NDICE)
             self.ask_value(3)
         else:
-            obj.value[1] = n
+            obj.value[_SECOND_VALUE] = n
             self.ask_value(3)
 
     # ---- the applies ----

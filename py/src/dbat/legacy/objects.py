@@ -29,6 +29,10 @@ from dbat.consts import (
     MAX_OBJ_AFFECT,
     NUM_OBJ_VAL_POSITIONS,
     SPELLBOOK_SIZE,
+    VAL_DRINKCON_CAPACITY,
+    VAL_DRINKCON_HOWFULL,
+    VAL_WAND_CHARGES,
+    VAL_WAND_MAXCHARGES,
     AffFlag,
     Apply,
     ExtraFlag,
@@ -80,19 +84,21 @@ def check_object(obj: ObjectTemplate) -> None:
         mud_log(f"SYSERR: Object #{vnum} ({obj.short_description}) has negative cost/day ({obj.cost_per_day}).")
     t = obj.type_flag
     if t in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
-        if obj.value[0] > 0 and obj.value[1] > obj.value[0]:
+        if obj.value[VAL_DRINKCON_CAPACITY] > 0 and obj.value[VAL_DRINKCON_HOWFULL] > obj.value[VAL_DRINKCON_CAPACITY]:
             mud_log(
-                f"SYSERR: Object #{vnum} ({obj.short_description}) contains ({obj.value[1]}) more than maximum "
-                f"({obj.value[0]})."
+                f"SYSERR: Object #{vnum} ({obj.short_description}) contains ({obj.value[VAL_DRINKCON_HOWFULL]}) more "
+                "than maximum "
+                f"({obj.value[VAL_DRINKCON_CAPACITY]})."
             )
     elif t in (ItemType.SCROLL, ItemType.SENSU):
         _check_object_level(obj, 0)
     elif t in (ItemType.WAND, ItemType.STAFF):
         _check_object_level(obj, 0)
-        if obj.value[2] > obj.value[1]:
+        if obj.value[VAL_WAND_CHARGES] > obj.value[VAL_WAND_MAXCHARGES]:
             mud_log(
-                f"SYSERR: Object #{vnum} ({obj.short_description}) has more charges ({obj.value[2]}) than maximum "
-                f"({obj.value[1]})."
+                f"SYSERR: Object #{vnum} ({obj.short_description}) has more charges ({obj.value[VAL_WAND_CHARGES]}) "
+                "than maximum "
+                f"({obj.value[VAL_WAND_MAXCHARGES]})."
             )
 
 

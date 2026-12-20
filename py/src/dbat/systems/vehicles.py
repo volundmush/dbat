@@ -9,6 +9,13 @@ from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
     PULSE_1SEC,
     PULSE_2SEC,
+    VAL_CONTROL_ENGINE,
+    VAL_CONTROL_FUEL,
+    VAL_CONTROL_FUEL_TICKS,
+    VAL_CONTROL_VEHICLE,
+    VAL_HATCH_DEST,
+    VAL_HATCH_OUTSIDE,
+    VAL_VEHICLE_ROOM,
     AffFlag,
     ContainerFlag,
     Direction,
@@ -90,17 +97,17 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
         vehicle.put_at(nn(was_in.exit(dir_)).to_room)
         controls = find_control(ch)
         if controls is not None:
-            if controls.value[3] < 5:
-                controls.value[3] += 1
+            if controls.value[VAL_CONTROL_FUEL_TICKS] < 5:
+                controls.value[VAL_CONTROL_FUEL_TICKS] += 1
             else:
-                controls.value[3] = 0
-                controls.value[2] -= 1
-                if controls.value[2] < 0:
-                    controls.value[2] = 0
+                controls.value[VAL_CONTROL_FUEL_TICKS] = 0
+                controls.value[VAL_CONTROL_FUEL] -= 1
+                if controls.value[VAL_CONTROL_FUEL] < 0:
+                    controls.value[VAL_CONTROL_FUEL] = 0
 
-        for hatch in g.at(vehicle.value[0]).contents:
+        for hatch in g.at(vehicle.value[VAL_VEHICLE_ROOM]).contents:
             if hatch.type_flag == ItemType.HATCH:
-                hatch.value[3] = raw_or_none(vehicle.location.vnum)
+                hatch.value[VAL_HATCH_OUTSIDE] = raw_or_none(vehicle.location.vnum)
 
         is_in = vehicle.location
 
@@ -109,7 +116,7 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
         ch.send("@wThe ship flies onward:\r\n")
         look_at_room(is_in, ch, 0)
         if controls is not None:
-            fuel = controls.value[2]
+            fuel = controls.value[VAL_CONTROL_FUEL]
             ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else '@Y' if fuel >= 100 else '@r'}{add_commas(fuel)}@n\r\n")
         for door in Direction:
             if ch.can_go(door):
@@ -461,7 +468,7 @@ def _drive_into_vehicle(ch: Character, vehicle: Object, arg: str) -> None:
     elif vehicle is vehicle_in_out:
         ch.send("@wMy, we are in a clever mood today, aren't we.\r\n")
     else:
-        is_going_to = room_vnum(vehicle_in_out.value[0])
+        is_going_to = room_vnum(vehicle_in_out.value[VAL_VEHICLE_ROOM])
         if RoomFlag.VEHICLE not in g.at(is_going_to).room_flags:
             ch.send("@wThat ship can't carry other ships.")
         else:
@@ -483,7 +490,7 @@ def _drive_outof_vehicle(ch: Character, vehicle: Object) -> None:
     if hatch is None:
         ch.send("@wNowhere to pilot out of.\r\n")
         return
-    vehicle_in_out = g.vehicle(obj_vnum(hatch.value[0]))
+    vehicle_in_out = g.vehicle(obj_vnum(hatch.value[VAL_HATCH_DEST]))
     if vehicle_in_out is None:
         ch.send("@wYou can't pilot out anywhere!\r\n")
         return
@@ -553,7 +560,7 @@ def do_warp(ch: Character, argument: str) -> None:
     if controls is None:
         ch.send("@wYou have nothing to control here!\r\n")
         return
-    vehicle = g.vehicle(obj_vnum(controls.value[0]))
+    vehicle = g.vehicle(obj_vnum(controls.value[VAL_CONTROL_VEHICLE]))
     if vehicle is None:
         ch.send("@wYou can't find anything to pilot.\r\n")
         return
@@ -640,7 +647,7 @@ def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object
     arg, rest = take_word(argument)
     arg2 = skip_spaces(rest)
 
-    if controls.value[2] <= 0:
+    if controls.value[VAL_CONTROL_FUEL] <= 0:
         ch.send("Your ship doesn't have enough fuel to move.\r\n")
         return
 
@@ -660,7 +667,7 @@ def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object
     for words, dir_ in _DRIVE_DIRS:
         if any(arg.lower() == w.lower() for w in words):
             drive_in_direction(ch, vehicle, dir_)
-            wait = _DRIVE_WAITS.get(controls.value[1])
+            wait = _DRIVE_WAITS.get(controls.value[VAL_CONTROL_ENGINE])
             if wait is not None:
                 ch.wait = wait
             return
@@ -792,17 +799,17 @@ def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
     act("@wThe ship has reached low orbit.@n", ch, to=To.ACTOR)
     act("@wThe ship has reached low orbit.@n", ch, hide_invisible=False)
     vehicle.location.send(f"@R{vehicle.short_description} @Rshudders before blasting off into the sky!@n")
-    if controls.value[3] < 5:
-        controls.value[3] += 1
+    if controls.value[VAL_CONTROL_FUEL_TICKS] < 5:
+        controls.value[VAL_CONTROL_FUEL_TICKS] += 1
     else:
-        controls.value[3] = 0
-        controls.value[2] -= 1
-        if controls.value[2] < 0:
-            controls.value[2] = 0
+        controls.value[VAL_CONTROL_FUEL_TICKS] = 0
+        controls.value[VAL_CONTROL_FUEL] -= 1
+        if controls.value[VAL_CONTROL_FUEL] < 0:
+            controls.value[VAL_CONTROL_FUEL] = 0
     vehicle.leave()
     vehicle.put_at(g.at(orbit))
     look_at_room(vehicle.location, ch, 0)
-    fuel = controls.value[2]
+    fuel = controls.value[VAL_CONTROL_FUEL]
     ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else '@Y' if fuel >= 100 else '@r'}{add_commas(fuel)}@n\r\n")
 
 
@@ -1001,7 +1008,7 @@ def do_drive(ch: Character, argument: str) -> None:
         act("@wYou are zapped by $p@w and instantly step away from it.", ch, controls, to=To.ACTOR)
         act("@w$n@w is zapped by $p@w and instantly steps away from it.", ch, controls, hide_invisible=False)
         return
-    vehicle = g.vehicle(obj_vnum(controls.value[0]))
+    vehicle = g.vehicle(obj_vnum(controls.value[VAL_CONTROL_VEHICLE]))
     if vehicle is None:
         ch.send("@wYou can't find anything to pilot.\r\n")
         return

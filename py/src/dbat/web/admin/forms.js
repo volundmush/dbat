@@ -93,6 +93,52 @@ export function makeEditor(holder, schema, startval, root = "root") {
   });
 }
 
+// The schema with each property whose fields depend on another's value (an object's values, on its type: "x-by"
+// names it) as that value has them.
+function shaped(schema, value) {
+  const out = structuredClone(schema);
+  for (const [name, prop] of Object.entries(out.properties ?? {})) {
+    const byType = prop["x-by-type"];
+    if (!byType) continue;
+    const shape = byType[value?.[prop["x-by"]]] ?? { type: "object" };
+    out.properties[name] = { ...shape, title: prop.title, description: prop.description };
+  }
+  return out;
+}
+
+// The names of the properties a schema's shaped ones depend on.
+function shapers(schema) {
+  return Object.values(schema.properties ?? {}).filter((p) => p["x-by-type"]).map((p) => p["x-by"]);
+}
+
+// A form whose shaped properties follow what they depend on: made again, with what it holds, when that changes (an
+// object's values as its new type has them, those it hasn't left out).
+function followingEditor(holder, schema, startval) {
+  const form = { editor: null };
+  const make = (value) => {
+    form.editor?.destroy();
+    const now = shaped(schema, value);
+    for (const [name, prop] of Object.entries(schema.properties ?? {})) {
+      if (prop["x-by-type"] && value?.[name]) {
+        const known = now.properties[name].properties ?? {};
+        value = { ...value, [name]: Object.fromEntries(Object.entries(value[name]).filter(([k]) => k in known)) };
+      }
+    }
+    form.editor = makeEditor(holder, now, value);
+    const by = shapers(schema);
+    if (by.length) {
+      const editor = form.editor;
+      editor.on("change", () => {
+        if (editor !== form.editor) return;
+        const v = editor.getValue();
+        if (by.some((name) => v[name] !== value?.[name])) make(v);
+      });
+    }
+  };
+  make(startval);
+  return form;
+}
+
 // The form of a document, with its Save (and Delete) buttons. The fields in `omit` aren't in the form, and are saved as
 // they are in `doc` (an Area's overrides, changed from its map); `onSaved` is called after each save.
 export async function documentForm(doc, { deletable = false, afterDelete = "#/", omit = [], onSaved, warning = "",
@@ -101,15 +147,15 @@ export async function documentForm(doc, { deletable = false, afterDelete = "#/",
   for (const name of omit) delete schema.properties[name];
   if (schema.required) schema.required = schema.required.filter((name) => !omit.includes(name));
   const holder = h("div", { class: "form" });
-  const editor = makeEditor(holder, schema, without(doc.value, omit));
+  const form = followingEditor(holder, schema, without(doc.value, omit));
   singular ??= doc.kind.slice(0, -1);
   // (The form marks what its schema doesn't allow, but the game decides: it lets be what a thing already has, a
   // description longer than redit allows, say, so as not to refuse a thing as it was loaded.)
   const save = async () => {
     await trying(async () => {
       const kept = Object.fromEntries(omit.filter((name) => name in doc.value).map((name) => [name, doc.value[name]]));
-      await put(doc, { ...editor.getValue(), ...kept });
-      editor.setValue(without(doc.value, omit));
+      await put(doc, { ...form.editor.getValue(), ...kept });
+      form.editor.setValue(without(doc.value, omit));
       say("Saved.");
       onSaved?.();
     });

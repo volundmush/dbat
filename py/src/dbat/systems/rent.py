@@ -11,6 +11,7 @@ from __future__ import annotations
 from dbat.commands.objects import name_from_drinkcon, name_to_drinkcon
 from dbat.consts import (
     LOC_INVENTORY,
+    VAL_DRINKCON_HOWFULL,
     AdminLevel,
     ConnectionState,
     ExtraFlag,
@@ -114,7 +115,7 @@ def unpack_rented(ch: Character, temp: Object, locate: int) -> None:
     temp.add_unique_id()
     if temp.type_flag == ItemType.DRINK_CONTAINER:
         name_from_drinkcon(temp)
-        if temp.value[1] != 0:
+        if temp.value[VAL_DRINKCON_HOWFULL] != 0:
             name_to_drinkcon(temp, temp.liquid())
     if temp.item_number in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
         set_flag(temp, ExtraFlag.UNBREAKABLE, False)

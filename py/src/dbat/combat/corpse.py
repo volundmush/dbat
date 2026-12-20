@@ -6,6 +6,7 @@ from enum import Enum
 from typing import Final
 
 from dbat.consts import (
+    VAL_ALL_MATERIAL,
     VAL_CONTAINER_CAPACITY,
     VAL_CONTAINER_CORPSE,
     VAL_CONTAINER_OWNER,
@@ -225,7 +226,7 @@ def _carve(ch: Character, killer: Character | None) -> None:
     meat.short_description = f"@RRaw {ch.display_name()}@R Steak@n"
     meat.name = f"Raw {ch.name} Steak"
     meat.description = f"@wA @Rraw {ch.display_name()}@R steak@w is lying here@n"
-    meat.value[7] = Material.ORGANIC.id
+    meat.value[VAL_ALL_MATERIAL] = Material.ORGANIC.id
 
 
 def make_corpse(ch: Character, killer: Character | None) -> None:

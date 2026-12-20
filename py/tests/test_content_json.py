@@ -176,7 +176,10 @@ def test_everything_reads_back() -> None:
     assert script == "say one\n\n\nsay four\n* five\n"  # line four is still line four
     assert nn(again.trigger_prototypes.find(trig_vnum(300))).program.lines[1].number == 4  # pyright: ignore
     obj = json.loads(texts["objects"][0])["objects"][0]
-    assert obj["values"] == [3, 2, 0, 5] and obj["affects"] == [{}, {"location": "strength", "modifier": 2}]
+    assert obj["values"] == {"weapon_type": "mace", "dice": 2, "attack": "bludgeon"} and obj["affects"] == [
+        {},
+        {"location": "strength", "modifier": 2},
+    ]
 
 
 def test_a_mob_of_no_size_of_its_own_and_never_rolled() -> None:

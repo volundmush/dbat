@@ -20,6 +20,7 @@ from dbat.consts import (
     VAL_ARMOR_SKILL,
     VAL_CONTAINER_CAPACITY,
     VAL_CONTAINER_CORPSE,
+    VAL_CONTROL_FUEL,
     VAL_DRINKCON_CAPACITY,
     VAL_DRINKCON_HOWFULL,
     VAL_DRINKCON_LIQUID,
@@ -30,11 +31,15 @@ from dbat.consts import (
     VAL_FOOD_POISON,
     VAL_FOOD_PSBONUS,
     VAL_GROWTH,
+    VAL_HATCH_DEST,
+    VAL_HATCH_KEY,
+    VAL_HATCH_SPOT,
     VAL_LIGHT_HOURS,
     VAL_MATGOAL,
     VAL_MATURITY,
     VAL_MAXMATURE,
     VAL_MONEY_SIZE,
+    VAL_OTHER_GRADE,
     VAL_SOILQ,
     VAL_WATERLEVEL,
     VAL_WEAPON_SKILL,
@@ -298,10 +303,10 @@ class CmdRefuel(Command):
             ch.send("You do not have any fuel canisters on you.\r\n")
             return
         max_ = _fuel_capacity(controls.item_number)
-        if controls.value[2] == max_:
+        if controls.value[VAL_CONTROL_FUEL] == max_:
             ch.send("The ship is full on fuel!\r\n")
             return
-        controls.value[2] = min(controls.value[2] + fuel.weight * 4, max_)
+        controls.value[VAL_CONTROL_FUEL] = min(controls.value[VAL_CONTROL_FUEL] + fuel.weight * 4, max_)
         fuel.extract()
         ch.send(
             "You place the fuel canister into the ship. Within seconds the fuel has been extracted from the canister "
@@ -476,7 +481,7 @@ def _collect_soil(ch: Character) -> None:
         to=To.ACTOR,
     )
     act(f"@w$n@y sinks $s shovel into the soft ground and manages to dig up a pile of {kind}!@n", ch)
-    soil.value[0] = lo if lo == hi else rand_number(g, lo, hi)
+    soil.value[VAL_OTHER_GRADE] = lo if lo == hi else rand_number(g, lo, hi)
     ch.wait = PULSE_4SEC
 
 
@@ -625,7 +630,7 @@ def _plant(t: _Tending) -> None:
     t.plant.put_at(t.ch.location)
     t.tire()
     t.plant.value[VAL_MAXMATURE] = 6
-    t.plant.value[VAL_SOILQ] = soil.value[0]
+    t.plant.value[VAL_SOILQ] = soil.value[VAL_OTHER_GRADE]
     quality = t.plant.value[VAL_SOILQ]
     haste = 0 if quality < 1 else _SOIL_HASTE[quality - 1] if quality <= 7 else 80  # (no soil to speak of: none)
     t.plant.value[VAL_MATGOAL] = 200 - haste
@@ -880,9 +885,9 @@ def _deploy_house(ch: Character, capsule: Object) -> None:
         if any(obj.item_number == _HOUSE_DOOR for obj in room.contents):
             continue
         door = nn(g.read_object(_HOUSE_DOOR))
-        door.value[6] = raw_or_none(ch.location.vnum)
-        door.value[0] = raw + 1 if raw != 18800 else 18802
-        door.value[2] = raw
+        door.value[VAL_HATCH_SPOT] = raw_or_none(ch.location.vnum)
+        door.value[VAL_HATCH_DEST] = raw + 1 if raw != 18800 else 18802
+        door.value[VAL_HATCH_KEY] = raw
         door.put_at(room)
         ch.inventory.add(g.read_object(obj_vnum(raw)))  # its key, numbered as its first room (convention)
         act_triple(

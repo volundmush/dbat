@@ -10,6 +10,8 @@ from typing import ClassVar
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
+    VAL_ALL_MATERIAL,
+    VAL_CONTROL_FUEL,
     AdminLevel,
     Direction,
     ExitDisplay,
@@ -830,7 +832,10 @@ def _tell_of_item(ch: Character, obj: Object) -> None:
     if obj.type_flag == ItemType.SCROLL:
         display_scroll(ch, obj)
     diag_obj_to_char(obj, ch)
-    ch.send(f"It appears to be made of {Material.label_of(obj.value[7])}, and weights {add_commas(obj.weight)}")
+    ch.send(
+        f"It appears to be made of {Material.label_of(obj.value[VAL_ALL_MATERIAL])}, and weights "
+        f"{add_commas(obj.weight)}"
+    )
 
 
 def _hatch_syntax(ch: Character, last: str) -> None:
@@ -854,7 +859,7 @@ def _tell_of_thing(ch: Character, thing: Object) -> None:
     elif thing.type_flag == ItemType.WINDOW:
         look_out_window(ch, thing.name)
     if thing.type_flag == ItemType.CONTROL:
-        fuel = thing.value[2]
+        fuel = thing.value[VAL_CONTROL_FUEL]
         ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else '@Y' if fuel >= 100 else '@r'}{add_commas(fuel)}@n\r\n")
     if thing.type_flag == ItemType.WEAPON:
         ch.send(
@@ -862,7 +867,10 @@ def _tell_of_thing(ch: Character, thing: Object) -> None:
             f"{WeaponType.label_of(thing.value[c.VAL_WEAPON_SKILL])}.\r\n"
         )
     diag_obj_to_char(thing, ch)
-    ch.send(f"It appears to be made of {Material.label_of(thing.value[7])}, and weights {add_commas(thing.weight)}")
+    ch.send(
+        f"It appears to be made of {Material.label_of(thing.value[VAL_ALL_MATERIAL])}, and weights "
+        f"{add_commas(thing.weight)}"
+    )
 
 
 def _read_board(ch: Character, arg: str) -> None:

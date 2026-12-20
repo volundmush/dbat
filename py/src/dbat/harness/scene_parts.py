@@ -15,11 +15,13 @@ from typing import Any
 from dbat.consts import (
     VAL_ALL_HEALTH,
     VAL_CONTAINER_FLAGS,
+    VAL_FISHPOLE_BAIT,
     VAL_HATCH_DEST,
     VAL_HATCH_FLAGS,
     VAL_KEY_KEYCODE,
     VAL_MATURITY,
     VAL_MAXMATURE,
+    VAL_OTHER_INK,
     VAL_PORTAL_DEST,
     VAL_SOILQ,
     AdminLevel,
@@ -651,7 +653,7 @@ def angler(att: Character, bait: int = 5, fresh: bool = True,
     if planet is not None:
         room_set_flag(g, ARENA, planet, True)
     pole = kit.wearing(att, "pole", WearSlot.OFFHAND, ItemType.FISHING_POLE)
-    pole.value[0] = bait
+    pole.value[VAL_FISHPOLE_BAIT] = bait
     kit.stock(g, [obj_vnum(v) for v in range(1000, 1016)])
     return pole
 
@@ -673,7 +675,7 @@ def runic(att: Character, ink: int = 24, skill: int = 100) -> None:
     _skill(att, Skill.RUNIC, skill)
     kit.carries_as(att, obj_vnum(3427), "brush")
     if ink >= 0:
-        kit.holding_as(att, "bottle", obj_vnum(3424)).value[6] = ink
+        kit.holding_as(att, "bottle", obj_vnum(3424)).value[VAL_OTHER_INK] = ink
 
 
 _COOK_STOCK = tuple(range(1220, 1238))

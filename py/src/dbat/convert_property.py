@@ -43,7 +43,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from dbat.boot import boot_world
-from dbat.consts import CONFIG_FILE, ZONE_FILES, ContainerFlag, Direction, ExitFlag, HouseMode, ItemType, RoomFlag
+from dbat.consts import (
+    CONFIG_FILE,
+    VAL_CONTROL_ENGINE,
+    VAL_CONTROL_FUEL,
+    VAL_CONTROL_FUEL_TICKS,
+    VAL_HATCH_DEST,
+    VAL_HATCH_OUTSIDE,
+    VAL_VEHICLE_KEY,
+    VAL_VEHICLE_ROOM,
+    ZONE_FILES,
+    ContainerFlag,
+    Direction,
+    ExitFlag,
+    HouseMode,
+    ItemType,
+    RoomFlag,
+)
 from dbat.convert_space import ConvertFailed, exit_fields, plain_exit
 from dbat.entities import Object, Room
 from dbat.entities.areas import Coordinates, Shape, ShapeKind, Tile, TileOverride
@@ -374,15 +390,17 @@ def _ships(g: GameWorld, records: dict[room_vnum, House]) -> list[_Made]:
     seen: set[int] = set()
     hatches = sorted(
         (o for n in records for o in g.at(n.value).contents if o.type_flag is ItemType.HATCH),
-        key=lambda o: o.value[0],
+        key=lambda o: o.value[VAL_HATCH_DEST],
     )
     for hatch in hatches:
-        proto = g.obj_proto(obj_vnum(hatch.value[0])) if hatch.value[0] > 0 else None
-        if proto is None or proto.type_flag is not ItemType.VEHICLE or hatch.value[0] in seen:
+        proto = g.obj_proto(obj_vnum(hatch.value[VAL_HATCH_DEST])) if hatch.value[VAL_HATCH_DEST] > 0 else None
+        if proto is None or proto.type_flag is not ItemType.VEHICLE or hatch.value[VAL_HATCH_DEST] in seen:
             continue  # (a capsule house's door, say)
-        seen.add(hatch.value[0])
-        ship = g.vehicle(obj_vnum(hatch.value[0]))  # (put back where it stands, if its hatch's number is a ship's)
-        inside = room_vnum((ship or proto).value[0])
+        seen.add(hatch.value[VAL_HATCH_DEST])
+        ship = g.vehicle(
+            obj_vnum(hatch.value[VAL_HATCH_DEST])
+        )  # (put back where it stands, if its hatch's number is a ship's)
+        inside = room_vnum((ship or proto).value[VAL_VEHICLE_ROOM])
         if g.room(inside) is None or inside.value in POOL:
             continue
         members = _joined(g, inside)
@@ -392,7 +410,7 @@ def _ships(g: GameWorld, records: dict[room_vnum, House]) -> list[_Made]:
                 o
                 for n in s.rooms.values()
                 for o in g.at(n.value).contents
-                if o.type_flag is ItemType.CONTROL and o.value[0] == hatch.value[0]
+                if o.type_flag is ItemType.CONTROL and o.value[VAL_HATCH_DEST] == hatch.value[VAL_HATCH_DEST]
             ),
             None,
         )
@@ -402,10 +420,10 @@ def _ships(g: GameWorld, records: dict[room_vnum, House]) -> list[_Made]:
                 GridKind.VEHICLE,
                 model,
                 s,
-                stood=ship.location if ship is not None else g.at(hatch.value[3]),
+                stood=ship.location if ship is not None else g.at(hatch.value[VAL_HATCH_OUTSIDE]),
                 hatch=_hatch_of(hatch),
                 records=[records[n] for n in s.rooms.values() if n in records],
-                key=(ship or proto).value[2] or None,
+                key=(ship or proto).value[VAL_VEHICLE_KEY] or None,
                 controls=controls,
                 hatch_object=hatch,
                 first=models.get(model),
@@ -480,8 +498,8 @@ def _model_prototype(g: GameWorld, m: _Made, report: PropertyReport) -> Prototyp
     """The model's prototype, from its first ship's rooms (or this one's, if that has none)."""
     shelf = g.prototypes(m.kind)
     s = m.rooms
-    if m.first is not None and g.room(room_vnum(m.first.value[0])) is not None:
-        start = room_vnum(m.first.value[0])
+    if m.first is not None and g.room(room_vnum(m.first.value[VAL_VEHICLE_ROOM])) is not None:
+        start = room_vnum(m.first.value[VAL_VEHICLE_ROOM])
         s = _Set(_placed(g, start, _joined(g, start)))
     p = _layout(g, m.kind, s)
     p.number = shelf.next
@@ -491,8 +509,8 @@ def _model_prototype(g: GameWorld, m: _Made, report: PropertyReport) -> Prototyp
         if controls_at is not None and p.has_tile(controls_at):  # (the first ship's rooms laid out as this one's)
             p.controls = controls_at
         proto = g.obj_proto(m.controls.item_number) if m.controls.item_number is not None else None
-        p.fuel = max(m.controls.value[2], proto.value[2] if proto is not None else 0)
-        p.speed = m.controls.value[1] if 0 <= m.controls.value[1] <= 5 else 0
+        p.fuel = max(m.controls.value[VAL_CONTROL_FUEL], proto.value[VAL_CONTROL_FUEL] if proto is not None else 0)
+        p.speed = m.controls.value[VAL_CONTROL_ENGINE] if 0 <= m.controls.value[VAL_CONTROL_ENGINE] <= 5 else 0
     _write_prototype(g, p, s, report)
     return p
 
@@ -533,7 +551,7 @@ def _make(g: GameWorld, m: _Made, prototype: Prototype, holders: dict[int, set[i
     if s.owner is not None:
         s.authorized.discard(s.owner)
     if m.controls is not None:
-        s.fuel, s.burned = max(m.controls.value[2], 0), max(m.controls.value[3], 0)
+        s.fuel, s.burned = max(m.controls.value[VAL_CONTROL_FUEL], 0), max(m.controls.value[VAL_CONTROL_FUEL_TICKS], 0)
     if m.ship is not None:  # (its number, or the name its player gave it)
         long = _sentence(m.ship.description)
         s.own_keywords = m.ship.name if m.ship.name != prototype.keywords else None

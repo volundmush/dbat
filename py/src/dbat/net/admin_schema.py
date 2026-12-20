@@ -44,6 +44,7 @@ from dbat.dg.triggers import Trigger
 from dbat.entities import Character, Guild, Object, Room, Shop, Zone
 from dbat.entities.areas import Area, Shape, TileOverride
 from dbat.entities.room import Exit
+from dbat.item_values import ITEM_VALUES, ValueField, ValueKind
 from dbat.net.colour import colourize
 from dbat.olc import aedit, areaedit, assedit, cedit, gedit, hedit, hsedit, medit, oedit, redit, sedit, zedit
 from dbat.olc.fields import Field, FieldKind, fields_of
@@ -116,6 +117,7 @@ class _As:
     least: int | None = None  # a number's least, and most, where the editors' field doesn't say (zedit's resets')
     most: int | None = None
     help: str = ""  # its help, where the editors' field has none
+    by_type: bool = False  # an object's values: their fields as its type has them (dbat.item_values)
 
 
 @dataclass(frozen=True, slots=True)
@@ -334,7 +336,8 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "flags": _As(Object, "extra_flags", flags=ExtraFlag),
         "wear": _As(Object, "wear_flags", flags=WearFlag),
         "affect_flags": _As(Object, "bitvector", flags=AffFlag),
-        "values": _As(Object, "value", title="Values (by place, as oedit's; those left out are 0)"),
+        "values": _As(Object, "value", title="Values (as its type has them; those left out are 0)", by_type=True),
+        "unnamed_values": _As(title="Values at places its type names nothing (by place)"),
         "weight": _As(Object, "weight"),
         "cost": _As(Object, "cost"),
         "rent": _As(Object, "cost_per_day"),
@@ -653,6 +656,48 @@ def _inline(node: Any, definitions: Json) -> Any:
     return node
 
 
+def _value_field(field: ValueField) -> Json:
+    out: Json = {"title": field.title}
+    match field.kind:
+        case ValueKind.NUMBER:
+            out |= {"type": "integer", "default": 0}
+            if field.low is not None:
+                out["minimum"] = field.low
+            if field.high is not None:
+                out["maximum"] = field.high
+        case ValueKind.OBJECT | ValueKind.PLACE:
+            out |= {"type": ["integer", "null"], "default": None}
+        case ValueKind.FLAGS:
+            out |= {"type": "array", "uniqueItems": True, "format": "checkbox", "default": []}
+            out["items"] = {"type": "string", "enum": field.names(), "options": {"enum_titles": field.titles()}}
+        case _:
+            names: list[str | None] = [*field.names()]
+            titles = field.titles()
+            if field.none:
+                names, titles = [None, *names], ["None", *titles]
+            out |= {"type": ["string", "null"] if field.none else "string", "enum": names, "default": names[0]}
+            out["options"] = {"enum_titles": titles}
+    return out
+
+
+def _values_by_type() -> Json:
+    """An object's values as each item type has them: the page's form shows those of its type ("x-by" names the
+    property that says which), each left out unless it's ticked (so those at 0 stay out)."""
+    return {
+        "type": "object",
+        "x-by": "type",
+        "x-by-type": {
+            item.name.lower(): {
+                "type": "object",
+                "properties": {f.name: _value_field(f) for f in fields},
+                "additionalProperties": False,
+                "options": {"show_opt_in": True},
+            }
+            for item, fields in ITEM_VALUES.items()
+        },
+    }
+
+
 def _describe(g: GameWorld, name: str, model: Json) -> None:
     model.pop("description", None)  # (the model's docstring, for programmers)
     if name in _TITLES:
@@ -678,6 +723,10 @@ def _describe(g: GameWorld, name: str, model: Json) -> None:
             for branch in _branches(prop):
                 if branch.get("type") == "string":
                     branch["format"] = "textarea"
+        if as_.by_type:
+            kept = {k: v for k, v in prop.items() if k in ("title", "description")}
+            prop.clear()
+            prop.update(_values_by_type(), **kept)
         if as_.fixed:
             prop["readOnly"] = True
         _limit(prop, limits(name, prop_name))

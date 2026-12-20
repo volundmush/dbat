@@ -15,6 +15,7 @@ lazy from collections.abc import Iterator
 
 from dbat.combat.ledger import CombatLedger
 from dbat.consts import (
+    VAL_ALL_MATERIAL,
     AdminLevel,
     AssemblyType,
     AuctionState,
@@ -1004,7 +1005,7 @@ class GameWorld(WorldEdits):
 
         obj.ex_description = [descr]
         obj.type_flag = ItemType.MONEY
-        obj.value[7] = Material.GOLD.id
+        obj.value[VAL_ALL_MATERIAL] = Material.GOLD.id
         obj.value[VAL_ALL_MAXHEALTH] = 100
         obj.value[VAL_ALL_HEALTH] = 100
         obj.wear_flags = WearFlag(0)

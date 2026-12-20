@@ -8,6 +8,7 @@ from collections.abc import Iterator
 
 from dbat.consts import (
     PULSE_2SEC,
+    VAL_CONTROL_VEHICLE,
     AdminLevel,
     AffFlag,
     ConnectionState,
@@ -119,7 +120,7 @@ def do_sradar(ch: Character, argument: str) -> None:
     if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel >= AdminLevel.IMMORTAL:
         noship = True
     else:
-        vehicle = g.vehicle(obj_vnum(nn(controls).value[0]))
+        vehicle = g.vehicle(obj_vnum(nn(controls).value[VAL_CONTROL_VEHICLE]))
         if vehicle is None:
             ch.send("@wYou can't find anything to pilot.\r\n")
             return

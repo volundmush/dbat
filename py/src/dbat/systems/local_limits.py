@@ -15,6 +15,7 @@ from dbat.commands.other.rp import hint_system
 from dbat.consts import (
     IMMLIST_FILE,
     VAL_HATCH_DEST,
+    VAL_HATCH_OUTSIDE,
     VAL_LIGHT_HOURS,
     VAL_LIGHT_TIME,
     WIZLIST_FILE,
@@ -1463,7 +1464,7 @@ def _hatch_follows_its_ship(j: Object) -> bool:
     if j.type_flag == ItemType.HATCH:
         vehicle = j.world.vehicle(obj_vnum(j.value[VAL_HATCH_DEST]))
         if vehicle is not None:
-            j.value[3] = raw_or_none(vehicle.location.vnum)
+            j.value[VAL_HATCH_OUTSIDE] = raw_or_none(vehicle.location.vnum)
     return False
 
 

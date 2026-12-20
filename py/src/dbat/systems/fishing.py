@@ -7,6 +7,8 @@ from __future__ import annotations
 from dbat.commands.cmdargs import find_carried, reject
 from dbat.commands.objects import CmdGet
 from dbat.consts import (
+    VAL_FISHPOLE_BAIT,
+    VAL_FOOD_FOODVAL,
     AffFlag,
     FishState,
     ItemType,
@@ -77,9 +79,9 @@ def _catch_fish(ch: Character, quality: int) -> None:
     if quality <= 0 and rand_number(g, 1, 20) >= 17:
         quality += rand_number(g, 2, 7)
     pole = nn(ch.equipment[WearSlot.OFFHAND])
-    if pole.value[0] * 2 >= axion_dice(g, 0):
+    if pole.value[VAL_FISHPOLE_BAIT] * 2 >= axion_dice(g, 0):
         quality += 2
-    elif pole.value[0] >= axion_dice(g, 0):
+    elif pole.value[VAL_FISHPOLE_BAIT] >= axion_dice(g, 0):
         quality += 1
 
     if quality <= 1:
@@ -87,18 +89,18 @@ def _catch_fish(ch: Character, quality: int) -> None:
     elif quality <= 3:
         weight = rand_number(g, 3, 4)
         fish.cost = int(fish.cost + (fish.cost * 0.20))
-        fish.value[0] = fish.value[0] + 1
+        fish.value[VAL_FOOD_FOODVAL] = fish.value[VAL_FOOD_FOODVAL] + 1
     elif quality <= 6:
         weight = rand_number(g, 5, 9)
         fish.cost = int(fish.cost + (fish.cost * 0.5))
-        fish.value[0] = fish.value[0] + 3
+        fish.value[VAL_FOOD_FOODVAL] = fish.value[VAL_FOOD_FOODVAL] + 3
     else:
         weight = rand_number(g, 10, 15)
         fish.cost = fish.cost + (fish.cost * 2)
-        fish.value[0] = fish.value[0] + 5
+        fish.value[VAL_FOOD_FOODVAL] = fish.value[VAL_FOOD_FOODVAL] + 5
     fish.weight = fish.weight + weight
 
-    pole.value[0] = 0
+    pole.value[VAL_FISHPOLE_BAIT] = 0
     fish.put_at(ch.location)
     fish_weight = fish.weight  # before the get, whose triggers may take the fish
     CmdGet.run(ch, "fish")
@@ -146,7 +148,7 @@ def _fish_tick(ch: Character) -> None:
         ch.fishstate = FishState.NONE
         set_flag(ch, PlayerFlag.FISHING, False)
         if state == FishState.REELING and _has_pole(ch):  # the bait goes with a fish that was being reeled
-            nn(ch.equipment[WearSlot.OFFHAND]).value[0] = 0
+            nn(ch.equipment[WearSlot.OFFHAND]).value[VAL_FISHPOLE_BAIT] = 0
     elif state == FishState.BITE and rand_number(g, 1, 20) >= 12:
         act("@CYou feel as if the fish has stopped biting...@n", ch, to=To.ACTOR)
         ch.fishstate = FishState.NONE
@@ -179,7 +181,7 @@ def fish_cast(ch: Character) -> None:
     if pole.type_flag != ItemType.FISHING_POLE:
         ch.send(_NOT_POLE)
         return
-    if pole.value[0] == 0:
+    if pole.value[VAL_FISHPOLE_BAIT] == 0:
         ch.send("There is no bait on your line!\r\n")
         return
     ch.reveal_hiding(0)
@@ -241,7 +243,7 @@ def fish_apply(ch: Character, what: str) -> None:
     if pole.type_flag != ItemType.FISHING_POLE:
         ch.send(_NOT_POLE)
         return
-    if pole.value[0] != 0:
+    if pole.value[VAL_FISHPOLE_BAIT] != 0:
         ch.send("Your fishing pole already has bait on its hook.\r\n")
         return
     if not what:
@@ -256,7 +258,7 @@ def fish_apply(ch: Character, what: str) -> None:
     ch.reveal_hiding(0)
     act("@CYou carefully apply the $p@C to your hook.@n", ch, bait, to=To.ACTOR)
     act("@c$n@C carefully applies $p@C to $s fishing pole's hook.@n", ch, bait)
-    pole.value[0] = bait.cost
+    pole.value[VAL_FISHPOLE_BAIT] = bait.cost
     bait.extract()
 
 

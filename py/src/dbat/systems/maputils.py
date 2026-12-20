@@ -3,7 +3,7 @@ and the ships it pings."""
 
 from __future__ import annotations
 
-from dbat.consts import MAP_COLS, MAP_ROWS, Direction, ItemType, RoomFlag
+from dbat.consts import MAP_COLS, MAP_ROWS, VAL_CONTROL_VEHICLE, Direction, ItemType, RoomFlag
 from dbat.entities import Character
 from dbat.storage.files import read as read_text
 from dbat.structs import GameWorld
@@ -26,7 +26,7 @@ def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> N
             obj = find_control(tch)
             if obj is None:
                 continue
-            if obj.value[0] == raw_or_none(vnum) and vnum != vnum2:
+            if obj.value[VAL_CONTROL_VEHICLE] == raw_or_none(vnum) and vnum != vnum2:
                 controls = obj
                 found = True
     if found:

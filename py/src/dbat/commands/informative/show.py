@@ -9,7 +9,9 @@ from collections.abc import Callable
 from dbat.consts import (
     MAX_SPELLS,
     VAL_ALL_HEALTH,
+    VAL_ALL_MATERIAL,
     VAL_ALL_MAXHEALTH,
+    VAL_CONTROL_FUEL,
     VAL_CORPSE_HEAD,
     VAL_CORPSE_LARM,
     VAL_CORPSE_LLEG,
@@ -18,7 +20,10 @@ from dbat.consts import (
     VAL_FOOD_FOODVAL,
     VAL_LIGHT_HOURS,
     VAL_MATURITY,
+    VAL_OTHER_GRADE,
+    VAL_OTHER_INK,
     VAL_SCROLL_SPELL1,
+    VAL_VEHICLE_ROOM,
     VAL_WATERLEVEL,
     AdminFlag,
     AdminLevel,
@@ -181,7 +186,7 @@ def _show_obj_long(obj: Object, ch: Character, spotted: bool) -> bool:
     g = obj.world
     if obj.description.startswith(".") and (ch.is_npc() or not has_flag(ch, PrefFlag.HOLYLIGHT)):
         return False
-    if obj.type_flag == ItemType.VEHICLE and ch.location == g.at(obj.value[0]):
+    if obj.type_flag == ItemType.VEHICLE and ch.location == g.at(obj.value[VAL_VEHICLE_ROOM]):
         return False
     if obj.sitting and ch.admlevel < AdminLevel.IMMORTAL:
         return False
@@ -262,13 +267,13 @@ def _show_obj_short(obj: Object, ch: Character) -> None:
     if obj.type_flag == ItemType.FOOD and obj.value[VAL_FOOD_FOODVAL] < obj.foob:
         ch.send(", and it has been ate on.@n")
     if obj.item_number == obj_vnum(255):
-        quality = obj.value[0]
+        quality = obj.value[VAL_OTHER_GRADE]
         if 0 <= quality < len(_QUALITY):
             ch.send(f" @D[@wQuality {_QUALITY[quality]}@D]@n")
     if obj.item_number == obj_vnum(3424):
-        ch.send(f" @D[@bInk Remaining@D: @w{obj.value[6]}@D]@n")
+        ch.send(f" @D[@bInk Remaining@D: @w{obj.value[VAL_OTHER_INK]}@D]@n")
     if obj.item_number == obj_vnum(3423):
-        ch.send(f" @D[@B{obj.value[6]}@D/@B24 Inks@D]@n")
+        ch.send(f" @D[@B{obj.value[VAL_OTHER_INK]}@D/@B24 Inks@D]@n")
     if has_flag(obj, ExtraFlag.THROW):
         ch.send(" @D[@RThrow Only@D]@n")
     if obj.type_flag == ItemType.PLANT and not has_flag(obj, ExtraFlag.MATURE):
@@ -297,7 +302,7 @@ def _show_obj_closely(obj: Object, ch: Character) -> bool:
         case ItemType.BOARD:
             show_board(board_vnum_of(obj), ch)
         case ItemType.CONTROL:
-            fuel = obj.value[2]
+            fuel = obj.value[VAL_CONTROL_FUEL]
             ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else ('@Y' if fuel >= 100 else '@r')}{add_commas(fuel)}@n\r\n")
         case ItemType.DRINK_CONTAINER:
             ch.send("It looks like a drink container.\r\n")
@@ -339,7 +344,10 @@ def _show_obj_closely(obj: Object, ch: Character) -> bool:
         ch.send(f"The weapon type of {obj.short_description}@n is '{kind}'.\r\n")
         ch.send(f"You could wield it {wield_type(get_size(ch), obj).label}.\r\n")
     diag_obj_to_char(obj, ch)
-    ch.send(f"It appears to be made of {Material.label_of(obj.value[7])}, and weighs {add_commas(obj.weight)}")
+    ch.send(
+        f"It appears to be made of {Material.label_of(obj.value[VAL_ALL_MATERIAL])}, and weighs "
+        f"{add_commas(obj.weight)}"
+    )
     return True
 
 
@@ -482,7 +490,7 @@ def list_obj_to_char(list_: IdList, ch: Character, mode: ObjectDisplay, show: bo
                         or (not has_flag(j, ExtraFlag.BROKEN) and not has_flag(i, ExtraFlag.BROKEN))
                     )
                     and (j.sitting is None and i.sitting is None)
-                    and j.value[6] == i.value[6]
+                    and j.value[VAL_OTHER_INK] == i.value[VAL_OTHER_INK]
                     and (
                         (j.type_flag != ItemType.PLANT and i.type_flag != ItemType.PLANT)
                         or (
@@ -499,7 +507,11 @@ def list_obj_to_char(list_: IdList, ch: Character, mode: ObjectDisplay, show: bo
                     and (j.posttype == 0 and i.posttype == 0)
                     and (j.fellow_wall is None and i.fellow_wall is None)
                     and (
-                        (j.value[0] == i.value[0] and j.item_number == obj_vnum(255) and i.item_number == obj_vnum(255))
+                        (
+                            j.value[VAL_OTHER_GRADE] == i.value[VAL_OTHER_GRADE]
+                            and j.item_number == obj_vnum(255)
+                            and i.item_number == obj_vnum(255)
+                        )
                         or (j.item_number != obj_vnum(255) and i.item_number != obj_vnum(255))
                     )
                 )

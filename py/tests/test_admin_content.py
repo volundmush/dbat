@@ -159,7 +159,9 @@ def test_what_the_editors_refuse(world: GameWorld) -> None:
     _refused("bad_document", admin_kinds.put, g, BOSS, MOBS, 300, mob.model_copy(update={"race": "wookiee"}), "*")
     obj = _obj(g, 301)
     _refused("bad_document", admin_kinds.put, g, BOSS, OBJECTS, 301, obj.model_copy(update={"keywords": ""}), "*")
-    _refused("bad_document", admin_kinds.put, g, BOSS, OBJECTS, 301, obj.model_copy(update={"values": [0] * 17}), "*")
+    text = _refused("bad_document", admin_kinds.put, g, BOSS, OBJECTS, 301,
+                    obj.model_copy(update={"values": {"nonsense": 5}}), "*")  # fmt: skip
+    assert "has no value 'nonsense'" in text
     _refused("bad_document", admin_kinds.put, g, BOSS, OBJECTS, 301, obj.model_copy(update={"weight": -1}), "*")
     assert _mob(g, 300) == mob and _obj(g, 301) == obj  # (nothing changed)
     assert "No zone holds 150000" in _refused(

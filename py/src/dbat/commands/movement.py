@@ -22,6 +22,9 @@ from dbat.consts import (
     PULSE_4SEC,
     PULSE_5SEC,
     PULSE_6SEC,
+    VAL_CONTROL_ENGINE,
+    VAL_CONTROL_FUEL,
+    VAL_CONTROL_VEHICLE,
     VAL_DOOR_DCLOCK,
     VAL_HATCH_DEST,
     VAL_KEY_KEYCODE,
@@ -1112,20 +1115,20 @@ def _pilot(ch: Character, dir_: Direction) -> None:
     if controls is None and ch.admlevel < AdminLevel.IMMORTAL:
         noship = True
     else:
-        vehicle = g.vehicle(obj_vnum(nn(controls).value[0]))
+        vehicle = g.vehicle(obj_vnum(nn(controls).value[VAL_CONTROL_VEHICLE]))
         if vehicle is None:
             noship = True
     if noship:
         ch.send("Your ship controls are not here or your ship was not found, report to Iovan!\r\n")
         return
     if controls is not None and vehicle is not None:
-        if controls.value[2] <= 0:
+        if controls.value[VAL_CONTROL_FUEL] <= 0:
             ch.send("The ship is out of fuel!\r\n")
             return
         drive_in_direction(ch, vehicle, dir_)
-        if controls.value[1] == 1:
+        if controls.value[VAL_CONTROL_ENGINE] == 1:
             ch.wait = PULSE_2SEC
-        elif controls.value[1] == 2:
+        elif controls.value[VAL_CONTROL_ENGINE] == 2:
             ch.wait = PULSE_1SEC
 
 

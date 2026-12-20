@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 
 from dbat.consts import (
+    VAL_OTHER_GRADE,
     AdminLevel,
     AffFlag,
     ContainerFlag,
@@ -292,7 +293,7 @@ def show_objects(att: Character) -> None:
     def as_vnum(vnum: int, value0: int = 0, weight: int = 3) -> Callable[[Object], None]:
         def put(obj: Object) -> None:
             kit.renumber(obj, obj_vnum(vnum))
-            obj.value[0] = value0
+            obj.value[VAL_OTHER_GRADE] = value0
             obj.weight = weight
 
         return put

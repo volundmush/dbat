@@ -22,6 +22,7 @@ import httpx
 import pytest
 from admin_serving import PASSWORD, AdminSite, admin_site_fixture
 
+from dbat.consts import VAL_DRINKCON_LIQUID, ItemType, Liquid
 from dbat.entities.areas import Coordinates
 from dbat.entities.location import GridKind
 from dbat.storage import world_json
@@ -452,6 +453,25 @@ def test_mobs_and_objects_in_firefox(admin_site: AdminSite, tmp_path: Path) -> N
             assert b.wait_text("#notice", "made") == "Object 353 made."
             assert nn(g.obj_proto(obj_vnum(353))).short_description == "a new object"
             b.shot("9-object")
+            b.find("input[name='root[values][grade]']")  # (an "other"'s values)
+            b.js(
+                "const s = document.querySelector(\"select[name='root[type]']\"); s.value = 'drink_container';"
+                " s.dispatchEvent(new Event('change'))"
+            )
+            liquid = b.find("select[name='root[values][liquid]']")  # (made again: a drink container's)
+            assert b.js("return document.querySelector(\"input[name='root[values][grade]']\")") is None
+            b.js(
+                "const s = arguments[0];"
+                " const box = s.closest('[data-schemapath]').querySelector('.json-editor-opt-in');"
+                " if (box && !box.checked) box.click(); s.value = 'beer'; s.dispatchEvent(new Event('change'))",
+                {EL: liquid},
+            )
+            b.click("button.primary")
+            assert b.wait_text("#notice", "Saved") == "Saved."
+            made = nn(g.obj_proto(obj_vnum(353)))
+            assert made.type_flag == ItemType.DRINK_CONTAINER and made.value[VAL_DRINKCON_LIQUID] == Liquid.BEER.id
+            b.js("document.querySelector(\"select[name='root[values][liquid]']\").scrollIntoView()")
+            b.shot("9-object-values")
             b.click("button.danger")
             b.cmd("POST", "/alert/accept", {})
             assert b.wait_text("main h1", "Objects (").startswith("Objects (")  # (back to the list)
