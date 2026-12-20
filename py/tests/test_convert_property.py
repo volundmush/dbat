@@ -16,10 +16,12 @@ from dbat.consts import AdminLevel, ContainerFlag, Direction, ExitFlag, HouseMod
 from dbat.consts.rents import Rent
 from dbat.convert_property import convert_property
 from dbat.convert_space import ConvertFailed
+from dbat.database.engine import DATABASE_FILE
 from dbat.entities import Object, Room
 from dbat.entities.areas import Coordinates
 from dbat.entities.location import GridKind, GridRef
 from dbat.entities.room import Exit
+from dbat.export import export_world
 from dbat.harness import th
 from dbat.storage.etc import save_house_control
 from dbat.storage.houses import save_house
@@ -116,6 +118,7 @@ def test_a_ship_and_a_house_are_made_beside_their_rooms(converted: GameWorld) ->
     assert (report.vehicle_prototypes, report.structure_prototypes) == (1, 1)  # (the fixture has no capsule houses)
     assert (report.vehicles, report.structures, report.specials) == (1, 1, 0)
     assert (report.tiles, report.objects, report.owned, report.authorized) == (4, 2, 1, 1)
+    export_world(Path(DATABASE_FILE), Path.cwd())  # (the prototypes as files)
 
     pod = _file("world/vehicle_prototypes/1.json")
     assert (pod["short_description"], pod["long_description"], pod["keywords"]) == (

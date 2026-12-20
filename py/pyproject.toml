@@ -56,6 +56,8 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 # pydantic models (through world_json's FileModel, which ruff can't follow): their list defaults are copied per instance
 "src/dbat/storage/content_json.py" = ["RUF012"]
 "src/dbat/storage/game_json.py" = ["RUF012"]
+# generated from the tables: a CHECK's condition is one string
+"src/dbat/database/migrations/versions/0005_world.py" = ["E501"]
 
 [tool.ruff.lint.flake8-bugbear]
 # a vnum is a frozen value, safe as a shared dataclass default

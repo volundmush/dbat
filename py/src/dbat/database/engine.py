@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import time
+import weakref
 from contextlib import closing
 from pathlib import Path
 from threading import Lock, Thread
@@ -83,10 +84,14 @@ def _begin(connection: Connection) -> None:
 
 def make_engine(path: str) -> Engine:
     # (no values in an error: they may be a password's hash or an email)
-    engine = create_engine(URL.create("sqlite", database=path), hide_parameters=True)
+    # (the file named from where it was opened: the harness changes directories)
+    engine = create_engine(URL.create("sqlite", database=os.path.abspath(path)), hide_parameters=True)
     event.listen(engine, "connect", _connected)
     event.listen(engine, "begin", _begin)
     event.listen(engine, "commit", _Checkpoints(path).committed)
+    # a forked process (the harness's cases) opens its own connections, as SQLite needs; its parent's stay its parent's
+    ref = weakref.ref(engine)
+    os.register_at_fork(after_in_child=lambda: (e := ref()) is not None and e.dispose(close=False))
     return engine
 
 

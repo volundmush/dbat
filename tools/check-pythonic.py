@@ -77,6 +77,8 @@ ON_PURPOSE = {
     'systems/search.py': _SCANNER,
     'util/args.py': _SCANNER,
     'util/stringutils.py': _SCANNER,
+    'database/migrations/versions/0005_world.py': (
+        {'long function'}, "made from the world's tables (database/world.py): every table, made and dropped"),
 }
 
 
@@ -145,7 +147,7 @@ def find(rel, text, tree):
             if isinstance(last, ast.AugAssign) and isinstance(last.op, ast.Add) \
                     and isinstance(last.value, ast.Constant) and last.value.value == 1:
                 out.append((f, line, 'index while loop'))
-    return [(f, line, what) for f, line, what in out if what not in allowed]
+    return [(f, line, what) for f, line, what in out if what not in allowed and _kind(what) not in allowed]
 
 
 def _kind(what):

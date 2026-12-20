@@ -29,7 +29,7 @@ from dbat.dg.program import Program
 from dbat.entities.game_world import game_world_create
 from dbat.load_error import LoadError
 from dbat.storage import files
-from dbat.storage.world import boot_index, content_folder, load_content, load_zones
+from dbat.storage.world import boot_index, content_folder, load_content_files, load_zone_files
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log, set_logfile
 lazy from dbat.storage import content_json  # lazy: pydantic
@@ -56,7 +56,7 @@ def read_old_content(g: GameWorld) -> None:
     """The old files' triggers, the zones (as JSON), and the old files' mobs, objects, shops and guilds, as the game
     loaded them. What can't be used is logged."""
     boot_index(g, BootMode.TRG)
-    load_zones(g)
+    load_zone_files(g)
     for mode in (BootMode.MOB, BootMode.OBJ, BootMode.SHP, BootMode.GLD):
         boot_index(g, mode)
 
@@ -152,10 +152,10 @@ def _convert(report: ConvertReport) -> None:
         )
     _write(old)
     new = game_world_create()
-    load_content(new, "triggers", f"{_UNFINISHED}triggers/")
-    load_zones(new)
+    load_content_files(new, "triggers", f"{_UNFINISHED}triggers/")
+    load_zone_files(new)
     for kind in ("mobs", "objects", "shops", "guilds"):
-        load_content(new, kind, f"{_UNFINISHED}{kind}/")
+        load_content_files(new, kind, f"{_UNFINISHED}{kind}/")
     wrong = differences(old, new)
     if wrong:
         shown = "; ".join(wrong[:5])

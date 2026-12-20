@@ -26,7 +26,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from dbat.consts import AREA_FILES, MAP_COLS, MAP_ROWS, ZONE_FILES, Direction
+from dbat.consts import AREA_FILES, MAP_COLS, MAP_ROWS, Direction
 from dbat.entities import Room
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileLook, TileOverride
 from dbat.entities.game_world import game_world_create
@@ -34,10 +34,12 @@ from dbat.entities.resets import each_reset
 from dbat.entities.room import Exit
 from dbat.load_error import LoadError
 from dbat.storage import files
-from dbat.storage.world import load_areas, load_content, load_zones, save_area
+from dbat.storage.world import NOT_IMPORTED, load_areas, load_content, load_zones, save_area
 from dbat.structs import GameWorld
 from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum, zone_vnum
+lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database  # lazy: SQLAlchemy
+lazy from dbat.database.world import SqlWorld
 lazy from dbat.storage import world_json  # lazy: pydantic
 
 __all__ = [
@@ -254,19 +256,28 @@ def _numbers(rooms: list[Room]) -> str:
 
 def _convert(zone: int | None, size: tuple[int, int], report: SpaceReport) -> None:
     """In the data folder."""
-    if not os.path.isdir(ZONE_FILES):
-        raise ConvertFailed("this world's zones and rooms aren't in JSON yet: run python -m dbat.convert_world first")
+    g = game_world_create()
+    if not os.path.isfile(DATABASE_FILE):
+        raise ConvertFailed(NOT_IMPORTED)
+    engine = open_database(DATABASE_FILE)
+    try:
+        g.world_store = SqlWorld(engine)
+        _make(g, size, zone, report)
+    finally:
+        engine.dispose()
+
+
+def _make(g: GameWorld, size: tuple[int, int], zone: int | None, report: SpaceReport) -> None:
+    load_content(g, "triggers")
+    load_zones(g)
+    load_areas(g)
     try:
         text = files.read(MAP_FILE)
     except OSError as e:
         raise ConvertFailed(f"{MAP_FILE} can't be read: {e.strerror}") from None
     rooms = read_map(text, *size)
-    g = game_world_create()
-    load_content(g, "triggers")
-    load_zones(g)
-    load_areas(g)
     if any(a.name == NAME for a in g.areas.values()):
-        raise ConvertFailed(f"there is a {NAME} Area already: to make it again, delete its file in {AREA_FILES}")
+        raise ConvertFailed(f"there is a {NAME} Area already: to make it again, delete it")
     if zone is None:  # the zone with the most space rooms, the lowest of equals
         held = Counter(r.zone.number.value for n in rooms.values() if (r := g.room(n)) is not None and r.zone)
         zone = min(held, key=lambda z: (-held[z], z)) if held else None
@@ -282,7 +293,7 @@ def _convert(zone: int | None, size: tuple[int, int], report: SpaceReport) -> No
     g.next_area += 1
     g.areas[area.number] = area
     if not save_area(g, area):
-        raise ConvertFailed(f"{AREA_FILES}{area.number}.json can't be written")
+        raise ConvertFailed(f"Area {area.number} can't be written")
     report.number, report.zone, report.tiles = area.number, zone or 0, len(rooms)
     report.overrides = len(area.overrides)
     report.exits_out = sum(
@@ -301,7 +312,7 @@ def convert_space(
         before = set_logfile(io.StringIO())
         try:
             _convert(zone, size, report)
-        except LoadError as e:
+        except (LoadError, DatabaseError) as e:
             raise ConvertFailed(str(e)) from e
         finally:
             set_logfile(before)

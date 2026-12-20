@@ -36,7 +36,7 @@ _SKIP: tuple[str, ...] = ("dbat.settings", "dbat.net.protocol", "dbat.net.messag
                           "dbat.net.admin_writes", "dbat.net.admin_kinds", "dbat.net.admin_content",
                           "dbat.net.admin_game", "dbat.storage.game_json",
                           "dbat.database", "dbat.portal", "dbat.import_accounts", "dbat.staff_level",
-                          "dbat.convert_world",
+                          "dbat.convert_world", "dbat.import_world", "dbat.export", "dbat.storage.world_files",
                           "dbat.storage.world_json", "dbat.storage.structure_json",
                           "dbat.storage.content_json")  # fmt: skip
 

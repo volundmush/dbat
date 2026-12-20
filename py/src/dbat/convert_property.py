@@ -52,7 +52,6 @@ from dbat.consts import (
     VAL_HATCH_OUTSIDE,
     VAL_VEHICLE_KEY,
     VAL_VEHICLE_ROOM,
-    ZONE_FILES,
     ContainerFlag,
     Direction,
     ExitFlag,
@@ -75,10 +74,12 @@ from dbat.storage.houses import load_house
 from dbat.storage.paths import PlayerFile, player_file
 from dbat.storage.players import load_index
 from dbat.storage.structures import instance_folder, load_structures, save_structure
-from dbat.storage.world import prototype_folder, save_prototype
+from dbat.storage.world import NOT_IMPORTED, prototype_folder, save_prototype
 from dbat.structs import GameWorld, House
 from dbat.util.log import set_logfile
 from dbat.vnum import obj_vnum, room_vnum
+lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database  # lazy: SQLAlchemy
+lazy from dbat.database.world import SqlWorld
 lazy from dbat.storage import structure_json, world_json  # lazy: pydantic
 
 __all__ = ["CAPSULES", "PropertyReport", "convert_property", "main"]
@@ -658,9 +659,18 @@ def _count(n: int, what: str) -> str:
 
 def _convert(report: PropertyReport) -> None:
     """In the data folder."""
-    if not os.path.isdir(ZONE_FILES):
-        raise ConvertFailed("this world's zones and rooms aren't in JSON yet: run python -m dbat.convert_world first")
     g = game_world_create()
+    if not os.path.isfile(DATABASE_FILE):
+        raise ConvertFailed(NOT_IMPORTED)
+    engine = open_database(DATABASE_FILE)
+    try:
+        g.world_store = SqlWorld(engine)
+        _convert_in(g, report)
+    finally:
+        engine.dispose()
+
+
+def _convert_in(g: GameWorld, report: PropertyReport) -> None:
     kept = _boot(g)
     if any(s.old_rooms for kind in GridKind if kind is not GridKind.AREA for s in g.instances(kind).values()):
         raise ConvertFailed(
@@ -702,7 +712,7 @@ def convert_property(data_dir: Path) -> PropertyReport:
         before = set_logfile(io.StringIO())
         try:
             _convert(report)
-        except LoadError as e:
+        except (LoadError, DatabaseError) as e:
             raise ConvertFailed(str(e)) from e
         finally:
             set_logfile(before)

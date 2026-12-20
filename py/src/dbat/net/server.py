@@ -46,6 +46,7 @@ from dbat.util.stringutils import parse_int
 lazy from dbat.database.accounts import SqlAccounts
 lazy from dbat.database.changes import SqlChanges
 lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database
+lazy from dbat.database.world import SqlWorld
 lazy from dbat.net.staff import fill_superuser_levels
 
 # lazy: it brings FastAPI and Weft, which only a server that boots needs
@@ -94,7 +95,7 @@ def _load_surface_map(g: GameWorld) -> None:
             g.mapnums[row][col] = v
 
 
-def _cant_load(why: LoadError) -> NoReturn:
+def _cant_load(why: LoadError | DatabaseError) -> NoReturn:
     """The server ends: the world can't be loaded, and trying again won't mend it."""
     mud_log(f"SYSERR: {why}")
     print(f"SYSERR: {why}", file=sys.stderr)
@@ -402,6 +403,7 @@ def open_accounts(g: GameWorld, database: str | None) -> SqlAccounts:
         )
     g.accounts = accounts
     g.changes = SqlChanges(engine)
+    g.world_store = SqlWorld(engine)
     return accounts
 
 
@@ -449,8 +451,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if g.scheck:
         try:
+            g.world_store = SqlWorld(open_database(database or DATABASE_FILE))
             boot_world(g)
-        except LoadError as e:
+        except (LoadError, DatabaseError) as e:
             _cant_load(e)
         world_audit(g, lambda problem: mud_log(f"SYSERR: World audit: {problem}"))
     else:

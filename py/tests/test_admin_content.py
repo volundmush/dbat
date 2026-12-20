@@ -107,7 +107,9 @@ def _type(ch: Character, *lines: str) -> str:
     return th.th_output(ch)
 
 
-def _file(kind: str) -> str:
+def _file(g: GameWorld, kind: str) -> str:
+    """Zone 3's file of the kind, as the database has it."""
+    th.th_world_files(g)
     return Path(f"world/{kind}/3.json").read_text(encoding="utf-8")
 
 
@@ -118,7 +120,7 @@ def test_a_change_saves_as_the_editors_do() -> None:
     alignment = nn(g.mob_proto(mob_vnum(300))).alignment
     _type(ch, "medit 300", "7", str(alignment + 10), "q", "y")
     _type(ch, "oedit 301", "2", "a renamed blade", "q", "y")
-    by_editor = (_file("mobs"), _file("objects"), _mob(g, 300), _obj(g, 301))
+    by_editor = (_file(g, "mobs"), _file(g, "objects"), _mob(g, 300), _obj(g, 301))
     th.th_shutdown(g)
 
     g = th.th_boot_at(1_800_000_000)
@@ -126,7 +128,7 @@ def test_a_change_saves_as_the_editors_do() -> None:
     admin_kinds.put(g, BOSS, MOBS, 300, mob, _tag(g, MOBS, 300))
     obj = _obj(g, 301).model_copy(update={"short_description": "a renamed blade"})
     admin_kinds.put(g, BOSS, OBJECTS, 301, obj, _tag(g, OBJECTS, 301))
-    assert (_file("mobs"), _file("objects"), _mob(g, 300), _obj(g, 301)) == by_editor
+    assert (_file(g, "mobs"), _file(g, "objects"), _mob(g, 300), _obj(g, 301)) == by_editor
     assert [c.key for c in g.changes.history()][:2] == ["#O301", "#M300"]
     th.th_shutdown(g)
 
@@ -200,11 +202,11 @@ def test_make_delete_and_undo(world: GameWorld) -> None:
         admin_kinds.create(g, BOSS, MOBS, _mob(g, 300).model_copy(update={"number": 340, "triggers": [], "armor": 10}))
     )
     assert (made.key, made.action) == ("#M340", "create")
-    assert '"number": 340' in _file("mobs")
+    assert '"number": 340' in _file(g, "mobs")
     spawned = nn(g.mob_proto(mob_vnum(340))).spawn()
     spawned.put_at(g.at(300))
     gone = nn(admin_kinds.delete(g, BOSS, MOBS, 340, _tag(g, MOBS, 340)))
-    assert g.mob_proto(mob_vnum(340)) is None and '"number": 340' not in _file("mobs")
+    assert g.mob_proto(mob_vnum(340)) is None and '"number": 340' not in _file(g, "mobs")
     assert spawned.is_dead()  # (its copies extracted, as medit's delete does)
     admin_writes.undo(g, BOSS, gone.id)
     assert nn(g.mob_proto(mob_vnum(340))).short_descr == nn(g.mob_proto(mob_vnum(300))).short_descr
@@ -276,7 +278,7 @@ def test_shops_guilds_and_triggers_save_as_the_editors_do() -> None:
     _type(ch, "sedit 300", "5", "1.5", "q", "y")
     _type(ch, "gedit 300", "5", "2.5", "q", "y")
     _type(ch, "trigedit 300", "1", "renamed by trigedit", "q", "y")
-    by_editor = (_file("shops"), _file("guilds"), _file("triggers"), _shop(g, 300), _guild(g, 300),
+    by_editor = (_file(g, "shops"), _file(g, "guilds"), _file(g, "triggers"), _shop(g, 300), _guild(g, 300),
                  _trigger(g, 300))  # fmt: skip
     th.th_shutdown(g)
 
@@ -284,7 +286,7 @@ def test_shops_guilds_and_triggers_save_as_the_editors_do() -> None:
     admin_kinds.put(g, BOSS, SHOPS, 300, _shop(g, 300).model_copy(update={"buy_profit": 1.5}), "*")
     admin_kinds.put(g, BOSS, GUILDS, 300, _guild(g, 300).model_copy(update={"charge": 2.5}), "*")
     admin_kinds.put(g, BOSS, TRIGGERS, 300, _trigger(g, 300).model_copy(update={"name": "renamed by trigedit"}), "*")
-    assert (_file("shops"), _file("guilds"), _file("triggers"), _shop(g, 300), _guild(g, 300),
+    assert (_file(g, "shops"), _file(g, "guilds"), _file(g, "triggers"), _shop(g, 300), _guild(g, 300),
             _trigger(g, 300)) == by_editor  # fmt: skip
     assert [c.key for c in g.changes.history()][:3] == ["#T300", "#G300", "#SH300"]
     th.th_shutdown(g)
@@ -344,7 +346,7 @@ def test_a_trigger_changed_and_deleted(world: GameWorld) -> None:
     )
 
     made = nn(admin_kinds.create(g, BOSS, TRIGGERS, _trigger(g, number).model_copy(update={"number": 399})))
-    assert made.key == "#T399" and '"number": 399' in _file("triggers")
+    assert made.key == "#T399" and '"number": 399' in _file(g, "triggers")
     gone = nn(admin_kinds.delete(g, BOSS, TRIGGERS, 399, "*"))
     assert g.trigger_prototypes.find(trig_vnum(399)) is None
     admin_writes.undo(g, BOSS, gone.id)

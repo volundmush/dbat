@@ -50,7 +50,11 @@ from dbat.systems.player_index import create_entry
 from dbat.systems.rent import save_belongings
 from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum
+lazy from dbat.database.engine import DATABASE_FILE, open_database  # lazy: SQLAlchemy
+lazy from dbat.database.world import SqlWorld
+lazy from dbat.import_world import import_world
 lazy from dbat.net.session import GameSession
+lazy from dbat.storage.world_files import write_world_files
 
 __all__ = [
     "FIXTURE",
@@ -61,21 +65,25 @@ __all__ = [
     "th_existing_player",
     "th_file_text",
     "th_flush_log",
+    "th_import_world",
     "th_mask_script_context",
     "th_output",
     "th_player",
     "th_player_as",
     "th_pulses",
+    "th_reopen_world",
     "th_send",
     "th_sent",
     "th_shutdown",
     "th_start_again",
     "th_stop",
+    "th_store",
     "th_take_output",
     "th_telnet",
     "th_type",
     "th_type_at",
     "th_use_world",
+    "th_world_files",
     "th_write_case_record",
 ]
 
@@ -136,6 +144,31 @@ def th_convert_world() -> None:
         convert_content(Path())
 
 
+def th_import_world() -> None:
+    """The world's JSON files in the current directory put in its database, as dbat.import_world does: the game boots
+    from that."""
+    import_world(Path())
+
+
+def th_store(g: GameWorld) -> GameWorld:
+    """A game made by hand given the database in the current directory (made if there's none) for its world."""
+    g.world_store = SqlWorld(open_database(DATABASE_FILE))
+    return g
+
+
+def th_world_files(g: GameWorld) -> None:
+    """The world in the game's database written out as its JSON files, in the current directory, as dbat.export does:
+    what the comparisons of saved files look at (the game itself writes no world files)."""
+    write_world_files(g.world_store, Path())
+
+
+def th_reopen_world(g: GameWorld) -> None:
+    """The game's database, in a forked case that has copied the world to a directory of its own: the one there, the
+    parent's connections left to it."""
+    g.world_store.close(forked=True)
+    g.world_store = SqlWorld(open_database(DATABASE_FILE))
+
+
 def th_boot_at(when: int) -> GameWorld:
     """Copies the world to a temp directory, enters it, and boots a game there, with the clock pinned to when."""
     global _temp_dir, _before_boot, _logfile
@@ -160,7 +193,7 @@ def th_boot_at(when: int) -> GameWorld:
     if _before_boot is not None:
         _before_boot()
         _before_boot = None
-
+    th_import_world()
     return _boot_here(when, "w")
 
 
@@ -172,6 +205,7 @@ def _boot_here(when: int, log_mode: str) -> GameWorld:
     set_logfile(log)
     g = game_world_create()
     g.accounts = FileAccounts()
+    g.world_store = SqlWorld(open_database(DATABASE_FILE))
     g.pinned_time = when
     g.config_info.CONFFILE = CONFIG_FILE
     load_config(g)
@@ -188,6 +222,7 @@ def th_stop(g: GameWorld) -> None:
     from dbat.net.connection import close_all
 
     close_all(g)
+    g.world_store.close()
     if _logfile is not None:
         set_logfile(sys.stderr)
         _logfile.close()

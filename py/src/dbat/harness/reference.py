@@ -28,6 +28,8 @@ from pathlib import Path
 
 from dbat.boot import boot_db
 from dbat.consts import CONFIG_FILE
+from dbat.database.engine import DATABASE_FILE, open_database
+from dbat.database.world import SqlWorld
 from dbat.dg import interpreter as dg_run
 from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
@@ -37,7 +39,7 @@ from dbat.harness import cases as cases_module
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.harness.file_accounts import FileAccounts
 from dbat.harness.statedump import section_of, state_dump
-from dbat.harness.th import th_convert_world
+from dbat.harness.th import th_convert_world, th_import_world, th_world_files
 from dbat.olc.cedit import save_config
 from dbat.storage.boards import save_board
 from dbat.storage.etc import (
@@ -194,10 +196,12 @@ def _boot_and_save(world: Path, out: Path, mode: str, resets: int) -> list[str]:
     try:
         with open("boot.log", "w", encoding="utf-8") as log:
             th_convert_world()
+            th_import_world()
             set_logfile(log)
             dg_run.stubbed = True  # tools/py_ref.sh patches the C++'s run_trigger() to return 1
             g = game_world_create()
             g.accounts = FileAccounts()
+            g.world_store = SqlWorld(open_database(DATABASE_FILE))
             g.config_info.CONFFILE = CONFIG_FILE  # main(): the config, before the boot
             load_config(g)
             circle_srandom(g, 12345)  # as tools/py_ref.sh pins them, when boot_db() starts
@@ -207,6 +211,8 @@ def _boot_and_save(world: Path, out: Path, mode: str, resets: int) -> list[str]:
                 reset_every_zone(g, resets)
             sections = state_dump(g, "statedump.txt")
             roundtrip(g)
+            th_world_files(g)
+            g.world_store.close()
     finally:
         set_logfile(sys.stderr)
         os.chdir(here)

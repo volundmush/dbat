@@ -471,6 +471,12 @@ def loads(g: GameWorld, path: str, text: str) -> Zone:
         f = ZoneFile.model_validate_json(text)
     except ValidationError as e:
         raise LoadError(path, 0, _problem(text, e)) from None
+    return zone_from_file(g, path, f)
+
+
+def zone_from_file(g: GameWorld, path: str, f: ZoneFile) -> Zone:
+    """A zone's file's (or the database's) zone, put into g.zones, and its rooms, into g.rooms; LoadError, at path,
+    if it can't be."""
     number = zone_vnum(f.number)
     if g.zone(number) is not None:
         raise LoadError(path, 0, f"zone #{number} is defined twice")
@@ -538,6 +544,11 @@ def area_loads(g: GameWorld, path: str, text: str) -> Area:
         f = AreaFile.model_validate_json(text)
     except ValidationError as e:
         raise LoadError(path, 0, _problem(text, e)) from None
+    return area_from_file(g, path, f)
+
+
+def area_from_file(g: GameWorld, path: str, f: AreaFile) -> Area:
+    """An Area's file's (or the database's) Area, put into g.areas; LoadError, at path, if it can't be."""
     if f.number in g.areas:
         raise LoadError(path, 0, f"Area #{f.number} is defined twice")
     try:
@@ -598,6 +609,11 @@ def prototype_loads(g: GameWorld, kind: GridKind, path: str, text: str) -> Proto
         f = prototype_file_model(kind).model_validate_json(text)
     except ValidationError as e:
         raise LoadError(path, 0, _problem(text, e)) from None
+    return prototype_from_file(g, kind, path, f)
+
+
+def prototype_from_file(g: GameWorld, kind: GridKind, path: str, f: StructurePrototypeFile) -> Prototype:
+    """A prototype's file's (or the database's) prototype, put into the world; LoadError, at path, if it can't be."""
     shelf = g.prototypes(kind)
     if f.number in shelf:
         raise LoadError(path, 0, f"{shelf.label} #{f.number} is defined twice")
@@ -748,10 +764,18 @@ def zone_document(zone: Zone) -> ZoneSettings:
     )
 
 
-def dumps(zone: Zone) -> str:
+def zone_file(zone: Zone) -> ZoneFile:
     """The zone's file: its settings, and its rooms in number order."""
-    f = ZoneFile(**dict(zone_document(zone)), rooms=[_room_file(room) for room in zone.rooms()])
-    return f.model_dump_json(indent=2, exclude_defaults=True) + "\n"
+    return ZoneFile(**dict(zone_document(zone)), rooms=[_room_file(room) for room in zone.rooms()])
+
+
+def document_text(document: BaseModel) -> str:
+    """A document as its file holds it."""
+    return document.model_dump_json(indent=2, exclude_defaults=True) + "\n"
+
+
+def dumps(zone: Zone) -> str:
+    return document_text(zone_file(zone))
 
 
 def _triple(at: Coordinates) -> Triple:
@@ -818,7 +842,7 @@ def area_document(area: Area) -> AreaFile:
 
 
 def area_dumps(area: Area) -> str:
-    return area_document(area).model_dump_json(indent=2, exclude_defaults=True) + "\n"
+    return document_text(area_document(area))
 
 
 def prototype_document(p: Prototype) -> StructurePrototypeFile:
@@ -839,7 +863,7 @@ def prototype_document(p: Prototype) -> StructurePrototypeFile:
 
 
 def prototype_dumps(p: Prototype) -> str:
-    return prototype_document(p).model_dump_json(indent=2, exclude_defaults=True) + "\n"
+    return document_text(prototype_document(p))
 
 
 def index_dumps(next_number: int) -> str:

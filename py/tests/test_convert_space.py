@@ -87,8 +87,8 @@ def data() -> Iterator[Path]:
 
 
 def _reload(data: Path) -> GameWorld:
-    g = game_world_create()
     with contextlib.chdir(data):
+        g = th.th_store(game_world_create())
         boot_index(g, BootMode.TRG)
         load_zones(g)
         load_areas(g)
@@ -164,7 +164,7 @@ def test_a_tile_not_as_its_room_is_found(data: Path) -> None:
 
 
 def test_nothing_is_made_from_what_cant_be(data: Path, tmp_path: Path) -> None:
-    with pytest.raises(ConvertFailed, match="aren't in JSON yet"):
+    with pytest.raises(ConvertFailed, match="the database has no world"):
         convert_space(tmp_path, size=_SIZE)
     files.replace(str(data / "surface.map"), " ".join(["90199", *map(str, _NUMBERS[1:])]))
     with pytest.raises(ConvertFailed, match="the map has room 90199 at 0:2:0, and there is no such room"):

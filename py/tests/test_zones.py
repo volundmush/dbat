@@ -9,6 +9,7 @@ import pytest
 from dbat.consts import SaveKind
 from dbat.entities import Room, Zone
 from dbat.entities.game_world import game_world_create
+from dbat.harness import th
 from dbat.legacy import rooms
 from dbat.legacy.text import TextReader
 from dbat.storage import world_json
@@ -111,15 +112,16 @@ def test_a_new_zone_has_its_first_room(tmp_path: Path, monkeypatch: pytest.Monke
     monkeypatch.chdir(tmp_path)
     for kind in ("zones", "mobs", "objects", "shops", "triggers", "guilds"):
         (tmp_path / "world" / kind).mkdir(parents=True)
-    g = _world()
+    g = th.th_store(_world())
     zone = g.create_zone(zone_vnum(5), room_vnum(500), room_vnum(599))
     assert isinstance(zone, Zone)
     assert _numbers(zone) == [500]
     assert save_zone(g, zone)
-    assert not g.save_list  # its zone and its rooms are one file
-    again = game_world_create()
+    assert not g.save_list  # its zone and its rooms are one document
+    again = th.th_store(game_world_create())
     load_zones(again)
     assert _numbers(_zone(again, 5)) == [500]
+    th.th_world_files(g)
     assert (tmp_path / "world/mobs/5.json").read_text() == '{\n  "format": 1,\n  "zone": 5\n}\n'  # and the rest
     load_content(again, "mobs")
     # its first number may be a room's already, which stays where it is

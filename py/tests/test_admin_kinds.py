@@ -121,6 +121,7 @@ def test_put_make_delete_and_undo(world: GameWorld, kind: _TestTriggers) -> None
     changed = nn(admin_kinds.put(g, BOSS, kind, 300, doc, _tag(g, 300)))
     assert (changed.kind, changed.key, changed.action, changed.account) == ("trigger", "#T300", "change", "Boss")
     assert nn(g.trigger_prototypes.find(trig_vnum(300))).name == "renamed"
+    th.th_world_files(g)
     assert '"name": "renamed"' in Path("world/triggers/3.json").read_text(encoding="utf-8")
 
     made = nn(admin_kinds.create(g, BOSS, kind, doc.model_copy(update={"number": 398, "name": "new"})))

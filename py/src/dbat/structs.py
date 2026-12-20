@@ -71,6 +71,7 @@ lazy from dbat.net.tickets import PlayTickets
 lazy from dbat.storage.changes import ChangeLog, MemoryChanges
 lazy from dbat.storage.files import append as append_file
 lazy from dbat.storage.paths import file_size
+lazy from dbat.storage.world_store import WorldStore
 lazy from dbat.systems.search import isname
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.rng import rand_number
@@ -530,6 +531,7 @@ class GameWorld(WorldEdits):
     warned_obj_lookup: bool = False
     scheduler: Scheduler = field(default_factory=lambda: Scheduler())  # timed events: the scripts' waits
     accounts: AccountStore = field(init=False)  # (set by what makes the world: the server, or the harness)
+    world_store: WorldStore = field(init=False)  # the world's documents, in the database (set as the accounts are)
     jobs: Jobs = field(default_factory=JobsAtOnce)  # (the driver's, while one runs)
     tickets: PlayTickets = field(default_factory=lambda: PlayTickets())  # (what web clients come in with)
     changes: ChangeLog = field(default_factory=lambda: MemoryChanges())  # their history (the server's: in its database)

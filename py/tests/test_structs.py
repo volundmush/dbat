@@ -58,7 +58,7 @@ def test_builds_with_nothing_shared(cls: type) -> None:
     else:
         a, b = (make(world), make(world)) if takes_world else (make(), make())
     for f in (f for f in dataclasses.fields(a) if f.name != "world"):  # one world, shared on purpose
-        if f.name == "accounts":  # (unset until what makes the world sets it)
+        if f.name in ("accounts", "world_store"):  # (unset until what makes the world sets them)
             continue
         x: object = getattr(a, f.name)
         if mutable(x):

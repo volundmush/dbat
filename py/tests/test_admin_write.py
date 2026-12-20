@@ -54,8 +54,12 @@ AREA: dict[str, Any] = {
 }
 
 
+_booted: list[GameWorld] = []  # the last game booted: whose files _file() reads
+
+
 def _boot() -> GameWorld:
     g = th.th_boot_at(1_800_000_000)
+    _booted[:] = [g]
     world_json.area_loads(g, "areas/2.json", json.dumps(AREA))
     g.next_area = 3
     nn(g.zone(zone_vnum(4))).builders = "Builder"
@@ -70,8 +74,15 @@ def world() -> Iterator[GameWorld]:
 
 
 def _file(path: str) -> str:
+    """A world file, as the last game booted has it in its database."""
+    th.th_world_files(_booted[-1])
     with open(path, encoding="utf-8") as f:
         return f.read()
+
+
+def _exists(path: str) -> bool:
+    th.th_world_files(_booted[-1])
+    return os.path.exists(path)
 
 
 def _zone_file(n: int) -> str:
@@ -118,7 +129,7 @@ def _edited_in_telnet(*lines: str) -> tuple[dict[str, str], Any, list[Any]]:
     try:
         _typed(_builder(g), *lines)
         files = {name: _zone_file(n) for name, n in (("3", 3), ("4", 4))}
-        if os.path.exists("world/areas/2.json"):
+        if _exists("world/areas/2.json"):
             files["#A2"] = _file("world/areas/2.json")
         documents = {"room": _room(g, 304), "zone": zone_document(nn(g.zone(zone_vnum(3)))),
                      "area": world_json.area_document(g.areas[2])}  # fmt: skip
@@ -261,7 +272,7 @@ def test_an_area_made_changed_and_deleted(world: GameWorld) -> None:
 
     # deleted: who is on it goes to the Void, and its file goes
     admin_writes.delete_area(g, BUILDER, 2, _tag(g, "area", 2))
-    assert 2 not in g.areas and walker.location == g.at(0) and not os.path.exists("world/areas/2.json")
+    assert 2 not in g.areas and walker.location == g.at(0) and not _exists("world/areas/2.json")
     assert [c.action for c in g.changes.history("area", "#A2")] == ["delete", "change"]
 
 
@@ -327,7 +338,7 @@ def test_undoing(world: GameWorld) -> None:
     gone = nn(admin_writes.delete_area(g, BOSS, 2, _tag(g, "area", 2)))
     admin_writes.undo(g, BOSS, gone.id)
     assert world_json.area_document(g.areas[2]) == AreaFile.model_validate_json(nn(gone.before))
-    assert os.path.exists("world/areas/2.json")
+    assert _exists("world/areas/2.json")
 
     nn(g.zone(zone_vnum(4))).top = 699
     new_zone = ZoneSettings(format=1, number=7, name="Seven", builders="", lowest=700, highest=799, lifespan=10,

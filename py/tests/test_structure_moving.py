@@ -202,6 +202,7 @@ def test_a_vehicle_prototypes_speed_is_one_to_five(world: GameWorld) -> None:
     with pytest.raises(Refused) as e:
         admin_writes.create_prototype_document(g, GOD, V, fast)
     assert e.value.code == "bad_document" and "Speed is above 5" in e.value.text
+    th.th_world_files(g)
     with open("world/vehicle_prototypes/1.json", encoding="utf-8") as f:
         assert json.loads(f.read())["speed"] == 4
 

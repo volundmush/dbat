@@ -19,9 +19,10 @@ Importing this loads pydantic (a tenth of a second)."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, ClassVar, Literal, cast
 
-from pydantic import ValidationError, model_validator
+from pydantic import BaseModel, ValidationError, model_validator
 
 from dbat.consts import (
     MAX_OBJ_AFFECT,
@@ -626,12 +627,17 @@ def content_loads(g: GameWorld, kind: ContentKind, path: str, text: str) -> int:
         f = model.model_validate_json(text)
     except ValidationError as e:
         raise LoadError(path, 0, _problem(kind, text, e)) from None
-    for record in getattr(f, kind):
+    load_records(g, kind, path, getattr(f, kind))
+    return f.zone
+
+
+def load_records(g: GameWorld, kind: ContentKind, path: str, records: Sequence[Any]) -> None:
+    """A kind's records (a file's, or the database's), put into the world; LoadError, at path, if one can't be."""
+    for record in records:
         try:
             _load_record(g, kind, record)
         except BadDocument as e:
             raise LoadError(path, 0, f"#{record.number}: {e}") from None
-    return f.zone
 
 
 # ---- writing -----------------------------------------------------------------------------------------------------
@@ -796,6 +802,38 @@ def trigger_document(trig: TriggerPrototype) -> TriggerPrototypeFile:
         argument=file_text(trig.arglist),
         script=script_text(trig.program),
     )
+
+
+def content_file_model(kind: ContentKind) -> type[BaseModel]:
+    """The model of a zone's file of a kind."""
+    return _FILES[kind]
+
+
+def content_file(kind: ContentKind, zone: int, records: Sequence[BaseModel]) -> BaseModel:
+    """A zone's file of a kind, holding these records."""
+    return _FILES[kind](format=1, zone=zone, **{kind: list(records)})
+
+
+def records_in(g: GameWorld, kind: ContentKind, low: int, high: int) -> list[BaseModel]:
+    """Every record of a kind numbered from low to high, in number order, as the files have them."""
+    match kind:
+        case "mobs":
+            table = g.mob_prototypes
+            return [mob_document(m) for v in table.vnums_in(mob_vnum(low), mob_vnum(high)) if (m := table.find(v))]
+        case "objects":
+            objs = g.object_prototypes
+            return [object_document(o) for v in objs.vnums_in(obj_vnum(low), obj_vnum(high)) if (o := objs.find(v))]
+        case "shops":
+            return [
+                shop_document(s) for v in g.shops.vnums_in(shop_vnum(low), shop_vnum(high)) if (s := g.shops.find(v))
+            ]
+        case "guilds":
+            guilds = g.guilds
+            return [
+                guild_document(x) for v in guilds.vnums_in(guild_vnum(low), guild_vnum(high)) if (x := guilds.find(v))
+            ]
+        case "triggers":
+            return [trigger_document(t) for n in range(low, high + 1) if (t := g.trigger_prototypes.find(trig_vnum(n)))]
 
 
 def empty_dumps(kind: ContentKind, zone: int) -> str:

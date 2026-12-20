@@ -29,7 +29,7 @@ from dbat.net.admin_schema import DocumentKind
 from dbat.net.admin_writes import etag
 from dbat.storage import world_json
 from dbat.storage.history import document_of
-from dbat.storage.world import load_prototypes, prototype_folder
+from dbat.storage.world import load_prototype_files, prototype_folder
 from dbat.storage.world_json import StructurePrototypeFile, VehiclePrototypeFile
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
@@ -146,16 +146,16 @@ def _folder(tmp_path: Path, kind: GridKind, files: dict[str, Any]) -> str:
 
 def test_each_kind_is_loaded_from_its_folder_with_its_next_number(tmp_path: Path) -> None:
     g = _world()
-    load_prototypes(g, S, _folder(tmp_path, S, {"2.json": HOUSE, "index.json": {"next": 7}}))
-    load_prototypes(g, V, _folder(tmp_path, V, {"2.json": SHIP, "5.json": SHIP | {"number": 5}}))
+    load_prototype_files(g, S, _folder(tmp_path, S, {"2.json": HOUSE, "index.json": {"next": 7}}))
+    load_prototype_files(g, V, _folder(tmp_path, V, {"2.json": SHIP, "5.json": SHIP | {"number": 5}}))
     assert list(g.structure_prototypes) == [2] and g.structure_prototypes.next == 7
     assert list(g.vehicle_prototypes) == [2, 5] and g.vehicle_prototypes.next == 6  # (no index: after the highest)
-    load_prototypes(g, S, str(tmp_path / "nowhere") + "/")  # a world without them has none
+    load_prototype_files(g, S, str(tmp_path / "nowhere") + "/")  # a world without them has none
 
 
 def test_a_prototypes_number_and_its_files_name_must_agree(tmp_path: Path) -> None:
     with pytest.raises(LoadError, match="its name and its number must agree"):
-        load_prototypes(_world(), S, _folder(tmp_path, S, {"3.json": HOUSE}))
+        load_prototype_files(_world(), S, _folder(tmp_path, S, {"3.json": HOUSE}))
 
 
 # ---- in the admin panel ----
@@ -192,14 +192,17 @@ def test_a_prototype_is_changed_made_and_deleted(world: GameWorld) -> None:
     changed = _house(g).model_copy(update={"name": "Capsule house, small (2)"})
     admin_writes.put_prototype_document(g, GOD, S, 2, changed, _tag(g, S, 2))
     assert g.structure_prototypes[2] is live and live.name == "Capsule house, small (2)"  # (what's made from it sees)
+    th.th_world_files(g)
     with open("world/structure_prototypes/2.json", encoding="utf-8") as f:
         assert json.loads(f.read())["name"] == "Capsule house, small (2)"
 
     number, _ = admin_writes.create_prototype_document(g, GOD, V, VehiclePrototypeFile.model_validate(SHIP))
     assert number == 3 and g.vehicle_prototypes[3].fuel == 300 and g.vehicle_prototypes.next == 4
+    th.th_world_files(g)
     with open("world/vehicle_prototypes/index.json", encoding="utf-8") as f:
         assert json.loads(f.read()) == {"next": 4}
     admin_writes.delete_prototype_document(g, GOD, V, 3, _tag(g, V, 3))
+    th.th_world_files(g)
     assert 3 not in g.vehicle_prototypes and not os.path.exists("world/vehicle_prototypes/3.json")
     made, _ = admin_writes.create_prototype_document(g, GOD, V, VehiclePrototypeFile.model_validate(SHIP))
     assert made == 4  # (a number is never used again)

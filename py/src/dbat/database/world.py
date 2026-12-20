@@ -1,0 +1,213 @@
+"""The world in the database (the migration's M1): zones with their rooms, Areas, the Structures' and Vehicles'
+prototypes, and the content (mobs, objects, shops, guilds, triggers), each kind's documents (dbat.storage.world_json and
+content_json) as tables by dbat.database.documents. `SqlWorld` is what the game boots from and saves to, through
+dbat.storage.world."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+from pydantic import BaseModel
+from sqlalchemy import Column, Engine, Integer, Table, Text, delete, insert, select
+from sqlalchemy.dialects.sqlite import insert as upsert
+
+from dbat.database.documents import Ref, Spec, build, read_all, remove, replace_range, write, write_all
+from dbat.database.tables import metadata
+from dbat.storage.content_json import BuysFile as BuysFile_
+from dbat.storage.content_json import (
+    GuildFile,
+    MobAffectFile,
+    MobPrototypeFile,
+    ObjectAffectFile,
+    ObjectPrototypeFile,
+    ShopFile,
+    SpellFile,
+    TriggerPrototypeFile,
+)
+from dbat.storage.world_json import (
+    AreaFile,
+    DoorFile,
+    ExitFile,
+    ExtraFile,
+    GiveFile,
+    MobFile,
+    ObjectFile,
+    OverrideFile,
+    PutFile,
+    RemoveFile,
+    RoomFile,
+    ShapeFile,
+    StructurePrototypeFile,
+    TriggerFile,
+    VariableFile,
+    VehiclePrototypeFile,
+    WearFile,
+    ZoneFile,
+)
+from dbat.storage.world_store import WorldKind
+
+__all__ = ["KINDS", "SqlWorld", "WorldKind", "counters", "metadata"]  # (metadata: the accounts' tables and these)
+
+_PLACES = frozenset({"to", "fail_room", "total_fail_room"})
+_TRIGGERS = {"triggers": Ref("triggers")}
+
+
+def _exits(table: str) -> Spec:
+    return Spec(table, ExitFile, key=None, places=_PLACES)
+
+
+def _extras(table: str) -> Spec:
+    return Spec(table, ExtraFile, key=None)
+
+
+def _layout(table: str, singular: str, model: type[BaseModel], refs: dict[str, Ref] | None = None) -> Spec:
+    """An Area's or a prototype's: its shapes and overrides."""
+    override = f"{singular}_overrides"
+    return Spec(
+        table,
+        model,
+        singular=singular,
+        refs=refs or {},
+        fixed={"format": 1},
+        children={
+            "shapes": Spec(f"{singular}_shapes", ShapeFile, key=None),
+            "overrides": Spec(
+                override,
+                OverrideFile,
+                key=None,
+                children={
+                    "exits": _exits(f"{override[:-1]}_exits"),
+                    "extra_descriptions": _extras(f"{override[:-1]}_extras"),
+                },
+            ),
+        },
+    )
+
+
+KINDS: dict[WorldKind, Spec] = {
+    "triggers": Spec("triggers", TriggerPrototypeFile),
+    "zones": Spec(
+        "zones",
+        ZoneFile,
+        fixed={"format": 1},
+        children={
+            "rooms": Spec(
+                "rooms",
+                RoomFile,
+                children={
+                    "exits": _exits("room_exits"),
+                    "extra_descriptions": _extras("room_extras"),
+                    "resets": Spec(
+                        "resets",
+                        (
+                            MobFile,
+                            ObjectFile,
+                            GiveFile,
+                            WearFile,
+                            PutFile,
+                            RemoveFile,
+                            DoorFile,
+                            TriggerFile,
+                            VariableFile,
+                        ),
+                        key=None,
+                        recursive="then",
+                        refs={  # a reset whose mob, object or trigger is deleted goes, with what follows from it
+                            "mob": Ref("mobs", ondelete="CASCADE"),
+                            "obj": Ref("objects", ondelete="CASCADE"),
+                            "trigger": Ref("triggers", ondelete="CASCADE"),
+                        },
+                    ),
+                },
+                refs=_TRIGGERS,
+            ),
+        },
+    ),
+    "areas": _layout("areas", "area", AreaFile, {"zone": Ref("zones")}),
+    "structure_prototypes": _layout("structure_prototypes", "structure_prototype", StructurePrototypeFile),
+    "vehicle_prototypes": _layout("vehicle_prototypes", "vehicle_prototype", VehiclePrototypeFile),
+    "mobs": Spec(
+        "mobs", MobPrototypeFile, children={"affects": Spec("mob_affects", MobAffectFile, key=None)}, refs=_TRIGGERS
+    ),
+    "objects": Spec(
+        "objects",
+        ObjectPrototypeFile,
+        children={
+            "extra_descriptions": _extras("object_extras"),
+            "affects": Spec("object_affects", ObjectAffectFile, key=None),
+            "spells": Spec("object_spells", SpellFile, key=None),
+        },
+        refs=_TRIGGERS,
+    ),
+    "shops": Spec(
+        "shops",
+        ShopFile,
+        children={"buys": Spec("shop_buys", BuysFile_, key=None)},
+        refs={"products": Ref("objects"), "keeper": Ref("mobs", ondelete="SET NULL")},
+        places=frozenset({"rooms"}),
+    ),
+    "guilds": Spec("guilds", GuildFile, refs={"guildmaster": Ref("mobs", ondelete="SET NULL")}),
+}
+for _spec in KINDS.values():
+    build(metadata, _spec)
+
+counters = Table(  # the next number of a kind whose numbers are never used again (Areas, prototypes)
+    "counters",
+    metadata,
+    Column("kind", Text, primary_key=True),
+    Column("next", Integer, nullable=False),
+)
+
+
+class SqlWorld:
+    """The world's documents in the database: each kind's read whole at boot, and each written as it's saved."""
+
+    __slots__ = ("_engine",)
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def close(self, forked: bool = False) -> None:
+        """Its connections closed (a game's, when it stops); forked, in a forked process, left to its parent."""
+        self._engine.dispose(close=not forked)
+
+    def all(self, kind: WorldKind) -> list[BaseModel]:
+        """Every document of the kind, in number order."""
+        with self._engine.begin() as connection:
+            return read_all(connection, KINDS[kind])
+
+    def save(self, kind: WorldKind, documents: Sequence[BaseModel]) -> None:
+        """Each document written, in place of the one with its number."""
+        with self._engine.begin() as connection:
+            write(connection, KINDS[kind], documents)
+
+    def save_range(self, kind: WorldKind, low: int, high: int, documents: Sequence[BaseModel]) -> None:
+        """The documents numbered from low to high made these (a zone's content, saved whole)."""
+        with self._engine.begin() as connection:
+            replace_range(connection, KINDS[kind], low, high, documents)
+
+    def delete(self, kind: WorldKind, number: int) -> None:
+        with self._engine.begin() as connection:
+            remove(connection, KINDS[kind], number)
+
+    def counter(self, kind: WorldKind) -> int | None:
+        """The next number of the kind, if one has been kept."""
+        with self._engine.begin() as connection:
+            return connection.execute(select(counters.c.next).where(counters.c.kind == kind)).scalar()
+
+    def set_counter(self, kind: WorldKind, following: int) -> None:
+        with self._engine.begin() as connection:
+            made = upsert(counters).values(kind=kind, next=following)
+            connection.execute(made.on_conflict_do_update(index_elements=["kind"], set_={"next": following}))
+
+    def replace_all(self, documents: Mapping[WorldKind, Sequence[BaseModel]], following: Mapping[WorldKind, int]
+                    ) -> None:  # fmt: skip
+        """The whole world made these documents and next numbers, in one go (an import)."""
+        with self._engine.begin() as connection:
+            for spec in KINDS.values():
+                connection.execute(delete(spec.t))
+            connection.execute(delete(counters))
+            for kind, docs in documents.items():
+                write_all(connection, KINDS[kind], docs)
+            if following:
+                connection.execute(insert(counters), [{"kind": k, "next": n} for k, n in following.items()])

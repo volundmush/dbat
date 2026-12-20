@@ -29,7 +29,7 @@ from dbat.entities.resets import each_reset
 from dbat.legacy.reset_commands import give_commands
 from dbat.load_error import LoadError
 from dbat.storage import files
-from dbat.storage.world import boot_index, load_zones, read_index
+from dbat.storage.world import boot_index, load_zone_files, read_index
 from dbat.structs import GameWorld
 from dbat.util.log import mud_log, set_logfile
 lazy from dbat.storage import world_json  # lazy: pydantic
@@ -115,7 +115,7 @@ def _convert(report: ConvertReport) -> None:
     _write(old)
     new = game_world_create()
     boot_index(new, BootMode.TRG)
-    load_zones(new, _UNFINISHED)
+    load_zone_files(new, _UNFINISHED)
     wrong = differences(old, new)
     if wrong:
         shown = "; ".join(wrong[:5])

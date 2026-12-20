@@ -54,30 +54,45 @@ Everyone's password still works.
 
 ### Converting the world (once)
 
-The world is JSON files, one per zone of each kind:
+The game keeps its world in the database (`data/dbat.sqlite3`, with the accounts): zones, rooms and their resets, mobs,
+objects, shops, guilds, triggers, Areas, and the prototypes of Structures and Vehicles. It gets there from JSON files,
+one per zone of each kind:
 
 - `data/world/zones/` holds zones, their rooms, and what resets put back in them;
 - `data/world/mobs/`, `objects/`, `shops/`, `guilds/` and `triggers/` hold the rest.
 
 A world from before that has them in the old text files (`data/world/zon/`, `wld/`, `mob/`, `obj/`, `shp/`, `gld/` and
-`trg/`), and the server won't start on it until it is converted. With the game shut down, from the same folder, the
-zones first:
+`trg/`), and the server won't start on it until it is converted and imported. With the game shut down, from the same
+folder, the zones first:
 
 ```sh
 py/.venv/bin/python -m dbat.convert_world data
 py/.venv/bin/python -m dbat.convert_content data
+py/.venv/bin/python -m dbat.import_world data
 ```
 
-Each takes under a minute, compares what it wrote with the old files, and lists anything in them that the game couldn't
-use. Everything goes in, or nothing.
+The first two take under a minute each, compare what they wrote with the old files, and list anything in them that the
+game couldn't use. The import takes about 20 seconds on a large world, and reads everything back to check it. Each
+puts in everything, or nothing.
+
+- **The database is the world from then on:** the editors and the admin panel save there, and the JSON files aren't
+  read again. To see the world as files, for review or for git, write them out (`world/` in the folder given, the
+  files as they were):
+
+  ```sh
+  py/.venv/bin/python -m dbat.export data some/folder
+  ```
+
+- **To edit files by hand,** export them, edit them, and import that folder with the game shut down
+  (`python -m dbat.import_world some/folder --database data/dbat.sqlite3`): it replaces the whole world in the
+  database, and leaves the accounts.
 
 - **The old files aren't changed,** and the game no longer reads them. Keep them somewhere safe until you're happy with
   the result.
 - **It's one way.** The C++ server goes on reading the old files, so it won't see anything edited since.
-- **To do it again,** delete the new folders (`data/world/zones/` for the first, the other five for the second) and run
-  it again. That also loses every change made to them since the first time.
-- **The files can be edited by hand** with the game shut down. If one has a mistake, the server says where, and doesn't
-  start.
+- **To convert again,** delete the new folders (`data/world/zones/` for the first, the other five for the second), run
+  them again, and import. That also loses every change made to the world since the first time.
+- **A file with a mistake** isn't imported: the import says where, and changes nothing.
 - **What the old files lost on a reboot is kept now:** a mob's experience and personality, and an object's timer, as
   medit and oedit set them.
 
@@ -90,9 +105,9 @@ game uses it yet: space stays rooms, with `surface.map`. On a converted world, w
 py/.venv/bin/python -m dbat.convert_space data
 ```
 
-It takes a few seconds, writes `data/world/areas/<number>.json` (about 1 MB), and checks every tile against its room
-first. It goes in the zone with the most space rooms, or the one `--zone` names. What a tile can't have yet (the
-rooms' resets) is left out and listed. To make it again, delete its file. Builders can look at it with `arealist` and
+It takes a few seconds, saves the Area in the database, and checks every tile against its room first. It goes in the
+zone with the most space rooms, or the one `--zone` names. What a tile can't have yet (the rooms' resets) is left out
+and listed. To make it again, delete the Area in the admin panel. Builders can look at it with `arealist` and
 `goto #A<number>`.
 
 ### Ships and houses as Structures and Vehicles, as a test (optional)
@@ -105,12 +120,12 @@ converted world, with the game shut down:
 py/.venv/bin/python -m dbat.convert_property data
 ```
 
-It takes a few seconds and writes a prototype for each capsule house kind and each ship model
-(`data/world/structure_prototypes/`, `data/world/vehicle_prototypes/`), and a Vehicle for each player ship and a
+It takes a few seconds and saves a prototype for each capsule house kind and each ship model in the database, and
+writes a Vehicle for each player ship and a
 Structure for each other house with what lay in its rooms (`data/structures/`, `data/vehicles/`). Every tile is
 checked against its room, and every object against its room's, before anything is written; it prints counts only, and
 what it left out. A ship's owner comes from its house records (none, for an "unowned" one), and whoever holds its key
-is authorized. To make them again, delete those four folders. Staff can visit one with `goto #V1`.
+is authorized. To make them again, delete those two folders, and the prototypes in the admin panel. Staff can visit one with `goto #V1`.
 
 New ones need no conversion: an Admin makes a prototype in the admin panel, and then one of it, standing where they
 are, with `structure make <prototype> [owner]` or `vehicle make <prototype> [owner]`.

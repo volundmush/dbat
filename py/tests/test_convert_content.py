@@ -11,8 +11,9 @@ from dbat import convert_content as convert
 from dbat.convert_content import ConvertFailed, convert_content, differences, main, read_old_content
 from dbat.convert_world import convert_world
 from dbat.entities.game_world import game_world_create
+from dbat.import_world import ImportFailed, import_world
 from dbat.load_error import LoadError
-from dbat.storage.world import NOT_CONVERTED_CONTENT, load_content, load_zones
+from dbat.storage.world import NOT_CONVERTED_CONTENT, load_content_files, load_zone_files
 
 FIXTURE = Path(__file__).resolve().parents[2] / "libs/dbat/tests/fixtures/world"
 KINDS = ("mobs", "objects", "shops", "guilds", "triggers")
@@ -46,10 +47,10 @@ def test_convert(old: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(old)
     ours, theirs = game_world_create(), game_world_create()
     read_old_content(ours)
-    load_content(theirs, "triggers")
-    load_zones(theirs)
+    load_content_files(theirs, "triggers")
+    load_zone_files(theirs)
     for kind in ("mobs", "objects", "shops", "guilds"):
-        load_content(theirs, kind)
+        load_content_files(theirs, kind)
     assert differences(ours, theirs) == []
 
 
@@ -92,11 +93,10 @@ def test_text_that_was_never_text_is_told(old: Path, capsys: pytest.CaptureFixtu
     assert "Converted 26 mobs, 145 objects, 1 shops, 1 guilds and 73 triggers." in out
 
 
-def test_the_server_says_to_convert(old: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(old)
-    with pytest.raises(LoadError) as caught:
-        load_content(game_world_create(), "mobs")
-    assert NOT_CONVERTED_CONTENT in caught.value.text()
+def test_the_import_says_to_convert(old: Path) -> None:
+    with pytest.raises(ImportFailed) as caught:
+        import_world(old)
+    assert NOT_CONVERTED_CONTENT in str(caught.value)
 
 
 def test_a_content_file_is_named_by_its_zone(old: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -105,4 +105,4 @@ def test_a_content_file_is_named_by_its_zone(old: Path, monkeypatch: pytest.Monk
     (old / "world/triggers/4.json").unlink()
     (old / "world/triggers/3.json").rename(old / "world/triggers/4.json")
     with pytest.raises(LoadError, match="must agree"):
-        load_content(game_world_create(), "triggers")
+        load_content_files(game_world_create(), "triggers")

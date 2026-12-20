@@ -78,8 +78,9 @@ def test_a_new_area_made_and_saved(g: GameWorld) -> None:
     assert gate.to_room == g.at(300) and gate.keyword == "gate" and gate.key == obj_vnum(12)
     assert gate.exit_info == ExitFlag.ISDOOR | ExitFlag.SECRET
     assert g.tile_at(first, C(1, 0, 0)).name == "A well" and g.tile_at(first, C(-2, 0, 0)).name == "A meadow"
+    th.th_world_files(g)
     assert os.path.exists(f"world/areas/{first}.json")
-    again = game_world_create()
+    again = th.th_store(game_world_create())
     load_areas(again)
     assert again.next_area == first + 1 and again.areas[first].overrides[C(1, 0, 0)].name == "A well"
 

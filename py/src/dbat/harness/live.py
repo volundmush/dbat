@@ -44,6 +44,7 @@ from dbat.entities.flags import has_flag
 from dbat.harness import th
 from dbat.harness.web_client import WebClient
 from dbat.import_accounts import import_accounts
+from dbat.import_world import import_world
 from dbat.net import protocol as p
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -84,8 +85,9 @@ def _prepare(dest: str, world: str | None) -> None:
     with open("user/P-T/probeb.usr", "w", encoding="utf-8", newline="") as fl:
         fl.write(ACCOUNT.replace("Probe", "Probeb").replace("Builder", "Builderb"))
     shutil.copytree(os.getcwd(), dest, symlinks=True)
-    for old in Path(dest).glob(f"{DATABASE_FILE}*"):  # (a world that has been imported: do it again, with these two)
+    for old in Path(dest).glob(f"{DATABASE_FILE}*"):  # (made again: the world, and the accounts with these two)
         old.unlink()
+    import_world(Path(dest))
     import_accounts(Path(dest))
     th.th_shutdown(g)
     os.chdir(here)

@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
 
 from dbat.consts import Direction, ExitFlag, RoomFlag, Sector
-from dbat.entities import Zone
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileOverride
 from dbat.entities.game_world import game_world_create
 from dbat.entities.room import Exit
+from dbat.harness import th
 from dbat.load_error import LoadError
 from dbat.storage import world_json
-from dbat.storage.world import load_areas, new_area, save_area
+from dbat.storage.world import delete_area_file, load_areas, new_area, save_area, save_zone
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.vnum import obj_vnum, zone_vnum
 
@@ -158,17 +157,18 @@ def test_a_bad_file_says_what_is_wrong(old: str, new: str, problem: str) -> None
 
 def test_areas_are_saved_loaded_and_numbered_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    g = game_world_create()
-    load_areas(g)  # no folder: none
+    g = th.th_store(game_world_create())
+    load_areas(g)  # none yet
     assert g.areas == {} and g.next_area == 1
-    zone = Zone(g)
-    zone.number = zone_vnum(3)
+    zone = g.zones.emplace(zone_vnum(3))
+    zone.number, zone.bot, zone.top = zone_vnum(3), 300, 399
+    assert save_zone(g, zone)  # (an Area's zone must be there)
     first, second = new_area(g, zone), new_area(g, zone)
     assert (first.number, second.number, g.next_area) == (1, 2, 3)
     second.name = "Second"
     assert save_area(g, second)
-    os.remove("world/areas/2.json")  # deleted: its number isn't used again
-    again = game_world_create()
+    assert delete_area_file(g, 2)  # deleted: its number isn't used again
+    again = th.th_store(game_world_create())
     load_areas(again)
     assert list(again.areas) == [1] and again.next_area == 3
     assert new_area(again, zone).number == 3

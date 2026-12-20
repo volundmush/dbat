@@ -15,7 +15,8 @@ from sqlalchemy import select
 
 from dbat.database.accounts import SqlAccounts
 from dbat.database.engine import DatabaseError, open_database
-from dbat.database.tables import HEAD, metadata, refresh_tokens
+from dbat.database.tables import HEAD, refresh_tokens
+from dbat.database.world import metadata  # (the world's tables too)
 from dbat.entities.game_world import game_world_create
 from dbat.import_accounts import ImportFailed, import_accounts, main
 from dbat.net import server

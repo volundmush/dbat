@@ -13,6 +13,8 @@ import pytest
 from dbat import convert_world as convert
 from dbat.consts import BootMode, Direction, ExitFlag, RoomFlag, Sector, WearSlot, ZoneFlag
 from dbat.convert_world import ConvertFailed, convert_world, differences, main, read_old_world
+from dbat.database.engine import DATABASE_FILE, open_database
+from dbat.database.world import SqlWorld
 from dbat.entities import Room
 from dbat.entities.game_world import game_world_create
 from dbat.entities.location import NOWHERE
@@ -33,7 +35,7 @@ from dbat.load_error import LoadError
 from dbat.net import server
 from dbat.skills import Skill
 from dbat.storage import world_json
-from dbat.storage.world import NOT_CONVERTED, boot_index, load_zones
+from dbat.storage.world import NOT_CONVERTED, boot_index, load_zone_files, load_zones
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
@@ -177,10 +179,10 @@ def test_convert(old: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     read_old_world(ours)
     for g in (theirs, mini):
         boot_index(g, BootMode.TRG)
-    load_zones(theirs)
+    load_zone_files(theirs)
     assert differences(ours, theirs) == []
     mini.mini_mud = True
-    load_zones(mini)
+    load_zone_files(mini)
     assert [z.number.value for z in mini.zones.all()] == [3]
 
 
@@ -209,8 +211,11 @@ def test_the_server_says_to_convert_an_old_world(
     old: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(old)
+    g = game_world_create()
+    g.world_store = SqlWorld(open_database(DATABASE_FILE))
     with pytest.raises(LoadError) as caught:
-        load_zones(game_world_create())
+        load_zones(g)
+    g.world_store.close()
     with pytest.raises(SystemExit) as out:
         server._cant_load(caught.value)  # pyright: ignore[reportPrivateUsage]
     assert out.value.code == 1
@@ -224,4 +229,4 @@ def test_a_zone_file_is_named_by_its_zone(old: Path, monkeypatch: pytest.MonkeyP
     g = game_world_create()
     boot_index(g, BootMode.TRG)
     with pytest.raises(LoadError, match="must agree"):
-        load_zones(g)
+        load_zone_files(g)

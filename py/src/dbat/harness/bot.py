@@ -310,6 +310,7 @@ def _save_zones(g: GameWorld) -> None:
         save_shops(g, z)
         save_guilds(g, z)
         save_zone(g, z)
+    th.th_world_files(g)  # (what the comparisons look at)
 
 
 _IGNORED_LINE = re.compile(r"^User: |^[0-9] 1[0-9]{9} ")  # the connection's user, and when an object file was saved
@@ -320,7 +321,7 @@ def _tree(top: str) -> dict[str, bytes]:
     found: dict[str, bytes] = {}
     for root, _, names in os.walk(top):
         for name in names:
-            if name.endswith(".bak") or name in ("test.log", "time"):
+            if name.endswith(".bak") or name.startswith("dbat.sqlite3") or name in ("test.log", "time"):
                 continue
             path = os.path.join(root, name)
             with open(path, "rb") as f:
@@ -457,6 +458,7 @@ def _play(g: GameWorld, journal: bytes, own: str, out: list[str]) -> None:
     # each journal plays in its own copy of the world, as each C++ replay boots its own
     shutil.copytree(".", os.path.join(own, "data"), symlinks=True)
     os.chdir(os.path.join(own, "data"))
+    th.th_reopen_world(g)
     before = _tree(".")
     run = _replay(g, out)
     for line in _journal_lines(journal):

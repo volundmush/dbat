@@ -7,7 +7,7 @@ from alembic import context
 from sqlalchemy import Connection
 
 from dbat.database.engine import make_engine
-from dbat.database.tables import metadata
+from dbat.database.world import metadata  # (with the world's tables, which it adds)
 
 
 def _run(connection: Connection) -> None:

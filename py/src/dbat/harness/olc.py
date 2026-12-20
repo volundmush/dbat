@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from dbat.consts import AdminLevel
+from dbat.database.engine import DATABASE_FILE
 from dbat.entities import Character
 from dbat.entities.flags import set_flag
 from dbat.harness import th
@@ -122,10 +123,10 @@ def _changed_files(original: str, out: list[str]) -> None:
     """Every file under here that differs from the same file under original, or that it lacks, in name order; then
     every file the original has that is gone"""
     here = sorted(_files_under("."))
-    gone = sorted(n for n in _files_under(original) if not os.path.exists(n))
+    gone = sorted(n for n in _files_under(original) if not os.path.exists(n) and not n.startswith(DATABASE_FILE))
     for name in here:
         # the report, and the files making the builders writes, the same in every journey
-        if name.startswith("case-") or name.startswith(MADE_BY_LOGIN):
+        if name.startswith(("case-", *MADE_BY_LOGIN, DATABASE_FILE)):
             continue
         with open(name, "rb") as f:
             data = f.read()
@@ -213,6 +214,7 @@ def _play_in(g: GameWorld, j: journey, own: str, out: list[str]) -> None:
     # each journey plays in its own copy of the world, so the files one saves aren't there for the next
     shutil.copytree(".", os.path.join(own, "data"), symlinks=True)
     os.chdir(os.path.join(own, "data"))
+    th.th_reopen_world(g)
 
     circle_srandom(g, seed_for(j.name))
     watcher = _builder(g, "Watcher", AdminLevel.IMPLEMENTOR)
@@ -249,6 +251,7 @@ def _play_in(g: GameWorld, j: journey, own: str, out: list[str]) -> None:
     out.append(f"rng {g.rng_seed:d}\n")
     if world_audit(g, lambda problem: out.append(f"AUDIT: {problem}\n")):
         raise CaseExit(3)
+    th.th_world_files(g)  # (the world's files, as the database has them)
     _changed_files(original, out)
 
 

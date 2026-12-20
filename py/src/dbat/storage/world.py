@@ -14,7 +14,9 @@ import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
+
+lazy from sqlalchemy.exc import SQLAlchemyError  # lazy: only when a save fails
 
 from dbat.consts import (
     AREA_FILES,
@@ -55,24 +57,32 @@ from dbat.vnum import zone_vnum
 
 if TYPE_CHECKING:
     from dbat.storage.content_json import ContentKind
+    from dbat.storage.world_store import WorldKind
 lazy from dbat.storage import content_json, world_json  # lazy: pydantic
 
 __all__ = [
+    "DATABASE",
     "NOT_CONVERTED",
     "NOT_CONVERTED_CONTENT",
+    "NOT_IMPORTED",
     "boot_index",
     "content_folder",
     "create_zone_files",
     "delete_area_file",
     "delete_prototype_file",
     "index_boot",
+    "load_area_files",
     "load_areas",
     "load_content",
+    "load_content_files",
+    "load_prototype_files",
     "load_prototypes",
+    "load_zone_files",
     "load_zones",
     "new_area",
     "numbered_files",
     "prototype_folder",
+    "prototype_kind",
     "read_index",
     "save_area",
     "save_guilds",
@@ -88,6 +98,11 @@ __all__ = [
 NOT_CONVERTED_CONTENT = (
     "this world's mobs, objects, shops, guilds and triggers aren't in JSON yet: with the game shut down, run python -m "
     'dbat.convert_content on the data folder (README.md, "Converting the world")'
+)
+DATABASE = "the database"  # where a record that can't be read is said to be
+NOT_IMPORTED = (
+    "the database has no world: with the game shut down, run python -m dbat.import_world on the data folder "
+    '(README.md, "Converting the world")'
 )
 NOT_CONVERTED = (
     "this world's zones and rooms aren't in JSON yet: with the game shut down, run python -m dbat.convert_world on the "
@@ -189,9 +204,29 @@ def index_boot(g: GameWorld, mode: BootMode) -> None:
         sys.exit(1)
 
 
-def load_zones(g: GameWorld, folder: str = ZONE_FILES) -> None:
-    """Every zone, with its rooms and their resets; LoadError if one can't be read. A mini-mud's are those that
-    index.mini names."""
+def load_zones(g: GameWorld) -> None:
+    """Every zone, with its rooms and their resets, from the database; LoadError if one can't be read. A mini-mud's
+    are those that world/zones/index.mini names."""
+    documents = cast("list[world_json.ZoneFile]", g.world_store.all("zones"))
+    if not documents:  # (an old world's files are converted first, then imported)
+        raise LoadError(DATABASE, 0, NOT_IMPORTED if os.path.isdir(ZONE_FILES) else NOT_CONVERTED)
+    wanted = _mini_zones(g)
+    for f in documents:
+        if wanted is None or f.number in wanted:
+            world_json.zone_from_file(g, f"{DATABASE}: zone #{f.number}", f)
+    mud_log(f"   {len(g.zones)} zones, {len(g.rooms)} rooms.")
+
+
+def _mini_zones(g: GameWorld) -> set[int] | None:
+    """The zones a mini-mud has (world/zones/index.mini names them); None for a whole game."""
+    if not g.mini_mud:
+        return None
+    return {int(name.removesuffix(".json")) for name in read_index(f"{ZONE_FILES}{MINDEX_FILE}")}
+
+
+def load_zone_files(g: GameWorld, folder: str = ZONE_FILES) -> None:
+    """Every zone's file in folder, with its rooms and their resets; LoadError if one can't be read. A mini-mud's are
+    those that index.mini names. (The converters', which write the files the database is made from.)"""
     if not os.path.isdir(folder):
         raise LoadError(folder, 0, NOT_CONVERTED)
     names = read_index(f"{folder}{MINDEX_FILE}") if g.mini_mud else os.listdir(folder)
@@ -225,9 +260,24 @@ def content_folder(kind: ContentKind) -> str:
             return TRIGGER_FILES
 
 
-def load_content(g: GameWorld, kind: ContentKind, folder: str | None = None) -> None:
+def load_content(g: GameWorld, kind: ContentKind) -> None:
+    """Every record of a kind of the world's content, from the database (a mini-mud's: those of its zones); LoadError
+    if one can't be read. Load them in CONTENT_KINDS' order, triggers before the zones."""
+    records = g.world_store.all(kind)
+    wanted = _mini_zones(g)
+    if wanted is not None:  # (by the zones' documents: the triggers load before the zones)
+        zones = cast("list[world_json.ZoneFile]", g.world_store.all("zones"))
+        ranges = [(f.lowest, f.highest) for f in zones if f.number in wanted]
+        records = [r for r in records if any(lo <= cast("int", getattr(r, "number")) <= hi for lo, hi in ranges)]  # noqa: B009
+    content_json.load_records(g, kind, f"{DATABASE}: {kind}", records)
+    count = {"mobs": g.mob_prototypes, "objects": g.object_prototypes, "shops": g.shops, "guilds": g.guilds,
+             "triggers": g.trigger_prototypes}[kind]  # fmt: skip
+    mud_log(f"   {len(count)} {kind}.")
+
+
+def load_content_files(g: GameWorld, kind: ContentKind, folder: str | None = None) -> None:
     """Every file of a kind of the world's content, those of the zones loaded (a mini-mud's are fewer), in zone order;
-    LoadError if one can't be read. Load them in CONTENT_KINDS' order, triggers before the zones."""
+    LoadError if one can't be read (the converters')."""
     folder = folder or content_folder(kind)
     if not os.path.isdir(folder):
         raise LoadError(folder, 0, NOT_CONVERTED_CONTENT)
@@ -264,9 +314,21 @@ def numbered_files(folder: str) -> tuple[int | None, list[tuple[int, str, str]]]
     return following, out
 
 
-def load_areas(g: GameWorld, folder: str = AREA_FILES) -> None:
-    """Every Area, and the next one's number; LoadError if one can't be read. A world with no folder for them has
-    none."""
+def load_areas(g: GameWorld) -> None:
+    """Every Area, and the next one's number, from the database; LoadError if one can't be read."""
+    following = g.world_store.counter("areas")
+    if following is not None:
+        g.next_area = following
+    for f in cast("list[world_json.AreaFile]", g.world_store.all("areas")):
+        world_json.area_from_file(g, f"{DATABASE}: Area #{f.number}", f)
+    g.next_area = max([g.next_area, *(n + 1 for n in g.areas)])
+    if g.areas:
+        mud_log(f"   {len(g.areas)} Areas.")
+
+
+def load_area_files(g: GameWorld, folder: str = AREA_FILES) -> None:
+    """Every Area's file in folder, and the next one's number; LoadError if one can't be read. A world with no folder
+    for them has none."""
     if not os.path.isdir(folder):
         return
     following, found = numbered_files(folder)
@@ -285,9 +347,27 @@ def prototype_folder(kind: GridKind) -> str:
     return VEHICLE_PROTOTYPE_FILES if kind is GridKind.VEHICLE else STRUCTURE_PROTOTYPE_FILES
 
 
-def load_prototypes(g: GameWorld, kind: GridKind, folder: str | None = None) -> None:
-    """Every prototype of the kind, and the next one's number; LoadError if one can't be read. A world with no folder
-    for them has none."""
+def prototype_kind(kind: GridKind) -> WorldKind:
+    """The database's kind of a Grid kind's prototypes."""
+    return "vehicle_prototypes" if kind is GridKind.VEHICLE else "structure_prototypes"
+
+
+def load_prototypes(g: GameWorld, kind: GridKind) -> None:
+    """Every prototype of the kind, and the next one's number, from the database; LoadError if one can't be read."""
+    shelf = g.prototypes(kind)
+    following = g.world_store.counter(prototype_kind(kind))
+    if following is not None:
+        shelf.next = following
+    for f in cast("list[world_json.StructurePrototypeFile]", g.world_store.all(prototype_kind(kind))):
+        world_json.prototype_from_file(g, kind, f"{DATABASE}: {shelf.label} #{f.number}", f)
+    shelf.next = max([shelf.next, *(n + 1 for n in shelf)])
+    if shelf:
+        mud_log(f"   {len(shelf)} {shelf.label}s.")
+
+
+def load_prototype_files(g: GameWorld, kind: GridKind, folder: str | None = None) -> None:
+    """Every prototype file of the kind in folder, and the next one's number; LoadError if one can't be read. A world
+    with no folder for them has none."""
     folder = prototype_folder(kind) if folder is None else folder
     if not os.path.isdir(folder):
         return
@@ -304,31 +384,33 @@ def load_prototypes(g: GameWorld, kind: GridKind, folder: str | None = None) -> 
         mud_log(f"   {len(shelf)} {shelf.label}s.")
 
 
-def save_prototype(g: GameWorld, p: Prototype) -> bool:
-    """Writes the prototype's file, and its kind's index with the next number; False, having logged why, if it
-    couldn't."""
-    folder = prototype_folder(p.kind)
-    shelf = g.prototypes(p.kind)
-    os.makedirs(folder, exist_ok=True)
-    if not files.replace(f"{folder}{p.number:d}.json", world_json.prototype_dumps(p)) or not files.replace(
-        f"{folder}index.json", world_json.index_dumps(shelf.next)
-    ):
-        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: Can't write {shelf.label} {p.number}.")
+def _stored(g: GameWorld, work: Callable[[], None], failed: str) -> bool:
+    """work done on the database; False, having logged failed and why, if it couldn't be."""
+    try:
+        work()
+    except SQLAlchemyError as e:
+        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"{failed} ({e})")
         return False
     return True
+
+
+def save_prototype(g: GameWorld, p: Prototype) -> bool:
+    """Writes the prototype, and its kind's next number; False, having logged why, if it couldn't."""
+    shelf = g.prototypes(p.kind)
+    kind = prototype_kind(p.kind)
+
+    def work() -> None:
+        g.world_store.save(kind, [world_json.prototype_document(p)])
+        g.world_store.set_counter(kind, shelf.next)
+
+    return _stored(g, work, f"SYSERR: Can't write {shelf.label} {p.number}.")
 
 
 def delete_prototype_file(g: GameWorld, kind: GridKind, number: int) -> bool:
-    """The prototype's file taken away (its number is never used again); False, having logged why, if it couldn't be."""
-    try:
-        os.remove(f"{prototype_folder(kind)}{number:d}.json")
-    except FileNotFoundError:
-        pass
-    except OSError as e:
-        label = g.prototypes(kind).label
-        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: Can't delete {label} {number}'s file: {e}")
-        return False
-    return True
+    """The prototype taken away (its number is never used again); False, having logged why, if it couldn't be."""
+    label = g.prototypes(kind).label
+    work = lambda: g.world_store.delete(prototype_kind(kind), number)  # noqa: E731
+    return _stored(g, work, f"SYSERR: Can't delete {label} {number}.")
 
 
 def new_area(g: GameWorld, zone: Zone) -> Area:
@@ -341,26 +423,19 @@ def new_area(g: GameWorld, zone: Zone) -> Area:
 
 
 def save_area(g: GameWorld, area: Area) -> bool:
-    """Writes the Area's file, and the index with the next number; False, having logged why, if it couldn't."""
-    os.makedirs(AREA_FILES, exist_ok=True)
-    if not files.replace(f"{AREA_FILES}{area.number:d}.json", world_json.area_dumps(area)) or not files.replace(
-        f"{AREA_FILES}index.json", world_json.index_dumps(g.next_area)
-    ):
-        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: OLC: Can't write Area {area.number}.")
-        return False
-    return True
+    """Writes the Area, and the next Area's number; False, having logged why, if it couldn't."""
+
+    def work() -> None:
+        g.world_store.save("areas", [world_json.area_document(area)])
+        g.world_store.set_counter("areas", g.next_area)
+
+    return _stored(g, work, f"SYSERR: OLC: Can't write Area {area.number}.")
 
 
 def delete_area_file(g: GameWorld, number: int) -> bool:
-    """The Area's file taken away (its number is never used again); False, having logged why, if it couldn't be."""
-    try:
-        os.remove(f"{AREA_FILES}{number:d}.json")
-    except FileNotFoundError:
-        pass
-    except OSError as e:
-        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: OLC: Can't delete Area {number}'s file: {e}")
-        return False
-    return True
+    """The Area taken away (its number is never used again); False, having logged why, if it couldn't be."""
+    work = lambda: g.world_store.delete("areas", number)  # noqa: E731
+    return _stored(g, work, f"SYSERR: OLC: Can't delete Area {number}.")
 
 
 def _zone_path(zone: zone_vnum) -> str:
@@ -378,9 +453,14 @@ def _after_olc_save(g: GameWorld, zone: Zone, kind: SaveKind, verb: str, path: s
 
 
 def _save_content(g: GameWorld, zone: Zone, kind: ContentKind) -> str | None:
-    """Writes the zone's file of a kind; its path, or None if it couldn't be written."""
-    path = f"{content_folder(kind)}{zone.number.value:d}.json"
-    return path if files.replace(path, content_json.content_dumps(g, kind, zone)) else None
+    """Writes the zone's records of a kind; what its file was (the name the log gives it), or None if they couldn't
+    be written (logged)."""
+    try:
+        g.world_store.save_range(kind, zone.bot, zone.top, content_json.records_in(g, kind, zone.bot, zone.top))
+    except SQLAlchemyError as e:
+        mud_log(f"SYSERR: the zone {zone.number}'s {kind} couldn't be written: {e}")
+        return None
+    return f"{content_folder(kind)}{zone.number.value:d}.json"
 
 
 def save_zone(g: GameWorld, zone: Zone | None) -> bool:
@@ -389,7 +469,13 @@ def save_zone(g: GameWorld, zone: Zone | None) -> bool:
         mud_log("SYSERR: no zone given.")
         return False
     path = _zone_path(zone.number)
-    if not files.replace(path, world_json.dumps(zone)):
+    try:
+        g.world_store.save("zones", [world_json.zone_file(zone)])
+        saved = True
+    except SQLAlchemyError as e:
+        mud_log(f"SYSERR: zone {zone.number} couldn't be written: {e}")
+        saved = False
+    if not saved:
         mudlog(
             g, LogLevel.BRIEF, AdminLevel.BUILDER, True, f"SYSERR: OLC: save_zones:  Can't write zone {zone.number}."
         )
@@ -476,9 +562,5 @@ def create_zone_files(g: GameWorld, vzone_num: zone_vnum) -> str | None:
         ("triggers", "SYSERR: OLC: Can't write new trigger file", "Could not write trigger file.\r\n"),
         ("guilds", "SYSERR: OLC: Can't write new guild file", "Could not write guild file.\r\n"),
     )
-    for kind, log, error in new_files:
-        path = f"{content_folder(kind)}{vzone_num.value:d}.json"
-        if not files.replace(path, content_json.empty_dumps(kind, vzone_num.value), False):
-            mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, log)
-            return error
+    _ = (g, vzone_num, new_files)  # (the database has no files to make: a zone's content is its rows)
     return None

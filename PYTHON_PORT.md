@@ -15,9 +15,9 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
   rewritten piece by piece as ordinary Python. The C++ is frozen, and kept as a reference.
 - **The networking is redone:** telnet players come through the Portal, a process of its own, and web clients can log
   in and play over a WebSocket.
-- **Accounts are in a database** with hashed passwords, and **the world's content in JSON files**: zones with their
-  rooms, Areas, mobs, objects, shops, guilds and triggers. Players, houses, help, socials and the rest are still saved
-  in the old text files.
+- **Accounts and the world's content are in one database** (accounts with hashed passwords; zones with their rooms,
+  Areas, prototypes, mobs, objects, shops, guilds and triggers), and the world can be written out as JSON files and
+  read back. Players, houses, help, socials and the rest are still saved in the old text files.
 - **Admin mode covers every OasisOLC editor:** a web panel at `/admin/`, entered by an account, edits what the telnet
   editors do, and Structures and Vehicles with their prototypes.
 - **Houses and ships can be places of their own** (Structures and Vehicles), but today's are still rooms: a converted
@@ -56,7 +56,7 @@ Under `py/src/dbat`:
 | `web/` | the admin panel's page: HTML, CSS and JavaScript, served as they are |
 | `portal/` | the Portal (§8.26) |
 | `storage/`, `legacy/` | what the game calls to load and save, and the old file formats behind it (§8.15) |
-| `database/` | the accounts' tables and their migrations (§8.25) |
+| `database/` | the accounts' tables, the world's (`documents.py`, `world.py`), and their migrations (§8.25) |
 | `consts/`, `flags.py`, `skills.py`, `races.py`, `senseis.py` | the game's names and tables, as enums and classes (§8.5 to §8.7, §8.11) |
 | `harness/` | what the tests drive the game with; not part of the running game |
 
@@ -95,12 +95,16 @@ Under `py/src/dbat`:
 ### Data
 
 - **Accounts, refresh tokens and resume tokens** are in SQLite (`dbat.sqlite3`), through SQLAlchemy and Alembic.
-- **Zones, with their rooms and resets,** are JSON, one file a zone: `world/zones/<number>.json`. The models in
-  `storage/world_json.py` are the format. `dbat.convert_world` makes them from a world's old files, once; the tests'
-  world is converted each time it is used.
-- **Mobs, objects, shops, guilds and triggers** are JSON too, one file a zone of each kind (`world/mobs/<zone>.json`
-  and the rest). The models in `storage/content_json.py` are the format. `dbat.convert_content` makes them from the
-  old files, once, after `convert_world`. A zone's range says which file holds a record.
+- **The world is in the same database** (`g.world_store`, `database/world.py`): zones, rooms, exits, extra
+  descriptions and resets; Areas and the prototypes, with their Shapes and overrides; mobs, objects, shops, guilds and
+  triggers. Each kind's pydantic documents (`storage/world_json.py`, `storage/content_json.py`) are mapped to tables
+  by `database/documents.py`, with foreign keys for every number naming a room, mob, object, trigger or zone, and a
+  CHECK that a place is a room or a tile, not both. Boot reads each kind whole; a save writes its documents.
+- **The JSON files are for import and export:** `dbat.convert_world` and `dbat.convert_content` make them from the old
+  files, once; `dbat.import_world` puts them in the database (the whole world replaced, or nothing), and
+  `dbat.export` writes the database's world back out as the same files, byte for byte. One file a zone
+  (`world/zones/<number>.json`), each kind of content a file a zone (a zone's range says which), an Area or prototype
+  a file. The tests' world is converted and imported each time it is used, and the drivers compare it as files.
 - **The rest** (players, houses, mail, boards, help, socials, assemblies, the configuration, the text pages) is in the
   old text formats. The game calls only `storage/`, so another
   format can come in behind it.
