@@ -142,6 +142,15 @@ Under `py/src/dbat`:
   (`zone.flagged(flag, inherit=True)`), its gravity (given at boot to its rooms that have none of their own), and the
   planet it is on (`planet_zone()`, the nearest zone marked with a planet's key; one zone a planet). Only the panel
   edits these; zedit and zstat show a zone of no numbers as "none".
+- **Planets are zones** (`zone.planet`, a key such as `"earth"`). `location.planet` is the key of the planet a place
+  is on (a Structure's is where it stands), and the game reads it where it read the planet room flags (EARTH and the
+  rest) and `on_zenith()`; each reader keeps its own set of keys, so a new planet needs no code where it would be
+  "any planet". The import makes the planet zones from the old flags (`storage/planets.py`, the flags' table in
+  `legacy/planets.py`): a zone most of whose rooms are on a planet goes in its zone, and the rest of its rooms on a
+  planet go to a new zone of their own in it, with their old zone's settings. Rooms are never planets. Vegeta's
+  gravity of 10 is its zone's. The flags stay in `RoomFlag` for the old files (and a script's `roomflag(earth)`, which
+  asks the planet), but the panel doesn't offer them. A script's `%room.planet%` is the key. `location.vicinity()` is a message's "surrounding area": a room's
+  zone, a tile's Area, or where a Structure stands (`send_to_vicinity`, `fly_zone`).
 - **A room holds its resets** (`room.resets`, `entities/resets.py`): what comes back there when its zone resets. A mob
   holds what it wears and carries, and an object its contents.
 - **Characters and objects have a `location`** (`entities/location.py`), and so does whatever stores a place: exits,

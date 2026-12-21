@@ -3,7 +3,6 @@ finger, whois and toplist."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from dbat.commands.base import Command, Name
@@ -19,7 +18,6 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     PrefFlag,
-    RoomFlag,
 )
 from dbat.entities import Character
 from dbat.entities.character import PlayerSpecials
@@ -383,27 +381,23 @@ def _print_object_location(num: int, obj: Object, ch: Character, recur: bool) ->
         ch.send("in an unknown location\r\n")
 
 
-def _flagged(flag: RoomFlag) -> Callable[[Location], bool]:
-    return lambda where: flag in where.room_flags
-
-
-# The first planet a room is on; failing them all, it's unknown.
-_PLANETS: tuple[tuple[str, Callable[[Location], bool]], ...] = (
-    ("@GEarth@n", _flagged(RoomFlag.EARTH)),
-    ("@CFrigid@n", _flagged(RoomFlag.FRIGID)),
-    ("@YVegeta@n", _flagged(RoomFlag.VEGETA)),
-    ("@MKonack@n", _flagged(RoomFlag.KONACK)),
-    ("@gNamek@n", _flagged(RoomFlag.NAMEK)),
-    ("@mAether@n", _flagged(RoomFlag.AETHER)),
-    ("@mArlia@n", _flagged(RoomFlag.ARLIA)),
-    ("@CZenith@n", Location.on_zenith),
-    ("@YYardrat@n", _flagged(RoomFlag.YARDRAT)),
-    ("@cKanassa@n", _flagged(RoomFlag.KANASSA)),
-)
+# The planets where shows by name, by key; any other place is unknown
+_PLANETS = {
+    "earth": "@GEarth@n",
+    "frigid": "@CFrigid@n",
+    "vegeta": "@YVegeta@n",
+    "konack": "@MKonack@n",
+    "namek": "@gNamek@n",
+    "aether": "@mAether@n",
+    "arlia": "@mArlia@n",
+    "zenith": "@CZenith@n",
+    "yardrat": "@YYardrat@n",
+    "kanassa": "@cKanassa@n",
+}
 
 
 def _planet_name(where: Location) -> str:
-    return next((name for name, has in _PLANETS if has(where)), "@RUNKOWN@n")
+    return _PLANETS.get(where.planet or "", "@RUNKOWN@n")
 
 
 def _perform_immort_where(ch: Character, arg: str) -> None:

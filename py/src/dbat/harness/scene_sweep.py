@@ -652,7 +652,7 @@ def sense_track(att: Character) -> None:
 
     arena = g.room(ARENA)
     assert arena is not None
-    set_flag(arena, RoomFlag.EARTH, True)
+    kit.room_set_flag(g, ARENA, RoomFlag.EARTH, True)
     for align in (600, 500, 499, 300, 100, 0, -100, -300, -600):
         helper.alignment = align
         track(f"a scan, the helper at {align}", "scan")
@@ -661,7 +661,7 @@ def sense_track(att: Character) -> None:
         helper.basepl = max(1, att.basepl * times // 10)
         helper.restore_vitals(False)
         track(f"a scan, the helper at {times} tenths of my power", "scan")
-    set_flag(arena, RoomFlag.EARTH, False)
+    kit.room_set_flag(g, ARENA, RoomFlag.EARTH, False)
     track("a scan off any planet", "scan")
 
     track("no one by that name", "zzyzx")
@@ -694,9 +694,9 @@ def sense_track(att: Character) -> None:
     there = g.room(yard)
     assert there is not None
     for flag in (RoomFlag.EARTH, RoomFlag.NAMEK, RoomFlag.ARLIA):
-        set_flag(there, flag, True)
+        kit.room_set_flag(g, yard, flag, True)
         track(f"a master sensing someone on {flag.label}", keyword)
-        set_flag(there, flag, False)
+        kit.room_set_flag(g, yard, flag, False)
     track("a master sensing someone on no planet", keyword, 2)
     _gone(m)
     att.set_skill_base(Skill.SENSE, 0)

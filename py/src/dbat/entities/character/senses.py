@@ -78,9 +78,10 @@ class Senses:
         )
 
     def sense_location(self: Character) -> str:
-        """The name of the place where ch is, by its zone (and room), as a sense or a scouter tells it."""
-        here = self.location
-        zone, room = here.zone, here.room
+        """The name of the place where ch is, by its room's number (and the zone whose numbers hold it, so that a room
+        moved to another zone, as the planets' were, keeps its name), as a sense or a scouter tells it."""
+        room = self.location.room
+        zone = self.world.zone_holding(room.number) if room is not None else None
         if zone is None or room is None:  # (a tile's place has no name yet)
             return "Unknown."
         ranges = _PLACE_NAMES.get(zone.number.value)

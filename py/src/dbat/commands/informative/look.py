@@ -4,7 +4,6 @@ exits and autoexit."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from itertools import islice
 from typing import ClassVar
 
@@ -436,27 +435,27 @@ class CmdAutoexit(Command):
         ch.send(f"Your @rautoexit level@n is now {ch.exit_display_level().label}.\r\n")
 
 
-def _places() -> tuple[tuple[RoomFlag | Callable[[Location], bool], str], ...]:
-    """Where a room is, the first that it's in: a room flag, or a test."""
+def _places() -> tuple[tuple[RoomFlag | str, str], ...]:
+    """Where a room is, the first that it's in: a room flag, or a planet by its key."""
     from dbat.consts import RoomFlag as rf
 
     return (
-        (rf.EARTH, "Planet: @GEarth"),
-        (rf.CERRIA, "Planet: @RCerria"),
-        (Location.on_zenith, "Planet: @BZenith"),
-        (rf.AETHER, "Planet: @MAether"),
-        (rf.FRIGID, "Planet: @CFrigid"),
+        ("earth", "Planet: @GEarth"),
+        ("cerria", "Planet: @RCerria"),
+        ("zenith", "Planet: @BZenith"),
+        ("aether", "Planet: @MAether"),
+        ("frigid", "Planet: @CFrigid"),
         (rf.SPACE, "Planet: @DNone"),
-        (rf.VEGETA, "Planet: @YVegeta"),
-        (rf.NAMEK, "Planet: @gNamek"),
-        (rf.KONACK, "Planet: @MKonack"),
-        (rf.NEO, "Planet: @WNeo Nirvana"),
+        ("vegeta", "Planet: @YVegeta"),
+        ("namek", "Planet: @gNamek"),
+        ("konack", "Planet: @MKonack"),
+        ("neo", "Planet: @WNeo Nirvana"),
         (rf.AL, "Dimension: @yA@Yf@yt@Ye@yr@Yl@yi@Yf@ye"),
         (rf.HELL, "Dimension: @RPunishment Hell"),
         (rf.RHELL, "Dimension: @RH@re@Dl@Rl"),
-        (rf.YARDRAT, "Planet: @mYardrat"),
-        (rf.KANASSA, "Planet: @BKanassa"),
-        (rf.ARLIA, "Planet: @GArlia"),
+        ("yardrat", "Planet: @mYardrat"),
+        ("kanassa", "Planet: @BKanassa"),
+        ("arlia", "Planet: @GArlia"),
     )
 
 
@@ -579,7 +578,11 @@ def _room_header(ch: Character, where: Location) -> None:
         ch.send("@wO----------------------------------------------------------------------O@n\r\n")
     ch.send(f"@wLocation: {where.name:<70}@n\r\n")
     place = next(
-        (says for is_, says in _places() if (is_ in where.room_flags if isinstance(is_, RoomFlag) else is_(where))),
+        (
+            says
+            for is_, says in _places()
+            if (is_ in where.room_flags if isinstance(is_, RoomFlag) else is_ == where.planet)
+        ),
         None,
     )
     ch.send(f"@w{'Planet: @WUNKNOWN' if place is None else place}@n\r\n")

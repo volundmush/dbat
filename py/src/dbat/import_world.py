@@ -5,13 +5,15 @@ into the database, in place of the world it had:
     python -m dbat.import_world DATA_DIR [--database FILE]
 
 The database is dbat.sqlite3 in DATA_DIR, or the one the settings name (dbat/settings.py), or --database's. The whole
-world goes in, or none of it; then each kind is read back and compared with its files. The files are left as they
-are, and it can be run again: the accounts and everything else in the database stay. Shut the game down first."""
+world goes in, or none of it; then each kind is read back and compared with its files. The old world's planet room
+flags go in as planet zones (storage/planets.py). The files are left as they are, and it can be run again: the
+accounts and everything else in the database stay. Shut the game down first."""
 
 from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,23 +22,30 @@ from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database
 from dbat.database.world import SqlWorld
 from dbat.load_error import LoadError
 from dbat.settings import SettingsError, load_settings
+from dbat.storage.planets import PlanetsMade, planets_from_flags
 from dbat.storage.world_files import read_world_files
 from dbat.storage.world_store import WorldKind
 
-__all__ = ["ImportFailed", "import_world", "main"]
+__all__ = ["ImportFailed", "Imported", "import_world", "main"]
 
 
 class ImportFailed(Exception):
     """Why nothing was imported."""
 
 
-def import_world(data_dir: Path, database: Path | None = None) -> dict[WorldKind, int]:
-    """The world's files in data_dir put into the database, in place of its world: how many of each kind went in.
-    ImportFailed if nothing did."""
+@dataclass(frozen=True)
+class Imported:
+    counts: dict[WorldKind, int]  # how many of each kind went in
+    planets: PlanetsMade  # what the planet flags made
+
+
+def import_world(data_dir: Path, database: Path | None = None) -> Imported:
+    """The world's files in data_dir put into the database, in place of its world; ImportFailed if nothing was."""
     try:
         documents, following = read_world_files(data_dir)
     except LoadError as e:
         raise ImportFailed(e.text()) from None
+    planets = planets_from_flags(documents)
     engine = open_database(str(database or data_dir / DATABASE_FILE))
     try:
         store = SqlWorld(engine)
@@ -48,7 +57,7 @@ def import_world(data_dir: Path, database: Path | None = None) -> dict[WorldKind
         raise ImportFailed(f"the database refused: {e.__cause__ or e}") from e
     finally:
         engine.dispose()
-    return {kind: len(docs) for kind, docs in documents.items()}
+    return Imported({kind: len(docs) for kind, docs in documents.items()}, planets)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -58,11 +67,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         database = args.database or load_settings().database
-        counts = import_world(args.data_dir, Path(database) if database else None)
+        imported = import_world(args.data_dir, Path(database) if database else None)
     except (ImportFailed, DatabaseError, SettingsError) as e:
         print(f"Nothing was imported: {e}.", file=sys.stderr)
         return 1
-    print("Imported: " + ", ".join(f"{n} {kind.replace('_', ' ')}" for kind, n in counts.items()) + ".")
+    print("Imported: " + ", ".join(f"{n} {kind.replace('_', ' ')}" for kind, n in imported.counts.items()) + ".")
+    if imported.planets:
+        print(f"The planet flags: {imported.planets.text()}.")
     return 0
 
 

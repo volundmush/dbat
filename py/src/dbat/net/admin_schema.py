@@ -45,6 +45,7 @@ from dbat.entities import Character, Guild, Object, Room, Shop, Zone
 from dbat.entities.areas import Area, Shape, TileOverride
 from dbat.entities.room import Exit
 from dbat.item_values import ITEM_VALUES, ValueField, ValueKind
+from dbat.legacy.planets import PLANET_FLAGS
 from dbat.net.colour import colourize
 from dbat.olc import aedit, areaedit, assedit, cedit, gedit, hedit, hsedit, medit, oedit, redit, sedit, zedit
 from dbat.olc.fields import Field, FieldKind, fields_of
@@ -603,9 +604,12 @@ def _choose(prop: Json, names: list[str], titles: list[str]) -> None:
 
 
 def _choose_flags(prop: Json, family: type[Enum]) -> None:
+    shown = [m for m in family if m not in PLANET_FLAGS]  # (a planet is a zone's: dbat/legacy/planets.py)
+    names = [m.name.lower() for m in shown]
+    titles = [str(getattr(m, "label", None) or m.name.lower()) for m in shown]
     for branch in _branches(prop):
         if branch.get("type") == "array":
-            branch["items"] = {"type": "string", "enum": _names(family), "options": {"enum_titles": _titles(family)}}
+            branch["items"] = {"type": "string", "enum": names, "options": {"enum_titles": titles}}
             branch["uniqueItems"] = True
             branch["format"] = "checkbox"
 

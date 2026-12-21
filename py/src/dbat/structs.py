@@ -50,7 +50,6 @@ lazy from dbat.consts import (
     VAL_ALL_MAXHEALTH,
     VAL_MONEY_SIZE,
     Material,
-    RoomFlag,
     WearFlag,
 )
 lazy from dbat.dg.registry import new_object_id, register_object
@@ -1047,8 +1046,8 @@ class GameWorld(WorldEdits):
                 continue
             i.send(text)
 
-    def send_to_planet(self, type_: int, planet: RoomFlag, text: str) -> None:
-        """text to everyone awake on the planet (type 0), or to those outside there who spot it."""
+    def send_to_planet(self, type_: int, planet: str, text: str) -> None:
+        """text to everyone awake on the planet, by its key (type 0), or to those outside there who spot it."""
         from dbat.util.rng import axion_dice
 
         if not text:
@@ -1057,7 +1056,7 @@ class GameWorld(WorldEdits):
             tch = i.character
             if i.state != ConnectionState.PLAYING or tch is None:
                 continue
-            if not tch.is_awake() or planet not in tch.location.room_flags:
+            if not tch.is_awake() or tch.location.planet != planet:
                 continue
             if type_ == 0 or (tch.is_outside() and tch.skill(Skill.SPOT) >= axion_dice(self, -5)):
                 i.send(text)

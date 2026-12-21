@@ -554,7 +554,7 @@ def gravity(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
         return True
 
     room = ch.location
-    heavy_world = RoomFlag.VEGETA in room.room_flags or RoomFlag.GRAVITYX10 in room.room_flags
+    heavy_world = room.planet == "vegeta" or RoomFlag.GRAVITYX10 in room.room_flags
     if arg.lower() == "n" or arg.lower() == "n" or arg.lower() == "0":
         if obj.weight == 0:
             ch.send("The gravity generator is already set to that.\r\n")

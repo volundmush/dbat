@@ -24,13 +24,14 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Self, cast
 
 from dbat.consts import AdminLevel, ConnectionState, Direction, PrefFlag, RoomFlag, Sector
-from dbat.vnum import mob_vnum, room_vnum, vnum_range
+from dbat.vnum import mob_vnum, room_vnum
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Object, Room, Zone
     from dbat.entities.areas import Coordinates
     from dbat.entities.place import Place
     from dbat.entities.room import Exit
+    from dbat.entities.structures import Structure
     from dbat.structs import ExtraDescription, GameWorld
 lazy from dbat.entities.flags import has_flag
 lazy from dbat.net.messages import arena_watch
@@ -241,13 +242,25 @@ class Location:
         r = self.place
         return r is not None and r.is_sunken()
 
-    def on_zenith(self) -> bool:
-        """Whether it's on Zenith, whose rooms have no flag to say so."""
-        return (
-            self.vnum in vnum_range(3400, 3599)
-            or self.vnum in vnum_range(62900, 62999)
-            or self.vnum == room_vnum(19600)
-        )
+    def vicinity(self) -> object | None:
+        """What a message to the surrounding area reaches: everyone whose place has the same vicinity. A room's is its
+        zone (not the zones in it), a tile's its whole Area; inside a Structure or Vehicle, where it stands'. None for
+        nowhere."""
+        from dbat.entities.areas import Area, Tile
+
+        place = self.place
+        if place is None:
+            return None
+        if isinstance(place, Tile):
+            grid = place.grid
+            return grid if isinstance(grid, Area) else cast("Structure", grid).outermost().vicinity()
+        return place.zone
+
+    @property
+    def planet(self) -> str | None:
+        """The key of the planet it is on ("earth"), its zone's (Zone.on_planet()); None for none, or nowhere."""
+        z = self.zone
+        return z.on_planet() if z is not None else None
 
     def cooking_fire(self) -> int:
         r = self.place

@@ -15,6 +15,7 @@ from dbat.dg.fields import number as _number
 from dbat.dg.uids import character_uid, object_uid, room_uid, uid_text
 from dbat.entities import Room
 from dbat.entities.location import read_place
+from dbat.legacy.planets import PLANET_FLAGS
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, room_vnum
 
@@ -61,6 +62,8 @@ def _roomflag(q: FieldQuery, r: Room) -> str:
     if not q.has_arg():
         return "0"
     flag = RoomFlag.by_label(q.subfield)
+    if flag in PLANET_FLAGS:  # a planet's is now its zone's (dbat/legacy/planets.py)
+        return "1" if r.zone is not None and r.zone.on_planet() == PLANET_FLAGS[flag] else "0"
     return "1" if flag is not None and flag in r.room_flags else "0"
 
 
@@ -114,6 +117,7 @@ fields("fishing", lambda q, r: "1" if RoomFlag.FISHING in r.room_flags else "0")
 fields.path("gravity", "gravity")
 fields("id", lambda q, r: _number(r.number.value + ROOM_ID_BASE) if q.g.rooms.find(r.number) is not None else "")
 fields.path("name", "name")
+fields("planet", lambda q, r: (r.zone.on_planet() if r.zone is not None else None) or "")
 fields("people", lambda q, r: character_uid(r.people.newest()) if r.people else "")
 fields("roomflag", _roomflag)
 fields("sector", lambda q, r: r.sector_type.label)

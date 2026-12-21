@@ -220,30 +220,9 @@ def planet_check(ch: Character | None, vict: Character | None) -> bool:
     if vict.admlevel >= AdminLevel.IMMORTAL:
         return False
     here, there = ch.location, vict.location
-    for flag in (
-        RoomFlag.EARTH,
-        RoomFlag.FRIGID,
-        RoomFlag.NAMEK,
-        RoomFlag.VEGETA,
-        RoomFlag.AETHER,
-        RoomFlag.KONACK,
-    ):
-        if flag in here.room_flags and flag in there.room_flags:
-            return True
-    if here.on_zenith() and there.on_zenith():
+    if here.planet is not None and here.planet == there.planet:
         return True
-    return any(
-        flag in here.room_flags and flag in there.room_flags
-        for flag in (
-            RoomFlag.KANASSA,
-            RoomFlag.YARDRAT,
-            RoomFlag.AL,
-            RoomFlag.HELL,
-            RoomFlag.ARLIA,
-            RoomFlag.NEO,
-            RoomFlag.CERRIA,
-        )
-    )
+    return any(flag in here.room_flags and flag in there.room_flags for flag in (RoomFlag.AL, RoomFlag.HELL))
 
 
 # A sensei's room, by class

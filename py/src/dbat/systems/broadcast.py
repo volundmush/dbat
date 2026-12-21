@@ -4,7 +4,7 @@ who sense a power, and scouters picking one up."""
 from __future__ import annotations
 
 from dbat.consts import ConnectionState, ExtraFlag, PlayerFlag, RoomFlag, WearSlot
-from dbat.entities import Character, Object, Zone
+from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
     planet_check,
 )
@@ -25,10 +25,11 @@ __all__ = [
 ]
 
 
-def fly_zone(zone: Zone, messg: str, ch: Character) -> None:
-    """Those awake and outside in the zone (but ch) see ch, as messg says."""
-    g = zone.world
-    if not messg:
+def fly_zone(where: Location, messg: str, ch: Character) -> None:
+    """Those awake and outside in where's vicinity (Location.vicinity(), but ch) see ch, as messg says."""
+    g = where.world
+    near = where.vicinity()
+    if not messg or near is None:
         return
 
     for i in g.each_connection():
@@ -38,8 +39,7 @@ def fly_zone(zone: Zone, messg: str, ch: Character) -> None:
             and tch is not None
             and tch.is_awake()
             and tch.is_outside()
-            and tch.location
-            and tch.location.zone is zone
+            and tch.location.vicinity() is near
             and tch is not ch
         ):
             if has_flag(tch, PlayerFlag.DISGUISED):
@@ -142,31 +142,16 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
                 i.send(f"@YYou sense {who}{power}{align} {messg}!@n\r\n")
 
 
-# The planets a scouter's signal doesn't leave: one on any of them is unseen from off it
-_PLANET_FLAGS = (
-    RoomFlag.EARTH,
-    None,
-    RoomFlag.FRIGID,
-    RoomFlag.NAMEK,
-    RoomFlag.AL,
-    RoomFlag.VEGETA,
-    RoomFlag.KONACK,
-    RoomFlag.NEO,
-    RoomFlag.YARDRAT,
-    RoomFlag.KANASSA,
-    RoomFlag.ARLIA,
-    RoomFlag.AETHER,
-)  # None: zenith
+# The planets a scouter's signal doesn't leave: one on any of them (or in the afterlife) is unseen from off it
+_SCOUTER_PLANETS = frozenset(
+    ("earth", "zenith", "frigid", "namek", "vegeta", "konack", "neo", "yardrat", "kanassa", "arlia", "aether")
+)
 
 
 def _off_planet(here: Location, there: Location) -> bool:
-    for flag in _PLANET_FLAGS:
-        if flag is None:
-            if here.on_zenith() and not there.on_zenith():
-                return True
-        elif flag in here.room_flags and flag not in there.room_flags:
-            return True
-    return False
+    if here.planet in _SCOUTER_PLANETS and there.planet != here.planet:
+        return True
+    return RoomFlag.AL in here.room_flags and RoomFlag.AL not in there.room_flags
 
 
 def _hidden_power(obj: Object, ch: Character) -> bool:
@@ -234,10 +219,9 @@ def send_to_scouter(messg: str, ch: Character, num: int, type_: int) -> None:
 
 
 # The planets whose people feel a powerup on their own planet
-_QUAKE_PLANETS = (
-    RoomFlag.EARTH, RoomFlag.VEGETA, None, RoomFlag.NAMEK, RoomFlag.KONACK, RoomFlag.YARDRAT, RoomFlag.FRIGID,
-    RoomFlag.KANASSA, RoomFlag.ARLIA, RoomFlag.AETHER,
-)  # fmt: skip
+_QUAKE_PLANETS = frozenset(
+    ("earth", "vegeta", "zenith", "namek", "konack", "yardrat", "frigid", "kanassa", "arlia", "aether")
+)
 
 
 def send_to_worlds(ch: Character) -> None:
@@ -260,11 +244,6 @@ def send_to_worlds(ch: Character) -> None:
         if i.state != ConnectionState.PLAYING:
             continue
         who = nn(i.character)
-        for planet in _QUAKE_PLANETS:
-            if planet is None:  # zenith, which is a room's planet some other way
-                same = who.location.on_zenith() and ch.location.on_zenith()
-            else:
-                same = planet in who.location.room_flags and planet in ch.location.room_flags
-            if same:
-                who.send(message)
-                break
+        planet = ch.location.planet
+        if planet in _QUAKE_PLANETS and who.location.planet == planet:
+            who.send(message)

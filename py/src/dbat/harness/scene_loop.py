@@ -788,7 +788,7 @@ def zone_updates(att: Character) -> None:
         set_flag(att, PrefFlag.NOHASSLE, staff)
         for _ in range(60 // max(every, 1) + 2):
             zone_update(g)
-        att.send(f"mode {mode}{' (staff)' if staff else ''}: age {zone.age}, queued {len(g.reset_q)}\r\n")
+        att.send(f"mode {mode}{' (staff)' if staff else ''}: age {zone.age}, queued {g.reset_q.count(zone.number)}\r\n")
         g.reset_q.clear()
     zone.age, zone.lifespan, zone.reset_mode = old
     for room, its_own in resets:

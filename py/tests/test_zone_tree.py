@@ -51,36 +51,36 @@ def world() -> Iterator[GameWorld]:
 
 
 def test_a_zone_holds_what_its_parents_hold(world: GameWorld) -> None:
-    _made(world, _settings(7, planet="earth", planet_name="@GEarth@n", gravity=10, flags=["closed"]))
-    _made(world, _settings(8, parent=7))
+    _made(world, _settings(97, planet="zeta", planet_name="@GZeta@n", gravity=10, flags=["closed"]))
+    _made(world, _settings(98, parent=97))
     three = nn(world.zone(zone_vnum(3)))
-    world_json.fill_zone(three, world_json.zone_document(three).model_copy(update={"parent": 8}))
-    seven, eight = nn(world.zone(zone_vnum(7))), nn(world.zone(zone_vnum(8)))
+    world_json.fill_zone(three, world_json.zone_document(three).model_copy(update={"parent": 98}))
+    seven, eight = nn(world.zone(zone_vnum(97))), nn(world.zone(zone_vnum(98)))
     assert seven.numbers is None and not seven.holds_number(700)
-    assert [z.number.value for z in three.ancestry()] == [3, 8, 7]
-    assert [z.number.value for z in seven.children()] == [8] and eight.parent_zone() is seven
+    assert [z.number.value for z in three.ancestry()] == [3, 98, 97]
+    assert [z.number.value for z in seven.children()] == [98] and eight.parent_zone() is seven
     assert three.planet_zone() is seven and seven.planet_zone() is seven
     assert three.inherited_gravity() == 10
     assert three.flagged(ZoneFlag.CLOSED) and not three.flagged(ZoneFlag.CLOSED, inherit=False)
     assert not three.flagged(ZoneFlag.QUEST)
     # a loop, which the panel refuses, ends the walk up
     seven.parent = zone_vnum(3)
-    assert [z.number.value for z in three.ancestry()] == [3, 8, 7]
+    assert [z.number.value for z in three.ancestry()] == [3, 98, 97]
 
 
 def test_the_tree_is_kept_in_the_database(world: GameWorld) -> None:
     store = world.world_store
-    _made(world, _settings(7, planet="earth", planet_name="@GEarth@n"))
-    _made(world, _settings(8, parent=7, lowest=None, highest=None))
-    kept = nn(store.get("zones", 8))
+    _made(world, _settings(97, planet="zeta", planet_name="@GZeta@n"))
+    _made(world, _settings(98, parent=97, lowest=None, highest=None))
+    kept = nn(store.get("zones", 98))
     assert isinstance(kept, world_json.ZoneFile)
-    assert (kept.parent, kept.lowest, kept.highest) == (7, None, None)
+    assert (kept.parent, kept.lowest, kept.highest) == (97, None, None)
     with pytest.raises(IntegrityError):
-        store.save("zones", [world_json.ZoneFile.model_validate(dict(_settings(9, parent=77)))])  # no zone 77
+        store.save("zones", [world_json.ZoneFile.model_validate(dict(_settings(99, parent=77)))])  # no zone 77
     with pytest.raises(IntegrityError):  # one zone a planet
-        store.save("zones", [world_json.ZoneFile.model_validate(dict(_settings(9, planet="earth")))])
-    store.delete("zones", 7)
-    assert cast_zone(store.get("zones", 8)).parent is None  # left at the top
+        store.save("zones", [world_json.ZoneFile.model_validate(dict(_settings(99, planet="zeta")))])
+    store.delete("zones", 97)
+    assert cast_zone(store.get("zones", 98)).parent is None  # left at the top
     with sqlite3.connect(Path.cwd() / "dbat.sqlite3") as raw:
         assert raw.execute("PRAGMA foreign_key_check").fetchall() == []
 
@@ -91,9 +91,9 @@ def cast_zone(document: object) -> world_json.ZoneFile:
 
 
 def test_a_zones_gravity_is_its_rooms_at_boot(world: GameWorld) -> None:
-    _made(world, _settings(7, gravity=10))
+    _made(world, _settings(97, gravity=10))
     three = nn(world.zone(zone_vnum(3)))
-    world_json.fill_zone(three, world_json.zone_document(three).model_copy(update={"parent": 7}))
+    world_json.fill_zone(three, world_json.zone_document(three).model_copy(update={"parent": 97}))
     assert save_zone(world, three)
     before = {r.number: r.gravity for r in nn(world.zone(zone_vnum(0))).rooms()}
     th.th_stop(world)
@@ -107,14 +107,14 @@ def test_a_zones_gravity_is_its_rooms_at_boot(world: GameWorld) -> None:
 
 
 def test_the_panel_refuses_a_tree_that_isnt_one(world: GameWorld) -> None:
-    _made(world, _settings(7, planet="earth"))
-    _made(world, _settings(8, parent=7))
-    assert admin_rules.tree_problems(world, _settings(7, parent=8)) == {"zone 8 is inside it already"}
-    assert admin_rules.tree_problems(world, _settings(9, parent=77)) == {"there is no zone 77 for it to be in"}
-    assert admin_rules.tree_problems(world, _settings(9, planet="earth")) == {"zone 7 is the planet earth already"}
-    assert admin_rules.tree_problems(world, _settings(7, planet="earth")) == set()  # (itself)
+    _made(world, _settings(97, planet="zeta"))
+    _made(world, _settings(98, parent=97))
+    assert admin_rules.tree_problems(world, _settings(97, parent=98)) == {"zone 98 is inside it already"}
+    assert admin_rules.tree_problems(world, _settings(99, parent=77)) == {"there is no zone 77 for it to be in"}
+    assert admin_rules.tree_problems(world, _settings(99, planet="zeta")) == {"zone 97 is the planet zeta already"}
+    assert admin_rules.tree_problems(world, _settings(97, planet="zeta")) == set()  # (itself)
     with pytest.raises(world_json.BadDocument):
-        world_json.fill_zone(nn(world.zone(zone_vnum(8))), _settings(8, parent=8))
+        world_json.fill_zone(nn(world.zone(zone_vnum(98))), _settings(98, parent=98))
 
 
 def test_the_migration_keeps_what_the_database_held(tmp_path: Path) -> None:

@@ -101,10 +101,14 @@ def test_who_and_what_is_there() -> None:
 
 
 def test_zenith() -> None:
-    g = _world()
-    on = [n for n in (3399, 3400, 3599, 3600, 19600, 62900, 62999, 63000) if g.at(n).on_zenith()]
+    """The old world's Zenith, by its rooms' numbers (its zones are made by the import, tests/test_planets.py)."""
+    from dbat.consts import RoomFlag
+    from dbat.legacy.planets import legacy_planet_key
+
+    on = [n for n in (3399, 3400, 3599, 3600, 19600, 62900, 62999, 63000) if legacy_planet_key(RoomFlag(0), n)]
     assert on == [3400, 3599, 19600, 62900, 62999]
-    assert not NOWHERE.on_zenith()
+    assert legacy_planet_key(RoomFlag.EARTH, 3400) == "earth"  # a flag first
+    assert NOWHERE.planet is None
 
 
 def test_put_at() -> None:

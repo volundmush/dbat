@@ -562,9 +562,7 @@ class CmdLand(Command):
         act(f"@C$n@Y flies down through the atmosphere toward @G{where}@Y!@n", ch)
         ch.leave()
         ch.put_at(g.at(landing))
-        zone = ch.location.zone
-        if zone is not None:
-            fly_zone(zone, "can be seen landing from space nearby!@n\r\n", ch)
+        fly_zone(ch.location, "can be seen landing from space nearby!@n\r\n", ch)
         send_to_sense(1, "landing on the planet", ch)
         send_to_scouter("A powerlevel signal has been detected landing on the planet", ch, 0, 1)
         act("$n comes down from high above in the sky and quickly lands on the ground.", ch)
@@ -2268,9 +2266,7 @@ def _fly_to_space(ch: Character, space: room_vnum) -> None:
         return
     ch.altitude = 0
     set_flag(ch, AffFlag.FLYING, False)
-    zone = ch.location.zone
-    if zone is not None:
-        fly_zone(zone, "can be seen blasting off into space!@n\r\n", ch)
+    fly_zone(ch.location, "can be seen blasting off into space!@n\r\n", ch)
     send_to_sense(1, "leaving the planet", ch)
     send_to_scouter("A powerlevel signal has left the planet", ch, 0, 2)
     _tell_both(
@@ -2289,19 +2285,20 @@ def _fly_to_space(ch: Character, space: room_vnum) -> None:
     ch.wait = PULSE_3SEC
 
 
-# By the planet's flag, the space above it, and the one room it can be left from if there is one
-_LAUNCHES: tuple[tuple[RoomFlag, room_vnum, room_vnum | None], ...] = (
-    (RoomFlag.EARTH, room_vnum(50), None),
-    (RoomFlag.CERRIA, room_vnum(198), None),
-    (RoomFlag.VEGETA, room_vnum(53), None),
-    (RoomFlag.KANASSA, room_vnum(58), room_vnum(14904)),
-    (RoomFlag.FRIGID, room_vnum(51), None),
-    (RoomFlag.KONACK, room_vnum(52), None),
-    (RoomFlag.NAMEK, room_vnum(54), None),
-    (RoomFlag.AETHER, room_vnum(55), None),
-    (RoomFlag.YARDRAT, room_vnum(56), None),
-    (RoomFlag.ARLIA, room_vnum(59), None),
-)
+# By the planet's key, the space above it, and the one room it can be left from if there is one
+_LAUNCHES: dict[str, tuple[room_vnum, room_vnum | None]] = {
+    "earth": (room_vnum(50), None),
+    "cerria": (room_vnum(198), None),
+    "vegeta": (room_vnum(53), None),
+    "kanassa": (room_vnum(58), room_vnum(14904)),
+    "frigid": (room_vnum(51), None),
+    "konack": (room_vnum(52), None),
+    "namek": (room_vnum(54), None),
+    "aether": (room_vnum(55), None),
+    "yardrat": (room_vnum(56), None),
+    "arlia": (room_vnum(59), None),
+    "zenith": (room_vnum(57), None),
+}
 
 
 def _fly_space(ch: Character) -> None:
@@ -2316,16 +2313,13 @@ def _fly_space(ch: Character) -> None:
         ch.send("You are too busy fighting!")
         return
     here = ch.location
-    launch = next((row for row in _LAUNCHES if row[0] in here.room_flags), None)
+    launch = _LAUNCHES.get(here.planet or "")
     if launch is not None:
-        _, space, only_from = launch
+        space, only_from = launch
         if only_from is not None and here != g.at(only_from):
             ch.send("You can only fly off the planet from the launchpad of Aquis.\r\n")
         else:
             _fly_to_space(ch, space)
-        return
-    if here.on_zenith():
-        _fly_to_space(ch, room_vnum(57))
         return
     ch.send("You are not on a planet.\r\n")
 

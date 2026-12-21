@@ -31,7 +31,7 @@ from dbat.consts import (
     PrefFlag,
     RoomFlag,
 )
-from dbat.dg.messages import send_to_zone
+from dbat.dg.messages import send_to_vicinity
 from dbat.entities import Character, Object
 from dbat.entities.affect import Affect
 from dbat.entities.flags import has_flag, set_flag
@@ -1939,9 +1939,7 @@ class CmdTransform(Command):
         race_echo_transform(ch, to_tier)
         ch.reveal_hiding(0)  # No way is this a stealthy process...
         if ch.race.noisy_transformations:
-            zone = ch.location.zone
-            if zone is not None:
-                send_to_zone("An explosion of power ripples through the surrounding area!\r\n", zone)
+            send_to_vicinity("An explosion of power ripples through the surrounding area!\r\n", ch.location)
         send_to_sense(0, "You sense a nearby power grow unbelievably!", ch)
         send_to_scouter(
             f"@D[@GBlip@D]@r Transformed Powerlevel@D: [@Y{add_commas(ch.current_power_level())}@D]",

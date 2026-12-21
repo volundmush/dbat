@@ -49,10 +49,10 @@ def _stop_fishing(ch: Character) -> None:
 
 # Where fish of which kinds are caught: four kinds from first, from the most common up (fresh, planet, first)
 _FISHING_WATERS = (
-    (True, RoomFlag.EARTH, 1000),
-    (True, RoomFlag.AETHER, 1012),
-    (False, RoomFlag.EARTH, 1004),
-    (False, RoomFlag.NAMEK, 1008),
+    (True, "earth", 1000),
+    (True, "aether", 1012),
+    (False, "earth", 1004),
+    (False, "namek", 1008),
 )
 
 
@@ -62,7 +62,7 @@ def _catch_fish(ch: Character, quality: int) -> None:
     fresh = RoomFlag.FISHFRESH in here.room_flags
     num = 1000
     first = next(
-        (first for w_fresh, planet, first in _FISHING_WATERS if w_fresh == fresh and planet in here.room_flags),
+        (first for w_fresh, planet, first in _FISHING_WATERS if w_fresh == fresh and planet == here.planet),
         None,
     )
     if first is not None:

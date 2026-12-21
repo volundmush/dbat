@@ -404,7 +404,7 @@ class Fight:
         if self.chance(0.3):
             flag = r.choice(ROOM_FLAGS)
             if flag is not RoomFlag.PEACEFUL or self.chance(0.1):
-                set_flag(room, flag, True)
+                kit.room_set_flag(self.g, ARENA, flag, True)  # a planet's: the arena put on it
         if self.chance(0.1):
             room_set_gravity(self.g, ARENA, r.choice((10, 100)))
         if self.chance(0.3):

@@ -141,10 +141,14 @@ def test_reading_through_the_panel(admin_site: AdminSite) -> None:
         assert c.get("/admin/rooms/409").status_code == 401
 
         zones = c.get("/admin/zones", headers=probe).json()
-        assert [(z["number"], z["editable"]) for z in zones] == [(0, False), (3, False), (4, True)]
+        assert [(z["number"], z["editable"]) for z in zones][:3] == [(0, False), (3, False), (4, True)]
+        assert [z["number"] for z in zones][3:] == list(range(5, 29))  # the planets' and the zones on them
         four = next(z for z in zones if z["number"] == 4)
         assert (four["rooms"], four["areas"]) == (len(nn(g.zone(zone_vnum(4))).room_vnums), 1)
-        assert [z["number"] for z in c.get("/admin/zones", headers=probe, params={"q": "ELSEWHERE"}).json()] == [4]
+        assert [z["number"] for z in c.get("/admin/zones", headers=probe, params={"q": "ELSEWHERE"}).json()] == [
+            4,
+            28,
+        ]  # and its Zenith rooms
 
         rooms = c.get("/admin/rooms", headers=probe, params={"zone": 4}).json()
         assert [r["number"] for r in rooms] == [r.number.value for r in nn(g.zone(zone_vnum(4))).rooms()]

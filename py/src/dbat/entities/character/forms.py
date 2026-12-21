@@ -9,7 +9,7 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING
 
-lazy from dbat.consts import AffFlag, PlayerFlag, RoomFlag
+lazy from dbat.consts import AffFlag, PlayerFlag
 lazy from dbat.entities import Character
 lazy from dbat.entities.character_utils import MOON_TIMECHECK
 lazy from dbat.entities.flags import has_flag
@@ -49,13 +49,7 @@ class Forms:
         )
 
     def has_moon(self: Character) -> bool:
-        r = self.location
-        return (
-            RoomFlag.VEGETA in r.room_flags
-            or RoomFlag.EARTH in r.room_flags
-            or RoomFlag.FRIGID in r.room_flags
-            or RoomFlag.AETHER in r.room_flags
-        )
+        return self.location.planet in ("vegeta", "earth", "frigid", "aether")
 
     def moon_ok(self: Character) -> bool:
         g = self.world
@@ -208,12 +202,7 @@ class Forms:
         r = self.location
         if not r:
             return False
-        return (
-            RoomFlag.EARTH in r.room_flags
-            or RoomFlag.AETHER in r.room_flags
-            or RoomFlag.NAMEK in r.room_flags
-            or r.on_zenith()
-        )
+        return r.planet in ("earth", "aether", "namek", "zenith")
 
 
 # The base PL a race needs for each of its forms, tier 1 on, by transformation class (1, 2, 3)

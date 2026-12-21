@@ -91,6 +91,11 @@ class Zone(Entity):
         """The planet it is on: itself if it is one, or the nearest zone it is in that is; None for none."""
         return next((z for z in self.ancestry() if z.planet is not None), None)
 
+    def on_planet(self) -> str | None:
+        """The key of the planet it is on (planet_zone()'s), or None."""
+        planet = self.planet_zone()
+        return planet.planet if planet is not None else None
+
     def holds_number(self, n: int) -> bool:
         """Whether n is one of its numbers (a zone of none holds none)."""
         return self.numbers is not None and self.numbers.holds(n)

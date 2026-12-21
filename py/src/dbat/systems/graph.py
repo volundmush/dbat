@@ -312,18 +312,19 @@ def _sense_alignment(ch: Character, vict: Character) -> None:
         ch.send("You sense slightly mild indefinable ki from them.\r\n")
 
 
-# track's planets for a master of sense: (the room flag, what it says)
-_SENSE_PLANETS = (
-    (RoomFlag.YARDRAT, "@YYardrat"),
-    (RoomFlag.EARTH, "@GEarth"),
-    (RoomFlag.VEGETA, "@YVegeta"),
-    (RoomFlag.NAMEK, "@gNamek"),
-    (RoomFlag.FRIGID, "@CFrigid"),
-    (RoomFlag.AETHER, "@mAetherh"),
-    (RoomFlag.KONACK, "@MKonack"),
-    (RoomFlag.KANASSA, "@cKanassa"),
-    (RoomFlag.ARLIA, "@yArlia"),
-)
+# track's planets for a master of sense, by key: what it says
+_SENSE_PLANETS = {
+    "yardrat": "@YYardrat",
+    "earth": "@GEarth",
+    "vegeta": "@YVegeta",
+    "namek": "@gNamek",
+    "frigid": "@CFrigid",
+    "aether": "@mAetherh",
+    "konack": "@MKonack",
+    "kanassa": "@cKanassa",
+    "arlia": "@yArlia",
+    "zenith": "@CZenith",
+}
 
 
 def do_track(ch: Character, argument: str) -> None:
@@ -444,14 +445,8 @@ def _sensed_elsewhere(ch: Character, vict: Character, arg: str) -> bool:
     here = ch.location
     there = vict.location
     elsewhere: str | None = None
-    if master:
-        for flag, said in _SENSE_PLANETS:
-            if flag not in here.room_flags and flag in there.room_flags:
-                elsewhere = said
-                break
-        else:
-            if not here.on_zenith() and there.on_zenith():
-                elsewhere = "@CZenith"
+    if master and there.planet != here.planet:
+        elsewhere = _SENSE_PLANETS.get(there.planet or "")
     if elsewhere is not None:
         ch.send("@WSense@D: " + elsewhere + "@n\r\n")
         again = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)

@@ -23,7 +23,7 @@ next_in_list room setaffects setextra shortdesc size timer type val0 val1 val2 v
 weight worn_by
 """
 ROOM = """
-contents fishing gravity id name people roomflag sector vnum weather zonename zonenumber north east south west
+contents fishing gravity id name people planet roomflag sector vnum weather zonename zonenumber north east south west
 up down northwest northeast southwest southeast inside outside
 """
 

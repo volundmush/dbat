@@ -625,20 +625,20 @@ _DRIVE_WAITS = {
     5: int(PULSE_1SEC * 0.5),
 }
 
-# what launching from a planet reaches: (how the room is told, the orbit)
-_LAUNCHES = (
-    (RoomFlag.EARTH, 50),
-    (RoomFlag.FRIGID, 51),
-    (RoomFlag.KONACK, 52),
-    (RoomFlag.VEGETA, 53),
-    (RoomFlag.NAMEK, 54),
-    (RoomFlag.AETHER, 55),
-    (RoomFlag.YARDRAT, 56),
-    (None, 57),  # zenith, by on_zenith()
-    (RoomFlag.CERRIA, 198),
-    (RoomFlag.KANASSA, 58),
-    (RoomFlag.ARLIA, 59),
-)
+# what launching from a planet reaches, by the planet's key: its orbit
+_LAUNCHES = {
+    "earth": 50,
+    "frigid": 51,
+    "konack": 52,
+    "vegeta": 53,
+    "namek": 54,
+    "aether": 55,
+    "yardrat": 56,
+    "zenith": 57,
+    "cerria": 198,
+    "kanassa": 58,
+    "arlia": 59,
+}
 
 _BUOY_NAMES = ("one", "two", "three")
 
@@ -785,10 +785,7 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
 def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
     g = ch.world
     here = vehicle.location
-    orbit = next(
-        (o for flag, o in _LAUNCHES if (here.on_zenith() if flag is None else flag in here.room_flags)),
-        None,
-    )
+    orbit = _LAUNCHES.get(here.planet or "")
     if orbit is None:
         ch.send("@wYou are not on a planet.@n\r\n")
         return

@@ -7,9 +7,10 @@ from dataclasses import dataclass
 
 from dbat.consts import ConnectionState
 from dbat.entities import Character, Object, Zone
+from dbat.entities.location import Location
 lazy from dbat.net.messages import To
 
-__all__ = ["send_to_zone", "write_with_names"]
+__all__ = ["send_to_vicinity", "send_to_zone", "write_with_names"]
 
 
 @dataclass(slots=True)
@@ -112,6 +113,17 @@ def write_with_names(arg: str, ch: Character, targets: To) -> None:
         for to in ch.location.people:
             if to is not ch and receives(to, to_sleeping):
                 _sub_write_to_char(to, pieces)
+
+
+def send_to_vicinity(messg: str, where: Location) -> None:
+    """The message to everyone awake in where's vicinity (Location.vicinity()): the surrounding area."""
+    near = where.vicinity()
+    if not messg or near is None:
+        return
+    for i in where.world.each_connection():
+        c = i.character
+        if i.state is ConnectionState.PLAYING and c is not None and c.is_awake() and c.location.vicinity() is near:
+            i.send(messg)
 
 
 def send_to_zone(messg: str, zone: Zone) -> None:

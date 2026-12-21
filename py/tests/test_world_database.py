@@ -99,8 +99,10 @@ def test_the_fixture_comes_back_from_the_database_as_its_files(world: GameWorld,
     # files to a database of their own, and out again: the same files, and the same documents
     copy = tmp_path / "copy"
     shutil.copytree(Path.cwd(), copy, ignore=shutil.ignore_patterns(f"{DATABASE_FILE}*"))
-    counts = import_world.import_world(copy)
-    assert counts["zones"] == 3 and counts["areas"] == 1 and counts["vehicle_prototypes"] == 1
+    imported = import_world.import_world(copy)
+    counts = imported.counts
+    assert not imported.planets  # the harness's import made them already
+    assert counts["zones"] == 27 and counts["areas"] == 1 and counts["vehicle_prototypes"] == 1
     _clean(copy / DATABASE_FILE)
     out = tmp_path / "out"
     export.export_world(copy / DATABASE_FILE, out)
@@ -143,13 +145,18 @@ def test_an_import_replaces_the_world_and_says_what_went_in(
     shutil.copytree(Path.cwd() / "world", out / "world")
     assert import_world.main([str(out)]) == 0
     said = capsys.readouterr().out
-    assert said.startswith("Imported: 3 zones, ") and "1 areas, 1 structure prototypes" in said
+    assert said.startswith("Imported: 27 zones, ") and "1 areas, 1 structure prototypes" in said
     (out / "world/zones/4.json").rename(out / "world/zones/5.json")
     assert import_world.main([str(out)]) == 1  # nothing imported: the world it had stays
     err = capsys.readouterr().err
     assert err.startswith("Nothing was imported: ") and "its name and its number must agree" in err
     store = SqlWorld(open_database(str(out / DATABASE_FILE)))
-    assert [cast("world_json.ZoneFile", z).number for z in store.all("zones")] == [0, 3, 4]
+    assert [cast("world_json.ZoneFile", z).number for z in store.all("zones")] == [
+        0,
+        3,
+        4,
+        *range(5, 29),
+    ]  # the planets' 5 on
     store.close()
     assert export.main([str(out), str(tmp_path / "back")]) == 0
     assert (tmp_path / "back/world/zones/4.json").exists()

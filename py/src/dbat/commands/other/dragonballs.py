@@ -57,7 +57,7 @@ class CmdSummon(Command):
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        if RoomFlag.EARTH not in ch.location.room_flags:
+        if ch.location.planet != "earth":
             ch.send("@wYou can not summon Shenron when you are not on earth.@n\r\n")
             return
         if RoomFlag.NOINSTANT in ch.location.room_flags or RoomFlag.PEACEFUL in ch.location.room_flags:

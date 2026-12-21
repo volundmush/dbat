@@ -29,7 +29,7 @@ from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.vnum import obj_vnum
 lazy from dbat.combat.fighting import impact_sound
-lazy from dbat.dg.messages import send_to_zone
+lazy from dbat.dg.messages import send_to_vicinity
 lazy from dbat.systems.techniques import tech_impact_scenery
 
 __all__ = ["charged_balls_tick", "deflected", "goes_on", "homing_balls_tick"]
@@ -47,9 +47,7 @@ def _scar(here: Location) -> None:
 
 
 def _shake_zone(ch: Character, text: str) -> None:
-    zone = ch.location.zone
-    if zone is not None:
-        send_to_zone(text, zone)
+    send_to_vicinity(text, ch.location)
 
 
 # ---- once parried ----

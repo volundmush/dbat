@@ -39,6 +39,7 @@ from dbat.entities.flags import set_flag
 from dbat.entities.object import ObjectAffect
 from dbat.entities.room import Exit
 from dbat.harness.legacy_api import room_people
+from dbat.legacy.planets import PLANET_FLAGS
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
@@ -792,7 +793,29 @@ def zone_set_flag(zone: Zone, flag: ZoneFlag, on: bool) -> None:
 
 
 def room_set_flag(g: GameWorld, room: room_vnum | None, flag: RoomFlag, on: bool) -> None:
+    """The C++'s: a planet's flag (EARTH and the rest) is a zone's now, so the room is put on the planet, or taken off
+    it, instead (room_set_planet())."""
+    if flag in PLANET_FLAGS:
+        r = g.room(room)
+        if on:
+            room_set_planet(g, room, PLANET_FLAGS[flag])
+        elif r is not None and r.zone is not None and r.zone.on_planet() == PLANET_FLAGS[flag]:
+            room_set_planet(g, room, None)
+        return
     set_flag(g.room(room), flag, on)
+
+
+def room_set_planet(g: GameWorld, room: room_vnum | None, planet: str | None) -> None:
+    """The room moved into the zone of the planet keyed so (one the world has), or, for None, back to the zone its
+    number is in."""
+    r = g.room(room)
+    assert r is not None
+    if planet is None:
+        r.move_to_zone(g.zone_holding(r.number))
+        return
+    zone = next((z for _, z in g.zones.visit() if z.planet == planet), None)
+    assert zone is not None, f"the world has no planet {planet}"
+    r.move_to_zone(zone)
 
 
 def set_fighting(ch: Character, vict: Character) -> None:

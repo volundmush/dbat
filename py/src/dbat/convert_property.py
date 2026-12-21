@@ -375,8 +375,9 @@ def _boot(g: GameWorld) -> list[House]:
 
 
 def _in_zone(g: GameWorld, n: room_vnum, zone: int) -> bool:
-    room = g.room(n)
-    return room is not None and room.zone is not None and room.zone.number.value == zone
+    """Whether room n is there and its number is in zone's (not its zone: the import moves rooms on another planet)."""
+    held = g.zone_holding(n) if g.room(n) is not None else None
+    return held is not None and held.number.value == zone
 
 
 def _ships(g: GameWorld, records: dict[room_vnum, House]) -> list[_Made]:

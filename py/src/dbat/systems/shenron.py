@@ -13,7 +13,6 @@ from dbat.consts import (
     SHADOW_DRAGON5_VNUM,
     SHADOW_DRAGON6_VNUM,
     SHADOW_DRAGON7_VNUM,
-    RoomFlag,
 )
 from dbat.entities.location import NOWHERE, Location
 from dbat.storage.etc import save_time
@@ -78,15 +77,7 @@ _SHENRON_SKY = {
     0: "@DThe sky grows brighter again as the clouds disappear magicly.@n\r\n",
 }
 # Where the shadow dragons may scatter to
-_SCATTER_PLANETS = (
-    RoomFlag.EARTH,
-    RoomFlag.VEGETA,
-    RoomFlag.FRIGID,
-    RoomFlag.AETHER,
-    RoomFlag.NAMEK,
-    RoomFlag.KONACK,
-    RoomFlag.YARDRAT,
-)
+_SCATTER_PLANETS = frozenset(("earth", "vegeta", "frigid", "aether", "namek", "konack", "yardrat"))
 
 
 def shenron_tick(g: GameWorld) -> None:
@@ -99,7 +90,7 @@ def shenron_tick(g: GameWorld) -> None:
         if count in _SHENRON_ROOM:
             g.DRAGONR.send(_SHENRON_ROOM[count])
         if count in _SHENRON_SKY:
-            g.send_to_planet(0, RoomFlag.EARTH, _SHENRON_SKY[count])
+            g.send_to_planet(0, "earth", _SHENRON_SKY[count])
         if count == 290:
             dragon = g.characters.find(g.EDRAGON_uid)
             if dragon is not None:
@@ -131,7 +122,7 @@ def shenron_tick(g: GameWorld) -> None:
     g.WISH[1] = 0
     place = 0
     while place < len(_DRAGONS):
-        if there.exists() and any(flag in there.room_flags for flag in _SCATTER_PLANETS):
+        if there.exists() and there.planet in _SCATTER_PLANETS:
             setattr(g, _DRAGONS[place][0], there)
             place += 1
         there = g.at(rand_number(g, 200, 20000))

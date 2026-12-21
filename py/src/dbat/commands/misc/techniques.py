@@ -551,13 +551,13 @@ def _outpaced(ch: Character, vict: Character) -> bool:
     return ch.speed() + rand_number(g, 1, 100) < vict.speed() + rand_number(g, 1, 100)
 
 
-# The seas warp pool reaches: (planet, the rooms of that planet, already there, room)
+# The seas warp pool reaches: (the planet's key, already there, room)
 _WARP_SEAS = (
-    ("earth", RoomFlag.EARTH, "You are already on Earth!\r\n", 850),
-    ("frigid", RoomFlag.FRIGID, "You are already on Frigid!\r\n", 4609),
-    ("kanassa", RoomFlag.KANASSA, "You are already on Kanasssa!\r\n", 15100),
-    ("namek", RoomFlag.NAMEK, "You are already on Namek!\r\n", 10904),
-    ("aether", RoomFlag.AETHER, "You are already on Aether!\r\n", 12252),
+    ("earth", "You are already on Earth!\r\n", 850),
+    ("frigid", "You are already on Frigid!\r\n", 4609),
+    ("kanassa", "You are already on Kanasssa!\r\n", 15100),
+    ("namek", "You are already on Namek!\r\n", 10904),
+    ("aether", "You are already on Aether!\r\n", 12252),
 )
 
 
@@ -572,9 +572,7 @@ _SEAS = (
 
 
 def _at_sea(where: Location) -> bool:
-    return any(where.vnum in sea for sea in _SEAS) or (
-        RoomFlag.NAMEK in where.room_flags and where.sector_type == Sector.WATER
-    )
+    return any(where.vnum in sea for sea in _SEAS) or (where.planet == "namek" and where.sector_type == Sector.WATER)
 
 
 # The directions a glacial wall can block, and the side of the wall seen from the other room
@@ -1896,8 +1894,8 @@ class CmdWarppool(Command):
                 "kanassa | namek | aether ]\r\n"
             )
             return
-        _, flag, already, room = sea
-        if flag in ch.location.room_flags:
+        planet, already, room = sea
+        if ch.location.planet == planet:
             ch.send(already)
             return
 

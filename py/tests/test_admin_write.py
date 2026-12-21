@@ -235,17 +235,17 @@ def test_a_room_made_given_resets_and_deleted(world: GameWorld) -> None:
 def test_a_zone_made(world: GameWorld) -> None:
     g = world
     nn(g.zone(zone_vnum(4))).numbers = vnum_range(400, 699)  # (leaving room for it)
-    new = ZoneSettings(format=1, number=7, name="Seven", builders="Builder", lowest=700, highest=799, lifespan=10,
+    new = ZoneSettings(format=1, number=70, name="Seven", builders="Builder", lowest=700, highest=799, lifespan=10,
                        reset_mode=1)  # fmt: skip
     _refused("not_allowed", admin_writes.create_zone, g, BUILDER, new)
     _refused("bad_document", admin_writes.create_zone, g, BOSS, new.model_copy(update={"flags": ["no_such"]}))
-    assert g.zone(zone_vnum(7)) is None
+    assert g.zone(zone_vnum(70)) is None
     admin_writes.create_zone(g, BOSS, new)
-    zone = nn(g.zone(zone_vnum(7)))
+    zone = nn(g.zone(zone_vnum(70)))
     assert (zone.name, zone.lifespan, zone.reset_mode) == ("Seven", 10, 1) and g.room(room_vnum(700)) is not None
-    assert json.loads(_zone_file(7))["name"] == "Seven"
+    assert json.loads(_zone_file(70))["name"] == "Seven"
     assert [(c.kind, c.key, c.action) for c in g.changes.history()] == [
-        ("zone", "7", "create"),
+        ("zone", "70", "create"),
         ("room", "#R700", "create"),
     ]
     _refused("exists", admin_writes.create_zone, g, BOSS, new)
@@ -341,7 +341,7 @@ def test_undoing(world: GameWorld) -> None:
     assert _exists("world/areas/2.json")
 
     nn(g.zone(zone_vnum(4))).numbers = vnum_range(400, 699)
-    new_zone = ZoneSettings(format=1, number=7, name="Seven", builders="", lowest=700, highest=799, lifespan=10,
+    new_zone = ZoneSettings(format=1, number=70, name="Seven", builders="", lowest=700, highest=799, lifespan=10,
                             reset_mode=1)  # fmt: skip
     zone_made = nn(admin_writes.create_zone(g, BOSS, new_zone))
     _refused("cannot_undo", admin_writes.undo, g, BOSS, zone_made.id)
