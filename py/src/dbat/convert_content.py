@@ -126,8 +126,8 @@ def _not_text(g: GameWorld) -> list[str]:
 
 def _outside(g: GameWorld) -> list[str]:
     """The records in no zone's range, which no file would hold."""
-    inside = [(z.bot, z.top) for z in g.zones.all()]
-    return [key for key, _ in _records(g) if not any(lo <= int(key.rpartition("#")[2]) <= hi for lo, hi in inside)]
+    zones = list(g.zones.all())
+    return [key for key, _ in _records(g) if not any(z.holds_number(int(key.rpartition("#")[2])) for z in zones)]
 
 
 def _write(g: GameWorld) -> None:

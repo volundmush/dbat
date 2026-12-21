@@ -15,7 +15,7 @@ from dbat.legacy.text import TextReader
 from dbat.storage import world_json
 from dbat.storage.world import load_content, load_zones, save_zone
 from dbat.structs import GameWorld
-from dbat.vnum import room_vnum, zone_vnum
+from dbat.vnum import room_vnum, vnum_range, zone_vnum
 
 
 def _world() -> GameWorld:
@@ -23,7 +23,7 @@ def _world() -> GameWorld:
     g = game_world_create()
     for n in (1, 2):
         zone = g.zones.emplace(zone_vnum(n))
-        zone.number, zone.bot, zone.top = zone_vnum(n), n * 100, n * 100 + 99
+        zone.number, zone.numbers = zone_vnum(n), vnum_range(n * 100, n * 100 + 99)
     return g
 
 

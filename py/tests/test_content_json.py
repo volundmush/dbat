@@ -44,7 +44,7 @@ from dbat.storage.content_json import CONTENT_KINDS, ContentKind, content_dumps,
 from dbat.storage.world import boot_index
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.asserts import nn
-from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, shop_vnum, trig_vnum, zone_vnum
+from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, shop_vnum, trig_vnum, vnum_range, zone_vnum
 
 FIXTURE = Path(__file__).resolve().parents[2] / "libs/dbat/tests/fixtures/world"
 
@@ -67,7 +67,7 @@ def _read(texts: dict[ContentKind, list[str]], zones_of: GameWorld) -> GameWorld
     g = game_world_create()
     for z in zones_of.zones.all():
         zone = g.zones.emplace(z.number)
-        zone.number, zone.bot, zone.top = z.number, z.bot, z.top
+        zone.number, zone.numbers = z.number, z.numbers
     for kind in CONTENT_KINDS:
         for i, text in enumerate(texts[kind]):
             content_loads(g, kind, f"{kind}/{i}.json", text)
@@ -105,7 +105,7 @@ def _full() -> GameWorld:
     """Zone 3 with one of each kind, with some of everything a file holds."""
     g = game_world_create()
     zone = g.zones.emplace(zone_vnum(3))
-    zone.number, zone.bot, zone.top = zone_vnum(3), 300, 399
+    zone.number, zone.numbers = zone_vnum(3), vnum_range(300, 399)
 
     trig = TriggerPrototype(vnum=trig_vnum(300))
     content_json.read_trigger(trig, content_json.TriggerPrototypeFile(number=300, name="greets", script=""))

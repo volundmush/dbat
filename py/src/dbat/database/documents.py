@@ -46,6 +46,7 @@ from sqlalchemy import (
     select,
     update,
 )
+from sqlalchemy.exc import DBAPIError
 
 from dbat.entities.location import GridKind
 
@@ -76,6 +77,7 @@ class Spec:
     children: dict[str, Spec] = field(default_factory=dict[str, "Spec"])  # list or dict fields of documents
     refs: dict[str, Ref] = field(default_factory=dict[str, Ref])  # number fields (or lists of them) naming a row
     places: frozenset[str] = frozenset()  # place fields (or lists of them)
+    unique: frozenset[str] = frozenset()  # fields no two rows may share (but for none), beside the key
     fixed: dict[str, object] = field(default_factory=dict[str, object])  # fields not kept, and what they're read as
     tag: str = "do"  # what tells a union's members apart
     recursive: str | None = None  # a field holding more of these (a reset's "then"), kept in this table
@@ -295,7 +297,7 @@ def build(metadata: MetaData, spec: Spec, parent: Spec | None = None) -> None:
         elif _is_triple(bare):
             columns += [Column(f"{name}_{axis}", Integer, nullable=nullable) for axis in "xyz"]
         elif (kind := _scalar(bare)) is not None:
-            unique = name == spec.key
+            unique = name == spec.key or name in spec.unique
             columns.append(Column(name, kind, nullable=nullable, unique=unique or None, index=unique or None))
         else:
             columns.append(Column(name, JSON(none_as_null=True), nullable=nullable))
@@ -449,7 +451,11 @@ def _raw_insert(connection: Connection, table: Table, rows: Sequence[Mapping[str
     columns = ", ".join(f'"{name}"' for name in names)
     marks = ", ".join("?" for _ in names)
     raw = cast("sqlite3.Connection", connection.connection.driver_connection)
-    raw.executemany(f'INSERT INTO "{table.name}" ({columns}) VALUES ({marks})', values)
+    statement = f'INSERT INTO "{table.name}" ({columns}) VALUES ({marks})'
+    try:
+        raw.executemany(statement, values)
+    except sqlite3.Error as e:  # as SQLAlchemy's own would be: an IntegrityError for a constraint (one zone a planet)
+        raise DBAPIError.instance(statement, None, e, sqlite3.Error, hide_parameters=True) from e
 
 
 def _insert(connection: Connection, table: Table, rows: list[dict[str, Any]]) -> list[int]:

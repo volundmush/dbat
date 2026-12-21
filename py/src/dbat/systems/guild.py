@@ -880,13 +880,13 @@ def show_guild(ch: Character, arg: str) -> None:
 def list_guilds(ch: Character, rnum: Zone | None, asked: vnum_range) -> None:
     """List all guilds in a zone."""
     g = ch.world
-    range_ = vnum_range(rnum.bot, rnum.top) if rnum is not None else asked
+    range_ = rnum.numbers if rnum is not None else asked  # (None: a zone of no numbers, which has none)
     counter = 0
     ch.send("Index VNum    Guild Master\r\n----- ------- ---------------------------------------------\r\n")
     if not any(True for _ in g.guilds.all()):
         return
     for i in g.guilds.all():
-        if range_.holds(i.vnum):
+        if range_ is not None and range_.holds(i.vnum):
             counter += 1
             ch.send(f"@g{counter:>4}@n) [@c{i.vnum:<5}@n]")
             ch.send(

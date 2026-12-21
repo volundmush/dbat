@@ -141,7 +141,8 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
         return
 
     for i in g.zones.all():
-        mud_log(f"Resetting #{i.number}: {i.name} (rooms {i.bot}-{i.top}).")
+        span = f"rooms {i.numbers.bot}-{i.numbers.top}" if i.numbers is not None else "no numbers"
+        mud_log(f"Resetting #{i.number}: {i.name} ({span}).")
         i.reset()
 
     g.reset_q.clear()

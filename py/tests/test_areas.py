@@ -15,7 +15,7 @@ from dbat.load_error import LoadError
 from dbat.storage import world_json
 from dbat.storage.world import delete_area_file, load_areas, new_area, save_area, save_zone
 from dbat.structs import ExtraDescription, GameWorld
-from dbat.vnum import obj_vnum, zone_vnum
+from dbat.vnum import obj_vnum, vnum_range, zone_vnum
 
 C = Coordinates
 N, E, S, W, U, D = Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP, Direction.DOWN
@@ -161,7 +161,7 @@ def test_areas_are_saved_loaded_and_numbered_once(tmp_path: Path, monkeypatch: p
     load_areas(g)  # none yet
     assert g.areas == {} and g.next_area == 1
     zone = g.zones.emplace(zone_vnum(3))
-    zone.number, zone.bot, zone.top = zone_vnum(3), 300, 399
+    zone.number, zone.numbers = zone_vnum(3), vnum_range(300, 399)
     assert save_zone(g, zone)  # (an Area's zone must be there)
     first, second = new_area(g, zone), new_area(g, zone)
     assert (first.number, second.number, g.next_area) == (1, 2, 3)

@@ -140,7 +140,7 @@ from dbat.util.stringutils import (
     pad_coloured,
     parse_int,
 )
-from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum, trig_vnum, vnum_range, zone_vnum
+from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum, trig_vnum, zone_vnum
 lazy from dbat.commands.olc import print_zone
 
 
@@ -1041,31 +1041,29 @@ class CmdLast(Command):
 def _zone_summary(zone: Zone, listall: bool) -> str:
     """single zone printing fn used by "show zone" so it's not repeated in the code 3 times ... -je, 4/6/93"""
     g = zone.world
+    span = zone.numbers
+    shown = f"{span.bot:>5}-{span.top:>5}" if span is not None else f"{'none':>11}"
     if listall:
         text = (
             f"{zone.number.value:>3} {zone.name:<30.30} By: {zone.builders:<10.10} Age: {zone.age:>3}; Reset: "
-            f"{zone.lifespan:>3} ({zone.reset_mode:>1}); Range: {zone.bot:>5}-{zone.top:>5}\r\n"
+            f"{zone.lifespan:>3} ({zone.reset_mode:>1}); Range: {shown}\r\n"
         )
 
         j = len(zone.room_vnums)
-        k = len(g.object_prototypes.vnums_in(obj_vnum(zone.bot), obj_vnum(zone.top)))
-        l = len(g.mob_prototypes.vnums_in(mob_vnum(zone.bot), mob_vnum(zone.top)))  # noqa: E741 - the C++'s name
-
-        m = g.shop_count(vnum_range(zone.bot, zone.top))
-
-        n = len(g.trigger_prototypes.vnums_in(trig_vnum(zone.bot), trig_vnum(zone.top)))
-
-        o = g.guild_count(vnum_range(zone.bot, zone.top))
+        k = l = m = n = o = 0  # noqa: E741 - the C++'s names
+        if span is not None:
+            k = len(g.object_prototypes.vnums_in(obj_vnum(span.bot), obj_vnum(span.top)))
+            l = len(g.mob_prototypes.vnums_in(mob_vnum(span.bot), mob_vnum(span.top)))  # noqa: E741
+            m = g.shop_count(span)
+            n = len(g.trigger_prototypes.vnums_in(trig_vnum(span.bot), trig_vnum(span.top)))
+            o = g.guild_count(span)
 
         counts = (("Rooms:", j), ("Objects:", k), ("Mobiles:", l), ("Shops:", m), ("Triggers:", n), ("Guilds:", o))
         text += "       Zone stats:\r\n       ---------------\r\n"
         text += "".join(f"         {label:<10}{count:>2}\r\n" for label, count in counts)
         return text
 
-    return (
-        f"{zone.number.value:>3} {pad_coloured(zone.name, 30)} By: {zone.builders:<10.10} Range: "
-        f"{zone.bot:>5}-{zone.top:>5}\r\n"
-    )
+    return f"{zone.number.value:>3} {pad_coloured(zone.name, 30)} By: {zone.builders:<10.10} Range: {shown}\r\n"
 
 
 def _show_zones(ch: Character, value: str) -> None:

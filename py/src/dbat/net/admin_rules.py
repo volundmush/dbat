@@ -327,11 +327,29 @@ def prototype_problems(g: GameWorld, kind: GridKind, document: StructurePrototyp
 
 
 def zone_problems(g: GameWorld, document: ZoneSettings) -> set[str]:
-    problems = set(_limits(document))
+    problems = set(_limits(document)) | tree_problems(g, document)
     cap = g.config_info.play.level_cap
     for name in ("min_level", "max_level"):
         if getattr(document, name) > cap:
             problems.add(f"{name} is above the level cap, {cap}")
+    return problems
+
+
+def tree_problems(g: GameWorld, document: ZoneSettings) -> set[str]:
+    """What's wrong with where the zone would be in the tree of zones, and the planet it would be."""
+    problems: set[str] = set()
+    if document.parent is not None:
+        parent = g.zone(zone_vnum(document.parent))
+        if parent is None:
+            problems.add(f"there is no zone {document.parent} for it to be in")
+        elif any(z.number.value == document.number for z in parent.ancestry()):
+            problems.add(f"zone {document.parent} is inside it already")
+    if document.planet is not None:
+        other = next(
+            (z for z in g.zones.all() if z.planet == document.planet and z.number.value != document.number), None
+        )
+        if other is not None:
+            problems.add(f"zone {other.number} is the planet {document.planet} already")
     return problems
 
 
@@ -354,15 +372,27 @@ def zone_refusal(g: GameWorld, account: Account, document: ZoneSettings) -> None
     level = staff.level_of(account)
     if document.builders != zone.builders and level <= staff.STAFF:
         raise Refused("not_allowed", "Only staff above Builder may change a zone's builders.")
-    if (document.lowest, document.highest) == (zone.bot, zone.top):
+    span = zone.numbers
+    if (document.lowest, document.highest) == ((span.bot, span.top) if span is not None else (None, None)):
         return
     if level < staff.MAKES_ZONES:
         raise Refused("not_allowed", "Only an Implementor may change a zone's range.")
-    before, after = g.zones.before(zone.number), g.zones.after(zone.number)
-    if before is not None and document.lowest <= before.top:
-        raise Refused("bad_document", f"Its range would overlap zone {before.number}'s, which ends at {before.top}.")
-    if after is not None and document.highest >= after.bot:
-        raise Refused("bad_document", f"Its range would overlap zone {after.number}'s, which starts at {after.bot}.")
+    if document.lowest is None or document.highest is None:
+        lost = left_outside(zone, 0, -1)  # (no numbers: everything in its range is left outside)
+        if lost:
+            raise Refused(
+                "bad_document", f"That would leave {lost} outside the zone, and the next save would destroy it."
+            )
+        return
+    before, after = zone.numbered_neighbours()
+    if before is not None and before.numbers is not None and document.lowest <= before.numbers.top:
+        raise Refused(
+            "bad_document", f"Its range would overlap zone {before.number}'s, which ends at {before.numbers.top}."
+        )
+    if after is not None and after.numbers is not None and document.highest >= after.numbers.bot:
+        raise Refused(
+            "bad_document", f"Its range would overlap zone {after.number}'s, which starts at {after.numbers.bot}."
+        )
     lost = left_outside(zone, document.lowest, document.highest)
     if lost:
         raise Refused("bad_document", f"That would leave {lost} outside the zone, and the next save would destroy it.")

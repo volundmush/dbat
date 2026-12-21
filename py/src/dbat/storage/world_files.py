@@ -149,7 +149,11 @@ def write_world_files(store: WorldStore, data: Path) -> None:
     for kind in CONTENT_KINDS:
         records = store.all(kind)
         for zone in zones:
-            held = _in_range(records, zone.lowest, zone.highest)
+            held = (
+                _in_range(records, zone.lowest, zone.highest)
+                if zone.lowest is not None and zone.highest is not None
+                else []
+            )
             text = world_json.document_text(content_json.content_file(kind, zone.number, held))
             _write(data / content_folder(kind) / f"{zone.number}.json", text, written)
     for kind, (folder, _) in _LAYOUTS.items():

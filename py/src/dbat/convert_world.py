@@ -74,7 +74,7 @@ def _room_fields(room: Room) -> dict[str, object]:
 
 
 def _zone_fields(zone: Zone) -> dict[str, object]:
-    names = ("name", "builders", "bot", "top", "lifespan", "reset_mode", "min_level", "max_level", "zone_flags")
+    names = ("name", "builders", "numbers", "lifespan", "reset_mode", "min_level", "max_level", "zone_flags")
     return {name: getattr(zone, name) for name in names}
 
 

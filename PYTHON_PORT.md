@@ -135,7 +135,13 @@ Under `py/src/dbat`:
   the invalid names. The game still reads and writes each as its file's text. The server's logs stay files, and so do
   `etc/clan` and `misc/messages`, which neither the C++ nor the port reads.
 - **A room knows its zone** (`room.zone`, changed with `move_to_zone()`, or in `redit`), whatever its number. A
-  zone's number range is only for its mobs, objects, shops, guilds and triggers, and for new rooms.
+  zone's number range is only for its mobs, objects, shops, guilds and triggers, and for new rooms; a zone may have
+  none (`zone.numbers` is None: one that only holds others).
+- **Zones nest** (`entities/zone.py`): a zone's `parent` (a foreign key in the database, none if the parent is
+  deleted), `children()` and `ancestry()`. A zone holds what its parents hold where it says nothing: its flags
+  (`zone.flagged(flag, inherit=True)`), its gravity (given at boot to its rooms that have none of their own), and the
+  planet it is on (`planet_zone()`, the nearest zone marked with a planet's key; one zone a planet). Only the panel
+  edits these; zedit and zstat show a zone of no numbers as "none".
 - **A room holds its resets** (`room.resets`, `entities/resets.py`): what comes back there when its zone resets. A mob
   holds what it wears and carries, and an object its contents.
 - **Characters and objects have a `location`** (`entities/location.py`), and so does whatever stores a place: exits,

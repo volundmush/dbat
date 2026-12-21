@@ -320,6 +320,11 @@ def create_zone(g: GameWorld, account: Account, document: ZoneSettings) -> Chang
         fill_zone(Zone(g), document)  # (only to see that it can be)
     except BadDocument as e:
         raise _bad(e) from None
+    if document.lowest is None or document.highest is None:  # a zone of no numbers, and no rooms: one to hold others
+        made = g.zones.emplace(zone_vnum(document.number))
+        fill_zone(made, document)
+        save_zone(g, made)
+        return record(g, account, "zone", document.number, None)
     first = room_vnum(document.lowest)
     had_first = g.room(first) is not None
     made = g.create_zone(zone_vnum(document.number), first, room_vnum(document.highest))

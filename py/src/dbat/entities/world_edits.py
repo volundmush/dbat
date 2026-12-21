@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from dbat.consts import AEDIT_PERMISSION, HEDIT_PERMISSION, SaveKind
 from dbat.entities.location import NOWHERE
 from dbat.util.log import mud_log
-from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum, zone_vnum
+from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum, vnum_range, zone_vnum
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Guild, MobTemplate, ObjectPrototype, Shop, Zone
@@ -431,7 +431,7 @@ class WorldEdits:
         # Make sure the zone does not exist.
         room = vzone_num.value * 100  # Old CircleMUD 100-zones.
         for i in self.zones.all():
-            if i.bot <= room <= i.top:
+            if i.holds_number(room):
                 return "A zone already covers that area.\r\n"
 
         # its files for mobs and the rest, empty
@@ -443,8 +443,7 @@ class WorldEdits:
         zone.name = "New Zone"
         zone.number = vzone_num
         zone.builders = "None"
-        zone.bot = bottom.value
-        zone.top = top.value
+        zone.numbers = vnum_range(bottom.value, top.value)
         zone.lifespan = 30
         zone.age = 0
         zone.reset_mode = 2

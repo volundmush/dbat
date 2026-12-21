@@ -102,10 +102,10 @@ def find_target_room(ch: Character, rawroomstr: str) -> Location | None:
     assert rm is not None
     zone = rm.zone  # (None for an Area of no zone)
     if zone is not None:
-        if not ch.can_edit_zone(zone) and ch.admlevel < AdminLevel.GOD and ZoneFlag.QUEST in zone.zone_flags:
+        if not ch.can_edit_zone(zone) and ch.admlevel < AdminLevel.GOD and zone.flagged(ZoneFlag.QUEST):
             ch.send("This target is in a quest zone.\r\n")
             return None
-        if ch.admlevel < AdminLevel.VICE_ADMIN and ZoneFlag.NOIMMORT in zone.zone_flags:
+        if ch.admlevel < AdminLevel.VICE_ADMIN and zone.flagged(ZoneFlag.NOIMMORT):
             ch.send("This target is in a zone closed to all.\r\n")
             return None
     if has_flag(rm, RoomFlag.GODROOM):

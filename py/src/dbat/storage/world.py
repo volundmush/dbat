@@ -53,7 +53,7 @@ from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.structs import SIZEOF, GameWorld
 from dbat.util.log import mud_log, mudlog
-from dbat.vnum import zone_vnum
+from dbat.vnum import vnum_range, zone_vnum
 
 if TYPE_CHECKING:
     from dbat.storage.content_json import ContentKind
@@ -215,7 +215,20 @@ def load_zones(g: GameWorld) -> None:
     for f in documents:
         if wanted is None or f.number in wanted:
             world_json.zone_from_file(g, f"{DATABASE}: zone #{f.number}", f)
+    _zones_gravity(g)
     mud_log(f"   {len(g.zones)} zones, {len(g.rooms)} rooms.")
+
+
+def _zones_gravity(g: GameWorld) -> None:
+    """Each room with no gravity of its own given its zone's (or that zone's parents'), as the old load gave Vegeta's
+    rooms theirs: once the zones are all there, as a parent may come after the zone in it."""
+    for zone in g.zones.all():
+        gravity = zone.inherited_gravity()
+        if gravity is None:
+            continue
+        for room in zone.rooms():
+            if room.gravity == 0:
+                room.gravity = gravity
 
 
 def _mini_zones(g: GameWorld) -> set[int] | None:
@@ -268,8 +281,9 @@ def load_content(g: GameWorld, kind: ContentKind) -> None:
     wanted = _mini_zones(g)
     if wanted is not None:  # (by the zones' documents: the triggers load before the zones)
         zones = cast("list[world_json.ZoneFile]", g.world_store.all("zones"))
-        ranges = [(f.lowest, f.highest) for f in zones if f.number in wanted]
-        records = [r for r in records if any(lo <= cast("int", getattr(r, "number")) <= hi for lo, hi in ranges)]  # noqa: B009
+        spans = [vnum_range(f.lowest, f.highest) for f in zones if f.number in wanted and f.lowest is not None
+                 and f.highest is not None]  # fmt: skip
+        records = [r for r in records if any(cast("int", getattr(r, "number")) in s for s in spans)]  # noqa: B009
     content_json.load_records(g, kind, f"{DATABASE}: {kind}", records)
     count = {"mobs": g.mob_prototypes, "objects": g.object_prototypes, "shops": g.shops, "guilds": g.guilds,
              "triggers": g.trigger_prototypes}[kind]  # fmt: skip
@@ -456,8 +470,10 @@ def _after_olc_save(g: GameWorld, zone: Zone, kind: SaveKind, verb: str, path: s
 def _save_content(g: GameWorld, zone: Zone, kind: ContentKind) -> str | None:
     """Writes the zone's records of a kind; what its file was (the name the log gives it), or None if they couldn't
     be written (logged)."""
+    span = zone.numbers
     try:
-        g.world_store.save_range(kind, zone.bot, zone.top, content_json.records_in(g, kind, zone.bot, zone.top))
+        if span is not None:  # (a zone of no numbers has none)
+            g.world_store.save_range(kind, span.bot, span.top, content_json.records_in(g, kind, span.bot, span.top))
     except SQLAlchemyError as e:
         mud_log(f"SYSERR: the zone {zone.number}'s {kind} couldn't be written: {e}")
         return None

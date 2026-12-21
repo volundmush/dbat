@@ -842,8 +842,10 @@ def empty_dumps(kind: ContentKind, zone: int) -> str:
 
 
 def content_dumps(g: GameWorld, kind: ContentKind, zone: Zone) -> str:
-    """The zone's file of a kind: every record in its range, in number order."""
-    lo, hi = zone.bot, zone.top
+    """The zone's file of a kind: every record in its range, in number order (none for a zone of no numbers)."""
+    if zone.numbers is None:
+        return empty_dumps(kind, zone.number.value)
+    lo, hi = zone.numbers.bot, zone.numbers.top
     match kind:
         case "mobs":
             f: _ZoneFile = MobsFile(format=1, zone=zone.number.value, mobs=[

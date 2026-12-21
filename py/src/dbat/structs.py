@@ -793,7 +793,7 @@ class GameWorld(WorldEdits):
         own zone; for the number of one that may not exist, zone_for_room()."""
         n = raw_or_none(vnum) if not isinstance(vnum, int) else vnum
         for _, zone in self.zones.visit():  # no snapshot: nothing changes the zones meanwhile
-            if zone.bot <= n <= zone.top:
+            if zone.holds_number(n):
                 return zone
         return None
 

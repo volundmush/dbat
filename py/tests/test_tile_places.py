@@ -22,7 +22,7 @@ from dbat.net.resume import place_to_return_to
 from dbat.storage import world_json
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.vnum import room_vnum, zone_vnum
+from dbat.vnum import room_vnum, vnum_range, zone_vnum
 
 C = Coordinates
 N, E, S, W = Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
@@ -33,7 +33,7 @@ def _world() -> GameWorld:
     and no way south; its destination is (1, 1, 0)."""
     g = game_world_create()
     zone = g.zones.emplace(zone_vnum(3))
-    zone.number, zone.bot, zone.top = zone_vnum(3), 300, 399
+    zone.number, zone.numbers = zone_vnum(3), vnum_range(300, 399)
     room = Room(g)
     room.number, room.zone, room.name = room_vnum(300), zone, "Room 300"
     g.put_room(room)

@@ -29,7 +29,7 @@ from dbat.net.session import GameSession
 from dbat.olc.zedit import ZoneEditor
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum_range, zone_vnum
 
 C = ResetCommand
 ROOM = room_vnum(100)
@@ -47,7 +47,7 @@ def _world() -> GameWorld:
     g = game_world_create()
     for n in (1, 2):
         zone = g.zones.emplace(zone_vnum(n))
-        zone.number, zone.bot, zone.top, zone.reset_mode = zone_vnum(n), n * 200 - 200, n * 200 - 1, 2
+        zone.number, zone.numbers, zone.reset_mode = zone_vnum(n), vnum_range(n * 200 - 200, n * 200 - 1), 2
     for n in (100, 101):
         room = Room(g)
         room.number, room.zone, room.name = room_vnum(n), _zone(g, 1), f"Room {n}"

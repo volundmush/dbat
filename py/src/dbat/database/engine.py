@@ -112,6 +112,24 @@ def _migrate(connection: Connection) -> None:
     command.upgrade(config, "head")
 
 
+def _migrate_safely(connection: Connection) -> None:
+    """The migrations, with the foreign keys off as SQLite says a table must be changed: a migration that makes a table
+    again (Alembic's batch mode) drops the old one, which would otherwise take with it every row naming it. Refused,
+    and nothing changed, if they leave a row naming one that isn't there."""
+    connection.rollback()  # (the version's read began one: the pragma does nothing inside a transaction)
+    raw = connection.connection.dbapi_connection
+    assert raw is not None
+    raw.execute("PRAGMA foreign_keys = OFF")
+    try:
+        with connection.begin():
+            _migrate(connection)
+            broken = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+            if broken:
+                raise DatabaseError(f"the migrations would leave {len(broken)} rows naming rows that aren't there")
+    finally:
+        raw.execute("PRAGMA foreign_keys = ON")
+
+
 def open_database(path: str) -> Engine:
     """The database at path, ready for use; DatabaseError if it can't be."""
     from alembic.util import CommandError
@@ -120,10 +138,10 @@ def open_database(path: str) -> Engine:
     try:
         os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))  # made its owner's alone: it has emails
         engine = make_engine(path)
-        with engine.begin() as connection:
+        with engine.connect() as connection:
             if _version(connection) != HEAD:
-                _migrate(connection)
-    except (OSError, SQLAlchemyError, CommandError) as e:
+                _migrate_safely(connection)
+    except (OSError, SQLAlchemyError, CommandError, DatabaseError) as e:
         if engine is not None:
             engine.dispose()
         raise DatabaseError(f"the database {path} can't be opened: {e}") from e

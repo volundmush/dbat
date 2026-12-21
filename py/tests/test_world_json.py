@@ -38,7 +38,7 @@ from dbat.storage import world_json
 from dbat.storage.world import NOT_CONVERTED, boot_index, load_zone_files, load_zones
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.asserts import nn
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum_range, zone_vnum
 
 FIXTURE = Path(__file__).resolve().parents[2] / "libs/dbat/tests/fixtures/world"
 
@@ -47,7 +47,7 @@ def _full() -> GameWorld:
     """A zone whose one room has some of everything a file can hold."""
     g = game_world_create()
     zone = g.zones.emplace(zone_vnum(3))
-    zone.number, zone.bot, zone.top = zone_vnum(3), 300, 399
+    zone.number, zone.numbers = zone_vnum(3), vnum_range(300, 399)
     zone.name, zone.builders, zone.lifespan, zone.reset_mode = "A @Rred@n zone", "Al Bo", 7, 1
     zone.zone_flags, zone.min_level, zone.max_level = ZoneFlag.CLOSED | ZoneFlag.NOIMMORT, 2, 50
     room = Room(g)

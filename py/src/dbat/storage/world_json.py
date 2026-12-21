@@ -43,7 +43,7 @@ from dbat.legacy.load_rules import extra_description_ends_a_line, gravity_by_fla
 from dbat.load_error import LoadError
 from dbat.skills import Skill
 from dbat.structs import ExtraDescription, GameWorld
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum, zone_vnum
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum, vnum_range, zone_vnum
 
 __all__ = [
     "AreaFile",
@@ -211,13 +211,17 @@ class ZoneSettings(FileModel):
     number: int
     name: str
     builders: str
-    lowest: int  # its mobs, objects, shops, guilds and triggers have the numbers from here
-    highest: int  # to here
+    lowest: int | None = None  # its mobs, objects, shops, guilds and triggers have the numbers from here
+    highest: int | None = None  # to here (neither, for a zone of no numbers: one that holds others)
     lifespan: int  # in minutes
     reset_mode: int  # 0 never, 1 while it has no players, 2 always
     flags: list[str] = []
     min_level: int = 0
     max_level: int = 0
+    parent: int | None = None  # the zone it is in
+    planet: str | None = None  # the planet it is, by key ("earth"): the zones in it are on that planet
+    planet_name: str = ""  # the planet's name as players see it
+    gravity: int | None = None  # its rooms' gravity where they have none of their own (else its parent's)
 
 
 class ZoneFile(ZoneSettings):
@@ -455,11 +459,19 @@ def _problem(text: str, error: ValidationError) -> str:
 def fill_zone(zone: Zone, f: ZoneSettings) -> None:
     """A zone's file's or document's settings put into it; BadDocument if they can't be (nothing is changed then)."""
     flags = flags_named(ZoneFlag, f.flags, "zone flag")
-    if f.lowest > f.highest:
+    if (f.lowest is None) != (f.highest is None):
+        raise BadDocument("it has a lowest number without a highest, or a highest without a lowest")
+    if f.lowest is not None and f.highest is not None and f.lowest > f.highest:
         raise BadDocument(f"its lowest number ({f.lowest}) is above its highest ({f.highest})")
+    if f.parent == f.number:
+        raise BadDocument("it can't be in itself")
+    if f.planet is not None and not f.planet:
+        raise BadDocument("a planet needs a key")
     zone.number = zone_vnum(f.number)
     zone.name, zone.builders = f.name, f.builders
-    zone.bot, zone.top = f.lowest, f.highest
+    zone.numbers = vnum_range(f.lowest, f.highest) if f.lowest is not None and f.highest is not None else None
+    zone.parent = zone_vnum(f.parent) if f.parent is not None else None
+    zone.planet, zone.planet_name, zone.gravity = f.planet, f.planet_name, f.gravity
     zone.lifespan, zone.reset_mode = f.lifespan, f.reset_mode
     zone.min_level, zone.max_level = f.min_level, f.max_level
     zone.zone_flags = flags
@@ -480,7 +492,7 @@ def zone_from_file(g: GameWorld, path: str, f: ZoneFile) -> Zone:
     number = zone_vnum(f.number)
     if g.zone(number) is not None:
         raise LoadError(path, 0, f"zone #{number} is defined twice")
-    if f.lowest > f.highest:
+    if f.lowest is not None and f.highest is not None and f.lowest > f.highest:
         raise LoadError(path, 0, f"its lowest number ({f.lowest}) is above its highest ({f.highest})")
     zone = g.zones.emplace(number)
     try:
@@ -754,13 +766,17 @@ def zone_document(zone: Zone) -> ZoneSettings:
         number=zone.number.value,
         name=file_text(zone.name),
         builders=file_text(zone.builders),
-        lowest=zone.bot,
-        highest=zone.top,
+        lowest=zone.numbers.bot if zone.numbers is not None else None,
+        highest=zone.numbers.top if zone.numbers is not None else None,
         lifespan=zone.lifespan,
         reset_mode=zone.reset_mode,
         flags=flag_names(zone.zone_flags),
         min_level=zone.min_level,
         max_level=zone.max_level,
+        parent=zone.parent.value if zone.parent is not None else None,
+        planet=zone.planet,
+        planet_name=zone.planet_name,
+        gravity=zone.gravity,
     )
 
 

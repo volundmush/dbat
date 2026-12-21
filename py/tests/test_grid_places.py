@@ -21,7 +21,7 @@ from dbat.legacy.text import TextReader
 from dbat.storage import world_json
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.vnum import room_vnum, zone_vnum
+from dbat.vnum import room_vnum, vnum_range, zone_vnum
 
 C = Coordinates
 N, E, S, W = Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
@@ -32,7 +32,7 @@ VEHICLE_7 = GridRef(GridKind.VEHICLE, 7)
 def _world() -> GameWorld:
     g = game_world_create()
     zone = g.zones.emplace(zone_vnum(3))
-    zone.number, zone.bot, zone.top = zone_vnum(3), 300, 399
+    zone.number, zone.numbers = zone_vnum(3), vnum_range(300, 399)
     room = Room(g)
     room.number, room.zone, room.name = room_vnum(300), zone, "Room 300"
     g.put_room(room)

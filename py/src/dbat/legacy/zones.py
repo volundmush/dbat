@@ -20,8 +20,9 @@ from dbat.legacy.reset_commands import ResetCommand
 from dbat.legacy.text import TextReader, ascii_flags, scanf
 from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log
-from dbat.vnum import zone_vnum
+from dbat.vnum import vnum_range, zone_vnum
 
 __all__ = ["loads"]
 
@@ -69,7 +70,8 @@ def _read_numbers(reader: TextReader, zone: Zone, version: int, line: str) -> st
                 f"zone #{n:d}: expected 10 numbers and flags (bottom, top, lifespan, reset mode, 4 flags, min and max "
                 f"level), got {s.read:d}"
             )
-        zone.bot, zone.top, zone.lifespan, zone.reset_mode = s[:4]
+        bot, top, zone.lifespan, zone.reset_mode = s[:4]
+        zone.numbers = vnum_range(bot, top)
         zone.min_level, zone.max_level = s[8:]
         words = [ascii_flags(word, 0, "asciiflag_conv") for word in s[4:8]]
         zone.zone_flags = reader.flags(ZoneFlag, words, f"zone #{zone.number.value:d}")
@@ -90,7 +92,8 @@ def _read_numbers(reader: TextReader, zone: Zone, version: int, line: str) -> st
         zone.name = zone.builders
         zone.builders = "None."
         first_command = line
-    zone.bot, zone.top, zone.lifespan, zone.reset_mode = s
+    bot, top, zone.lifespan, zone.reset_mode = s
+    zone.numbers = vnum_range(bot, top)
     return first_command
 
 
@@ -122,8 +125,9 @@ def loads(g: GameWorld, reader: TextReader) -> None:
     version, line = _read_header(reader, zone)
     n = zone.number.value
     first_command = _read_numbers(reader, zone, version, line)
-    if zone.bot > zone.top:
-        raise reader.fail(f"zone #{n:d}: its bottom ({zone.bot:d}) is above its top ({zone.top:d})")
+    span = nn(zone.numbers)
+    if span.bot > span.top:
+        raise reader.fail(f"zone #{n:d}: its bottom ({span.bot:d}) is above its top ({span.top:d})")
 
     zone.commands_read = []
     while True:

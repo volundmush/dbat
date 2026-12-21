@@ -31,7 +31,17 @@ from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int
-from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, room_vnum, shop_vnum, trig_vnum, zone_vnum
+from dbat.vnum import (
+    guild_vnum,
+    mob_vnum,
+    obj_vnum,
+    raw_or_none,
+    room_vnum,
+    shop_vnum,
+    trig_vnum,
+    vnum_range,
+    zone_vnum,
+)
 lazy from dbat.commands.wizard.comm import CmdWiznet
 lazy from dbat.net.session import GameSession
 
@@ -201,8 +211,8 @@ fields(
     Field("builders", FieldKind.TEXT, "Builders"),
     Field("name", FieldKind.TEXT, "Zone name", ContextHelp.ZEDIT_ZONE_NAME),
     Field("lifespan", FieldKind.NUMBER, "Lifespan", ContextHelp.ZEDIT_ZONE_LIFE, low=0, high=240),
-    Field("bot", FieldKind.NUMBER, "Lowest number", ContextHelp.ZEDIT_ZONE_BOT),
-    Field("top", FieldKind.NUMBER, "Highest number", ContextHelp.ZEDIT_ZONE_TOP),
+    Field("numbers.bot", FieldKind.NUMBER, "Lowest number", ContextHelp.ZEDIT_ZONE_BOT),
+    Field("numbers.top", FieldKind.NUMBER, "Highest number", ContextHelp.ZEDIT_ZONE_TOP),
     Field("reset_mode", FieldKind.NUMBER, "Reset Mode", ContextHelp.ZEDIT_ZONE_RESET, low=0, high=2),
     Field("zone_flags", FieldKind.FLAGS, "Zone Flags", choices=ZoneFlag),
     Field("min_level", FieldKind.NUMBER, "Min Level", low=0),
@@ -251,8 +261,7 @@ class ZoneEditor(Editor):
         edit.name = zone.name
         edit.builders = zone.builders
         edit.lifespan = zone.lifespan
-        edit.bot = zone.bot
-        edit.top = zone.top
+        edit.numbers = zone.numbers
         edit.reset_mode = zone.reset_mode
         edit.zone_flags = zone.zone_flags
         edit.min_level = zone.min_level
@@ -269,14 +278,16 @@ class ZoneEditor(Editor):
     def menu(self) -> None:
         edit, zone = self.edit, nn(self.zone)
         reset = {0: "Never reset", 1: "Reset when no players are in zone."}.get(edit.reset_mode, "Normal reset.")
+        span = edit.numbers
         self.clear_screen()
         self.ch.send(
             f"Room number: [@c{self.room}@n]\t\tRoom zone: @c{zone.number}\r\n"
             f"@g1@n) Builders       : @y{edit.builders}\r\n"
             f"@gA@n) Zone name      : @y{edit.name}\r\n"
             f"@gL@n) Lifespan       : @y{edit.lifespan} minutes\r\n"
-            f"@gB@n) Lowest number  : @y{edit.bot}@n (of its mobs, objects, triggers, shops, guilds and new rooms)\r\n"
-            f"@gT@n) Highest number : @y{edit.top}\r\n"
+            f"@gB@n) Lowest number  : @y{span.bot if span else 'none'}@n (of its mobs, objects, triggers, shops, "
+            "guilds and new rooms)\r\n"
+            f"@gT@n) Highest number : @y{span.top if span else 'none'}\r\n"
             f"@gR@n) Reset Mode     : @y{reset}@n\r\n"
             f"@gF@n) Zone Flags     : @y{edit.zone_flags.label_list() or 'None '}@n\r\n"
             f"@gM@n) Min Level      : @y{edit.min_level}@n\r\n"
@@ -413,8 +424,7 @@ class ZoneEditor(Editor):
         if self.settings_changed:
             zone.name = edit.name
             zone.builders = edit.builders
-            zone.bot = edit.bot
-            zone.top = edit.top
+            zone.numbers = edit.numbers
             zone.reset_mode = edit.reset_mode
             zone.lifespan = edit.lifespan
             zone.zone_flags = edit.zone_flags
@@ -569,18 +579,26 @@ class ZoneEditor(Editor):
         self.menu()
 
     def set_bottom(self, line: str) -> None:
-        previous = self.world.zones.before(nn(self.zone).number)
-        bot = _limit(parse_int(line), previous.top + 1 if previous is not None else 0, self.edit.top)
-        if not self.range_loses_something(bot, self.edit.top):
-            self.edit.bot = bot
+        previous, following = nn(self.zone).numbered_neighbours()
+        span = self.edit.numbers
+        ceiling = (
+            span.top if span is not None else following.numbers.bot - 1 if following and following.numbers else 65000
+        )
+        bot = _limit(parse_int(line), nn(previous.numbers).top + 1 if previous is not None else 0, ceiling)
+        top = span.top if span is not None else bot  # (a zone of no numbers is given just this one)
+        if not self.range_loses_something(bot, top):
+            self.edit.numbers = vnum_range(bot, top)
             self.settings_changed = True
         self.menu()
 
     def set_top(self, line: str) -> None:
-        following = self.world.zones.after(nn(self.zone).number)
-        top = _limit(parse_int(line), self.edit.bot, following.bot - 1 if following is not None else 65000)
-        if not self.range_loses_something(self.edit.bot, top):
-            self.edit.top = top
+        previous, following = nn(self.zone).numbered_neighbours()
+        span = self.edit.numbers
+        floor = span.bot if span is not None else nn(previous.numbers).top + 1 if previous is not None else 0
+        top = _limit(parse_int(line), floor, nn(following.numbers).bot - 1 if following is not None else 65000)
+        bot = span.bot if span is not None else top
+        if not self.range_loses_something(bot, top):
+            self.edit.numbers = vnum_range(bot, top)
             self.settings_changed = True
         self.menu()
 
@@ -608,7 +626,9 @@ def left_outside(zone: Zone, bot: int, top: int) -> str:
     inside its range, so one left outside would be gone for good after the next save, along with every copy of it that
     players have. The first a new range would leave outside ("mob 405"); empty if none."""
     g = zone.world
-    for vnum in range(zone.bot, zone.top + 1):
+    if zone.numbers is None:
+        return ""
+    for vnum in range(zone.numbers.bot, zone.numbers.top + 1):
         if bot <= vnum <= top:
             continue
         what = ("mob" if g.mob_proto(mob_vnum(vnum)) is not None

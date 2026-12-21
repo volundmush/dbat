@@ -35,7 +35,7 @@ from dbat.storage.world_json import (
 )
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.vnum import room_vnum, trig_vnum, zone_vnum
+from dbat.vnum import room_vnum, trig_vnum, vnum_range, zone_vnum
 
 _FIXTURES = (admin_site_fixture,)
 
@@ -234,7 +234,7 @@ def test_a_room_made_given_resets_and_deleted(world: GameWorld) -> None:
 
 def test_a_zone_made(world: GameWorld) -> None:
     g = world
-    nn(g.zone(zone_vnum(4))).top = 699  # (leaving room for it)
+    nn(g.zone(zone_vnum(4))).numbers = vnum_range(400, 699)  # (leaving room for it)
     new = ZoneSettings(format=1, number=7, name="Seven", builders="Builder", lowest=700, highest=799, lifespan=10,
                        reset_mode=1)  # fmt: skip
     _refused("not_allowed", admin_writes.create_zone, g, BUILDER, new)
@@ -340,7 +340,7 @@ def test_undoing(world: GameWorld) -> None:
     assert world_json.area_document(g.areas[2]) == AreaFile.model_validate_json(nn(gone.before))
     assert _exists("world/areas/2.json")
 
-    nn(g.zone(zone_vnum(4))).top = 699
+    nn(g.zone(zone_vnum(4))).numbers = vnum_range(400, 699)
     new_zone = ZoneSettings(format=1, number=7, name="Seven", builders="", lowest=700, highest=799, lifespan=10,
                             reset_mode=1)  # fmt: skip
     zone_made = nn(admin_writes.create_zone(g, BOSS, new_zone))
@@ -472,7 +472,7 @@ def test_a_zone_beyond_what_zedit_allows(world: GameWorld) -> None:
     assert "outside the zone" in lost and "destroy" in lost
     assert g.changes.history() == []
     put(g, BOSS, 4, _zone(g, 4, highest=99998), _tag(g, "zone", 4))
-    assert nn(g.zone(zone_vnum(4))).top == 99998
+    assert nn(nn(g.zone(zone_vnum(4))).numbers).top == 99998
 
     # a Builder of zone 4 may change its name, not its builders or range
     assert "builders" in _refused_with("not_allowed", put, g, BUILDER, 4, _zone(g, 4, builders="Builder Friend"),

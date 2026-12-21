@@ -881,12 +881,13 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
         ch.send(f"Zone #{vnum} does not exist in the database.\r\n")
         return
 
-    bottom, top = zone.bot, zone.top
-    in_zone = vnum_range(bottom, top)
+    in_zone = zone.numbers
     rooms = len(zone.room_vnums)
-    mobiles = sum(1 for v in g.mob_prototypes.vnums() if in_zone.holds(v))
-    objects = sum(1 for v in g.object_prototypes.vnums() if in_zone.holds(v))
-    triggers = sum(1 for trig in g.trigger_prototypes.all() if in_zone.holds(trig.vnum))
+    mobiles = sum(1 for v in g.mob_prototypes.vnums() if v in in_zone) if in_zone else 0
+    objects = sum(1 for v in g.object_prototypes.vnums() if v in in_zone) if in_zone else 0
+    triggers = sum(1 for trig in g.trigger_prototypes.all() if trig.vnum in in_zone) if in_zone else 0
+    shops = g.shop_count(in_zone) if in_zone else 0
+    guilds = g.guild_count(in_zone) if in_zone else 0
 
     ch.send(
         f"@gVirtual Number = @c{zone.number}\r\n"
@@ -894,8 +895,8 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
         f"@gBuilders       = @c{zone.builders}\r\n"
         f"@gLifespan       = @c{zone.lifespan}\r\n"
         f"@gAge            = @c{zone.age}\r\n"
-        f"@gBottom of Zone = @c{zone.bot}\r\n"
-        f"@gTop of Zone    = @c{zone.top}\r\n"
+        f"@gBottom of Zone = @c{in_zone.bot if in_zone else 'none'}\r\n"
+        f"@gTop of Zone    = @c{in_zone.top if in_zone else 'none'}\r\n"
         "@gReset Mode     = "
         f"@c{_RESET_MODES.get(zone.reset_mode, 'Normal reset.')}\r\n"
         f"@gMin Level      = @c{zone.min_level}\r\n"
@@ -905,9 +906,9 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
         f"@g   Rooms       = @c{rooms}\r\n"
         f"@g   Objects     = @c{objects}\r\n"
         f"@g   Mobiles     = @c{mobiles}\r\n"
-        f"@g   Shops       = @c{g.shop_count(vnum_range(bottom, top))}\r\n"
+        f"@g   Shops       = @c{shops}\r\n"
         f"@g   Triggers    = @c{triggers}\r\n"
-        f"@g   Guilds      = @c{g.guild_count(vnum_range(bottom, top))}@n\r\n"
+        f"@g   Guilds      = @c{guilds}@n\r\n"
     )
 
 
@@ -919,11 +920,9 @@ class _Listing:
     asked_min: int = -1  # the range typed; -1 when a zone is listed
     asked_max: int = -1
 
-    def bottom(self) -> int:
-        return self.zone.bot if self.zone is not None else self.asked_min
-
-    def top(self) -> int:
-        return self.zone.top if self.zone is not None else self.asked_max
+    def span(self) -> vnum_range | None:
+        """The numbers listed: the zone's (none, for a zone of no numbers), or those typed."""
+        return self.zone.numbers if self.zone is not None else vnum_range(self.asked_min, self.asked_max)
 
     def rooms(self, g: GameWorld) -> list[Room]:
         """The zone's rooms, or those numbered in the range typed."""
@@ -932,8 +931,8 @@ class _Listing:
         return [nn(g.room(v)) for v in g.rooms.vnums_in(room_vnum(self.asked_min), room_vnum(self.asked_max))]
 
     def holds(self, v: int | vnum) -> bool:
-        n = v.value if isinstance(v, vnum) else v
-        return self.bottom() <= n <= self.top()
+        span = self.span()
+        return span is not None and v in span
 
 
 def do_oasis_zlist(ch: Character, argument: str) -> None:
@@ -1130,12 +1129,15 @@ def list_guilds_in(ch: Character, range_: _Listing) -> None:
 def _redit_find_new_vnum(zone: Zone) -> room_vnum | None:
     """For buildwalk. Finds the next free vnum in the zone"""
     g = zone.world
-    vnum = room_vnum(zone.bot)
+    span = zone.numbers
+    if span is None:
+        return None
+    vnum = room_vnum(span.bot)
     if g.room(vnum) is None:
         return None
     while g.room(vnum) is not None:
         vnum = room_vnum(vnum.value + 1)
-    return None if vnum.value > zone.top else vnum
+    return None if vnum.value > span.top else vnum
 
 
 def buildwalk(ch: Character, dir_: Direction) -> bool:

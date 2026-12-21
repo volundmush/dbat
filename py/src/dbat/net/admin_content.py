@@ -218,7 +218,7 @@ class _InZone(PanelKind[int]):
         within = _listed_zone(g, zone)
         out: list[BaseModel] = []
         for n, texts, row in self.rows(g):
-            if within is not None and not within.bot <= n <= within.top:
+            if within is not None and not within.holds_number(n):
                 continue
             if not _matches(q, n, *texts):
                 continue

@@ -815,17 +815,17 @@ def _may_enter(ch: Character, dir_: Direction) -> bool:
     if ch.admlevel < AdminLevel.IMMORTAL and ch.total_level() > zone.max_level and zone.max_level > 0:
         ch.send("Sorry, you are too high a level to enter this zone.\r\n")
         return False
-    if ch.admlevel < AdminLevel.IMMORTAL and has_flag(zone, ZoneFlag.CLOSED):
+    if ch.admlevel < AdminLevel.IMMORTAL and zone.flagged(ZoneFlag.CLOSED):
         ch.send("This zone is currently closed to mortals.\r\n")
         return False
-    if AdminLevel.IMMORTAL <= ch.admlevel < AdminLevel.GREATER_GOD and has_flag(zone, ZoneFlag.NOIMMORT):
+    if AdminLevel.IMMORTAL <= ch.admlevel < AdminLevel.GREATER_GOD and zone.flagged(ZoneFlag.NOIMMORT):
         ch.send("This zone is closed to all.\r\n")
         return False
     # No low level immortal scouting
     if (
         AdminLevel.IMMORTAL <= ch.admlevel < AdminLevel.GOD
         and not ch.can_edit_zone(zone)
-        and has_flag(zone, ZoneFlag.QUEST)
+        and zone.flagged(ZoneFlag.QUEST)
     ):
         ch.send("This is a Quest zone.\r\n")
         return False

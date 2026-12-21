@@ -193,13 +193,27 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "number": _As(title="Number", fixed=True),
         "name": _As(Zone, "name"),
         "builders": _As(Zone, "builders"),
-        "lowest": _As(Zone, "bot"),
-        "highest": _As(Zone, "top"),
+        "lowest": _As(Zone, "numbers.bot"),
+        "highest": _As(Zone, "numbers.top"),
         "lifespan": _As(Zone, "lifespan"),
         "reset_mode": _As(Zone, "reset_mode"),
         "flags": _As(Zone, "zone_flags", flags=ZoneFlag),
         "min_level": _As(Zone, "min_level"),
         "max_level": _As(Zone, "max_level"),
+        "parent": _As(
+            title="In zone",
+            help="The zone it is in: it holds what that zone holds (its flags, gravity "
+            "and planet) where it doesn't say otherwise.",
+        ),
+        "planet": _As(
+            title="Planet",
+            help="If it is a planet, the planet's key (earth, vegeta...): the zones in it "
+            "are on that planet. No two zones may be the same planet.",
+        ),
+        "planet_name": _As(title="Planet's name", help="The planet's name as players see it (colour codes allowed)."),
+        "gravity": _As(
+            title="Gravity", help="Its rooms' gravity where they have none of their own; none: its parent's.", least=0
+        ),
     },
     "AreaFile": {
         "format": _As(title="Format", fixed=True),

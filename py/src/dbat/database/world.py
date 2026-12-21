@@ -108,6 +108,8 @@ KINDS: dict[WorldKind, Spec] = {
         "zones",
         ZoneFile,
         fixed={"format": 1},
+        refs={"parent": Ref("zones", ondelete="SET NULL")},  # a zone deleted leaves those in it at the top
+        unique=frozenset({"planet"}),  # one zone a planet
         children={
             "rooms": Spec(
                 "rooms",
