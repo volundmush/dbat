@@ -6,44 +6,106 @@ import { AreaMap } from "./map.js";
 
 // ---- zones ----
 
+// The zones as a tree: each under the zone it is in (one whose parent is missing, at the top), in number order.
+function zoneTree(zones) {
+  const byNumber = new Map(zones.map((z) => [z.number, z]));
+  const children = new Map();
+  const roots = [];
+  for (const z of zones) {
+    if (z.parent != null && byNumber.has(z.parent) && z.parent !== z.number) {
+      if (!children.has(z.parent)) children.set(z.parent, []);
+      children.get(z.parent).push(z);
+    } else roots.push(z);
+  }
+  return { byNumber, children, roots };
+}
+
+// The zone and the zones it is in, from the top (a loop, which saving refuses, ends it).
+function ancestry(tree, number) {
+  const out = [];
+  const seen = new Set();
+  for (let z = tree.byNumber.get(number); z && !seen.has(z.number); z = tree.byNumber.get(z.parent)) {
+    seen.add(z.number);
+    out.unshift(z);
+  }
+  return out;
+}
+
+function zoneLabel(z) {
+  return [h("a", { href: `#/zone/${z.number}` }, z.name),
+    z.planet != null ? h("span", { class: "badge" }, `planet ${z.planet}`) : null];
+}
+
+const closed = new Set(); // the zones whose zones are folded away, while the panel is open
+
 async function zonesView() {
   const zones = await json("GET", "/admin/zones");
+  const tree = zoneTree(zones);
   const body = h("tbody");
   const search = h("input", { type: "search", placeholder: "Search by name or number", class: "search" });
   const fill = () => {
     const q = search.value.trim().toLowerCase();
-    body.replaceChildren(...zones
-      .filter((z) => !q || z.name.toLowerCase().includes(q) || String(z.number) === q)
-      .map((z) => h("tr", {},
+    // Searching shows each zone found with the zones it is in, unfolded.
+    const shown = q ? new Set(zones
+      .filter((z) => z.name.toLowerCase().includes(q) || String(z.number) === q)
+      .flatMap((z) => ancestry(tree, z.number).map((a) => a.number))) : null;
+    const rows = [];
+    const seen = new Set();
+    const walk = (z, depth) => {
+      if (seen.has(z.number) || (shown && !shown.has(z.number))) return;
+      seen.add(z.number);
+      const inside = tree.children.get(z.number) ?? [];
+      const folded = !shown && closed.has(z.number);
+      const fold = inside.length ? h("button", {
+        type: "button", class: "fold", title: folded ? "Show the zones in it" : "Hide the zones in it",
+        onclick: () => { if (folded) closed.delete(z.number); else closed.add(z.number); fill(); },
+      }, folded ? "▸" : "▾") : h("span", { class: "fold" });
+      rows.push(h("tr", {},
         h("td", { class: "number" }, h("a", { href: `#/zone/${z.number}` }, String(z.number))),
-        h("td", {}, h("a", { href: `#/zone/${z.number}` }, z.name)),
+        h("td", { style: `padding-left: ${depth * 1.4 + 0.3}rem` }, fold, zoneLabel(z),
+          inside.length ? h("span", { class: "muted" }, ` (${inside.length})`) : null),
+        h("td", {}, z.numbers),
         h("td", {}, z.builders),
         h("td", { class: "number" }, String(z.rooms)),
         h("td", { class: "number" }, String(z.areas)),
-        h("td", {}, editableMark(z.editable)))));
+        h("td", {}, editableMark(z.editable))));
+      if (!folded) for (const c of inside) walk(c, depth + 1);
+    };
+    for (const z of tree.roots) walk(z, 0);
+    body.replaceChildren(...rows);
   };
   search.addEventListener("input", fill);
   fill();
-  const making = session.me.level.level >= 6 ? h("button", { type: "button", onclick: newZone }, "New zone") : null;
+  const making = session.me.level.level >= 6 ? h("button", { type: "button", onclick: () => newZone() }, "New zone") : null;
   setTimeout(() => search.focus());
   return [
     h("h1", {}, "Zones"),
     h("div", { class: "actions" }, search, making),
     h("table", {}, h("thead", {}, h("tr", {},
-      h("th", {}, "Number"), h("th", {}, "Name"), h("th", {}, "Builders"), h("th", {}, "Rooms"), h("th", {}, "Areas"),
-      h("th", {}, "You may edit"))), body),
+      h("th", {}, "Number"), h("th", {}, "Name"), h("th", {}, "Numbers"), h("th", {}, "Builders"), h("th", {}, "Rooms"),
+      h("th", {}, "Areas"), h("th", {}, "You may edit"))), body),
   ];
 }
 
-async function newZone() {
-  const number = Number(prompt("The new zone's number:"));
+// A new zone; inside parent, if given. Its numbers may be left empty, for a zone that only holds others.
+async function newZone(parent = null) {
+  const number = Number(prompt(parent == null ? "The new zone's number:" : `The number of the new zone in zone ${parent}:`));
   if (!Number.isInteger(number) || number < 0) return;
-  const lowest = Number(prompt("Its lowest number (rooms, mobs, objects…):", String(number * 100)));
-  const highest = Number(prompt("Its highest number:", String(number * 100 + 99)));
-  if (!Number.isInteger(lowest) || !Number.isInteger(highest)) return;
+  const low = prompt("Its lowest number (rooms, mobs, objects…), or nothing for a zone that only holds others:",
+    parent == null ? String(number * 100) : "");
+  if (low === null) return;
+  let lowest = null;
+  let highest = null;
+  if (low.trim() !== "") {
+    const high = prompt("Its highest number:", String(Number(low) + 99));
+    if (high === null) return;
+    lowest = Number(low);
+    highest = Number(high);
+    if (!Number.isInteger(lowest) || !Number.isInteger(highest)) return;
+  }
   await trying(async () => {
     await json("POST", "/admin/zones", { body: {
-      format: 1, number, name: "New Zone", builders: "None", lowest, highest, lifespan: 30, reset_mode: 2,
+      format: 1, number, name: "New Zone", builders: "None", lowest, highest, lifespan: 30, reset_mode: 2, parent,
     } });
     goTo(`#/zone/${number}`, `Zone ${number} made.`);
   });
@@ -54,12 +116,16 @@ function exitsText(exits) {
 }
 
 async function zoneView(number) {
-  const [doc, rooms, areas, history] = await Promise.all([
+  const [doc, rooms, areas, history, zones] = await Promise.all([
     load("zones", number),
     json("GET", `/admin/rooms?zone=${number}&limit=100000`),
     json("GET", `/admin/areas?zone=${number}`),
     liveHistory("zone", String(number)),
+    json("GET", "/admin/zones"),
   ]);
+  const tree = zoneTree(zones);
+  const above = ancestry(tree, number).slice(0, -1);
+  const inside = tree.children.get(number) ?? [];
   const roomRows = rooms.map((r) => h("tr", {},
     h("td", { class: "number" }, h("a", { href: `#/room/${r.number}` }, String(r.number))),
     h("td", {}, h("a", { href: `#/room/${r.number}` }, r.name)),
@@ -69,8 +135,18 @@ async function zoneView(number) {
     h("a", { href: `#/area/${a.number}` }, `#A${a.number} ${a.name}`),
     h("span", { class: "muted" }, ` — ${a.shapes} shapes, ${a.overrides} overrides`)));
   return [
+    h("p", {}, h("a", { href: "#/" }, "Zones"),
+      above.flatMap((z) => [" › ", h("a", { href: `#/zone/${z.number}` }, `${z.number} ${z.name}`)])),
     h("h1", {}, `Zone ${number}: ${doc.value.name}`),
     await documentForm(doc, { onSaved: history.refresh }),
+    h("h2", {}, `Zones in it (${inside.length})`),
+    session.me.level.level >= 6
+      ? h("div", { class: "actions" }, h("button", { type: "button", onclick: () => newZone(number) }, "New zone in it"))
+      : null,
+    inside.length
+      ? h("ul", {}, inside.map((z) => h("li", {}, `${z.number} `, zoneLabel(z),
+        h("span", { class: "muted" }, ` — ${z.rooms} rooms, numbers ${z.numbers}`))))
+      : h("p", { class: "muted" }, "None."),
     h("p", {}, "Its ", h("a", { href: `#/mobs/${number}` }, "mobs"), ", ",
       h("a", { href: `#/objects/${number}` }, "objects"), ", ", h("a", { href: `#/shops/${number}` }, "shops"), ", ",
       h("a", { href: `#/guilds/${number}` }, "guilds"), ", ", h("a", { href: `#/triggers/${number}` }, "triggers"),

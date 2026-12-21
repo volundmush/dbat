@@ -178,6 +178,19 @@ def test_the_page_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
             assert "Fixture Elsewhere" in b.wait_text("main table", "Fixture Elsewhere")
             assert "Boss (Implementor)" in nn(b.text_of("#who"))
             b.shot("1-zones")
+            rows = "return [...document.querySelectorAll('main tbody tr')].map((r) => r.cells[0].textContent)"
+            numbers = b.js(rows)
+            assert numbers.index("6") == numbers.index("5") + 1  # (Fixture Town (Earth) under Earth, the planet)
+            assert "planet earth" in b.js("return document.querySelector('main tbody tr:nth-child(4)').textContent")
+            b.js(
+                "[...document.querySelectorAll('main tbody tr')].find((r) => r.cells[0].textContent === '5')"
+                ".querySelector('button.fold').click()"
+            )
+            assert "6" not in b.js(rows) and "7" in b.js(rows)  # (folded away)
+            b.go(f"{root}/admin/#/zone/6")
+            assert "Zones \u203a 5 Earth" in b.wait_text("main p", "Zones \u203a 5 Earth")
+            b.go(f"{root}/admin/#/zone/5")
+            assert "Fixture Town (Earth)" in b.wait_text("main ul", "Fixture Town (Earth)")
 
             b.go(f"{root}/admin/#/zone/4")
             assert b.wait_text("main h1", "Zone 4").startswith("Zone 4: ")

@@ -88,6 +88,9 @@ class ZoneListed(BaseModel):
     rooms: int = Field(description="How many it has")
     areas: int
     editable: bool = Field(description="Whether the account may edit it")
+    parent: int | None = Field(description="The zone it is in, if any")
+    planet: str | None = Field(description='The planet it is, by key ("earth"), if it is one')
+    numbers: str = Field(description='Its range of numbers ("300-399"), or "none" for a zone that only holds others')
 
 
 class RoomListed(BaseModel):
@@ -473,7 +476,7 @@ class AdminApi:
     # ---- reading ----
 
     async def zones(self, request: Request, bearer: Bearer, q: Search = None) -> list[ZoneListed]:
-        """The zones, in number order."""
+        """The zones, in number order, each with the zone it is in (the panel shows them as a tree)."""
         find = self._staff(request, bearer)
 
         def listed(g: GameWorld) -> list[ZoneListed]:
@@ -490,6 +493,9 @@ class AdminApi:
                     rooms=len(z.room_vnums),
                     areas=areas.get(z.number.value, 0),
                     editable=staff.may_edit_zone(account, z),
+                    parent=None if z.parent is None else z.parent.value,
+                    planet=z.planet,
+                    numbers="none" if z.numbers is None else f"{z.numbers.bot}-{z.numbers.top}",
                 )
                 for z in g.zones.all()
                 if _matches(q, z.name)

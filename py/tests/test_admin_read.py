@@ -145,6 +145,9 @@ def test_reading_through_the_panel(admin_site: AdminSite) -> None:
         assert [z["number"] for z in zones][3:] == list(range(5, 29))  # the planets' and the zones on them
         four = next(z for z in zones if z["number"] == 4)
         assert (four["rooms"], four["areas"]) == (len(nn(g.zone(zone_vnum(4))).room_vnums), 1)
+        by = {z["number"]: z for z in zones}
+        assert (four["parent"], four["planet"], four["numbers"]) == (None, None, "400-99999")
+        assert (by[5]["planet"], by[5]["numbers"], by[6]["parent"], by[28]["parent"]) == ("earth", "none", 5, 27)
         assert [z["number"] for z in c.get("/admin/zones", headers=probe, params={"q": "ELSEWHERE"}).json()] == [
             4,
             28,

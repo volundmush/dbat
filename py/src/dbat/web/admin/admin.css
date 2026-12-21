@@ -65,3 +65,5 @@ button.danger { color: var(--bad); border-color: var(--bad); }
   border: 1px solid var(--line); }
 .tile { border-top: 1px solid var(--line); margin-top: .6rem; }
 .tile h3 { font-size: 1rem; margin: .6rem 0; }
+.fold { display: inline-block; width: 1.2rem; border: 0; background: none; padding: 0; cursor: pointer; color: inherit; }
+.badge { margin-left: .4rem; padding: 0 .35rem; border: 1px solid var(--line); border-radius: .6rem; font-size: .8em; }
