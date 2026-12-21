@@ -46,7 +46,6 @@ from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig
 lazy from dbat.commands.base import Entry
 lazy from dbat.commands.table import CommandTable
 lazy from dbat.consts import (
-    REQUEST_FILE,
     VAL_ALL_HEALTH,
     VAL_ALL_MAXHEALTH,
     VAL_MONEY_SIZE,
@@ -69,8 +68,7 @@ lazy from dbat.net.link import Link
 lazy from dbat.net.session import GameSession
 lazy from dbat.net.tickets import PlayTickets
 lazy from dbat.storage.changes import ChangeLog, MemoryChanges
-lazy from dbat.storage.files import append as append_file
-lazy from dbat.storage.paths import file_size
+lazy from dbat.storage.reports import add_report, report_size
 lazy from dbat.storage.world_store import WorldStore
 lazy from dbat.systems.search import isname
 lazy from dbat.util.log import mud_log
@@ -1094,15 +1092,10 @@ class GameWorld(WorldEdits):
         mud_log(f"{text}")
 
     def log_imm_action(self, text: str) -> None:
-        """An immortal's deed, written to the request file (unless it has grown too big)."""
-        try:
-            size = file_size(REQUEST_FILE)
-        except OSError as e:
-            print(f"SYSERR: Can't stat() file: {e.strerror}", file=sys.stderr)
+        """An immortal's deed, written to the request log (unless it has grown too big)."""
+        if report_size(self, "request") >= self.config_info.operation.max_filesize * 4:
             return
-        if size >= self.config_info.operation.max_filesize * 4:
-            return
-        if not append_file(REQUEST_FILE, f"{asctime_text(self.now())[4:]:<15.15} :: {text}\n"):
+        if not add_report(self, "request", f"{asctime_text(self.now())[4:]:<15.15} :: {text}\n"):
             print("SYSERR: log_imm_action", file=sys.stderr)
 
     def now(self) -> int:

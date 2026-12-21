@@ -6,7 +6,6 @@ is pending) until it is ported."""
 
 from __future__ import annotations
 
-import contextlib
 import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -910,31 +909,21 @@ def imm(att: Character, level: AdminLevel = AdminLevel.IMPLEMENTOR) -> None:
     att.set_admin_level(level)
 
 
-def news_file(text: str) -> None:
-    """... with this as the news file."""
-    with contextlib.suppress(OSError), open("text/news", "w", encoding="latin-1", newline="") as fl:
-        fl.write(text)
+def news_file(g: GameWorld, text: str) -> None:
+    """... with this as the news file (in the database, where the game reads it)."""
+    from dbat.storage.text import save_page
+
+    assert save_page(g, "news", text)
 
 
-def lockout_file(names: list[str], count: int = 0) -> None:
-    """... with a lockout file of these names, or of count made up ones, or none."""
-    import os
+def lockout_file(g: GameWorld, names: list[str], count: int = 0) -> None:
+    """... with a lockout file of these names, or of count made up ones, or none (in the database)."""
+    from dbat.storage.players import write_lockout
 
-    from dbat.consts import INTRO_FILE
-    from dbat.harness.legacy_api import player_path
-
-    path = player_path(INTRO_FILE, "lockout")
-    if path is None:
-        return
-    with contextlib.suppress(OSError):
-        os.remove(path)
     if not names and count < 0:
+        g.world_store.replace("lockout", [])
         return
-    with contextlib.suppress(OSError), open(path, "w", encoding="latin-1", newline="") as fl:
-        for name in names:
-            fl.write(f"{name}\n")
-        for i in range(count):
-            fl.write(f"Locked{i}\n")
+    assert write_lockout(g, [*names, *(f"Locked{i}" for i in range(count))])
 
 
 def account_named(ch: Character, user: str, playing: bool = True) -> None:

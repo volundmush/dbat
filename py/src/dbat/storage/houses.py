@@ -120,9 +120,6 @@ def boot_houses(g: GameWorld) -> None:
         set_flag(g.room(temp_house.vnum), RoomFlag.HOUSE, True)
         load_house(g, temp_house.vnum)
 
-    save_house_control(g)  # keeps what it held as etc/hcontrol.bak
+    save_house_control(g)
     if file.converted:
-        mud_log(
-            f"Converted {HCONTROL_FILE} from the old binary format ({len(file.houses)} houses); the old file is kept "
-            f"as {HCONTROL_FILE}.bak"
-        )
+        mud_log(f"Converted {HCONTROL_FILE} from the old binary format ({len(file.houses)} houses).")

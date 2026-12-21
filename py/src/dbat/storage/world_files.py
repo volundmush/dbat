@@ -7,7 +7,7 @@ The files are as they were: a zone and its rooms a file (world/zones/<number>.js
 zone (world/mobs/<zone>.json and the rest: the records in the zone's range, in number order), an Area or a prototype a
 file, with index.json for the next number. The game's tables (M1b) are their old files: text/help/help.hlp (read from
 every file text/help/index lists), misc/socials.new (read from the old form if the configuration says), etc/assemblies,
-etc/config and the text pages (text/motd and the rest)."""
+etc/config and the text pages (text/motd and the rest); and (M2c) etc/levels, text/contexthelp and misc/xnames."""
 
 from __future__ import annotations
 
@@ -43,6 +43,7 @@ from dbat.storage.content_json import CONTENT_KINDS
 from dbat.storage.etc import load_assemblies_file, load_config
 from dbat.storage.files import read as read_file
 from dbat.storage.files import replace
+from dbat.storage.state_files import read_etc_files, write_etc_files
 from dbat.storage.text import PAGES as TEXT_PAGES
 from dbat.storage.text import load_help, load_socials, load_socials_file
 from dbat.storage.world import NOT_CONVERTED, NOT_CONVERTED_CONTENT, boot_index, content_folder
@@ -203,7 +204,7 @@ def read_game_files(
             for keyword, path, *_ in sorted(TEXT_PAGES)
             if os.path.exists(path)
         ]
-    return found
+    return found | read_etc_files(data, state=False)
 
 
 def _game_from(store: WorldStore) -> GameWorld:
@@ -247,3 +248,4 @@ def write_game_files(store: WorldStore, data: Path) -> None:
     for page in cast("list[game_json.TextPageDocument]", store.all("text_pages")):
         path = next(p for keyword, p, *_ in TEXT_PAGES if keyword == page.name)
         _write(data / path, page.text, written)
+    write_etc_files(store, data, state=False)

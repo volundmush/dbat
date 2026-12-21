@@ -128,7 +128,12 @@ Under `py/src/dbat`:
   and 13 house files of the C++'s on live) is kept as its text until the game saves it again. Structures and Vehicles
   name their prototype by a foreign key (one in use can't be deleted); where they stand is as their files have it
   (M8). No backups: a save is whole or not at all, so a crash save cleared no longer comes back from its `.bak`.
-- **The rest** (mail, boards, the time file and the rest of `etc/`) is in the old text formats. The game calls only `storage/`, so another format can come in behind it.
+- **So is the rest of `etc/`** (`storage/etc_json.py`): the clock, the toplist, the bans, the disabled commands, the
+  house records, the mail, the auction and the boards, each a document by name with its lists as rows, read and
+  checked the same way (live's all read by name); the logs players write to (`storage/reports.py`), an entry a row, an
+  imported file one entry; and, with the world, the level tables (read, but nothing uses them), the context help and
+  the invalid names. The game still reads and writes each as its file's text. The server's logs stay files, and so do
+  `etc/clan` and `misc/messages`, which neither the C++ nor the port reads.
 - **A room knows its zone** (`room.zone`, changed with `move_to_zone()`, or in `redit`), whatever its number. A
   zone's number range is only for its mobs, objects, shops, guilds and triggers, and for new rooms.
 - **A room holds its resets** (`room.resets`, `entities/resets.py`): what comes back there when its zone resets. A mob

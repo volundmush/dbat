@@ -1,6 +1,7 @@
 """The game's state as files (the migration's M2): read_state_files() reads a data folder's player files (the player
 index, each player's file, aliases, script variables, introductions and sense memory, and the lockout list) and what
-is kept of objects (rent files, house files, and the Structures' and Vehicles'), as the game before M2 wrote them,
+is kept of objects (rent files, house files, and the Structures' and Vehicles'), and the rest of etc (the clock, the
+mail, the boards and the rest: storage/etc_json.py), as the game before M2 wrote them,
 for dbat.import_state to put in the database; write_state_files() writes the database's back out as those files, as
 the game wrote them (dbat.export, and the harness before it compares them)."""
 
@@ -12,20 +13,20 @@ from typing import cast
 
 from pydantic import BaseModel, ValidationError
 
-from dbat.consts import INDEX_FILE, LIB_HOUSE, LIB_PLRFILES, LIB_STRUCTURES, LIB_VEHICLES
+from dbat.consts import BOARD_DIRECTORY, INDEX_FILE, LIB_HOUSE, LIB_PLRFILES, LIB_STRUCTURES, LIB_VEHICLES
 from dbat.legacy import aliases, player_index, script_vars, senses
 from dbat.load_error import LoadError
 from dbat.storage import character_json as cj
-from dbat.storage import kept_json, structure_json, world_json
+from dbat.storage import etc_json, kept_json, structure_json, world_json
 from dbat.storage.files import open_text, read, replace
 from dbat.storage.paths import PlayerFile, player_file
 from dbat.storage.players import lockout_path
 from dbat.storage.world_store import WorldKind, WorldStore
 
-__all__ = ["read_state_files", "write_state_files"]
+__all__ = ["read_etc_files", "read_state_files", "write_etc_files", "write_state_files"]
 
 _INDEX = f"{LIB_PLRFILES}{INDEX_FILE}"
-# the files beside the introductions that aren't anyone's: the lockout list, and the toplist (etc's, a file still)
+# the files beside the introductions that aren't anyone's: the lockout list, and the toplist (etc's)
 _NOT_INTROS = frozenset({lockout_path(), player_file(PlayerFile.INTRO, "toplist")})
 _KINDS: dict[WorldKind, PlayerFile] = {
     "characters": PlayerFile.PLAYER,
@@ -96,7 +97,37 @@ def read_state_files(data: Path) -> tuple[dict[WorldKind, list[BaseModel]], dict
         index = data / folder / "index.json"
         if index.is_file():
             following[kind] = world_json.index_loads(str(index), read(str(index)))
+    found |= read_etc_files(data, state=True)
     return found, following
+
+
+def _boards(data: Path) -> list[tuple[int, Path]]:
+    top = data / BOARD_DIRECTORY
+    return sorted((int(p.name), p) for p in top.iterdir() if p.is_file() and p.name.isdecimal()) if top.is_dir() else []
+
+
+def read_etc_files(data: Path, *, state: bool) -> dict[WorldKind, list[BaseModel]]:
+    """A data folder's etc files as documents (M2c): the game's (state: the clock, the toplist, the bans, the
+    disabled commands, the house control file, the mail, the auction, the boards and the logs players write to), or
+    what it only reads (the level tables, the context help and the invalid names, the world's)."""
+    found: dict[WorldKind, list[BaseModel]] = {}
+    for kind, (path, document, _) in etc_json.ETC_FILES.items():
+        if (kind in etc_json.WORLD_ETC) != state:
+            at = data / path
+            found[cast("WorldKind", kind)] = [document(read(str(at)))] if at.is_file() else []
+    if state:
+        found["boards"] = [etc_json.board_document(n, read(str(p)), int(p.stat().st_mtime)) for n, p in _boards(data)]
+        found["reports"] = [
+            _report_log(name, read(str(data / path)))
+            for name, path in sorted(etc_json.REPORT_LOGS.items())
+            if (data / path).is_file()
+        ]  # (in the database's order: their names')
+    return found
+
+
+def _report_log(name: str, text: str) -> etc_json.ReportLogDocument:
+    """A log's file as one entry, whole (its entries' bounds aren't the same in every log)."""
+    return etc_json.ReportLogDocument(name=name, entries=[etc_json.ReportEntryFile(entry=text)] if text else [])
 
 
 def _text(kind: WorldKind, document: BaseModel) -> str:
@@ -139,6 +170,7 @@ def write_state_files(store: WorldStore, data: Path) -> None:
             if path not in written:
                 os.remove(path)
     _write_kept(store, data)
+    write_etc_files(store, data, state=True)
     lockout = cast("list[cj.LockoutDocument]", store.all("lockout"))
     path = data / (lockout_path() or "")
     if lockout:
@@ -171,3 +203,33 @@ def _write_kept(store: WorldStore, data: Path) -> None:
         following = store.counter(kind)
         if following is not None:
             _write(data / folder / "index.json", world_json.index_dumps(following))
+
+
+def write_etc_files(store: WorldStore, data: Path, *, state: bool) -> None:
+    """The database's etc files written to a data folder (the game's, or the world's: read_etc_files()), a file of
+    a kind the database has none of removed; each board's file has the time it was saved as its own."""
+    for kind, (path, _, text) in etc_json.ETC_FILES.items():
+        if (kind in etc_json.WORLD_ETC) == state:
+            continue
+        found = store.all(cast("WorldKind", kind))
+        if found:
+            _write(data / path, text(found[0]))
+        elif (data / path).is_file():
+            os.remove(data / path)
+    if not state:
+        return
+    written: set[Path] = set()
+    for board in cast("list[etc_json.BoardDocument]", store.all("boards")):
+        path = data / BOARD_DIRECTORY / f"{board.board:d}"
+        _write(path, etc_json.board_text(board))
+        os.utime(path, (board.saved_at, board.saved_at))
+        written.add(path)
+    for _, path in _boards(data):
+        if path not in written:
+            os.remove(path)
+    logs = {cast("etc_json.ReportLogDocument", d).name: d for d in store.all("reports")}
+    for name, path in etc_json.REPORT_LOGS.items():
+        if name in logs:
+            _write(data / path, etc_json.report_log_text(cast("etc_json.ReportLogDocument", logs[name])))
+        elif (data / path).is_file():
+            os.remove(data / path)

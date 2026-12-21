@@ -1,7 +1,8 @@
 """Bulletin boards, as libs/dbat/src/db/boards.cpp: their files, loaded at boot and saved; reading, removing and
 starting to write messages. (Writing the text needs the editor, P6.)
 
-Any ITEM_BOARD object is a board; its file etc/boards/<vnum> is created the first time it is looked at:
+Any ITEM_BOARD object is a board; its file etc/boards/<vnum> (in the database, as that file has it: M2c) is created
+the first time it is looked at:
 
   Board File
   <read level> <write level> <remove level> <messages> <version>

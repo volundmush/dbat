@@ -60,14 +60,19 @@ the configuration and the text pages. It gets there from files:
 - `data/world/zones/` holds zones, their rooms, and what resets put back in them, in JSON, one file per zone;
 - `data/world/mobs/`, `objects/`, `shops/`, `guilds/` and `triggers/` hold the rest of the world, the same way;
 - help (`text/help/`, the files its `index` names), socials (`misc/socials.new`, or `misc/socials`), assemblies
-  (`etc/assemblies`), the configuration (`etc/config`) and the text pages (`text/motd`, `text/news` and the rest) are
+  (`etc/assemblies`), the configuration (`etc/config`), the text pages (`text/motd`, `text/news` and the rest), the
+  level tables (`etc/levels`), the OLC's context help (`text/contexthelp`) and the invalid names (`misc/xnames`) are
   read from the files the game always had.
 
 The players are in the same database: each player's file, the player index, their aliases, script variables,
 introductions and sense memory, and the lockout list; what they carry and wear; what lies in houses; and the
 Structures and Vehicles, with what lies on their tiles. They are read from the files the game always had
 (`plrfiles/`, with its `index`, `plralias/`, `plrvars/`, `intro/`, `sense/`, `plrobjs/` and `house/`), and
-`structures/` and `vehicles/`. Mail, boards and the rest of `etc/` are still files.
+`structures/` and `vehicles/`. So is the rest of what the game saves: the clock (`etc/time`), the mail
+(`etc/plrmail`), the boards (`etc/boards/`), the bans (`etc/badsites`), the house records (`etc/hcontrol`), the
+auction (`etc/auction`), the disabled commands (`disabled.cmds`), the toplist, and the logs players write to staff
+(`misc/bugs`, `typos`, `ideas`, `request` and `customs`; the `file` command shows them). The server's own logs
+(`log/`, `syslog`) stay files.
 
 A world from before that has them in the old text files (`data/world/zon/`, `wld/`, `mob/`, `obj/`, `shp/`, `gld/` and
 `trg/`), and the server won't start on it until it is converted and imported. With the game shut down, from the same
@@ -203,7 +208,7 @@ panel goes by the account's own level.
   authorized players, place and prototype). The rest go by their telnet editor's level: help an Immortal, socials a
   Builder, assemblies a God, each text page tedit's level for it, the configuration and objects in the game an
   Implementor. Only an Implementor makes zones, changes a zone's range, or changes an account's level.
-- **The configuration** is saved in the database, and **the house records** to their file (`etc/hcontrol`), only if
+- **The configuration** and **the house records** are saved in the database only if
   OLC saves itself (cedit's "Operation options"), as the editors do; otherwise `saveall` saves them.
 - **The first boot** gives each account the highest admin level among its characters, so an account with an
   Implementor character is an Implementor. That level is the account's from then on: changing a character's level
@@ -260,8 +265,8 @@ sqlite3 data/dbat.sqlite3 ".backup 'game-backup.sqlite3'"
 
 It holds everyone's email address, and the players, so keep the copy private. To restore it, shut the game down, put
 the copy in place of `data/dbat.sqlite3`, and delete `dbat.sqlite3-wal` and `dbat.sqlite3-shm` if they are there.
-Saving a player, what they carry or a house no longer leaves a `.bak` of the last file beside it: each save is whole,
-or not at all.
+Saving a player, what they carry, a house or the house records no longer leaves a `.bak` of the last file beside it:
+each save is whole, or not at all.
 
 ### Running it for real: `autorun.sh` and `portal.sh`
 

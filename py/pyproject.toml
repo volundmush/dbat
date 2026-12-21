@@ -57,6 +57,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 "src/dbat/storage/content_json.py" = ["RUF012"]
 "src/dbat/storage/game_json.py" = ["RUF012"]
 "src/dbat/storage/kept_json.py" = ["RUF012"]
+"src/dbat/storage/etc_json.py" = ["RUF012"]
 # generated from the tables: a CHECK's condition is one string
 "src/dbat/database/migrations/versions/0005_world.py" = ["E501"]
 

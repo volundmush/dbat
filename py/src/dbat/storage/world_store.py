@@ -27,6 +27,9 @@ type WorldKind = Literal[
     "assemblies",
     "config",
     "text_pages",
+    "levels",
+    "context_help",
+    "invalid_names",
     # the game's state (dbat.database.state), which an import of the world leaves
     "characters",
     "player_index",
@@ -39,6 +42,15 @@ type WorldKind = Literal[
     "houses",
     "structures",
     "vehicles",
+    "time",
+    "toplist",
+    "bans",
+    "disabled",
+    "house_control",
+    "mail",
+    "auction",
+    "boards",
+    "reports",
 ]
 
 

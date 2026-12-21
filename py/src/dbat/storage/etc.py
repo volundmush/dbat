@@ -1,10 +1,10 @@
-"""The game's etc files: the config, the clock, the auction, the toplist, the bans and invalid names, the disabled
-commands, the assemblies, the house control file and the mail (PORT_HISTORY.md §8.15)."""
+"""The game's etc files, in the database: the config, the clock, the auction, the toplist, the bans and invalid
+names, the disabled commands, the assemblies, the house control file and the mail (PORT_HISTORY.md §8.15; M1b and
+M2c). The game still reads and writes each as its file's text (dbat.legacy), which storage/etc_json.py keeps as a
+document by name."""
 
 from __future__ import annotations
 
-import contextlib
-import os
 import sys
 from dataclasses import dataclass, field
 from typing import cast
@@ -13,8 +13,6 @@ from dbat.consts import (
     ASSEMBLIES_FILE,
     AUCTION_FILE,
     BAN_FILE,
-    DISABLED_FILE,
-    HCONTROL_FILE,
     MAIL_FILE,
     TIME_FILE,
     XNAME_FILE,
@@ -22,21 +20,23 @@ from dbat.consts import (
 from dbat.consts.config import DFLT_DIR
 from dbat.entities import Object
 from dbat.legacy import assemblies, auction, bans, config, disabled, hcontrol, mail, time_file, toplist
+from dbat.legacy.text import TextReader
 from dbat.load_error import LoadError
 from dbat.storage import files
-from dbat.storage.paths import PlayerFile, player_file, why_unreadable
 from dbat.structs import GameWorld, House, TimeInfo
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, room_vnum
 lazy from dbat.commands.table import commands_table
 lazy from dbat.entities.assemblies import assemblyAddComponent, assemblyCreate
-lazy from dbat.storage import game_json  # lazy: pydantic
+lazy from dbat.storage import etc_json, game_json  # lazy: pydantic
 lazy from dbat.storage.world import DATABASE, stored
+lazy from dbat.storage.world_store import WorldKind
 lazy from dbat.systems.config import load_default_config
 lazy from dbat.value_semantics import assign
 
 __all__ = [
     "HouseFile",
+    "etc_reader",
     "load_assemblies",
     "load_assemblies_file",
     "load_auction",
@@ -120,47 +120,65 @@ def load_config_file(g: GameWorld) -> None:
         g.config_info.operation.DFLT_DIR = DFLT_DIR
 
 
+def _etc_text(g: GameWorld, kind: WorldKind) -> str | None:
+    """The kind's file's text, from its document in the database; None if there's none."""
+    found = g.world_store.all(kind)
+    return None if not found else etc_json.ETC_FILES[kind][2](found[0])
+
+
+def etc_reader(g: GameWorld, kind: WorldKind) -> TextReader:
+    """The kind's file's text from the database, to read as the file; LoadError if there's none."""
+    path = etc_json.ETC_FILES[kind][0]
+    text = _etc_text(g, kind)
+    if text is None:
+        raise LoadError(path, 0, f"the database has no {path}")
+    return TextReader(path, text)
+
+
+def _save(g: GameWorld, kind: WorldKind, text: str) -> bool:
+    """The kind's file's text into the database, as its document; False, and logged, if it couldn't be."""
+    path, document, _ = etc_json.ETC_FILES[kind]
+    made = document(text)
+    return stored(g, lambda: g.world_store.replace(kind, [made]), f"SYSERR: Can't write {path}.")
+
+
+def _remove(g: GameWorld, kind: WorldKind) -> bool:
+    return stored(g, lambda: g.world_store.replace(kind, []), f"SYSERR: Can't remove {etc_json.ETC_FILES[kind][0]}.")
+
+
 def read_time(g: GameWorld, beginning: int) -> int:
-    """etc/time, into g; returns the beginning of the game's time (beginning, if the file doesn't say)."""
-    try:
-        text = files.read(TIME_FILE)
-    except OSError:
+    """The clock, into g; returns the beginning of the game's time (beginning, if the database doesn't say)."""
+    text = _etc_text(g, "time")
+    if text is None:
         mud_log(f"SYSERR: Can't read from '{TIME_FILE}' time file.")
         return beginning
     return time_file.loads(g, text, beginning)
 
 
 def save_time(g: GameWorld, when: TimeInfo) -> None:
-    """The time in when, and the counters, to etc/time."""
-    files.replace(TIME_FILE, time_file.dumps(g, when))
+    """The time in when, and the counters."""
+    _save(g, "time", time_file.dumps(g, when))
 
 
 def save_auction(g: GameWorld) -> None:
     room = g.rooms.find(AUCTION_ROOM)
     objects = [] if room is None else [o for i in room.contents.ids() if (o := g.objects.find(i)) is not None]
-    files.replace(AUCTION_FILE, auction.dumps(objects))
+    _save(g, "auction", auction.dumps(objects))
 
 
 def load_auction(obj: Object) -> None:
-    """obj's auction, if the file has one for it: its seller, bids and when it ends."""
+    """obj's auction, if the database has one for it: its seller, bids and when it ends."""
     try:
-        reader = files.open_text(AUCTION_FILE)
+        reader = etc_reader(obj.world, "auction")
     except LoadError:
         mud_log(f"SYSERR: Can't read from '{AUCTION_FILE}' auction file.")
         return
     auction.load_into(obj, reader)
 
 
-def _toplist_path() -> str | None:
-    return player_file(PlayerFile.INTRO, "toplist", quiet=True)
-
-
 def load_toplist(g: GameWorld) -> None:
-    path = _toplist_path()
     try:
-        if path is None:
-            raise LoadError("", 0, "")
-        reader = files.open_text(path)
+        reader = etc_reader(g, "toplist")
     except LoadError:
         mud_log("ERROR: Toplist file does not exist.")
         return
@@ -169,34 +187,27 @@ def load_toplist(g: GameWorld) -> None:
 
 
 def save_toplist(g: GameWorld) -> None:
-    path = _toplist_path()
-    if path is None:
-        return
-    if not files.replace(path, toplist.dumps(g)):
-        mud_log(f"ERROR: could not save Toplist File, {path}.")
+    if not _save(g, "toplist", toplist.dumps(g)):
+        mud_log(f"ERROR: could not save Toplist File, {etc_json.TOPLIST_FILE}.")
 
 
 def load_bans(g: GameWorld) -> None:
     g.ban_list.clear()
-    try:
-        text = files.read(BAN_FILE)
-    except OSError:
-        if os.path.exists(BAN_FILE):
-            mud_log(f"SYSERR: Unable to open banfile '{BAN_FILE}': {why_unreadable(BAN_FILE)}")
-        else:
-            mud_log(f"   Ban file '{BAN_FILE}' doesn't exist.")
+    text = _etc_text(g, "bans")
+    if text is None:
+        mud_log(f"   Ban file '{BAN_FILE}' doesn't exist.")
         return
     g.ban_list[:] = bans.loads(text)
 
 
 def save_bans(g: GameWorld) -> None:
-    files.replace(BAN_FILE, bans.dumps(g.ban_list))
+    _save(g, "bans", bans.dumps(g.ban_list))
 
 
 def load_invalid_names(g: GameWorld) -> None:
-    """misc/xnames, into g; LoadError if it holds too many names."""
+    """The invalid names, into g; LoadError if there are too many."""
     try:
-        reader = files.open_text(XNAME_FILE)
+        reader = etc_reader(g, "invalid_names")
     except LoadError:
         mud_log(f"SYSERR: Unable to open '{XNAME_FILE}' for reading")
         return
@@ -208,18 +219,17 @@ def load_disabled(g: GameWorld) -> None:
     g.disabled.clear()
     g.disabled_unknown.clear()
     try:
-        reader = files.open_text(DISABLED_FILE)
+        reader = etc_reader(g, "disabled")
     except LoadError:
-        return  # No disabled file.. no disabled commands.
+        return  # none.. no disabled commands.
     g.disabled[:], g.disabled_unknown[:] = disabled.loads(reader, commands_table())  # (read before g.commands is)
 
 
 def save_disabled(g: GameWorld) -> None:
-    if not g.disabled and not g.disabled_unknown:  # delete file if no commands are disabled
-        with contextlib.suppress(OSError):
-            os.remove(DISABLED_FILE)
+    if not g.disabled and not g.disabled_unknown:  # none, if no commands are disabled
+        _remove(g, "disabled")
         return
-    files.replace(DISABLED_FILE, disabled.dumps(g.disabled, g.disabled_unknown))
+    _save(g, "disabled", disabled.dumps(g.disabled, g.disabled_unknown))
 
 
 def load_assemblies(g: GameWorld) -> None:
@@ -248,10 +258,11 @@ def load_assemblies_file(g: GameWorld) -> None:
 
 
 def load_house_control(g: GameWorld) -> HouseFile:
-    """The houses etc/hcontrol holds (missing, if there's no such file); LoadError if it can't be read."""
+    """The houses the house control file holds (missing, if the database has none); LoadError if it can't be
+    read."""
     got = HouseFile()
     try:
-        reader = files.open_text(HCONTROL_FILE)
+        reader = etc_reader(g, "house_control")
     except LoadError:
         got.missing = True
         return got
@@ -265,18 +276,18 @@ def load_house_control(g: GameWorld) -> HouseFile:
 
 
 def save_house_control(g: GameWorld) -> None:
-    """Saves the house control information, keeping what it held before as etc/hcontrol.bak."""
-    files.replace(HCONTROL_FILE, hcontrol.dumps(g, g.houses), True)
+    """Saves the house control information."""
+    _save(g, "house_control", hcontrol.dumps(g, g.houses))
 
 
-def save_mail(g: GameWorld, backup: bool = False) -> bool:
-    return files.replace(MAIL_FILE, mail.dumps(g.mail), backup)
+def save_mail(g: GameWorld) -> bool:
+    return _save(g, "mail", mail.dumps(g.mail))
 
 
 def load_mail(g: GameWorld) -> bool:
-    """Reads every letter waiting, at boot; False if the file is corrupt (mail is then disabled)."""
+    """Reads every letter waiting, at boot; False if the mail is damaged (mail is then disabled)."""
     try:
-        reader = files.open_text(MAIL_FILE)
+        reader = etc_reader(g, "mail")
     except LoadError:
         mud_log("   Mail file non-existent... creating new file.")
         save_mail(g)
@@ -300,21 +311,17 @@ def load_mail(g: GameWorld) -> bool:
 
     mud_log(f"   {len(files.encode(text))} bytes read.")
     if converted:
-        if not save_mail(g, True):
+        if not save_mail(g):
             mud_log(f"SYSERR: Mail disabled! Unable to write mail file '{MAIL_FILE}'.")
             return False
-        mud_log(
-            f"Converted {MAIL_FILE} from the old binary format ({len(g.mail)} letters); the old file is kept as "
-            f"{MAIL_FILE}.bak"
-        )
+        mud_log(f"Converted {MAIL_FILE} from the old binary format ({len(g.mail)} letters).")
     mud_log(f"   Mail file read -- {len(g.mail)} messages.")
     return True
 
 
-def read_toplist_names() -> list[str] | None:
-    """The toplist's names, by place, as the toplist command shows them; None if there's no file."""
-    path = _toplist_path()
+def read_toplist_names(g: GameWorld) -> list[str] | None:
+    """The toplist's names, by place, as the toplist command shows them; None if there's no toplist."""
     try:
-        return toplist.names(files.open_text(path if path is not None else ""))
+        return toplist.names(etc_reader(g, "toplist"))
     except LoadError:
         return None

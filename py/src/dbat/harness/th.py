@@ -240,6 +240,7 @@ def _boot_here(when: int, log_mode: str) -> GameWorld:
     boot_db(g)
     load_toplist(g)
     _read_surface_map(g)
+    th_state_files(g)  # (what the boot saved, the house control file and the mail, as their files once wrote it)
     return g
 
 

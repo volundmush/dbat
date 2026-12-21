@@ -2,7 +2,8 @@
 lies in houses, and the Structures and Vehicles with what lies on their tiles), as tables made from their documents
 (dbat.storage.character_json, dbat.database.documents): each player's file (with their skills, skill bonuses and
 affects as rows), the player index in its order, and each player's aliases, script variables, introductions and sense
-memory, and the lockout list.
+memory, and the lockout list. And the rest of etc (M2c): the clock, the toplist, the bans, the disabled commands,
+the house control file, the mail, the auction, the bulletin boards and the logs players write to.
 
 They are the game's state, not its world: an import of the world (dbat.import_world) leaves them, and
 dbat.import_state replaces them. They name one another and the world by what their files hold (names, numbers and
@@ -29,6 +30,26 @@ from dbat.storage.character_json import (
     VariablesDocument,
 )
 from dbat.storage.content_json import ObjectAffectFile, SpellFile
+from dbat.storage.etc_json import (
+    AuctionDocument,
+    AuctionLotFile,
+    BanFile,
+    BansDocument,
+    BoardDocument,
+    BoardMessageFile,
+    BoardReaderFile,
+    ControlledHouseFile,
+    DisabledCommandFile,
+    DisabledDocument,
+    HouseControlDocument,
+    LetterFile,
+    MailDocument,
+    ReportEntryFile,
+    ReportLogDocument,
+    TimeDocument,
+    ToplistDocument,
+    ToplistPlaceFile,
+)
 from dbat.storage.kept_json import HouseDocument, KeptObjectFile, KeptStructureDocument, RentDocument, TileObjectsFile
 from dbat.storage.world_json import ExtraFile
 from dbat.storage.world_store import WorldKind
@@ -93,4 +114,22 @@ STATE_KINDS: dict[WorldKind, Spec] = {
     "lockout": Spec(
         "lockout_lists", LockoutDocument, key=None, children={"lines": Spec("lockout_lines", LockoutLine, key=None)}
     ),  # one
-}
+    # the rest of etc (M2c), one of each but the boards and the logs
+    "time": Spec("game_clocks", TimeDocument, key=None),
+    "toplist": Spec("toplists", ToplistDocument, key=None,
+                    children={"places": Spec("toplist_places", ToplistPlaceFile, key=None)}),
+    "bans": Spec("ban_lists", BansDocument, key=None, children={"bans": Spec("bans", BanFile, key=None)}),
+    "disabled": Spec("disabled_lists", DisabledDocument, key=None,
+                     children={"commands": Spec("disabled_commands", DisabledCommandFile, key=None)}),
+    "house_control": Spec("house_controls", HouseControlDocument, key=None,
+                          children={"houses": Spec("controlled_houses", ControlledHouseFile, key=None)}),
+    "mail": Spec("mailboxes", MailDocument, key=None, children={"letters": Spec("letters", LetterFile, key=None)}),
+    "auction": Spec("auctions", AuctionDocument, key=None,
+                    children={"lots": Spec("auction_lots", AuctionLotFile, key=None)}),
+    "boards": Spec("boards", BoardDocument, key="board", children={
+        "messages": Spec("board_messages", BoardMessageFile, key=None),
+        "readers": Spec("board_readers", BoardReaderFile, key=None),
+    }),
+    "reports": Spec("report_logs", ReportLogDocument, key="name",
+                    children={"entries": Spec("report_entries", ReportEntryFile, key=None)}),
+}  # fmt: skip

@@ -1,6 +1,6 @@
-"""Mudmail, as libs/dbat/src/db/mail.cpp: storing and reading letters (which etc/plrmail keeps, dbat.storage.etc)
-and the postmaster who sells the stamps and hands the letters over. Writing a letter opens the text editor, which is
-P6's."""
+"""Mudmail, as libs/dbat/src/db/mail.cpp: storing and reading letters (which the database keeps as etc/plrmail had
+them, dbat.storage.etc) and the postmaster who sells the stamps and hands the letters over. Writing a letter opens
+the text editor, which is P6's."""
 
 from __future__ import annotations
 

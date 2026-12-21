@@ -503,7 +503,7 @@ class CmdToplist(Command):
         if ch.is_npc():
             return
 
-        titles = read_toplist_names()  # 25 places; any the file is short of are empty
+        titles = read_toplist_names(self.g)  # 25 places; any the file is short of are empty
         if titles is None:
             ch.send("The toplist file does not exist.")
             return

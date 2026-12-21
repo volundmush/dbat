@@ -88,6 +88,8 @@ ON_PURPOSE = {
         {'long function'}, "made from the players' tables (database/state.py): every table, made and dropped"),
     'database/migrations/versions/0008_kept_objects.py': (
         {'long function'}, "made from the kept objects' tables (database/state.py): every table, made and dropped"),
+    'database/migrations/versions/0009_etc.py': (
+        {'long function'}, "made from etc's tables (database/state.py, world.py): every table, made and dropped"),
 }
 
 

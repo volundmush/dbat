@@ -25,6 +25,14 @@ from dbat.storage.content_json import (
     SpellFile,
     TriggerPrototypeFile,
 )
+from dbat.storage.etc_json import (
+    ContextHelpDocument,
+    ContextHelpFile,
+    InvalidNameFile,
+    InvalidNamesDocument,
+    LevelClassFile,
+    LevelsDocument,
+)
 from dbat.storage.game_json import (
     AssemblyDocument,
     ComponentFile,
@@ -172,7 +180,14 @@ KINDS: dict[WorldKind, Spec] = {
     ),
     "config": Spec("config", ConfigDocument, key=None),  # one row: cedit's options
     "text_pages": Spec("text_pages", TextPageDocument, key="name"),
-}
+    # what the game only reads of etc (M2c), one of each
+    "levels": Spec("level_tables", LevelsDocument, key=None,
+                   children={"classes": Spec("level_classes", LevelClassFile, key=None)}),
+    "context_help": Spec("context_help_lists", ContextHelpDocument, key=None,
+                         children={"entries": Spec("context_help", ContextHelpFile, key=None)}),
+    "invalid_names": Spec("invalid_name_lists", InvalidNamesDocument, key=None,
+                          children={"names": Spec("invalid_names", InvalidNameFile, key=None)}),
+}  # fmt: skip
 _SPECS = KINDS | STATE_KINDS
 for _spec in _SPECS.values():
     build(metadata, _spec)

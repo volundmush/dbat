@@ -3,7 +3,6 @@ scene's cast. Each helper's defaults are the C++'s (scene_bindings.cpp gives som
 
 from __future__ import annotations
 
-import contextlib
 import os
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -335,18 +334,12 @@ def planters(g: GameWorld, count: int) -> None:
         obj_to_room(plant, ARENA)
 
 
-def toplist_of(places: int) -> None:
-    """... with a toplist file of this many places, or none."""
-    with contextlib.suppress(OSError):
-        os.remove("intro/P-T/toplist.itr")
-    if places < 0:
-        return
-    try:
-        with open("intro/P-T/toplist.itr", "w", encoding="latin-1", newline="") as fl:
-            for x in range(places):
-                fl.write(f"Name{x} {(x + 1) * 100}\n")
-    except OSError:
-        pass
+def toplist_of(g: GameWorld, places: int) -> None:
+    """... with a toplist of this many places, or none."""
+    from dbat.storage import etc_json
+
+    text = "".join(f"Name{x} {(x + 1) * 100}\n" for x in range(places))
+    g.world_store.replace("toplist", [] if places < 0 else [etc_json.toplist_document(text)])
 
 
 def player_named(att: Character, name: str) -> Character | None:
@@ -746,8 +739,13 @@ def get_char_room_vis(ch: Character, name: str, number: int | None = None) -> Ch
     return find(ch, SearchTarget(name, number))
 
 
-def remove(path: str) -> int:
-    """C's remove(): 0, or -1 if it can't."""
+def remove(g: GameWorld, path: str) -> int:
+    """C's remove(): 0, or -1 if it can't; the news, which the game keeps in the database, is taken from there."""
+    if path == "text/news":
+        if g.world_store.get("text_pages", "news") is None:
+            return -1
+        g.world_store.delete("text_pages", "news")
+        return 0
     try:
         os.remove(path)
     except OSError:

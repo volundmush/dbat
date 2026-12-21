@@ -109,9 +109,10 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
         return
     for name in names:
         if name in ("world", "room_vnums", "_places", "areas", "next_area", "structure_prototypes",
-                    "vehicle_prototypes", "structures", "vehicles", "superuser_level", "changes"):  # fmt: skip
-            # (a zone's rooms: told with their zones; g.at()'s, a cache; Areas, prototypes, the admin panel's level and
-            # the history of changes, which the C++ hasn't)
+                    "vehicle_prototypes", "structures", "vehicles", "superuser_level", "changes",
+                    "world_store"):  # fmt: skip
+            # (a zone's rooms: told with their zones; g.at()'s, a cache; Areas, prototypes, the admin panel's level,
+            # the history of changes, which the C++ hasn't, and the database a case's file was imported into)
             continue
         try:
             v = getattr(x, name)
@@ -642,6 +643,40 @@ class _log_lines(io.StringIO):
         return len(s)
 
 
+# The kinds kept in the database (M2c): a case's file is imported into a database of its own, as dbat.import_state
+# does, and the game reads it from there
+_IN_DATABASE = frozenset({"levels", "context help", "time", "toplist", "bans", "xnames", "disabled", "hcontrol",
+                          "mail", "board", "auction"})  # fmt: skip
+_template: Path | None = None
+
+
+def _database_template() -> Path:
+    """An empty database, made once (before the cases fork), for each case to copy."""
+    global _template
+    if _template is None:
+        from dbat.database.engine import open_database
+        from dbat.database.world import SqlWorld
+
+        _template = Path(tempfile.mkdtemp(prefix="dbat-files-db.")) / "dbat.sqlite3"
+        engine = open_database(str(_template))
+        SqlWorld(engine).close()
+        engine.dispose()
+    return _template
+
+
+def _imported(g: Any, work: Path) -> None:
+    """The case's etc files in a database in work, as g's."""
+    from dbat.database.engine import DATABASE_FILE, open_database
+    from dbat.database.world import SqlWorld
+    from dbat.storage.state_files import read_etc_files
+
+    shutil.copy(_database_template(), work / DATABASE_FILE)
+    g.world_store = SqlWorld(open_database(str(work / DATABASE_FILE)))
+    for kind, documents in (read_etc_files(work, state=True) | read_etc_files(work, state=False)).items():
+        if documents:
+            g.world_store.replace(kind, documents)
+
+
 def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
     """Loads text as k's file; what it returned or raised, and its log lines, go in out. Returns the snapshot after
     it, and writes in out what changed since before it (the caller replaces that for a damaged file, with what
@@ -659,6 +694,8 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
     target = work / k.at
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(encode(text))
+    if k.name in _IN_DATABASE:
+        _imported(g, work)
     for bucket in ("A-E", "F-J", "K-O", "P-T", "U-Z"):  # the player directories, as a data directory has them
         for top in ("plrfiles", "plrobjs", "plralias", "plrvars", "user", "intro", "sense"):
             (work / top / bucket).mkdir(parents=True, exist_ok=True)
@@ -743,6 +780,7 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
     theirs = read_transcripts([transcript]) if os.path.exists(transcript) else {}
     tally = Tally()
     here = os.getcwd()
+    _database_template()
     bases: dict[str, Any] = {}
     i = 0
     try:
@@ -768,6 +806,8 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
                 tally.add(name, outcome, theirs.pop(name, None))
     finally:
         os.chdir(here)
+        if _template is not None:
+            shutil.rmtree(_template.parent, ignore_errors=True)
     if not only:
         tally.note_gone(theirs)
     return tally

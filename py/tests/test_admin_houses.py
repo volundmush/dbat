@@ -6,14 +6,13 @@ or triggers changed; each waits for its editor; and the routes."""
 from __future__ import annotations
 
 from collections.abc import Iterator
-from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
 from admin_serving import AdminSite, admin_site_fixture, bearer_for
 
-from dbat.consts import HCONTROL_FILE, AdminLevel, ExtraFlag, RoomFlag
+from dbat.consts import AdminLevel, ExtraFlag, RoomFlag
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
 from dbat.harness import th
@@ -22,6 +21,7 @@ from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.net.admin_kinds import kinds
 from dbat.olc.oedit import ObjectEditor
+from dbat.storage import etc_json
 from dbat.storage.content_json import LiveObjectDocument, live_object_document
 from dbat.storage.game_json import HouseDocument, house_document
 from dbat.structs import GameWorld
@@ -72,6 +72,11 @@ def _house(g: GameWorld, owner: int, **changes: object) -> HouseDocument:
     )
 
 
+def _house_control(g: GameWorld) -> str:
+    """The house control file, as the database has it."""
+    return etc_json.house_control_text(cast("etc_json.HouseControlDocument", g.world_store.all("house_control")[0]))
+
+
 def _thing(g: GameWorld) -> Object:
     return next(o for o in g.each_object() if o.short_description == "thing number 35")
 
@@ -80,7 +85,7 @@ def test_a_house_saves_as_hsedit_does() -> None:
     g = th.th_boot_at(1_800_000_000)
     ch = _mason(g)
     _type(ch, "hsedit 300", "1", "2", str(ch.idnum), "3", "1", "4", "2", "q", "y")
-    by_editor = (Path(HCONTROL_FILE).read_text(encoding="latin-1"), house_document(nn(g.house(room_vnum(300)))))
+    by_editor = (_house_control(g), house_document(nn(g.house(room_vnum(300)))))
     assert [(c.kind, c.key) for c in g.changes.history()] == [("house", "house:300")]
     owner = ch.idnum
     th.th_shutdown(g)
@@ -89,7 +94,7 @@ def test_a_house_saves_as_hsedit_does() -> None:
     _mason(g)
     made = nn(admin_kinds.create(g, BOSS, HOUSES, _house(g, owner)))
     assert (made.kind, made.key, made.action) == ("house", "house:300", "create")
-    assert (Path(HCONTROL_FILE).read_text(encoding="latin-1"), house_document(nn(g.house(room_vnum(300))))) == by_editor
+    assert (_house_control(g), house_document(nn(g.house(room_vnum(300))))) == by_editor
     assert has_flag(nn(g.room(room_vnum(300))), RoomFlag.HOUSE)
     th.th_shutdown(g)
 

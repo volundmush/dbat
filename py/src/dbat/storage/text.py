@@ -38,6 +38,7 @@ from dbat.structs import SIZEOF, GameWorld
 from dbat.util.log import mud_log
 from dbat.util.stringutils import prune_crlf
 lazy from dbat.storage import game_json  # lazy: pydantic
+lazy from dbat.storage.etc import etc_reader
 
 __all__ = [
     "NO_HELP",
@@ -181,9 +182,9 @@ def save_page(g: GameWorld, keyword: str, text: str) -> bool:
 
 
 def load_levels(g: GameWorld) -> int:
-    """etc/levels, into g; 0, or -1 if it couldn't be read (as logged)."""
+    """The level tables, into g; 0, or -1 if they couldn't be read (as logged)."""
     try:
-        reader = files.open_text(LEVEL_CONFIG)
+        reader = etc_reader(g, "levels")
     except LoadError:
         mud_log(f"SYSERR: Could not open level configuration file, error: {why_unreadable(LEVEL_CONFIG)}!")
         return -1
@@ -195,7 +196,7 @@ def load_context_help(g: GameWorld) -> None:
     after where it breaks have none."""
     g.context_help_list = [NO_HELP] * (len(ContextHelp) + 1)  # init to "no help" string
     try:
-        reader = files.open_text(CONTEXT_HELP_FILE)
+        reader = etc_reader(g, "context_help")
     except LoadError:
         mud_log(f"No context help found : {why_unreadable(CONTEXT_HELP_FILE)}")
         return

@@ -1,6 +1,7 @@
-"""Puts the players' files (plrfiles, with its index, plralias, plrvars, intro and sense) and what is kept of objects
-(plrobjs, house, structures and vehicles), as the game before M2 wrote them, or dbat.export, into the database, in
-place of the state it had:
+"""Puts the players' files (plrfiles, with its index, plralias, plrvars, intro and sense), what is kept of objects
+(plrobjs, house, structures and vehicles) and the rest of etc (the clock, the toplist, the bans, the disabled
+commands, the house control file, the mail, the auction, the boards, and the logs players write to in misc), as the
+game before M2 wrote them, or dbat.export, into the database, in place of the state it had:
 
     python -m dbat.import_state DATA_DIR [--database FILE]
 

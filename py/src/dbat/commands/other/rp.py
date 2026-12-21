@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from dbat.commands.base import Command, Name
 from dbat.commands.misc.rpp import disp_rpp_store, handle_rpp_store, rpp_feature
 from dbat.consts import (
-    CUSTOM_FILE,
     PULSE_2SEC,
     AdminLevel,
     AffFlag,
@@ -27,9 +26,8 @@ from dbat.entities.flags import has_flag
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.storage.files import append as append_file
-from dbat.storage.paths import file_size
 from dbat.storage.players import save_player
+from dbat.storage.reports import add_report, report_size
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
 from dbat.systems.search import SearchTarget, get_obj_in_list_vis
@@ -52,18 +50,14 @@ __all__ = [
 
 
 def log_custom(d: GameSession, obj: Object) -> None:
-    """A custom piece of equipment bought, written to the custom file (unless it has grown too big)."""
+    """A custom piece of equipment bought, written to the customs log (unless it has grown too big)."""
     g = d.world
-    try:
-        size = file_size(CUSTOM_FILE)
-    except OSError as e:
-        print(f"SYSERR: Can't stat() file: {e.strerror}", file=sys.stderr)
-        return
-    if size >= g.config_info.operation.max_filesize * 4:
+    if report_size(g, "customs") >= g.config_info.operation.max_filesize * 4:
         return
     assert d.character is not None
-    if not append_file(
-        CUSTOM_FILE,
+    if not add_report(
+        g,
+        "customs",
         f"@D[@cUser@W: @R{d.character.account_name():<20} @cName@W: @C{d.character.display_name():<20} @cCustom@W: "
         f"@Y{obj.short_description}@D]\n",
     ):

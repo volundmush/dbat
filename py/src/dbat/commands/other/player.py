@@ -14,10 +14,7 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.other.dragonballs import dball_count
 from dbat.consts import (
-    BUG_FILE,
-    IDEA_FILE,
     MAX_TITLE_LENGTH,
-    TYPO_FILE,
     AdminLevel,
     AffFlag,
     AuctionState,
@@ -31,13 +28,16 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
+from dbat.legacy import text_pages
+from dbat.load_error import LoadError
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Spell
-from dbat.storage.files import append as append_file
-from dbat.storage.paths import file_size
+from dbat.storage.etc import etc_reader
 from dbat.storage.players import save_player, write_aliases
+from dbat.storage.reports import add_report, report_lines, report_size
 from dbat.storage.text import last_lines
+from dbat.structs import GameWorld
 from dbat.systems.aliases import do_alias
 from dbat.systems.auction import auction_seller, stop_auction
 from dbat.systems.guild import list_skills
@@ -524,9 +524,9 @@ class CmdDisplay(Command):
 
 
 class Report(Command):
-    """Files a bug, typo or idea (report) in its file."""
+    """Files a bug, typo or idea (report) in its log."""
 
-    filename: ClassVar[str]
+    log: ClassVar[str]
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -540,12 +540,7 @@ class Report(Command):
             return
         g.send_to_imm(f"[A new {self.name} has been filed by: {ch.display_name()}]\r\n")
 
-        try:
-            size = file_size(self.filename)
-        except OSError as e:
-            print(f"SYSERR: Can't stat() file: {e.strerror}", file=sys.stderr)
-            return
-        if size >= g.config_info.operation.max_filesize:
+        if report_size(g, self.log) >= g.config_info.operation.max_filesize:
             ch.send("Sorry, the file is full right now.. try again later.\r\n")
             return
         entry = (
@@ -553,7 +548,7 @@ class Report(Command):
             f"@G{ch.location.shown:<4}@D] [@WDate: @Y{tmp[4:]:>6.6}@D]@b \n-----------@w\n{text}\n"
             "@D-------------------------------@n\n"
         )
-        if not append_file(self.filename, entry):
+        if not add_report(g, self.log, entry):
             print("SYSERR: do_gen_write", file=sys.stderr)
             ch.send("Could not open the file.  Sorry.\r\n")
             return
@@ -562,20 +557,21 @@ class Report(Command):
 
 class CmdBug(Report):
     names = ("bug",)
-    filename = BUG_FILE
+    log = "bugs"
 
 
 class CmdTypo(Report):
     names = ("typo",)
-    filename = TYPO_FILE
+    log = "typos"
 
 
 class CmdReport(Report):
     names = (Name("report", "repor"),)
-    filename = IDEA_FILE
+    log = "ideas"
 
 
-# What file can show, to immortals of at least the level
+# What file can show, to immortals of at least the level (the logs players write to, and the invalid names, are in
+# the database: _IN_DATABASE)
 _FILES: tuple[tuple[str, int, str], ...] = (
     ("none", 6, "Does Nothing"),
     ("bug", AdminLevel.IMMORTAL, "../data/misc/bugs"),
@@ -594,6 +590,20 @@ _FILES: tuple[tuple[str, int, str], ...] = (
     ("customs", AdminLevel.IMMORTAL, "../data/misc/customs"),
     ("todo", 5, "../todo"),
 )
+
+
+_IN_DATABASE = {"bug": "bugs", "typo": "typos", "report": "ideas", "immlog": "request", "customs": "customs"}
+
+
+def _file_lines(g: GameWorld, name: str, path: str, wanted: int) -> str | None:
+    if name in _IN_DATABASE:
+        return report_lines(g, _IN_DATABASE[name], wanted)
+    if name == "xnames":
+        try:
+            return text_pages.last_lines(etc_reader(g, "invalid_names"), wanted)
+        except LoadError:
+            return None
+    return last_lines(path, wanted)
 
 
 class CmdFile(Command):
@@ -623,7 +633,7 @@ class CmdFile(Command):
             return
         req_lines = parse_int(value) if value else 15  # default is the last 15 lines
 
-        buf = last_lines(f[2], req_lines)
+        buf = _file_lines(g, f[0], f[2], req_lines)
         if buf is None:
             mudlog(
                 g,
