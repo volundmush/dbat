@@ -42,6 +42,7 @@ __all__ = [
     "INFO_FILE",
     "INTRO_FILE",
     "KILLSCRIPT_FILE",
+    "LANDING_FILES",
     "LEVEL_CONFIG",
     "LIB_HOUSE",
     "LIB_INTRO",
@@ -138,6 +139,7 @@ ZONE_FILES: Final = "world/zones/"
 AREA_FILES: Final = "world/areas/"  # an Area a file, <number>.json, and index.json for the next number
 STRUCTURE_PROTOTYPE_FILES: Final = "world/structure_prototypes/"  # as the Areas' (entities/structures.py)
 VEHICLE_PROTOTYPE_FILES: Final = "world/vehicle_prototypes/"
+LANDING_FILES: Final = "world/landing/"  # a landing site a file, <number>.json (entities/landing.py)
 # the world's content, a file a zone, <zone>.json (storage/content_json.py); the old files are MOB_PREFIX and the rest
 MOB_FILES: Final = "world/mobs/"
 OBJECT_FILES: Final = "world/objects/"

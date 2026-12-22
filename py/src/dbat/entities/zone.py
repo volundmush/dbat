@@ -6,7 +6,10 @@ the mobs, objects, shops, guilds and triggers whose files it divides, and for fi
 have none (one that holds other zones: a planet's).
 
 A zone may have a parent, and holds what its parents hold unless it says otherwise: its flags (flagged()), its
-gravity, and the planet it is on, the nearest zone up the tree marked as one (planet_zone())."""
+gravity, and the planet it is on, the nearest zone up the tree marked as one (planet_zone()). A planet's zone says
+where its sky is (orbit: where launching goes, and where its landing sites are landed on from), where a ship warps
+to (warp_point), and the one place flyers may fly off it from (launch_from), each NOWHERE for none; and whether the
+shadow dragons may scatter in it (dragon_balls, held from its parents where it says nothing)."""
 
 from __future__ import annotations
 
@@ -16,6 +19,7 @@ from typing import TYPE_CHECKING
 
 from dbat.consts import ZoneFlag
 from dbat.entities.entity import Entity
+from dbat.entities.location import NOWHERE, Location
 from dbat.vnum import vnum_range, zone_vnum
 lazy from dbat.systems.zone_reset import reset_zone
 lazy from dbat.vnum import room_vnum
@@ -45,6 +49,10 @@ class Zone(Entity):
     planet: str | None = None  # the planet it is, by its key ("earth"), if it is one
     planet_name: str = ""  # the planet's name, as players see it ("@GEarth@n")
     gravity: int | None = None  # its rooms' gravity, where they have none of their own; None: its parent's
+    orbit: Location = NOWHERE  # a planet's: the space above it
+    warp_point: Location = NOWHERE  # a planet's: where shipwarp takes a ship to it
+    launch_from: Location = NOWHERE  # a planet's: the one place flyers may fly off it from, if there is one
+    dragon_balls: bool | None = None  # whether the shadow dragons may scatter in it; None: as its parent says
     commands_read: list[ResetCommand] = field(default_factory=lambda: [])  # its file's, until boot gives them to rooms
     room_vnums: set[room_vnum] = field(default_factory=lambda: set(), repr=False)  # kept by Room.move_to_zone()
 
@@ -95,6 +103,10 @@ class Zone(Entity):
         """The key of the planet it is on (planet_zone()'s), or None."""
         planet = self.planet_zone()
         return planet.planet if planet is not None else None
+
+    def scatters_dragon_balls(self) -> bool:
+        """Whether the shadow dragons may scatter in it: as it says, or the nearest of its parents that says."""
+        return next((z.dragon_balls for z in self.ancestry() if z.dragon_balls is not None), False)
 
     def holds_number(self, n: int) -> bool:
         """Whether n is one of its numbers (a zone of none holds none)."""

@@ -47,6 +47,7 @@ from dbat.storage.world_json import (
     ExitFile,
     ExtraFile,
     GiveFile,
+    LandingSiteFile,
     MobFile,
     ObjectFile,
     OverrideFile,
@@ -110,6 +111,7 @@ KINDS: dict[WorldKind, Spec] = {
         fixed={"format": 1},
         refs={"parent": Ref("zones", ondelete="SET NULL")},  # a zone deleted leaves those in it at the top
         unique=frozenset({"planet"}),  # one zone a planet
+        places=frozenset({"orbit", "warp_point", "launch_from"}),  # a planet's (a room deleted: none)
         children={
             "rooms": Spec(
                 "rooms",
@@ -144,6 +146,7 @@ KINDS: dict[WorldKind, Spec] = {
         },
     ),
     "areas": _layout("areas", "area", AreaFile, {"zone": Ref("zones")}),
+    "landing_sites": Spec("landing_sites", LandingSiteFile, fixed={"format": 1}, places=frozenset({"at"})),
     "structure_prototypes": _layout("structure_prototypes", "structure_prototype", StructurePrototypeFile),
     "vehicle_prototypes": _layout("vehicle_prototypes", "vehicle_prototype", VehiclePrototypeFile),
     "mobs": Spec(

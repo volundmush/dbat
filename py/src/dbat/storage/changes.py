@@ -31,6 +31,7 @@ type Kind = Literal[
     "text",
     "house",
     "live_object",
+    "landing_site",
 ]  # (a prototype's key says which: "#SP2", "#VP2")
 type Action = Literal["create", "change", "delete", "undo"]
 

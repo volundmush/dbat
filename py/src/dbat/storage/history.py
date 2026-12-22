@@ -54,6 +54,7 @@ type Thing = Literal[
     "text",
     "house",
     "live_object",
+    "landing_site",
 ]
 
 # the world's content: its key's letters ("#M100" a mob prototype, "#SH30" a shop)
@@ -74,7 +75,8 @@ def who(ch: Character) -> str:
 def key_of(kind: Thing, number: Key) -> str:
     """How a change names it: "30" (a zone), "#R300", "#A2", "#SP2", "#VP2", "#S5", "#V7"; the world's content
     "#M100", "#O100", "#SH100", "#G100", "#T100"; "help:armor", "social:smile", "#O100" (an assembly), "config",
-    "text:motd", "house:300" (by its room), "#I5023" (an object in the game, by its id)."""
+    "text:motd", "house:300" (by its room), "#I5023" (an object in the game, by its id), "landing:3" (a landing
+    site)."""
     match kind:
         case "room":
             return f"#R{number}"
@@ -100,6 +102,8 @@ def key_of(kind: Thing, number: Key) -> str:
             return f"house:{number}"
         case "live_object":
             return f"#I{number}"
+        case "landing_site":
+            return f"landing:{number}"
 
 
 def _stored(kind: Thing) -> Kind:
@@ -139,6 +143,8 @@ def thing_of(change: Change) -> tuple[Thing, Key] | None:
             return "house", int(key.removeprefix("house:"))
         case "live_object":
             return "live_object", int(key.removeprefix("#I"))
+        case "landing_site":
+            return "landing_site", int(key.removeprefix("landing:"))
 
 
 def document_of(g: GameWorld, kind: Thing, number: Key) -> BaseModel | None:
@@ -185,6 +191,9 @@ def document_of(g: GameWorld, kind: Thing, number: Key) -> BaseModel | None:
         case "live_object":
             obj = g.objects.find(number)
             return None if obj is None else content_json.live_object_document(obj)
+        case "landing_site":
+            site = g.landing_sites.get(number)
+            return None if site is None else world_json.landing_site_document(site)
         case _:
             return None
 

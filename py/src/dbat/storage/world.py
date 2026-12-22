@@ -45,6 +45,7 @@ from dbat.consts import (
 )
 from dbat.entities import Zone
 from dbat.entities.areas import Area
+from dbat.entities.landing import LandingSite
 from dbat.entities.location import GridKind
 from dbat.entities.structures import Prototype
 from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
@@ -69,12 +70,14 @@ __all__ = [
     "content_folder",
     "create_zone_files",
     "delete_area_file",
+    "delete_landing_site",
     "delete_prototype_file",
     "index_boot",
     "load_area_files",
     "load_areas",
     "load_content",
     "load_content_files",
+    "load_landing_sites",
     "load_prototype_files",
     "load_prototypes",
     "load_zone_files",
@@ -86,6 +89,7 @@ __all__ = [
     "read_index",
     "save_area",
     "save_guilds",
+    "save_landing_site",
     "save_mobiles",
     "save_objects",
     "save_prototype",
@@ -339,6 +343,31 @@ def load_areas(g: GameWorld) -> None:
     g.next_area = max([g.next_area, *(n + 1 for n in g.areas)])
     if g.areas:
         mud_log(f"   {len(g.areas)} Areas.")
+
+
+def load_landing_sites(g: GameWorld) -> None:
+    """Every landing site, from the database; LoadError if one can't be read."""
+    for f in cast("list[world_json.LandingSiteFile]", g.world_store.all("landing_sites")):
+        try:
+            site = world_json.landing_site_from_file(g, f)
+        except world_json.BadDocument as e:
+            raise LoadError(f"{DATABASE}: landing site #{f.number}", 0, str(e)) from None
+        g.landing_sites[site.number] = site
+    if g.landing_sites:
+        mud_log(f"   {len(g.landing_sites)} landing sites.")
+
+
+def save_landing_site(g: GameWorld, site: LandingSite) -> bool:
+    """Writes the site; False, having logged why, if it couldn't."""
+    work = lambda: g.world_store.save("landing_sites", [world_json.landing_site_document(site)])  # noqa: E731
+    return stored(g, work, f"SYSERR: Can't write landing site {site.number}.")
+
+
+def delete_landing_site(g: GameWorld, number: int) -> bool:
+    """The site taken away; False, having logged why, if it couldn't be."""
+    g.landing_sites.pop(number, None)
+    work = lambda: g.world_store.delete("landing_sites", number)  # noqa: E731
+    return stored(g, work, f"SYSERR: Can't delete landing site {number}.")
 
 
 def load_area_files(g: GameWorld, folder: str = AREA_FILES) -> None:

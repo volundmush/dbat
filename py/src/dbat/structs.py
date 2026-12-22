@@ -36,6 +36,7 @@ from dbat.consts import (
     Sun,
 )
 from dbat.entities.areas import Area, Coordinates, Grid
+from dbat.entities.landing import LandingSite
 from dbat.entities.location import NOWHERE, GridKind, GridRef, Location, means_place, read_place, read_tile
 from dbat.entities.structures import Instances, Prototypes
 from dbat.entities.world_edits import WorldEdits
@@ -606,6 +607,7 @@ class GameWorld(WorldEdits):
     houses: list[House] = field(default_factory=lambda: [])  # up to MAX_HOUSES
     areas: dict[int, Area] = field(default_factory=lambda: {})  # by number (entities/areas.py)
     next_area: int = 1  # the next new Area's number: one is never used again
+    landing_sites: dict[int, LandingSite] = field(default_factory=lambda: {})  # by number (entities/landing.py)
     structure_prototypes: Prototypes = field(default_factory=lambda: Prototypes(GridKind.STRUCTURE))
     vehicle_prototypes: Prototypes = field(default_factory=lambda: Prototypes(GridKind.VEHICLE))
     structures: Instances = field(default_factory=lambda: Instances(GridKind.STRUCTURE))  # (entities/structures.py)

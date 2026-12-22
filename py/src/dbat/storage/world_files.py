@@ -27,6 +27,7 @@ from dbat.consts import (
     HELP_FILE,
     HLP_PREFIX,
     INDEX_FILE,
+    LANDING_FILES,
     SOCMESS_FILE,
     SOCMESS_FILE_NEW,
     STRUCTURE_PROTOTYPE_FILES,
@@ -57,6 +58,7 @@ __all__ = ["read_game_files", "read_world_files", "write_game_files", "write_wor
 
 _LAYOUTS: dict[WorldKind, tuple[str, type[BaseModel]]] = {
     "areas": (AREA_FILES, world_json.AreaFile),
+    "landing_sites": (LANDING_FILES, world_json.LandingSiteFile),
     "structure_prototypes": (STRUCTURE_PROTOTYPE_FILES, world_json.StructurePrototypeFile),
     "vehicle_prototypes": (VEHICLE_PROTOTYPE_FILES, world_json.VehiclePrototypeFile),
 }
@@ -64,6 +66,7 @@ _LAYOUTS: dict[WorldKind, tuple[str, type[BaseModel]]] = {
 
 _WHAT: dict[WorldKind, str] = {
     "areas": "Area",
+    "landing_sites": "landing site",
     "structure_prototypes": "structure prototype",
     "vehicle_prototypes": "vehicle prototype",
 }
@@ -119,11 +122,7 @@ def read_world_files(data: Path) -> tuple[dict[WorldKind, list[BaseModel]], dict
                 records[number] = record
         documents[kind] = [records[n] for n in sorted(records)]
     for kind, (folder, model) in _LAYOUTS.items():
-        what = {
-            "areas": "Area",
-            "structure_prototypes": "structure prototype",
-            "vehicle_prototypes": "vehicle prototype",
-        }[kind]
+        what = _WHAT[kind]
         documents[kind] = [_named(model, n, path, what) for n, path in _numbered(data / folder)]
         index = data / folder / "index.json"
         if index.exists():

@@ -61,6 +61,7 @@ from dbat.storage.world_json import (
     BadDocument,
     ExitFile,
     GiveFile,
+    LandingSiteFile,
     MobFile,
     ObjectFile,
     PutFile,
@@ -71,6 +72,7 @@ from dbat.storage.world_json import (
     VehiclePrototypeFile,
     WearFile,
     ZoneSettings,
+    place_read,
     prototype_from_document,
 )
 from dbat.structs import GameWorld
@@ -327,7 +329,7 @@ def prototype_problems(g: GameWorld, kind: GridKind, document: StructurePrototyp
 
 
 def zone_problems(g: GameWorld, document: ZoneSettings) -> set[str]:
-    problems = set(_limits(document)) | tree_problems(g, document)
+    problems = set(_limits(document)) | tree_problems(g, document) | planet_problems(g, document)
     cap = g.config_info.play.level_cap
     for name in ("min_level", "max_level"):
         if getattr(document, name) > cap:
@@ -350,6 +352,44 @@ def tree_problems(g: GameWorld, document: ZoneSettings) -> set[str]:
         )
         if other is not None:
             problems.add(f"zone {other.number} is the planet {document.planet} already")
+    return problems
+
+
+def _place_problem(g: GameWorld, name: str, v: int | str | None) -> str | None:
+    if v is None:
+        return None
+    try:
+        where = place_read(g, v)
+    except BadDocument as e:
+        return f"{name}: {e}"
+    return None if where.exists() else f"{name}: there is no place {v}"
+
+
+def planet_problems(g: GameWorld, document: ZoneSettings) -> set[str]:
+    """What's wrong with a planet's settings: a place that isn't there, or one given a zone that isn't a planet."""
+    problems: set[str] = set()
+    for name in ("orbit", "warp_point", "launch_from"):
+        v = getattr(document, name)
+        if v is not None and document.planet is None:
+            problems.add(f"{name}: only a planet has one")
+        elif (problem := _place_problem(g, name, v)) is not None:
+            problems.add(problem)
+    return problems
+
+
+def landing_site_problems(g: GameWorld, document: LandingSiteFile) -> set[str]:
+    """A landing site's: a place that isn't there, or a pad's code another pad on its planet has."""
+    problems: set[str] = set()
+    problem = _place_problem(g, "at", document.at)
+    if problem is not None:
+        problems.add(problem)
+        return problems
+    if document.pad is not None:
+        planet = place_read(g, document.at).planet
+        other = next((s for s in g.landing_sites.values() if s.number != document.number and s.pad == document.pad
+                      and s.planet == planet), None)  # fmt: skip
+        if other is not None:
+            problems.add(f"pad: landing site {other.number} on its planet has the code {document.pad!r} already")
     return problems
 
 

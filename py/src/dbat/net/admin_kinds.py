@@ -72,6 +72,7 @@ KINDS: dict[Thing, PanelKind[Any]] = {}  # (as registered so far: kinds() has th
 _MODULES = (
     "dbat.net.admin_content",
     "dbat.net.admin_game",
+    "dbat.net.admin_landing",
 )  # where the kinds are, each registering itself as it's imported
 
 

@@ -39,6 +39,7 @@ lazy from dbat.olc.cedit import save_config
 lazy from dbat.olc.editor import text_or_undefined
 lazy from dbat.storage.world import (
     create_zone_files,
+    delete_landing_site,
     save_guilds,
     save_mobiles,
     save_objects,
@@ -211,6 +212,17 @@ class WorldEdits:
 
         if room.resets:  # they go with it
             self.mark_unsaved(nn(room.zone).number, SaveKind.ZON)
+
+        # Its landing sites go with it (at once: the zone's next save would be refused while one names it), and a
+        # planet's sky, warp point or place to fly off from that it was is none.
+        for site in [s for s in self.landing_sites.values() if s.at == here]:
+            delete_landing_site(self, site.number)
+        for zone in self.zones.all():
+            if here in (zone.orbit, zone.warp_point, zone.launch_from):
+                zone.orbit, zone.warp_point, zone.launch_from = (
+                    NOWHERE if p == here else p for p in (zone.orbit, zone.warp_point, zone.launch_from)
+                )
+                self.mark_unsaved(zone.number, SaveKind.ZON)
 
         # Remove this room from all shop lists.
         for shop in self.shops.all():

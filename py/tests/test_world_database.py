@@ -145,7 +145,8 @@ def test_an_import_replaces_the_world_and_says_what_went_in(
     shutil.copytree(Path.cwd() / "world", out / "world")
     assert import_world.main([str(out)]) == 0
     said = capsys.readouterr().out
-    assert said.startswith("Imported: 27 zones, ") and "1 areas, 1 structure prototypes" in said
+    assert said.startswith("Imported: 27 zones, ") and "1 areas, 114 landing sites, 1 structure prototypes" in said
+    assert "Landing:" not in said  # (they were imported before: the old tables are left alone)
     (out / "world/zones/4.json").rename(out / "world/zones/5.json")
     assert import_world.main([str(out)]) == 1  # nothing imported: the world it had stays
     err = capsys.readouterr().err

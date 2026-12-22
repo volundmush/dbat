@@ -1,7 +1,8 @@
 // The game's tables: help entries, socials and assemblies, listed and each edited in its form, with its history; made
 // new and deleted. A help entry is known by its first keyword (in lowercase), a social by its command, an assembly by
 // the object it makes. The text pages are listed and edited the same way, but neither made nor deleted; the game's
-// configuration, which is one, is a form of its own. So are the objects in the game, each by its id, as iedit edits one.
+// configuration, which is one, is a form of its own. So are the objects in the game, each by its id, as iedit edits one;
+// the landing sites are listed and made like the tables, each by its number.
 
 import { addViews, call, goTo, h, json, trying } from "./core.js";
 import { documentForm, editableMark, liveHistory, load } from "./forms.js";
@@ -35,6 +36,18 @@ const KINDS = {
     columns: ["File", "Longest"], cells: (r) => [r.file, String(r.longest)],
     heading: () => "", fixed: true,
   },
+  landing_sites: {
+    title: "Landing site", plural: "Landing sites", view: "landing", history: "landing_site",
+    key: (r) => String(r.number), columns: ["Name", "Place", "Planet", "For", "Pad"],
+    cells: (r) => [r.name, r.at, r.planet ?? "", [r.flyers ? "flyers" : "", r.ships ? "ships" : ""].filter(Boolean).join(", "),
+      r.pad ?? ""],
+    heading: (d) => d.name,
+    ask: "The new landing site's place (a room's number, or a tile as #A2:59:399:2):",
+    blank: (asked, all) => ({
+      format: 1, number: Math.max(0, ...all.map((r) => r.number)) + 1, name: "A new landing site",
+      at: /^\d+$/.test(asked) ? Number(asked) : asked,
+    }),
+  },
   live_objects: {
     title: "Object in the game", plural: "Objects in the game", view: "live", history: "live_object",
     key: (r) => String(r.number), columns: ["Name", "Prototype", "Where"],
@@ -44,7 +57,7 @@ const KINDS = {
 };
 
 const historyKey = (kind, key) => (kind === "assemblies" ? `#O${key}`
-  : kind === "live_objects" ? `#I${key}` : `${KINDS[kind].history}:${key}`);
+  : kind === "live_objects" ? `#I${key}` : kind === "landing_sites" ? `landing:${key}` : `${KINDS[kind].history}:${key}`);
 const link = (k, key) => `#/${k.view}/${encodeURIComponent(key)}`;
 
 function listView(kind) {
@@ -69,20 +82,20 @@ function listView(kind) {
     return [
       h("h1", {}, `${k.plural} (${all.length})`),
       h("div", { class: "actions" }, search,
-        k.fixed ? "" : h("button", { type: "button", onclick: () => make(kind) }, `New ${k.title.toLowerCase()}`)),
+        k.fixed ? "" : h("button", { type: "button", onclick: () => make(kind, all) }, `New ${k.title.toLowerCase()}`)),
       h("table", {}, h("thead", {}, h("tr", {},
-        h("th", {}, k.title === "Assembly" || kind === "live_objects" ? "Number" : "Name"), ...k.columns.map((c) => h("th", {}, c)),
+        h("th", {}, k.title === "Assembly" || kind === "live_objects" || kind === "landing_sites" ? "Number" : "Name"), ...k.columns.map((c) => h("th", {}, c)),
         h("th", {}, "You may edit"))), body),
     ];
   };
 }
 
-async function make(kind) {
+async function make(kind, all) {
   const k = KINDS[kind];
   const asked = prompt(k.ask)?.trim();
   if (!asked) return;
   await trying(async () => {
-    const r = await call("POST", `/admin/${kind}`, { body: k.blank(asked) });
+    const r = await call("POST", `/admin/${kind}`, { body: k.blank(asked, all) });
     const key = decodeURIComponent(r.headers.get("Location").split("/").pop()); // (as the game keys it)
     goTo(link(k, key), `${k.title} ${key} made.`);
   });

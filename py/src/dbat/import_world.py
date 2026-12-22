@@ -6,7 +6,8 @@ into the database, in place of the world it had:
 
 The database is dbat.sqlite3 in DATA_DIR, or the one the settings name (dbat/settings.py), or --database's. The whole
 world goes in, or none of it; then each kind is read back and compared with its files. The old world's planet room
-flags go in as planet zones (storage/planets.py). The files are left as they are, and it can be run again: the
+flags go in as planet zones (storage/planets.py), and its tables of where to land, launch and warp as landing sites
+and the planets' settings (storage/landing.py). The files are left as they are, and it can be run again: the
 accounts and everything else in the database stay. Shut the game down first."""
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database
 from dbat.database.world import SqlWorld
 from dbat.load_error import LoadError
 from dbat.settings import SettingsError, load_settings
+from dbat.storage.landing import LandingMade, landing_from_tables
 from dbat.storage.planets import PlanetsMade, planets_from_flags
 from dbat.storage.world_files import read_world_files
 from dbat.storage.world_store import WorldKind
@@ -37,6 +39,7 @@ class ImportFailed(Exception):
 class Imported:
     counts: dict[WorldKind, int]  # how many of each kind went in
     planets: PlanetsMade  # what the planet flags made
+    landing: LandingMade  # what the old landing tables made
 
 
 def import_world(data_dir: Path, database: Path | None = None) -> Imported:
@@ -46,6 +49,7 @@ def import_world(data_dir: Path, database: Path | None = None) -> Imported:
     except LoadError as e:
         raise ImportFailed(e.text()) from None
     planets = planets_from_flags(documents)
+    landing = landing_from_tables(documents)
     engine = open_database(str(database or data_dir / DATABASE_FILE))
     try:
         store = SqlWorld(engine)
@@ -57,7 +61,7 @@ def import_world(data_dir: Path, database: Path | None = None) -> Imported:
         raise ImportFailed(f"the database refused: {e.__cause__ or e}") from e
     finally:
         engine.dispose()
-    return Imported({kind: len(docs) for kind, docs in documents.items()}, planets)
+    return Imported({kind: len(docs) for kind, docs in documents.items()}, planets, landing)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -74,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
     print("Imported: " + ", ".join(f"{n} {kind.replace('_', ' ')}" for kind, n in imported.counts.items()) + ".")
     if imported.planets:
         print(f"The planet flags: {imported.planets.text()}.")
+    if imported.landing:
+        print(f"Landing: {imported.landing.text()}.")
     return 0
 
 

@@ -211,9 +211,12 @@ def _fields(spec: Spec) -> dict[str, Any]:
 # ---- the tables ----
 
 
-def _fk(ref: Ref, name: str, *, nullable: bool = True) -> Column[Any]:
-    # (deferred: a save writes what it names in the same transaction, in any order)
-    deferred = ForeignKey(f"{ref.table}.{ref.column}", ondelete=ref.ondelete, deferrable=True, initially="DEFERRED")
+def _fk(ref: Ref, name: str, *, nullable: bool = True, cycle: bool = False) -> Column[Any]:
+    # (deferred: a save writes what it names in the same transaction, in any order; a cycle's, made after the tables,
+    # so that they can be sorted: a zone's places name rooms, which are its children)
+    deferred = ForeignKey(
+        f"{ref.table}.{ref.column}", ondelete=ref.ondelete, deferrable=True, initially="DEFERRED", use_alter=cycle
+    )
     return Column(name, Integer, deferred, nullable=nullable, index=True)
 
 
@@ -224,7 +227,7 @@ _LEADS_NOWHERE = Ref("rooms", ondelete="SET NULL")  # an exit to a room deleted 
 def _place_columns(table: str, prefix: str, nullable: bool, in_list: bool = False) -> list[Any]:
     p = f"{prefix}_"
     columns: list[Any] = [
-        _fk(_IN_LIST if in_list else _LEADS_NOWHERE if nullable else Ref("rooms"), f"{p}room"),
+        _fk(_IN_LIST if in_list else _LEADS_NOWHERE if nullable else Ref("rooms"), f"{p}room", cycle=table == "zones"),
         Column(f"{p}grid", Text),  # "area", "structure", "vehicle"
         Column(f"{p}grid_number", Integer),  # none: the one it's in (a prototype's own tiles)
         Column(f"{p}x", Integer),

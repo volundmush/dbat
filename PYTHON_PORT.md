@@ -152,6 +152,11 @@ Under `py/src/dbat`:
   gravity of 10 is its zone's. The flags stay in `RoomFlag` for the old files (and a script's `roomflag(earth)`, which
   asks the planet), but the panel doesn't offer them. A script's `%room.planet%` is the key. `location.vicinity()` is a message's "surrounding area": a room's
   zone, a tile's Area, or where a Structure stands (`send_to_vicinity`, `fly_zone`).
+- **Landing is data** (`entities/landing.py`, `g.landing_sites`): a landing site is a place with the name it is landed
+  at by, for flyers, ships or both, or a ship's pad's code; it is on its place's planet. A planet's zone has its
+  `orbit`, `warp_point` and `launch_from` (places), and `dragon_balls` (inherited). The import makes them of the old
+  tables (`legacy/landing.py`, `storage/landing.py`), the flyers' and ships' differences kept; the panel edits them.
+  Until M4b the game still lands by the old tables.
 - **A room holds its resets** (`room.resets`, `entities/resets.py`): what comes back there when its zone resets. A mob
   holds what it wears and carries, and an object its contents.
 - **Characters and objects have a `location`** (`entities/location.py`), and so does whatever stores a place: exits,

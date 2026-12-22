@@ -15,6 +15,7 @@ __all__ = ["WorldKind", "WorldStore"]
 type WorldKind = Literal[
     "zones",
     "areas",
+    "landing_sites",
     "structure_prototypes",
     "vehicle_prototypes",
     "triggers",

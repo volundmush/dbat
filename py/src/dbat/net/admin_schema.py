@@ -215,6 +215,32 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "gravity": _As(
             title="Gravity", help="Its rooms' gravity where they have none of their own; none: its parent's.", least=0
         ),
+        "orbit": _As(
+            title="Orbit (a planet's)",
+            help='The place above the planet ("50", "#A1:5:5:0"): launching goes there, and its landing sites are '
+            "landed on from there.",
+        ),
+        "warp_point": _As(title="Warp point (a planet's)", help="Where shipwarp takes a ship to the planet."),
+        "launch_from": _As(
+            title="Fly off from (a planet's)",
+            help="If given, the one place flyers may fly off the planet from (ships launch from anywhere).",
+        ),
+        "dragon_balls": _As(
+            title="Shadow dragons scatter here",
+            help="Whether the shadow dragons may scatter to its rooms; none: as the zone it is in says.",
+        ),
+    },
+    "LandingSiteFile": {
+        "format": _As(title="Format", fixed=True),
+        "number": _As(title="Number", fixed=True),
+        "name": _As(title="Name", help='What it is landed at by ("land Nexus City"), and listed as.'),
+        "at": _As(title="Place", help='A room ("300") or a tile ("#A2:59:399:2"): its planet is the one it is on.'),
+        "flyers": _As(title="Flyers land here"),
+        "ships": _As(title="Ships land here"),
+        "pad": _As(
+            title="Landing pad's code",
+            help='A ship\'s pad, landed on by this code ("pilot land 1") instead of its name, and not listed.',
+        ),
     },
     "AreaFile": {
         "format": _As(title="Format", fixed=True),
@@ -528,6 +554,7 @@ _TITLES = {
     "TextDocument": "Text page",
     "LiveObjectDocument": "Object in the game",
     "HouseDocument": "House",
+    "LandingSiteFile": "Landing site",
 }
 
 

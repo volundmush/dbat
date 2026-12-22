@@ -21,6 +21,7 @@ from pydantic_core import from_json
 from dbat.consts import Direction, ExitFlag, RoomFlag, Sector, WearSlot, ZoneFlag
 from dbat.entities import Room, Zone
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileOverride
+from dbat.entities.landing import LandingSite
 from dbat.entities.location import GridKind, Location
 from dbat.entities.resets import (
     AttachTrigger,
@@ -50,6 +51,7 @@ __all__ = [
     "BadDocument",
     "ExtraFile",
     "FileModel",
+    "LandingSiteFile",
     "RoomDocument",
     "StructurePrototypeFile",
     "VehiclePrototypeFile",
@@ -68,6 +70,8 @@ __all__ = [
     "game_text",
     "index_dumps",
     "index_loads",
+    "landing_site_document",
+    "landing_site_from_file",
     "loads",
     "member_named",
     "name_of",
@@ -222,10 +226,26 @@ class ZoneSettings(FileModel):
     planet: str | None = None  # the planet it is, by key ("earth"): the zones in it are on that planet
     planet_name: str = ""  # the planet's name as players see it
     gravity: int | None = None  # its rooms' gravity where they have none of their own (else its parent's)
+    orbit: int | str | None = None  # a planet's sky: launching goes there, its landing sites are landed on from there
+    warp_point: int | str | None = None  # a planet's: where shipwarp takes a ship to it
+    launch_from: int | str | None = None  # a planet's: the one place flyers may fly off it from, if there is one
+    dragon_balls: bool | None = None  # whether the shadow dragons may scatter in it (none: as its parent says)
 
 
 class ZoneFile(ZoneSettings):
     rooms: list[RoomFile] = []
+
+
+class LandingSiteFile(FileModel):
+    """A landing site (entities/landing.py): its place, and the name it is landed at by, or a ship's pad's code."""
+
+    format: Literal[1]
+    number: int
+    name: str
+    at: int | str  # a room's number, or a tile as "#A2:59:399:2"
+    flyers: bool = True
+    ships: bool = True
+    pad: str | None = None  # a ship's landing pad: landed on by this code, and not listed by name
 
 
 def _as_tuple(v: object) -> object:
@@ -467,11 +487,14 @@ def fill_zone(zone: Zone, f: ZoneSettings) -> None:
         raise BadDocument("it can't be in itself")
     if f.planet is not None and not f.planet:
         raise BadDocument("a planet needs a key")
+    places = tuple(_place(zone.world, v) for v in (f.orbit, f.warp_point, f.launch_from))
     zone.number = zone_vnum(f.number)
     zone.name, zone.builders = f.name, f.builders
     zone.numbers = vnum_range(f.lowest, f.highest) if f.lowest is not None and f.highest is not None else None
     zone.parent = zone_vnum(f.parent) if f.parent is not None else None
     zone.planet, zone.planet_name, zone.gravity = f.planet, f.planet_name, f.gravity
+    zone.orbit, zone.warp_point, zone.launch_from = places
+    zone.dragon_balls = f.dragon_balls
     zone.lifespan, zone.reset_mode = f.lifespan, f.reset_mode
     zone.min_level, zone.max_level = f.min_level, f.max_level
     zone.zone_flags = flags
@@ -777,6 +800,10 @@ def zone_document(zone: Zone) -> ZoneSettings:
         planet=zone.planet,
         planet_name=zone.planet_name,
         gravity=zone.gravity,
+        orbit=_place_value(zone.orbit),
+        warp_point=_place_value(zone.warp_point),
+        launch_from=_place_value(zone.launch_from),
+        dragon_balls=zone.dragon_balls,
     )
 
 
@@ -884,3 +911,32 @@ def prototype_dumps(p: Prototype) -> str:
 
 def index_dumps(next_number: int) -> str:
     return AreaIndex(next=next_number).model_dump_json(indent=2) + "\n"
+
+
+# ---- landing sites ----
+
+
+def landing_site_from_file(g: GameWorld, f: LandingSiteFile) -> LandingSite:
+    """The site a document is; BadDocument if it can't be."""
+    if not f.name.strip():
+        raise BadDocument("a landing site needs a name")
+    if f.pad is not None and not f.pad.strip():
+        raise BadDocument("a pad's code can't be empty")
+    if not (f.flyers or f.ships):
+        raise BadDocument("a landing site is for flyers, ships or both")
+    at = _place(g, f.at)
+    if not at:
+        raise BadDocument("a landing site needs a place")
+    return LandingSite(f.number, f.name, at, f.flyers, f.ships, f.pad)
+
+
+def landing_site_document(site: LandingSite) -> LandingSiteFile:
+    return LandingSiteFile(
+        format=1,
+        number=site.number,
+        name=file_text(site.name),
+        at=cast("int | str", _place_value(site.at)),
+        flyers=site.flyers,
+        ships=site.ships,
+        pad=site.pad,
+    )
