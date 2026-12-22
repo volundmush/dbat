@@ -768,6 +768,7 @@ def room_to(g: GameWorld, dir_: Direction, to: room_vnum, sect: Sector | None = 
 
 
 def orbiting(att: Character, above: room_vnum, landings: list[int]) -> None:
+    """... above the planet whose orbit is that room (moved() puts its landing rooms on it), the rooms named stocked."""
     g = att.world
     for landing in landings:
         kit.room_stock(g, room_vnum(landing))

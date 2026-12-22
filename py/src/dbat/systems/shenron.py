@@ -76,8 +76,12 @@ _SHENRON_SKY = {
     285: "@DThe lightning stops suddenly, but the sky remains mostly dark.@n\r\n",
     0: "@DThe sky grows brighter again as the clouds disappear magicly.@n\r\n",
 }
-# Where the shadow dragons may scatter to
-_SCATTER_PLANETS = frozenset(("earth", "vegeta", "frigid", "aether", "namek", "konack", "yardrat"))
+
+
+def _scatters_to(there: Location) -> bool:
+    """Whether a shadow dragon may scatter to the room: its zone (or one it is in) says the Dragon Balls may."""
+    zone = there.zone if there.exists() else None
+    return zone is not None and zone.scatters_dragon_balls()
 
 
 def shenron_tick(g: GameWorld) -> None:
@@ -89,8 +93,8 @@ def shenron_tick(g: GameWorld) -> None:
         count = g.DRAGONC
         if count in _SHENRON_ROOM:
             g.DRAGONR.send(_SHENRON_ROOM[count])
-        if count in _SHENRON_SKY:
-            g.send_to_planet(0, "earth", _SHENRON_SKY[count])
+        if count in _SHENRON_SKY and (planet := g.DRAGONR.planet) is not None:
+            g.send_to_planet(0, planet, _SHENRON_SKY[count])
         if count == 290:
             dragon = g.characters.find(g.EDRAGON_uid)
             if dragon is not None:
@@ -121,8 +125,11 @@ def shenron_tick(g: GameWorld) -> None:
     g.WISH[0] = 0
     g.WISH[1] = 0
     place = 0
+    if not any(_scatters_to(g.at(n)) for n in range(200, 20001)):
+        mud_log("SYSERR: the shadow dragons have nowhere to scatter to (no zone's dragon_balls is set).")
+        place = len(_DRAGONS)
     while place < len(_DRAGONS):
-        if there.exists() and there.planet in _SCATTER_PLANETS:
+        if _scatters_to(there):
             setattr(g, _DRAGONS[place][0], there)
             place += 1
         there = g.at(rand_number(g, 200, 20000))

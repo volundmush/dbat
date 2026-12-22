@@ -64,6 +64,7 @@ from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
+from dbat.systems import landing
 from dbat.systems.broadcast import fly_zone, send_to_scouter, send_to_sense
 from dbat.systems.guild import slot_count
 from dbat.systems.houses import House_can_enter
@@ -322,209 +323,7 @@ def carry_drop(ch: Character, type_: int) -> None:
     nn(vict).set_carrier(None)
 
 
-@dataclass(frozen=True, slots=True)
-class _Orbit:
-    """A planet's sky: the room above it, where it can be landed at (and where, if the place named is unknown), and
-    the list of places shown."""
-
-    above: room_vnum
-    places: tuple[tuple[str, int], ...]
-    otherwise: room_vnum
-    shown: str
-
-
-_EARTH = (
-    ("Nexus City", 300),
-    ("South Ocean", 800),
-    ("Nexus Field", 1150),
-    ("Cherry Blossom Mountain", 1180),
-    ("Sandy Desert", 1287),
-    ("Northern Plains", 1428),
-    ("Korin's Tower", 1456),
-    ("Kami's Lookout", 1506),
-    ("Shadow Forest", 1636),
-    ("Decrepit Area", 1710),
-    ("West City", 19510),
-    ("Hercule Beach", 2141),
-    ("Satan City", 13020),
-)
-_FRIGID = (
-    ("Ice Crown City", 4264),
-    ("Ice Highway", 4300),
-    ("Topica Snowfield", 4351),
-    ("Glug's Volcano", 4400),
-    ("Platonic Sea", 4600),
-    ("Slave City", 4800),
-    ("Acturian Woods", 5100),
-    ("Desolate Demesne", 5150),
-    ("Chateau Ishran", 5165),
-    ("Wyrm Spine Mountain", 5200),
-    ("Cloud Ruler Temple", 5500),
-    ("Koltoan Mine", 4944),
-)
-_KONACK = (
-    ("Tiranoc City", 8006),
-    ("Great Oroist Temple", 8300),
-    ("Elzthuan Forest", 8400),
-    ("Mazori Farm", 8447),
-    ("Dres", 8500),
-    ("Colvian Farm", 8600),
-    ("St Alucia", 8700),
-    ("Meridius Memorial", 8800),
-    ("Desert of Illusion", 8900),
-    ("Plains of Confusion", 8954),
-    ("Turlon Fair", 9200),
-    ("Wetlands", 9700),
-    ("Kerberos", 9855),
-    ("Shaeras Mansion", 9864),
-    ("Slavinus Ravine", 9900),
-    ("Furian Citadel", 9949),
-)
-_VEGETA = (
-    ("Vegetos City", 2226),
-    ("Blood Dunes", 2600),
-    ("Ancestral Mountains", 2616),
-    ("Destopa Swamp", 2709),
-    ("Pride forest", 2800),
-    ("Pride Tower", 2899),
-    ("Ruby Cave", 2615),
-)
-_NAMEK = (
-    ("Senzu Village", 11600),
-    ("Guru's House", 10182),
-    ("Crystalline Cave", 10474),
-    ("Elder Village", 13300),
-    ("Frieza's Ship", 10203),
-    ("Kakureta Village", 10922),
-)
-_AETHER = (
-    ("Haven City", 12010),
-    ("Serenity Lake", 12103),
-    ("Kaiju Forest", 12300),
-    ("Ortusian Temple", 12400),
-    ("Silent Glade", 12480),
-)
-_YARDRAT = (("Yardra City", 14008), ("Jade Forest", 14100), ("Jade Cliffs", 14200), ("Mount Valaria", 14300))
-_CERRIA = (("Cerria Colony", 17531), ("Crystalline Forest", 7950), ("Fistarl Volcano", 17420))
-_ZENNITH = (("Utatlan City", 3412), ("Zenith Jungle", 3520), ("Ancient Castle", 19600))
-_KANASSA = (("Aquis City", 14904), ("Yunkai Pirate Base", 15655))
-_ARLIA = (("Janacre", 16009), ("Arlian Wasteland", 16544), ("Arlia Mine", 16600))
-
-_YOU_GUESS = "You don't know where that made up place is, but decided to land anyway."
-
-_ORBITS = (
-    _Orbit(
-        room_vnum(50),
-        _EARTH,
-        room_vnum(300),
-        "@D------------------[ @GEarth@D ]------------------@c\n"
-        "Nexus City, South Ocean, Nexus field, Cherry Blossom Mountain,\n"
-        "Sandy Desert, Northern Plains, Korin's Tower, Kami's Lookout,\n"
-        "Shadow Forest, Decrepit Area, West City, Hercule Beach, Satan City.\n"
-        "@D---------------------------------------------@n\n",
-    ),
-    _Orbit(
-        room_vnum(51),
-        _FRIGID,
-        room_vnum(4264),
-        "@D------------------[ @CFrigid@D ]------------------@c\n"
-        "Ice Crown City, Ice Highway, Topica Snowfield, Glug's Volcano,\n"
-        "Platonic Sea, Slave City, Acturian Woods, Desolate Demesne,\n"
-        "Chateau Ishran, Wyrm Spine Mountain, Cloud Ruler Temple, Koltoan mine.\n"
-        "@D---------------------------------------------@n\n",
-    ),
-    _Orbit(
-        room_vnum(52),
-        _KONACK,
-        room_vnum(8006),
-        "@D------------------[ @MKonack@D ]------------------@c\n"
-        "Great Oroist Temple, Elzthuan Forest, Mazori Farm, Dres,\n"
-        "Colvian Farm, St Alucia, Meridius Memorial, Desert of Illusion,\n"
-        "Plains of Confusion, Turlon Fair, Wetlands, Kerberos,\n"
-        "Shaeras Mansion, Slavinus Ravine, Furian Citadel.\n"
-        "@D---------------------------------------------@n\n",
-    ),
-    _Orbit(
-        room_vnum(53),
-        _VEGETA,
-        room_vnum(2226),
-        "@D------------------[ @YVegeta@D ]------------------@c\n"
-        "Vegetos City, Blood Dunes, Ancestral Mountains, Destopa Swamp,\n"
-        "Pride Forest, Pride tower, Ruby Cave.\n"
-        "@D---------------------------------------------@n\n",
-    ),
-    _Orbit(
-        room_vnum(54),
-        _NAMEK,
-        room_vnum(11600),
-        "@D------------------[ @gNamek@D ]------------------@c\n"
-        "Senzu Village, Guru's House, Crystalline Cave, Elder Village,\n"
-        "Frieza's Ship, Kakureta Village.\n"
-        "@D---------------------------------------------@n\n",
-    ),
-    _Orbit(
-        room_vnum(55),
-        _AETHER,
-        room_vnum(12010),
-        "@D------------------[ @BAether@D ]-----------------@c\n"
-        "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n"
-        "Silent Glade.\n"
-        "@D--------------------------------------------@n\n",
-    ),
-    _Orbit(
-        room_vnum(56),
-        _YARDRAT,
-        room_vnum(14008),
-        "@D-----------------[ @mYardrat@D ]-----------------@c\n"
-        "Yardra City, Jade Forest, Jade Cliffs, Mount Valaria.\n"
-        "@D-------------------------------------------@n\n",
-    ),
-    _Orbit(
-        room_vnum(198),
-        _CERRIA,
-        room_vnum(17531),
-        "@D------------------[ @MCerria@D ]------------------@c\n"
-        "Cerria Colony, Fistarl Volcano, Crystalline Forest.\n"
-        "@D---------------------------------------------@n\n",
-    ),
-    _Orbit(
-        room_vnum(57),
-        _ZENNITH,
-        room_vnum(3412),
-        "@D-----------------[ @CZennith@D ]-----------------@c\n"
-        "Utatlan City, Zenith Jungle, Ancient Castle.\n"
-        "@D-------------------------------------------@n\n",
-    ),
-    _Orbit(
-        room_vnum(58),
-        _KANASSA,
-        room_vnum(14904),
-        "@D-----------------[ @CKanassa@D ]-----------------@c\n"
-        "Aquis City, Yunkai Pirate Base.\n"
-        "@D-------------------------------------------@n\n",
-    ),
-    _Orbit(
-        room_vnum(59),
-        _ARLIA,
-        room_vnum(16009),
-        "@D------------------[ @MArlia@D ]------------------@c\n"
-        "Janacre, Arlian Wasteland, Arlia Mine.\n"
-        "@D---------------------------------------------@n\n",
-    ),
-)
-
-
-def _orbit_at(where: Location) -> _Orbit | None:
-    return next((o for o in _ORBITS if o.above == where.vnum), None)
-
-
-def _land_location(ch: Character, o: _Orbit, arg: str) -> room_vnum:
-    """Where ch lands from this orbit, for the place named."""
-    place = next((room for name, room in o.places if arg.lower() == name.lower()), None)
-    if place is not None:
-        return room_vnum(place)
-    ch.send(_YOU_GUESS)
-    return o.otherwise
+_YOU_GUESS = "You don't know where that made up place is, but decided to land anyway.\r\n"
 
 
 class CmdLand(Command):
@@ -532,40 +331,52 @@ class CmdLand(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         argument = skip_spaces(argument)
-        o = _orbit_at(ch.location)
+        planet = landing.orbited(ch.location)
 
         if not argument:
-            if o is None:
+            if planet is None:
                 ch.send("You are not even in the lower atmosphere of a planet!\r\n")
                 return
             ch.send("Land where?\n")
-            ch.send(o.shown)
+            ch.send(landing.landing_menu(planet, landing.sites_on(planet, ships=False)))
             return
-        if o is None:
+        if planet is None:
             ch.send("You are not above a planet!\r\n")
             return
 
-        landing = _land_location(ch, o, argument)
-        was_in = ch.location
-        ch.send(
-            "You descend through the upper atmosphere, and coming down through the clouds you land quickly on the "
-            "ground below.\r\n"
-        )
-        # Where it will be, as sensed from there, told to those it leaves
-        ch.leave()
-        ch.put_at(g.at(landing))
-        where = ch.sense_location()
-        ch.leave()
-        ch.put_at(was_in)
-        act(f"@C$n@Y flies down through the atmosphere toward @G{where}@Y!@n", ch)
-        ch.leave()
-        ch.put_at(g.at(landing))
-        fly_zone(ch.location, "can be seen landing from space nearby!@n\r\n", ch)
-        send_to_sense(1, "landing on the planet", ch)
-        send_to_scouter("A powerlevel signal has been detected landing on the planet", ch, 0, 1)
-        act("$n comes down from high above in the sky and quickly lands on the ground.", ch)
+        sites = landing.sites_on(planet, ships=False)
+        site = landing.site_named(sites, argument)
+        if site is None:
+            if not sites:
+                ch.send("There is nowhere to land down there.\r\n")
+                return
+            ch.send(_YOU_GUESS)
+            site = sites[0]
+        _land_at(ch, site.at)
+
+
+def _land_at(ch: Character, landing_at: Location) -> None:
+    """ch coming down from the sky to there."""
+    was_in = ch.location
+    ch.send(
+        "You descend through the upper atmosphere, and coming down through the clouds you land quickly on the "
+        "ground below.\r\n"
+    )
+    # Where it will be, as sensed from there, told to those it leaves
+    ch.leave()
+    ch.put_at(landing_at)
+    where = ch.sense_location()
+    ch.leave()
+    ch.put_at(was_in)
+    act(f"@C$n@Y flies down through the atmosphere toward @G{where}@Y!@n", ch)
+    ch.leave()
+    ch.put_at(landing_at)
+    fly_zone(ch.location, "can be seen landing from space nearby!@n\r\n", ch)
+    send_to_sense(1, "landing on the planet", ch)
+    send_to_scouter("A powerlevel signal has been detected landing on the planet", ch, 0, 1)
+    act("$n comes down from high above in the sky and quickly lands on the ground.", ch)
 
 
 def _walk_cost(ch: Character) -> int:
@@ -2256,9 +2067,8 @@ def _check_swim(ch: Character) -> bool:
     return can
 
 
-def _fly_to_space(ch: Character, space: room_vnum) -> None:
-    """Takes off from the planet into the space room."""
-    g = ch.world
+def _fly_to_space(ch: Character, space: Location) -> None:
+    """Takes off from the planet into the space above it."""
     ch.reveal_hiding(0)
     ch.altitude = 2
     set_flag(ch, AffFlag.FLYING, True)
@@ -2277,28 +2087,12 @@ def _fly_to_space(ch: Character, space: room_vnum) -> None:
         "upward!@n",
     )
     ch.leave()
-    ch.put_at(g.at(space))
+    ch.put_at(space)
     act("@C$n blasts up from the atmosphere below and then comes to a stop.@n", ch)
     ch.send("@mOOC: Use the command 'land' to return to the planet from here.@n\r\n")
     if ch.race is not Race.ANDROID:
         ch.lose_ki(ch.maximum_ki() // 10, 0)
     ch.wait = PULSE_3SEC
-
-
-# By the planet's key, the space above it, and the one room it can be left from if there is one
-_LAUNCHES: dict[str, tuple[room_vnum, room_vnum | None]] = {
-    "earth": (room_vnum(50), None),
-    "cerria": (room_vnum(198), None),
-    "vegeta": (room_vnum(53), None),
-    "kanassa": (room_vnum(58), room_vnum(14904)),
-    "frigid": (room_vnum(51), None),
-    "konack": (room_vnum(52), None),
-    "namek": (room_vnum(54), None),
-    "aether": (room_vnum(55), None),
-    "yardrat": (room_vnum(56), None),
-    "arlia": (room_vnum(59), None),
-    "zenith": (room_vnum(57), None),
-}
 
 
 def _fly_space(ch: Character) -> None:
@@ -2313,15 +2107,16 @@ def _fly_space(ch: Character) -> None:
         ch.send("You are too busy fighting!")
         return
     here = ch.location
-    launch = _LAUNCHES.get(here.planet or "")
-    if launch is not None:
-        space, only_from = launch
-        if only_from is not None and here != g.at(only_from):
-            ch.send("You can only fly off the planet from the launchpad of Aquis.\r\n")
-        else:
-            _fly_to_space(ch, space)
+    planet = landing.planet_of(here)
+    if planet is None or not planet.orbit:
+        ch.send("You are not on a planet.\r\n")
         return
-    ch.send("You are not on a planet.\r\n")
+    only_from = planet.launch_from
+    if only_from and here != only_from:
+        site = landing.site_at(g, only_from)
+        ch.send(f"You can only fly off the planet from {site.name if site is not None else only_from.name}.\r\n")
+        return
+    _fly_to_space(ch, planet.orbit)
 
 
 def _take_off(ch: Character, altitude: int, to_char: str, to_room: str) -> None:

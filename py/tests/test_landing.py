@@ -1,6 +1,7 @@
-"""Landing as data (the migration's M4a): the old tables of where flyers and ships land, launch and warp made landing
+"""Landing as data (the migration's M4): the old tables of where flyers and ships land, launch and warp made landing
 sites and planets' settings as the world is imported (storage/landing.py), kept in the database and its files, gone
-with a room deleted, and edited in the admin panel. (The game still lands by the old tables: M4b reads these.)"""
+with a room deleted, edited in the admin panel, and what the game lands, launches, warps and scatters the Dragon Balls
+by (systems/landing.py)."""
 
 from __future__ import annotations
 
@@ -13,9 +14,13 @@ import pytest
 from admin_serving import AdminSite, admin_site_fixture, bearer_for
 from pydantic import BaseModel
 
-from dbat.consts import AdminLevel
+from dbat.consts import AdminLevel, ContainerFlag, Sector
+from dbat.consts.itemdata import VAL_CONTROL_FUEL, VAL_CONTROL_VEHICLE
+from dbat.entities.flags import set_flag
 from dbat.harness import th
-from dbat.legacy.landing import FLYER_SITES, PADS, SHIP_SITES
+from dbat.harness.scene_kit import landing_rooms_on_planet, room_set_planet
+from dbat.harness.scene_parts import focused
+from dbat.legacy.landing import FLYER_SITES, ORBITS, PADS, SHIP_SITES
 from dbat.net import admin_kinds, admin_writes
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
@@ -24,8 +29,10 @@ from dbat.storage.world_files import read_world_files, write_world_files
 from dbat.storage.world_json import LandingSiteFile, RoomFile, ZoneFile, zone_document
 from dbat.storage.world_store import WorldKind
 from dbat.structs import GameWorld
+from dbat.systems import landing
+from dbat.systems.shenron import _scatters_to  # pyright: ignore[reportPrivateUsage]
 from dbat.util.asserts import nn
-from dbat.vnum import room_vnum, zone_vnum
+from dbat.vnum import obj_vnum, room_vnum, zone_vnum
 
 _FIXTURES = (admin_site_fixture,)
 
@@ -185,3 +192,144 @@ def test_the_routes(admin_site: AdminSite) -> None:
         assert props["orbit"]["title"] == "Orbit (a planet's)"
 
     admin_site.run(client)
+
+
+def _on_planets(g: GameWorld) -> None:
+    """The fixture's landing rooms put on their planets, as the harness does when it moves someone to an orbit."""
+    for orbit in ORBITS.values():
+        landing_rooms_on_planet(g, room_vnum(orbit))
+
+
+def _at(g: GameWorld, n: int, name: str = "Alpha") -> Any:
+    ch = th.th_player(g, name, AdminLevel.MORTAL)
+    ch.leave()
+    ch.put_at(g.at(n))
+    th.th_take_output(ch)
+    return ch
+
+
+def test_flyers_land_at_the_sites(world: GameWorld) -> None:
+    g = world
+    _on_planets(g)
+    earth = _planet(g, "earth")
+    assert landing.orbited(g.at(50)) is earth and landing.orbited(g.at(300)) is None
+    flyers = landing.sites_on(earth, ships=False)
+    assert [s.name for s in flyers][:2] == ["Nexus City", "South Ocean"] and flyers[-1].at == g.at(13020)
+    assert [s.at for s in landing.sites_on(earth, ships=True) if s.name == "Satan City"] == [g.at(1150)]
+
+    ch = _at(g, 50)
+    th.th_type(ch, "land")
+    shown = th.th_output(ch)
+    assert (
+        "Land where?" in shown
+        and "[ Earth ]" in shown
+        and "Satan City." in shown
+        and "Nexus City, South Ocean" in shown
+    )
+    th.th_type(ch, "land kami's lookout")
+    assert ch.location == g.at(1506)
+
+    # a site added is landed at; one made ships-only isn't, by flyers
+    room_set_planet(g, room_vnum(330), "earth")  # (a site is on the planet its place is on)
+    nn(admin_kinds.create(g, BOSS, SITES, _site(number=200, name="Quiet Field", at=330)))
+    ch = _at(g, 50)
+    th.th_type(ch, "land quiet field")
+    assert ch.location == g.at(330)
+    nn(admin_kinds.put(g, BOSS, SITES, 200, _site(number=200, name="Quiet Field", at=330, flyers=False), "*"))
+    ch = _at(g, 50)
+    th.th_type(ch, "land quiet field")
+    assert "made up place" in th.th_output(ch) and ch.location == g.at(300)  # (the first of Earth's)
+
+    ch = _at(g, 300)
+    th.th_type(ch, "land")
+    assert "not even in the lower atmosphere" in th.th_output(ch)
+
+
+def test_flying_off_a_planet(world: GameWorld) -> None:
+    g = world
+    _on_planets(g)
+    kanassa = _planet(g, "kanassa")
+    ch = _at(g, 15655)
+    assert landing.planet_of(ch.location) is kanassa and kanassa.launch_from == g.at(14904)
+    focused(ch)
+    nn(ch.location.place).sector_type = Sector.FIELD
+    th.th_type(ch, "fly space")
+    assert "You can only fly off the planet from Aquis City." in th.th_output(ch)
+    ch.leave()
+    ch.put_at(g.at(14904))
+    nn(ch.location.place).sector_type = Sector.FIELD
+    th.th_take_output(ch)
+    th.th_type(ch, "fly space")
+    assert ch.location == g.at(58)
+
+
+def test_ships_land_on_pads(world: GameWorld) -> None:
+    g = world
+    _on_planets(g)
+    earth, zenith = _planet(g, "earth"), _planet(g, "zenith")
+    assert nn(landing.pad_on(earth, "1")).at == g.at(409) and nn(landing.pad_on(earth, "4365")).at == g.at(18904)
+    assert landing.pad_on(zenith, "1") is None and nn(landing.pad_on(zenith, "1983")).at == g.at(3508)
+    assert landing.pad_on(earth, "1983") is not None and landing.pad_on(_planet(g, "arlia"), "1983") is None
+
+
+def _ship(g: GameWorld, above: int) -> tuple[Any, Any]:
+    """The fixture's ship (334), its hatch closed, above there, and a pilot seated at its controls (337) in 301."""
+    ship = nn(g.read_object(obj_vnum(334)))
+    set_flag(ship, ContainerFlag.CLOSED, True)
+    ship.put_at(g.at(above))
+    controls = nn(g.read_object(obj_vnum(337)))
+    controls.value[VAL_CONTROL_VEHICLE] = 334
+    controls.value[VAL_CONTROL_FUEL] = 100
+    controls.put_at(g.at(301))
+    pilot = _at(g, 301, "Pilot")
+    th.th_type(pilot, "pilot ready")
+    th.th_take_output(pilot)
+    return ship, pilot
+
+
+def _piloted(pilot: Any, line: str) -> str:
+    pilot.wait = 0
+    th.th_type(pilot, line)
+    seen = th.th_output(pilot)
+    th.th_take_output(pilot)
+    return seen
+
+
+def test_ships_land_and_launch(world: GameWorld) -> None:
+    g = world
+    _on_planets(g)
+    ship, pilot = _ship(g, 50)
+    assert "Landing sequence aborted, improper coordinates." in _piloted(pilot, "pilot land 9")
+    assert ship.location == g.at(50)
+    assert "The ship has landed." in _piloted(pilot, "pilot land 1") and ship.location == g.at(409)
+    assert "The ship has reached low orbit." in _piloted(pilot, "pilot launch") and ship.location == g.at(50)
+    assert "slams into the ground" in _piloted(pilot, "pilot land kami's lookout") and ship.location == g.at(1506)
+    _piloted(pilot, "pilot launch")
+    seen = _piloted(pilot, "pilot land atlantis")
+    assert "made up place" in seen and ship.location == g.at(300)  # (the first of Earth's, for ships)
+
+    ship.leave()
+    ship.put_at(g.at(57))  # above Zenith: its only pad is 1983, so 1 aborts (it landed nowhere, quietly, before)
+    assert "Landing sequence aborted" in _piloted(pilot, "pilot land 1") and ship.location == g.at(57)
+    assert "The ship has landed." in _piloted(pilot, "pilot land 1983") and ship.location == g.at(3508)
+
+    ship.leave()
+    ship.put_at(g.at(301))  # (on no planet)
+    assert "You are not on a planet." in _piloted(pilot, "pilot launch")
+
+
+def test_shipwarp_and_launch_read_the_planets(world: GameWorld) -> None:
+    g = world
+    warps = [p.planet for p in landing.planets(g) if p.warp_point]
+    assert sorted(nn(w) for w in warps) == ["aether", "earth", "frigid", "konack", "namek", "vegeta"]
+    assert [p.planet for p in landing.planets(g) if not p.orbit] == ["neo"]  # (Neo Nirvana has no sky)
+
+
+def test_the_dragon_balls_scatter_where_the_zones_say(world: GameWorld) -> None:
+    g = world
+    _on_planets(g)
+    assert _scatters_to(g.at(300)) and not _scatters_to(g.at(16009))  # (Earth's, Arlia's)
+    assert not _scatters_to(g.at(50))  # (space)
+    earth = _planet(g, "earth")
+    earth.dragon_balls = False
+    assert not _scatters_to(g.at(300))

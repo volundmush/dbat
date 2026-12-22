@@ -156,7 +156,9 @@ Under `py/src/dbat`:
   at by, for flyers, ships or both, or a ship's pad's code; it is on its place's planet. A planet's zone has its
   `orbit`, `warp_point` and `launch_from` (places), and `dragon_balls` (inherited). The import makes them of the old
   tables (`legacy/landing.py`, `storage/landing.py`), the flyers' and ships' differences kept; the panel edits them.
-  Until M4b the game still lands by the old tables.
+  `land`, `fly space`, `pilot land`, `pilot launch`, `shipwarp` and the shadow dragons' scatter read them
+  (`systems/landing.py`): a planet's sites are those on it, the first of them where an unknown name lands. The fixture's
+  landing rooms are on no planet, so the harness's `orbiting()` puts them on theirs.
 - **A room holds its resets** (`room.resets`, `entities/resets.py`): what comes back there when its zone resets. A mob
   holds what it wears and carries, and an object its contents.
 - **Characters and objects have a `location`** (`entities/location.py`), and so does whatever stores a place: exits,

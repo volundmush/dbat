@@ -33,13 +33,13 @@ from dbat.entities.structures import Hatch, Structure
 from dbat.net.messages import To, act
 from dbat.registry import IdList
 from dbat.structs import GameWorld, obj_vnum, room_vnum
+from dbat.systems import landing
 from dbat.systems.class_ import invalid_class
 from dbat.systems.races import invalid_race
 from dbat.systems.search import SearchTarget, get_obj_in_list_vis
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
-from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas, fname, is_abbrev
 from dbat.vnum import raw_or_none
 lazy from dbat.storage.structures import save_structure
@@ -128,333 +128,6 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
         )
 
 
-# What a ship sees from each planet's low orbit: (the room it orbits, the lines)
-_SHIP_LOCATIONS = {
-    50: (
-        "@D------------------[ @GEarth@D ]------------------@c\n",
-        "Nexus City, South Ocean, Nexus field, Cherry Blossom Mountain,\n",
-        "Sandy Desert, Northern Plains, Korin's Tower, Kami's Lookout,\n",
-        "Shadow Forest, Decrepit Area, West City, Hercule Beach, Satan City.\n",
-        "@D---------------------------------------------@n\n",
-    ),
-    51: (
-        "@D------------------[ @CFrigid@D ]------------------@c\n",
-        "Ice Crown City, Ice Highway, Topica Snowfield, Glug's Volcano,\n",
-        "Platonic Sea, Slave City, Acturian Woods, Desolate Demesne,\n",
-        "Chateau Ishran, Wyrm Spine Mountain, Cloud Ruler Temple, Koltoan mine.\n",
-        "@D---------------------------------------------@n\n",
-    ),
-    52: (
-        "@D------------------[ @MKonack@D ]------------------@c\n",
-        "Great Oroist Temple, Elzthuan Forest, Mazori Farm, Dres,\n",
-        "Colvian Farm, St Alucia, Meridius Memorial, Desert of Illusion,\n",
-        "Plains of Confusion, Turlon Fair, Wetlands, Kerberos,\n",
-        "Shaeras Mansion, Slavinus Ravine, Furian Citadel.\n",
-        "@D---------------------------------------------@n\n",
-    ),
-    53: (
-        "@D------------------[ @YVegeta@D ]------------------@c\n",
-        "Vegetos City, Blood Dunes, Ancestral Mountains, Destopa Swamp,\n",
-        "Pride Forest, Pride tower, Ruby Cave.\n",
-        "@D---------------------------------------------@n\n",
-    ),
-    198: (
-        "@D------------------[ @MCerria@D ]------------------@c\n",
-        "Cerria Colony, Fistarl Volcano, Crystalline Forest.\n",
-        "@D---------------------------------------------@n\n",
-    ),
-    54: (
-        "@D------------------[ @gNamek@D ]------------------@c\n",
-        "Senzu Village, Guru's House, Crystalline Cave, Elder Village,\n",
-        "Frieza's Ship, Kakureta Village.\n",
-        "@D---------------------------------------------@n\n",
-    ),
-    55: (
-        "@D------------------[ @BAether@D ]-----------------@c\n",
-        "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n",
-        "Silent Glade.\n",
-        "@D--------------------------------------------@n\n",
-    ),
-    56: (
-        "@D-----------------[ @mYardrat@D ]-----------------@c\n",
-        "Yardra City, Jade Forest, Jade Cliffs, Mount Valaria.\n",
-        "@D-------------------------------------------@n\n",
-    ),
-    57: (
-        "@D-----------------[ @CZennith@D ]-----------------@c\n",
-        "Utatlan City, Zenith Jungle, Ancient Castle.\n",
-        "@D-------------------------------------------@n\n",
-    ),
-    58: (
-        "@D-----------------[ @CKanassa@D ]-----------------@c\n",
-        "Aquis City, Yunkai Pirate Base.\n",
-        "@D-------------------------------------------@n\n",
-    ),
-    59: (
-        "@D------------------[ @MArlia@D ]------------------@c\n",
-        "Janacre, Arlian Wasteland, Arlia Mine, Kemabra Wastes.\n",
-        "@D---------------------------------------------@n\n",
-    ),
-}
-
-
-def _disp_ship_locations(ch: Character, vehicle: Object) -> None:
-    where = vehicle.location
-    lines = _SHIP_LOCATIONS.get(raw_or_none(where.vnum))
-    if lines is None:
-        ch.send("You are not above a planet!\r\n")
-        return
-    for line in lines:
-        ch.send(line)
-
-
-# Where a ship lands: by the room it orbits, (the place's name, the room, and the range a random number added to it is
-# in, if any); then what it says landing somewhere unknown, and where that is
-_LANDINGS: dict[int, tuple[tuple[tuple[str, int, tuple[int, int] | None], ...], str, int]] = {
-    50: (  # Above Earth
-        (
-            ("Nexus City", 300, (0, 63)),
-            ("South Ocean", 800, (0, 99)),
-            ("Nexus Field", 1150, (-16, 28)),
-            ("Cherry Blossom Mountain", 1180, (0, 19)),
-            ("Sandy Desert", 1287, (0, 64)),
-            ("Northern Plains", 1428, (0, 55)),
-            ("Korin's Tower", 1456, None),
-            ("Kami's Lookout", 1506, (0, 30)),
-            ("Shadow Forest", 1600, (0, 66)),
-            ("Decrepit Area", 1710, None),
-            ("West City", 19510, None),
-            ("Hercule Beach", 2141, (0, 53)),
-            ("Satan City", 1150, (-16, 28)),
-        ),
-        "You don't know where that made up place is, but decided to land anyway.",
-        300,
-    ),
-    51: (  # Above Frigid
-        (
-            ("Ice Crown City", 4264, None),
-            ("Ice Highway", 4300, None),
-            ("Topica Snowfield", 4351, None),
-            ("Glug's Volcano", 4400, None),
-            ("Platonic Sea", 4600, None),
-            ("Slave City", 4800, None),
-            ("Acturian Woods", 5100, None),
-            ("Desolate Demesne", 5150, None),
-            ("Chateau Ishran", 5165, None),
-            ("Wyrm Spine Mountain", 5200, None),
-            ("Cloud Ruler Temple", 5500, None),
-            ("Koltoan Mine", 4944, None),
-        ),
-        "You don't know where that made up place is, but decided to land anyway.",
-        4264,
-    ),
-    52: (  # Above Konack
-        (
-            ("Tiranoc City", 8006, None),
-            ("Great Oroist Temple", 8300, None),
-            ("Elzthuan Forest", 8400, None),
-            ("Mazori Farm", 8447, None),
-            ("Dres", 8500, None),
-            ("Colvian Farm", 8600, None),
-            ("St Alucia", 8700, None),
-            ("Meridius Memorial", 8800, None),
-            ("Desert of Illusion", 8900, None),
-            ("Plains of Confusion", 8954, None),
-            ("Turlon Fair", 9200, None),
-            ("Wetlands", 9700, None),
-            ("Kerberos", 9855, None),
-            ("Shaeras Mansion", 9864, None),
-            ("Slavinus Ravine", 9900, None),
-            ("Furian Citadel", 9949, None),
-        ),
-        "you don't know where that made up place is, but decided to land anyway.",
-        8006,
-    ),
-    53: (  # Above Vegeta
-        (
-            ("Vegetos City", 2226, None),
-            ("Blood Dunes", 2600, None),
-            ("Ancestral Mountains", 2616, None),
-            ("Destopa Swamp", 2709, None),
-            ("Pride forest", 2800, None),
-            ("Pride Tower", 2899, None),
-            ("Ruby Cave", 2615, None),
-        ),
-        "you don't know where that made up place is, but decided to land anyway.",
-        2226,
-    ),
-    54: (  # Above Namek
-        (
-            ("Senzu Village", 11600, None),
-            ("Guru's House", 10182, None),
-            ("Crystalline Cave", 10474, None),
-            ("Elder Village", 13300, None),
-            ("Frieza's Ship", 10203, None),
-            ("Kakureta Village", 10922, None),
-        ),
-        "you don't know where that made up place is, but decided to land anyway.",
-        11600,
-    ),
-    55: (  # Above Aether
-        (
-            ("Haven City", 12010, None),
-            ("Serenity Lake", 12103, None),
-            ("Kaiju Forest", 12300, None),
-            ("Ortusian Temple", 12400, None),
-            ("Silent Glade", 12480, None),
-        ),
-        "you don't know where that made up place is, but decided to land anyway.",
-        12010,
-    ),
-    56: (  # Above Yardrat
-        (
-            ("Yardra City", 14008, None),
-            ("Jade Forest", 14100, None),
-            ("Jade Cliffs", 14200, None),
-            ("Mount Valaria", 14300, None),
-        ),
-        "you don't know where that made up place is, but decided to land anyway.",
-        14008,
-    ),
-    198: (  # Above Cerria
-        (
-            ("Cerria Colony", 17531, None),
-            ("Crystalline Forest", 7950, None),
-            ("Fistarl Volcano", 17420, None),
-        ),
-        "you don't know where that made up place is, but decided to land anyway.",
-        17531,
-    ),
-    57: (  # Above Zennith
-        (
-            ("Utatlan City", 3412, None),
-            ("Zenith Jungle", 3520, None),
-            ("Ancient Castle", 19600, None),
-        ),
-        "you don't know where that made up place is, but decided to land anyway.",
-        3412,
-    ),
-    58: (  # Above Kanassa
-        (
-            ("Aquis City", 14904, None),
-            ("Yunkai Pirate Base", 15655, None),
-        ),
-        "you don't know where that made up place is, but decided to land anyway.",
-        14904,
-    ),
-    59: (  # Above Arlia
-        (
-            ("Janacre", 16009, None),
-            ("Arlian Wasteland", 16544, None),
-            ("Arlia Mine", 16600, None),
-            ("Kemabra Wastes", 16816, None),
-        ),
-        "you don't know where that made up place is, but decided to land anyway.",
-        16009,
-    ),
-}
-
-
-def _ship_land_location(ch: Character, vehicle: Object, arg: str) -> room_vnum | None:
-    g = ch.world
-    where = vehicle.location
-    orbit = _LANDINGS.get(raw_or_none(where.vnum))
-    if orbit is None:
-        ch.send("You are not above a planet!\r\n")
-        return None
-    places, unknown, fallback = orbit
-    for name, room, spread in places:
-        if arg.lower() == name.lower():
-            return room_vnum(room + rand_number(g, spread[0], spread[1])) if spread is not None else room_vnum(room)
-    ch.send(unknown)
-    return room_vnum(fallback)
-
-
-# The landing pads: by the room the ship orbits, (what is typed, the pad's room), and whether coordinates it doesn't
-# know abort the landing (where they don't, nothing is said)
-_PADS: dict[int, tuple[tuple[tuple[str, int], ...], bool]] = {
-    50: (
-        (
-            ("1", 409),
-            ("2", 411),
-            ("3", 412),
-            ("4", 410),
-            ("4365", 18904),
-            ("6329", 18925),
-            ("1983", 18995),
-        ),
-        True,
-    ),
-    57: ((("1983", 3508),), False),
-    198: ((("1983", 17420),), False),
-    58: ((("1983", 14904),), False),
-    53: (
-        (
-            ("1", 2319),
-            ("2", 2318),
-            ("3", 2320),
-            ("4", 2322),
-            ("4126", 18212),
-        ),
-        True,
-    ),
-    56: (
-        (
-            ("1", 14003),
-            ("2", 14004),
-            ("3", 14005),
-            ("4", 14006),
-        ),
-        True,
-    ),
-    55: (
-        (
-            ("1", 12003),
-            ("2", 12004),
-            ("3", 12006),
-            ("4", 12005),
-        ),
-        True,
-    ),
-    59: (
-        (
-            ("1", 16065),
-            ("2", 16066),
-            ("3", 16067),
-            ("4", 16068),
-        ),
-        True,
-    ),
-    51: (
-        (
-            ("1", 4264),
-            ("2", 4263),
-            ("3", 4261),
-            ("4", 4262),
-        ),
-        True,
-    ),
-    54: (
-        (
-            ("1", 11628),
-            ("2", 11629),
-            ("3", 11630),
-            ("4", 11627),
-        ),
-        True,
-    ),
-    52: (
-        (
-            ("1", 8195),
-            ("2", 8196),
-            ("3", 8197),
-            ("4", 8198),
-        ),
-        True,
-    ),
-}
-
-
 def _drive_into_vehicle(ch: Character, vehicle: Object, arg: str) -> None:
     g = ch.world
     if not arg:
@@ -509,19 +182,6 @@ def _drive_outof_vehicle(ch: Character, vehicle: Object) -> None:
     vehicle.location.send(f"{vehicle.short_description} @wflies out of {vehicle_in_out.short_description}.\r\n")
 
 
-# shipwarp's places: (the name typed, where it warps to, the orbit that also counts as already being there)
-_WARPS = (
-    ("earth", 40979, 50),
-    ("namek", 42880, 54),
-    ("frigid", 30889, 51),
-    ("konack", 27065, 52),
-    ("vegeta", 32365, 53),
-    ("aether", 41959, 55),
-)
-
-_WARP_SYNTAX = "Syntax: shipwarp [ earth | vegeta | namek | konack | aether | frigid | buoy1 | buoy2 | buoy3 ]\r\n"
-
-
 def _warp_to(ch: Character, vehicle: Object, to: Location) -> None:
     act(
         "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light "
@@ -564,12 +224,14 @@ def do_warp(ch: Character, argument: str) -> None:
     if vehicle is None:
         ch.send("@wYou can't find anything to pilot.\r\n")
         return
+    warps = [p for p in landing.planets(g) if p.warp_point]
+    syntax = f"Syntax: shipwarp [ {' | '.join([*(nn(p.planet) for p in warps), 'buoy1', 'buoy2', 'buoy3'])} ]\r\n"
     if not arg:
-        ch.send(_WARP_SYNTAX)
+        ch.send(syntax)
         return
-    places = ("earth", "vegeta", "namek", "konack", "frigid", "aether", "buoy1", "buoy2", "buoy3")
-    if not any(arg.lower() == p.lower() for p in places):
-        ch.send(_WARP_SYNTAX)
+    planet = next((p for p in warps if arg.lower() == nn(p.planet).lower()), None)
+    if planet is None and arg.lower() not in ("buoy1", "buoy2", "buoy3"):
+        ch.send(syntax)
         return
     if RoomFlag.SPACE not in vehicle.location.room_flags:
         ch.send("Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n")
@@ -578,13 +240,12 @@ def do_warp(ch: Character, argument: str) -> None:
         ch.send("Your ship is not outfitted with an Instant Travel Warp Accelerator.\r\n")
         return
 
-    for typed, to, orbit in _WARPS:
-        if arg.lower() == typed.lower():
-            if vehicle.location in (g.at(to), g.at(orbit)):
-                ch.send("Your ship is already there!\r\n")
-                return
-            _warp_to(ch, vehicle, g.at(to))
+    if planet is not None:
+        if vehicle.location in (planet.warp_point, planet.orbit):
+            ch.send("Your ship is already there!\r\n")
             return
+        _warp_to(ch, vehicle, planet.warp_point)
+        return
     for n, typed in enumerate(("buoy1", "buoy2", "buoy3"), 1):
         if arg.lower() == typed.lower():
             buoy = ch.buoy(n)
@@ -625,22 +286,9 @@ _DRIVE_WAITS = {
     5: int(PULSE_1SEC * 0.5),
 }
 
-# what launching from a planet reaches, by the planet's key: its orbit
-_LAUNCHES = {
-    "earth": 50,
-    "frigid": 51,
-    "konack": 52,
-    "vegeta": 53,
-    "namek": 54,
-    "aether": 55,
-    "yardrat": 56,
-    "zenith": 57,
-    "cerria": 198,
-    "kanassa": 58,
-    "arlia": 59,
-}
-
 _BUOY_NAMES = ("one", "two", "three")
+
+_YOU_GUESS = "You don't know where that made up place is, but decided to land anyway.\r\n"
 
 
 def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object) -> None:
@@ -721,72 +369,70 @@ def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object
 
 
 def _land(ch: Character, vehicle: Object, arg2: str) -> None:
-    g = ch.world
-    pads_typed = ("1", "2", "3", "4")
+    """pilot land: on one of the planet's pads by its code, or (a ship of 46000-46099) crashing down at a site by its
+    name; a code that is no pad there aborts."""
+    planet = landing.orbited(vehicle.location)
+    named_ok = nn(vehicle.item_number) <= obj_vnum(46099)  # (below 46000 too, though only those are told so)
     if not arg2:
-        if obj_vnum(46000) <= nn(vehicle.item_number) <= obj_vnum(46099):
-            ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
+        ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
+        if obj_vnum(46000) <= nn(vehicle.item_number):
             ch.send("@CSpecial Ship Ability@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n")
-            _disp_ship_locations(ch, vehicle)
-        else:
-            ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
+            if planet is None:
+                ch.send("You are not above a planet!\r\n")
+            else:
+                ch.send(landing.landing_menu(planet, landing.sites_on(planet, ships=True)))
         return
-    land_location: room_vnum | None = room_vnum(50)
-    on_pad = any(arg2.lower() == p.lower() for p in pads_typed)
-    if nn(vehicle.item_number) > obj_vnum(46099):
-        if not on_pad:
+    if planet is None:
+        ch.send("@wYou are not where you can land, you need to be in a planet's low orbit.@n\r\n")
+        return
+
+    pad = landing.pad_on(planet, arg2)
+    crash_at: Location | None = None
+    if pad is None and not arg2.isdigit():
+        if not named_ok:
             ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
             return
-    elif not on_pad:
-        land_location = _ship_land_location(ch, vehicle, arg2)
+        sites = landing.sites_on(planet, ships=True)
+        site = landing.site_named(sites, arg2)
+        if site is None:
+            if not sites:
+                ch.send("There is nowhere to land down there.\r\n")
+                return
+            ch.send(_YOU_GUESS)
+            site = sites[0]
+        crash_at = site.at
 
-    # an empty optional is below everything, as the C++ compares it
-    crashing = land_location is not None and land_location > room_vnum(50)
-
-    # For Earth
     act("@wYou set the controls to descend.@n", ch, to=To.ACTOR)
     act("@C$n @wmanipulates the ship controls.@n", ch, hide_invisible=False)
     act("@RThe ship rocks and shakes as it descends through the atmosphere!@n", ch, to=To.ACTOR)
     act("@RThe ship rocks and shakes as it descends through the atmosphere!@n", ch, hide_invisible=False)
-    if not crashing:
-        act("@wThe ship has landed.@n", ch, to=To.ACTOR)
-        act("@wThe ship has landed.@n", ch, hide_invisible=False)
-    if crashing:
+    if crash_at is not None:
         act("@wThe ship slams into the ground and forms a small crater!@n", ch, to=To.ACTOR)
         act("@wThe ship slams into the ground and forms a small crater!@n", ch, hide_invisible=False)
         vehicle.leave()
-        vehicle.put_at(g.at(land_location))
-    else:
-        where = vehicle.location
-        orbit = _PADS.get(raw_or_none(where.vnum))
-        if orbit is None:
-            ch.send("@wYou are not where you can land, you need to be in a planet's low orbit.@n\r\n")
-        else:
-            pads, aborts = orbit
-            pad = next((room for typed, room in pads if arg2.lower() == typed.lower()), None)
-            if pad is not None:
-                vehicle.leave()
-                vehicle.put_at(g.at(pad))
-            elif aborts:
-                act("@wLanding sequence aborted, improper coordinates.@n", ch, to=To.ACTOR)
-                act("@wLanding sequence aborted, improper coordinates.@n", ch, hide_invisible=False)
-    if not crashing:
-        buf3 = f"{vehicle.short_description} @wcomes in from above and slowly settles on the launch-pad.@n\r\n"
-        look_at_room(vehicle.location, ch, 0)
-        vehicle.location.send(buf3)
-    else:
-        buf3 = f"{vehicle.short_description} @wcomes in from above and slams into the ground!@n\r\n"
+        vehicle.put_at(crash_at)
         if (r := vehicle.location.place) is not None:
             r.dmg = min(r.dmg + 1, 10)
         look_at_room(vehicle.location, ch, 0)
-        vehicle.location.send(buf3)
+        vehicle.location.send(f"{vehicle.short_description} @wcomes in from above and slams into the ground!@n\r\n")
+        return
+    if pad is None:
+        act("@wLanding sequence aborted, improper coordinates.@n", ch, to=To.ACTOR)
+        act("@wLanding sequence aborted, improper coordinates.@n", ch, hide_invisible=False)
+        return
+    act("@wThe ship has landed.@n", ch, to=To.ACTOR)
+    act("@wThe ship has landed.@n", ch, hide_invisible=False)
+    vehicle.leave()
+    vehicle.put_at(pad.at)
+    look_at_room(vehicle.location, ch, 0)
+    vehicle.location.send(
+        f"{vehicle.short_description} @wcomes in from above and slowly settles on the launch-pad.@n\r\n"
+    )
 
 
 def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
-    g = ch.world
-    here = vehicle.location
-    orbit = _LAUNCHES.get(here.planet or "")
-    if orbit is None:
+    planet = landing.planet_of(vehicle.location)
+    if planet is None or not planet.orbit:
         ch.send("@wYou are not on a planet.@n\r\n")
         return
     act("@wYou set the controls to launch.@n", ch, to=To.ACTOR)
@@ -804,7 +450,7 @@ def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
         if controls.value[VAL_CONTROL_FUEL] < 0:
             controls.value[VAL_CONTROL_FUEL] = 0
     vehicle.leave()
-    vehicle.put_at(g.at(orbit))
+    vehicle.put_at(planet.orbit)
     look_at_room(vehicle.location, ch, 0)
     fuel = controls.value[VAL_CONTROL_FUEL]
     ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else '@Y' if fuel >= 100 else '@r'}{add_commas(fuel)}@n\r\n")

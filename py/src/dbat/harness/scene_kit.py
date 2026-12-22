@@ -604,11 +604,28 @@ def room_stock(g: GameWorld, vnum: room_vnum) -> None:
     room.name = "A built room"
 
 
+def landing_rooms_on_planet(g: GameWorld, above: room_vnum) -> None:
+    """The landing rooms of the planet whose orbit is that room put on it, as the live world has them (the fixture's
+    are on no planet, and a planet's landing sites are those on it)."""
+    from dbat.legacy.landing import FLYER_SITES, ORBITS, PADS, SHIP_SITES
+
+    planet = next((key for key, orbit in ORBITS.items() if room_vnum(orbit) == above), None)
+    if planet is None:
+        return
+    rooms = {n for table in (FLYER_SITES, SHIP_SITES, PADS) for _, n in table.get(planet, ())}
+    for n in sorted(rooms):
+        r = g.room(room_vnum(n))
+        if r is not None and (r.zone is None or r.zone.on_planet() != planet):
+            room_set_planet(g, room_vnum(n), planet)
+
+
 def moved(ch: Character, to: room_vnum) -> None:
+    """... moved there; to a planet's orbit, its landing rooms put on it (landing_rooms_on_planet())."""
     g = ch.world
     from dbat.harness.legacy_api import char_to_room
 
     room_stock(g, to)
+    landing_rooms_on_planet(g, to)
     ch.leave()
     char_to_room(ch, to)
 
