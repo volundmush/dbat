@@ -1,47 +1,92 @@
 """ASCII maps, as libs/dbat/src/systems/maputils.cpp (Kyle Goodwin, 1998; Paolo Libardi): the space radar (printmap)
-and the ships it pings."""
+and the ships it pings, ship objects and Vehicles. A room is drawn where surface.map puts it; a tile of an Area (space
+converted by dbat.convert_space) among its Area's tiles."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from dbat.consts import MAP_COLS, MAP_ROWS, VAL_CONTROL_VEHICLE, Direction, ItemType, RoomFlag
-from dbat.entities import Character
+from dbat.entities import Character, Object
+from dbat.entities.areas import Coordinates
+from dbat.entities.location import Location
+from dbat.entities.structures import Structure
 from dbat.storage.files import read as read_text
 from dbat.structs import GameWorld
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
-from dbat.vnum import obj_vnum, raw_or_none, room_vnum
+from dbat.vnum import raw_or_none, room_vnum
 
 __all__ = ["printmap", "update_space"]
 
 
-def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> None:
-    from dbat.systems.vehicles import find_control
+def _ping_ship(g: GameWorld, ship: Object | Structure, own: Object | Structure | None) -> None:
+    """The ship's controls told a radar found it, if someone is at them (not the radar's own ship's)."""
+    from dbat.systems.vehicles import find_control, vehicle_at_controls
 
-    controls = None
-    found = False
-    if vnum2 is None:
+    if own is None:
         return
     for tch in g.each_character():
-        if not found:
-            obj = find_control(tch)
-            if obj is None:
-                continue
-            if obj.value[VAL_CONTROL_VEHICLE] == raw_or_none(vnum) and vnum != vnum2:
-                controls = obj
-                found = True
-    if found:
-        assert controls is not None
-        controls.location.send("@D[@RALERT@D: @YAn unknown radar signal has been detected!@D]@n")
+        if isinstance(ship, Structure):
+            if ship is not own and vehicle_at_controls(tch) is ship:
+                tch.location.send(_ALERT)
+                return
+            continue
+        obj = find_control(tch)
+        if obj is None:
+            continue
+        own_number = own.item_number if isinstance(own, Object) else None
+        if obj.value[VAL_CONTROL_VEHICLE] == raw_or_none(ship.item_number) and ship.item_number != own_number:
+            obj.location.send(_ALERT)
+            return
 
 
-def _checkship(g: GameWorld, rnum: room_vnum | None, vnum: obj_vnum | None) -> bool:
-    """Whether a ship is in rnum (none is seen in a nebula), pinging the first one's controls."""
-    if RoomFlag.NEBULA in g.at(rnum).room_flags:
+_ALERT = "@D[@RALERT@D: @YAn unknown radar signal has been detected!@D]@n"
+
+
+def _flags(g: GameWorld, cell: Location) -> RoomFlag:
+    """A cell's flags: its room's, or its tile's (without making the tile)."""
+    if cell.grid is None or cell.at is None:
+        return cell.room_flags
+    grid = g.grid(cell.grid)
+    if grid is None:
+        return RoomFlag(0)
+    tile = grid.tiles.get(cell.at)
+    if tile is not None:
+        return tile.room_flags
+    look = grid.look(cell.at)
+    return look.flags if look is not None else RoomFlag(0)
+
+
+def _number(g: GameWorld, cell: Location) -> room_vnum | None:
+    """A cell's room number: its own, or the one its tile was made from (dbat.convert_space)."""
+    if cell.area is not None and cell.at is not None:
+        area = g.areas.get(cell.area)
+        return area.old_rooms.get(cell.at) if area is not None else None
+    return cell.vnum
+
+
+def _ships(g: GameWorld, cell: Location) -> Iterator[Object | Structure]:
+    """The ships there: ship objects, then Vehicles (without making the tile)."""
+    if cell.grid is None:
+        yield from (item for item in cell.contents if item.type_flag == ItemType.VEHICLE)
+    else:
+        grid = g.grid(cell.grid)
+        tile = grid.tiles.get(cell.at) if grid is not None and cell.at is not None else None
+        if tile is not None:
+            yield from (item for item in tile.inventory if item.type_flag == ItemType.VEHICLE)
+    yield from (s for _, s in sorted(g.vehicles.items()) if s.standing == cell)
+
+
+def _checkship(g: GameWorld, cell: Location, own: Object | Structure | None) -> bool:
+    """Whether a ship is there (none is seen in a nebula), pinging the first one's controls."""
+    if RoomFlag.NEBULA in _flags(g, cell):
         return False
-    ship = next((item for item in g.at(rnum).contents if item.type_flag == ItemType.VEHICLE), None)
+    ship = next(_ships(g, cell), None)
     if ship is None:
         return False
-    _ping_ship(g, ship.item_number, vnum)
+    _ping_ship(g, ship, own)
     return True
 
 
@@ -54,11 +99,12 @@ def _marks(letter: str, there: bool, enemy: bool, tail: str = "") -> str:
     return letter + letter[-1] + tail
 
 
-def _getmapchar(rnum: room_vnum | None, ch: Character, start: room_vnum | None, vnum: obj_vnum | None) -> str:
+def _getmapchar(cell: Location, ch: Character, start: Location, own: Object | Structure | None) -> str:
     g = ch.world
-    there = rnum == start
-    enemy = _checkship(g, rnum, vnum)
-    if rnum is not None and g.at(rnum) in (ch.buoy(1), ch.buoy(2), ch.buoy(3)):
+    there = cell == start
+    enemy = _checkship(g, cell, own)
+    flags, rnum = _flags(g, cell), _number(g, cell)
+    if cell and cell in (ch.buoy(1), ch.buoy(2), ch.buoy(3)):
         return _marks("@WB", there, enemy)  # Buoy
     for flag, letter in (
         (RoomFlag.EORBIT, "@GE"),
@@ -67,7 +113,7 @@ def _getmapchar(rnum: room_vnum | None, ch: Character, start: room_vnum | None, 
         (RoomFlag.KORBIT, "@mK"),
         (RoomFlag.NORBIT, "@gN"),
     ):
-        if flag in g.at(rnum).room_flags:
+        if flag in flags:
             return _marks(letter, there, enemy)
     if rnum == room_vnum(50772):
         return _marks("@cZ", there, enemy)  # Zenith
@@ -79,17 +125,17 @@ def _getmapchar(rnum: room_vnum | None, ch: Character, start: room_vnum | None, 
         (RoomFlag.ARLORB, "@mA"),
         (RoomFlag.NEBULA, "@m&"),
     ):
-        if flag in g.at(rnum).room_flags:
+        if flag in flags:
             return _marks(letter, there, enemy)
     if rnum == room_vnum(38028):
         return _marks("@yQ", there, enemy)
-    if RoomFlag.ASTERO in g.at(rnum).room_flags:
+    if RoomFlag.ASTERO in flags:
         return _marks("@y:", there, enemy)
-    if RoomFlag.WORMHO in g.at(rnum).room_flags:
+    if RoomFlag.WORMHO in flags:
         return "@b@1*@RX@n" if there else "@b@1*@r#@n" if enemy else "@b@1**@n"
-    if RoomFlag.STATION in g.at(rnum).room_flags:
+    if RoomFlag.STATION in flags:
         return _marks("@DS", there, enemy)
-    if RoomFlag.STAR in g.at(rnum).room_flags:
+    if RoomFlag.STAR in flags:
         return "@6 @RX@n" if there else "@6 @r#@n" if enemy else "@6  @n"
     if there:
         return "@w @RX"
@@ -138,17 +184,30 @@ _KEY = (
 )
 
 
-def printmap(rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum | None) -> None:
-    """The radar around rnum: the whole key and twelve rooms each way (type 0), or the compass and four."""
+def printmap(where: Location, ch: Character, type_: int, own: Object | Structure | None) -> None:
+    """The radar around where: the whole key and twelve places each way (type 0), or the compass and four. A room is
+    found on surface.map; a tile is drawn among its Area's, north up (an Area has no edge drawn). own: the ship whose
+    radar it is (one standing there isn't pinged)."""
     g = ch.world
 
     def has(door: Direction) -> bool:
-        return g.at(rnum).exit(door) is not None
+        return where.exit(door) is not None
 
+    if where.area is not None and where.at is not None:
+        ref, centre = where.grid, where.at
+
+        def cell(x: int, y: int) -> Location:
+            return g.grid_tile(nn(ref), Coordinates(centre.x + x - cx, centre.y - (y - cy), centre.z))
+    else:
+
+        def cell(x: int, y: int) -> Location:
+            return g.at(g.mapnums[y][x])
+
+    on_map = where.area is None
     edge_shown = False  # the row's '?' for the map's side
     count = 0
-    start = rnum
-    cx, cy = _findcoord(g, rnum)
+    start = where
+    cx, cy = _findcoord(g, where.vnum) if on_map else (0, 0)
     buf = "\n"
     sightradius = 12 if type_ == 0 else 4
     if type_ == 0:
@@ -186,8 +245,8 @@ def printmap(rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum |
                 buf += "                        "
             count += 1
         for x in range(cx - sightradius, cx + sightradius + 1):
-            if x == cx and y == cy:
-                buf += _getmapchar(g.mapnums[y][x], ch, start, vnum)
+            if (x == cx and y == cy) or not on_map:
+                buf += _getmapchar(cell(x, y), ch, start, own)
             elif x > MAP_COLS or x < 0:
                 if not edge_shown and -1 < y < 200:
                     buf += "@D?"
@@ -196,7 +255,7 @@ def printmap(rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum |
                 if y in (-1, 200):
                     buf += "@D??"
             else:
-                buf += _getmapchar(g.mapnums[y][x], ch, start, vnum)
+                buf += _getmapchar(cell(x, y), ch, start, own)
         buf += "\n"
         edge_shown = False
     ch.send(buf)

@@ -1,7 +1,8 @@
 """Vehicles, as libs/dbat/src/systems/vehicles.cpp: ships (a VEHICLE object, the rooms it leads to, and their controls
 object) piloted, flown, warped, landed and launched; and Vehicles (entities/structures.py) driven from their controls
-tile: a direction, into a Vehicle that carries them and out of the one they're in, burning their own fuel. (Warping,
-landing, launching, the radar and the buoys still want room numbers: they wait for the switch to Vehicles.)"""
+tile: a direction, into a Vehicle that carries them and out of the one they're in, burning their own fuel. Both land,
+launch, warp and launch marker buoys by the same rules (_piloted, do_warp): a Vehicle's prototype says whether it
+warps and whether it may land anywhere by name, as the ship object's number did."""
 
 from __future__ import annotations
 
@@ -46,6 +47,45 @@ lazy from dbat.storage.structures import save_structure
 lazy from dbat.systems.structures import found_here, inside_of
 
 __all__ = ["do_drive", "do_warp", "drive_in_direction", "find_control", "vehicle_at_controls"]
+
+_WARPING_SHIP = obj_vnum(18400)  # the one ship object with an Instant Travel Warp Accelerator
+_LAST_NAME_LANDER = obj_vnum(46099)  # ship objects up to it may crash down at a site by name
+_FIRST_ADVERTISED = obj_vnum(46000)  # and from it on they are told so
+
+
+# ---- what's piloted: a ship object (with its controls) or a Vehicle ----
+
+Ship = Object | Structure
+
+
+def _where(ship: Ship) -> Location:
+    return ship.standing if isinstance(ship, Structure) else ship.location
+
+
+def _move(ship: Ship, to: Location) -> None:
+    """The ship put there (a Vehicle saved at once, as a drive saves it)."""
+    if isinstance(ship, Structure):
+        ship.place_at(to)
+        save_structure(ship.world, ship)
+    else:
+        ship.leave()
+        ship.put_at(to)
+
+
+def _warps(ship: Ship) -> bool:
+    """Whether it has an Instant Travel Warp Accelerator."""
+    if isinstance(ship, Structure):
+        return ship.layout is not None and ship.layout.warps
+    return ship.item_number == _WARPING_SHIP
+
+
+def _lands_by_name(ship: Ship) -> tuple[bool, bool]:
+    """Whether it may crash down at a site by name, and whether its pilot is told so."""
+    if isinstance(ship, Structure):
+        named = ship.layout is not None and ship.layout.lands_by_name
+        return named, named
+    number = nn(ship.item_number)
+    return number <= _LAST_NAME_LANDER, number >= _FIRST_ADVERTISED  # (below 46000 too, though only those are told so)
 
 
 def _get_obj_in_list_type(g: GameWorld, type_: ItemType, list_: IdList) -> Object | None:
@@ -182,7 +222,7 @@ def _drive_outof_vehicle(ch: Character, vehicle: Object) -> None:
     vehicle.location.send(f"{vehicle.short_description} @wflies out of {vehicle_in_out.short_description}.\r\n")
 
 
-def _warp_to(ch: Character, vehicle: Object, to: Location) -> None:
+def _warp_to(ch: Character, vehicle: Ship, to: Location) -> None:
     act(
         "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light "
         "disappears and you find your ship in a new location!@n",
@@ -194,12 +234,11 @@ def _warp_to(ch: Character, vehicle: Object, to: Location) -> None:
         "disappears and you find the ship in a new location!@n",
         ch,
     )
-    vehicle.location.send(
+    _where(vehicle).send(
         f"{vehicle.short_description} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n",
     )
-    vehicle.leave()
-    vehicle.put_at(to)
-    vehicle.location.send(
+    _move(vehicle, to)
+    _where(vehicle).send(
         f"@BSuddenly in a flash of blue light @n{vehicle.short_description} @B appears instantly!@n\r\n",
     )
 
@@ -216,14 +255,16 @@ def do_warp(ch: Character, argument: str) -> None:
     if not has_flag(ch, PlayerFlag.PILOTING):
         ch.send("@wYou need to be seated in the pilot's seat.\r\n[Enter: Pilot ready/unready]\r\n")
         return
-    controls = find_control(ch)
-    if controls is None:
-        ch.send("@wYou have nothing to control here!\r\n")
-        return
-    vehicle = g.vehicle(obj_vnum(controls.value[VAL_CONTROL_VEHICLE]))
+    vehicle: Ship | None = vehicle_at_controls(ch)
     if vehicle is None:
-        ch.send("@wYou can't find anything to pilot.\r\n")
-        return
+        controls = find_control(ch)
+        if controls is None:
+            ch.send("@wYou have nothing to control here!\r\n")
+            return
+        vehicle = g.vehicle(obj_vnum(controls.value[VAL_CONTROL_VEHICLE]))
+        if vehicle is None:
+            ch.send("@wYou can't find anything to pilot.\r\n")
+            return
     warps = [p for p in landing.planets(g) if p.warp_point]
     syntax = f"Syntax: shipwarp [ {' | '.join([*(nn(p.planet) for p in warps), 'buoy1', 'buoy2', 'buoy3'])} ]\r\n"
     if not arg:
@@ -233,15 +274,16 @@ def do_warp(ch: Character, argument: str) -> None:
     if planet is None and arg.lower() not in ("buoy1", "buoy2", "buoy3"):
         ch.send(syntax)
         return
-    if RoomFlag.SPACE not in vehicle.location.room_flags:
+    where = _where(vehicle)
+    if RoomFlag.SPACE not in where.room_flags:
         ch.send("Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n")
         return
-    if vehicle.item_number != obj_vnum(18400):
+    if not _warps(vehicle):
         ch.send("Your ship is not outfitted with an Instant Travel Warp Accelerator.\r\n")
         return
 
     if planet is not None:
-        if vehicle.location in (planet.warp_point, planet.orbit):
+        if where in (planet.warp_point, planet.orbit):
             ch.send("Your ship is already there!\r\n")
             return
         _warp_to(ch, vehicle, planet.warp_point)
@@ -252,7 +294,7 @@ def do_warp(ch: Character, argument: str) -> None:
             if not buoy:
                 ch.send("You have not launched that buoy!\r\n")
                 return
-            if vehicle.location == buoy:
+            if where == buoy:
                 ch.send("Your ship is already there!\r\n")
                 return
             _warp_to(ch, vehicle, buoy)
@@ -320,45 +362,7 @@ def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object
                 ch.wait = wait
             return
 
-    if arg.lower() == "land":
-        _land(ch, vehicle, arg2)
-    elif arg.lower() == "launch":
-        _launch(ch, controls, vehicle)
-    elif arg.lower() == "mark":
-        if not arg2 or not any(arg2.lower() == n.lower() for n in ("1", "2", "3")):
-            ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
-            return
-        if RoomFlag.SPACE not in vehicle.location.room_flags:
-            ch.send("@wYou need to be in space to launch a marker buoy.\r\n")
-            return
-        for n in (1, 2, 3):
-            if arg2.lower() == str(n).lower():
-                if ch.buoy(n):
-                    ch.send("@wYou need to 'deactivate' that marker.\r\n")
-                    return
-                act("@wYou enter a unique code and launch a marker buoy.@n\r\n", ch, to=To.ACTOR)
-                act("@C$n@w manipulates the ship controls.@n\r\n", ch, hide_invisible=False)
-                ch.set_buoy(n, vehicle.location)
-    elif arg.lower() == "deactivate":
-        if not arg2:
-            ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
-            return
-        if not any(arg2.lower() == n.lower() for n in ("1", "2", "3")):
-            ch.send("@wWhich marker are you wanting to deactivate? 1, 2, or 3?\r\n")
-            return
-        for n in (1, 2, 3):
-            if arg2.lower() == str(n).lower():
-                if not ch.buoy(n):
-                    ch.send("@wYou haven't launched that buoy yet.\r\n")
-                    return
-                act(
-                    f"@wYou enter buoy {_BUOY_NAMES[n - 1]}'s code and command it to deactivate.@n\r\n",
-                    ch,
-                    to=To.ACTOR,
-                )
-                act("@C$n@w manipulates the ship controls.@n\r\n", ch, hide_invisible=False)
-                ch.set_buoy(n, NOWHERE)
-    else:
+    if not _piloted(ch, vehicle, arg, arg2, controls):
         ch.send("@wThats not a valid direction.\r\n")
         ch.send("Try one of these.\r\n")
         ch.send("[ north/n  | south/s  | east/e  |  west/w  ]\r\n")
@@ -368,14 +372,69 @@ def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object
         ch.send("[ land | launch ]@n\r\n")
 
 
-def _land(ch: Character, vehicle: Object, arg2: str) -> None:
+def _piloted(ch: Character, ship: Ship, arg: str, arg2: str, controls: Object | None) -> bool:
+    """pilot land, launch, mark or deactivate, whichever arg is; False if it is none of them."""
+    word = arg.lower()
+    if word == "land":
+        _land(ch, ship, arg2)
+    elif word == "launch":
+        _launch(ch, ship, controls)
+    elif word == "mark":
+        _mark(ch, ship, arg2)
+    elif word == "deactivate":
+        _deactivate(ch, arg2)
+    else:
+        return False
+    return True
+
+
+def _mark(ch: Character, ship: Ship, arg2: str) -> None:
+    """A marker buoy launched where the ship is (shipwarp and the radar find it)."""
+    if not arg2 or not any(arg2.lower() == n.lower() for n in ("1", "2", "3")):
+        ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
+        return
+    if RoomFlag.SPACE not in _where(ship).room_flags:
+        ch.send("@wYou need to be in space to launch a marker buoy.\r\n")
+        return
+    for n in (1, 2, 3):
+        if arg2.lower() == str(n).lower():
+            if ch.buoy(n):
+                ch.send("@wYou need to 'deactivate' that marker.\r\n")
+                return
+            act("@wYou enter a unique code and launch a marker buoy.@n\r\n", ch, to=To.ACTOR)
+            act("@C$n@w manipulates the ship controls.@n\r\n", ch, hide_invisible=False)
+            ch.set_buoy(n, _where(ship))
+
+
+def _deactivate(ch: Character, arg2: str) -> None:
+    if not arg2:
+        ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
+        return
+    if not any(arg2.lower() == n.lower() for n in ("1", "2", "3")):
+        ch.send("@wWhich marker are you wanting to deactivate? 1, 2, or 3?\r\n")
+        return
+    for n in (1, 2, 3):
+        if arg2.lower() == str(n).lower():
+            if not ch.buoy(n):
+                ch.send("@wYou haven't launched that buoy yet.\r\n")
+                return
+            act(
+                f"@wYou enter buoy {_BUOY_NAMES[n - 1]}'s code and command it to deactivate.@n\r\n",
+                ch,
+                to=To.ACTOR,
+            )
+            act("@C$n@w manipulates the ship controls.@n\r\n", ch, hide_invisible=False)
+            ch.set_buoy(n, NOWHERE)
+
+
+def _land(ch: Character, vehicle: Ship, arg2: str) -> None:
     """pilot land: on one of the planet's pads by its code, or (a ship of 46000-46099) crashing down at a site by its
     name; a code that is no pad there aborts."""
-    planet = landing.orbited(vehicle.location)
-    named_ok = nn(vehicle.item_number) <= obj_vnum(46099)  # (below 46000 too, though only those are told so)
+    planet = landing.orbited(_where(vehicle))
+    named_ok, told = _lands_by_name(vehicle)
     if not arg2:
         ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
-        if obj_vnum(46000) <= nn(vehicle.item_number):
+        if told:
             ch.send("@CSpecial Ship Ability@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n")
             if planet is None:
                 ch.send("You are not above a planet!\r\n")
@@ -409,12 +468,11 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
     if crash_at is not None:
         act("@wThe ship slams into the ground and forms a small crater!@n", ch, to=To.ACTOR)
         act("@wThe ship slams into the ground and forms a small crater!@n", ch, hide_invisible=False)
-        vehicle.leave()
-        vehicle.put_at(crash_at)
-        if (r := vehicle.location.place) is not None:
+        _move(vehicle, crash_at)
+        if (r := _where(vehicle).place) is not None:
             r.dmg = min(r.dmg + 1, 10)
-        look_at_room(vehicle.location, ch, 0)
-        vehicle.location.send(f"{vehicle.short_description} @wcomes in from above and slams into the ground!@n\r\n")
+        look_at_room(_where(vehicle), ch, 0)
+        _where(vehicle).send(f"{vehicle.short_description} @wcomes in from above and slams into the ground!@n\r\n")
         return
     if pad is None:
         act("@wLanding sequence aborted, improper coordinates.@n", ch, to=To.ACTOR)
@@ -422,16 +480,16 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
         return
     act("@wThe ship has landed.@n", ch, to=To.ACTOR)
     act("@wThe ship has landed.@n", ch, hide_invisible=False)
-    vehicle.leave()
-    vehicle.put_at(pad.at)
-    look_at_room(vehicle.location, ch, 0)
-    vehicle.location.send(
+    _move(vehicle, pad.at)
+    look_at_room(_where(vehicle), ch, 0)
+    _where(vehicle).send(
         f"{vehicle.short_description} @wcomes in from above and slowly settles on the launch-pad.@n\r\n"
     )
 
 
-def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
-    planet = landing.planet_of(vehicle.location)
+def _launch(ch: Character, vehicle: Ship, controls: Object | None) -> None:
+    """pilot launch: to the orbit of the planet it's on, burning fuel as a move does (a ship's controls hold it)."""
+    planet = landing.planet_of(_where(vehicle))
     if planet is None or not planet.orbit:
         ch.send("@wYou are not on a planet.@n\r\n")
         return
@@ -441,18 +499,22 @@ def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
     act("@RThe ship shudders as it launches up into the sky!@n", ch, hide_invisible=False)
     act("@wThe ship has reached low orbit.@n", ch, to=To.ACTOR)
     act("@wThe ship has reached low orbit.@n", ch, hide_invisible=False)
-    vehicle.location.send(f"@R{vehicle.short_description} @Rshudders before blasting off into the sky!@n")
-    if controls.value[VAL_CONTROL_FUEL_TICKS] < 5:
-        controls.value[VAL_CONTROL_FUEL_TICKS] += 1
+    _where(vehicle).send(f"@R{vehicle.short_description} @Rshudders before blasting off into the sky!@n")
+    if isinstance(vehicle, Structure):
+        _burn_fuel(vehicle)
+        fuel = vehicle.fuel
     else:
-        controls.value[VAL_CONTROL_FUEL_TICKS] = 0
-        controls.value[VAL_CONTROL_FUEL] -= 1
-        if controls.value[VAL_CONTROL_FUEL] < 0:
-            controls.value[VAL_CONTROL_FUEL] = 0
-    vehicle.leave()
-    vehicle.put_at(planet.orbit)
-    look_at_room(vehicle.location, ch, 0)
-    fuel = controls.value[VAL_CONTROL_FUEL]
+        c = nn(controls)
+        if c.value[VAL_CONTROL_FUEL_TICKS] < 5:
+            c.value[VAL_CONTROL_FUEL_TICKS] += 1
+        else:
+            c.value[VAL_CONTROL_FUEL_TICKS] = 0
+            c.value[VAL_CONTROL_FUEL] -= 1
+            if c.value[VAL_CONTROL_FUEL] < 0:
+                c.value[VAL_CONTROL_FUEL] = 0
+        fuel = c.value[VAL_CONTROL_FUEL]
+    _move(vehicle, planet.orbit)
+    look_at_room(_where(vehicle), ch, 0)
     ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else '@Y' if fuel >= 100 else '@r'}{add_commas(fuel)}@n\r\n")
 
 
@@ -571,8 +633,7 @@ def _drive_vehicle(ch: Character, argument: str, v: Structure) -> None:
             if wait is not None:
                 ch.wait = wait
             return
-    if arg.lower() in ("land", "launch", "mark", "deactivate"):
-        ch.send("@wThis ship can't do that yet.\r\n")  # (they want room numbers: see the module's docstring)
+    if _piloted(ch, v, arg, arg2, None):
         return
     ch.send("@wThats not a valid direction.\r\n")
     ch.send("Try one of these.\r\n")
@@ -580,6 +641,7 @@ def _drive_vehicle(ch: Character, argument: str, v: Structure) -> None:
     ch.send("[ up/u | down/d | northeast/ne/northe | northwest/nw/northw]\r\n")
     ch.send("[  southeast/se/southe  |  southwest/sw/southw]\r\n")
     ch.send("[  into  |  onto  |  inside  |  outside  |  out  ]@n\r\n")
+    ch.send("[ land | launch ]@n\r\n")
 
 
 def do_drive(ch: Character, argument: str) -> None:

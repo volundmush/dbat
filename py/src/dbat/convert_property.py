@@ -88,6 +88,8 @@ __all__ = ["CAPSULES", "PropertyReport", "convert_property", "main"]
 CAPSULES = ((18800, 4, "Small capsule house"), (18900, 5, "Deluxe capsule house"), (19100, 5, "Excel capsule house"))
 POOL = range(18800, 19200)  # deploy's rooms
 _GAME_ZONE = 0  # the game's own rooms (the Void, the storage room, the auction's): their records keep their objects
+_WARPING_SHIP = 18400  # the one ship with an Instant Travel Warp Accelerator (systems/vehicles.py, before Vehicles)
+_LAST_NAME_LANDER = 46099  # ships up to it could crash down at a landing site by name
 _COMPASS = (
     Direction.NORTH,
     Direction.EAST,
@@ -513,6 +515,10 @@ def _model_prototype(g: GameWorld, m: _Made, report: PropertyReport) -> Prototyp
         proto = g.obj_proto(m.controls.item_number) if m.controls.item_number is not None else None
         p.fuel = max(m.controls.value[VAL_CONTROL_FUEL], proto.value[VAL_CONTROL_FUEL] if proto is not None else 0)
         p.speed = m.controls.value[VAL_CONTROL_ENGINE] if 0 <= m.controls.value[VAL_CONTROL_ENGINE] <= 5 else 0
+    if m.kind is GridKind.VEHICLE and m.first is not None and m.first.item_number is not None:
+        # as the game told its ships apart: an accelerator on ship 18400 alone, landing by name below 46100
+        p.warps = m.first.item_number == obj_vnum(_WARPING_SHIP)
+        p.lands_by_name = m.first.item_number <= obj_vnum(_LAST_NAME_LANDER)
     _write_prototype(g, p, s, report)
     return p
 
@@ -542,6 +548,7 @@ def _make(g: GameWorld, m: _Made, prototype: Prototype, holders: dict[int, set[i
     own.controls = _controls_at(g, m)
     _named_as(own, m.first, m.model)
     own.fuel, own.speed, own.number = prototype.fuel, prototype.speed, prototype.number
+    own.warps, own.lands_by_name = prototype.warps, prototype.lands_by_name
     if _comparable(own) != _comparable(prototype):
         s.special = own
         report.specials += 1

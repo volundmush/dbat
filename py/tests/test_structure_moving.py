@@ -168,7 +168,7 @@ def test_not_with_its_hatch_open_nor_away_from_its_controls(world: GameWorld) ->
     ship.hatch = Hatch.LOCKED
     assert "flies onward" in _typed(pilot, "pilot east")
     pilot.wait = 0
-    assert "This ship can't do that yet." in _typed(pilot, "pilot land")
+    assert "Land on which pad?" in _typed(pilot, "pilot land")  # (it may land now: tests/test_vehicle_space.py)
     assert "Thats not a valid direction." in _typed(pilot, "pilot sideways")
     pilot.leave()
     pilot.put_at(nn(ship.entrance()).location)

@@ -274,6 +274,8 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "speed": _As(
             title="Speed: 1 (slowest) to 5, how long its pilot waits after a move (0: not at all)", least=0, most=5
         ),
+        "warps": _As(title="It has an Instant Travel Warp Accelerator (shipwarp)"),
+        "lands_by_name": _As(title="It may crash down at a landing site by name (pilot land Nexus City)"),
     },
     "ShapeFile": {
         "kind": _As(Shape, "kind"),

@@ -186,7 +186,9 @@ Under `py/src/dbat`:
   is its destination, and a prototype's exit to `#S:1:0:0` leads to that tile of whichever one it's in.
 - **Its owner and the players they authorize** lock and unlock it, with no key (`property`, `authorize`); staff make,
   move and destroy them (`structure`, `vehicle`). A Vehicle is driven from its controls tile (`pilot`), burning its
-  own fuel. Its zone is where it stands', however deeply nested.
+  own fuel, and lands, launches, warps (`iwarp`, if its prototype `warps`), marks buoys and shows the radar as a ship
+  object does (`systems/vehicles.py` `_piloted`); its prototype's `lands_by_name` lets it crash down at a site by
+  name. The radar draws a tile among its Area's tiles. Its zone is where it stands', however deeply nested.
 - **A vnum is still a room's only name,** so a room can't exist without one. Rooms and players have ids that never
   change; objects and mobs get a new one each time they're loaded.
 
@@ -307,8 +309,7 @@ becomes one Grid instead of 40,000 rooms, and player houses and ships become pla
 2. **Location** in place of `in_room`: done.
 3. **Grids and Areas:** done (see "Data"). Space is still rooms. `dbat.convert_space` makes a test Area from them,
    checked tile by tile; nothing uses it yet.
-   - **Still wanted, to move space to its Area for real:** the radar (it draws from `surface.map` by room number; a
-     tile shows the ordinary map), buoys and ship warps by Coordinates, the old space numbers in scripts leading to
+   - **Still wanted, to move space to its Area for real:** the old space numbers in scripts leading to
      their tiles (`Area.old_rooms` keeps them), and triggers on overrides (`convert_space` puts the 32 space rooms'
      resets on their tiles). Then
      `g.mapnums` and `update_space()` go.
@@ -318,7 +319,7 @@ becomes one Grid instead of 40,000 rooms, and player houses and ships become pla
    nowhere, and the game still uses the rooms.
    - **Still wanted, for the switch:** capsule houses (deploy and pack make Structures; none is deployed in play, three
      old house files hold a door the game doesn't load, and the small houses' rooms have records and leftovers);
-     warp, land, launch, the radar and buoys on Vehicles; driving into one of today's ship objects; the converted ones
+     driving into one of today's ship objects; the converted ones
      standing where they stood (`stood`), and the ship and hatch objects, controls, keys and old rooms gone; resets on
      tiles (173 in the converted rooms); help entries for `property`, `authorize`, `structure` and `vehicle`; the
      panel showing what lies inside one; the world's own ships (the Shooting Star, the Falcon), still rooms.

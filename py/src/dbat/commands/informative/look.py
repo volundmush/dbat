@@ -312,7 +312,8 @@ def _do_auto_exits(where: Location, ch: Character, exit_mode: ExitDisplay) -> No
 
     if exit_mode == ExitDisplay.OFF:
         ch.send("@D------------------------------------------------------------------------@n\r\n")
-    space = where.sector_type == Sector.SPACE and raw_or_none(where.vnum) >= 20000
+    # (space's rooms are numbered from 20000; a tile of space, converted to an Area, has the radar too)
+    space = where.sector_type == Sector.SPACE and (raw_or_none(where.vnum) >= 20000 or where.area is not None)
     if exit_mode == ExitDisplay.NORMAL and not space and ch.location == where:
         # Compass and Auto-map - Iovan 9-11-10
         ch.send("@D------------------------------------------------------------------------@n\r\n")
@@ -322,7 +323,7 @@ def _do_auto_exits(where: Location, ch: Character, exit_mode: ExitDisplay) -> No
         ch.send("@D------------------------------------------------------------------------@n\r\n")
     if exit_mode == ExitDisplay.NORMAL and space:
         ch.send("@D------------------------------[@CRadar@D]---------------------------------@n\r\n")
-        printmap(where.vnum, ch, 1, None)
+        printmap(where, ch, 1, None)
         ch.send("     @D[@wTurn autoexit complete on for directions instead of radar@D]@n\r\n")
         ch.send("@D------------------------------------------------------------------------@n\r\n")
     if exit_mode != ExitDisplay.COMPLETE and not (

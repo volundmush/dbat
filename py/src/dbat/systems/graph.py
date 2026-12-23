@@ -27,6 +27,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.location import Location
+from dbat.entities.structures import Structure
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
@@ -38,7 +39,8 @@ from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 lazy from dbat.storage.players import intro_known, remember_sensed, sensed
-lazy from dbat.systems.vehicles import find_control
+lazy from dbat.systems import landing
+lazy from dbat.systems.vehicles import find_control, vehicle_at_controls
 
 __all__ = ["do_radar", "do_sradar", "do_track", "find_first_step"]
 
@@ -90,66 +92,88 @@ def find_first_step(src: Location, target: Location) -> Direction | SearchResult
     return SearchResult.NO_PATH
 
 
-# sradar's planets: (the name typed, what the radar calls it, the room it points to)
-_PLANETS = (
-    ("earth", "Earth", 40979),
-    ("frigid", "Frigid", 30889),
-    ("konack", "Konack", 27065),
-    ("vegeta", "Vegeta", 32365),
-    ("aether", "Aether", 41959),
-    ("namek", "Namek", 42880),
-)
-
 # sradar's buoys: (the name typed, what the radar calls it, which of the character's buoys)
 _BUOYS = (("buoy1", "Buoy One", 1), ("buoy2", "Buoy Two", 2), ("buoy3", "Buoy Three", 3))
 
 
+def _bearing(origin: Location, target: Location) -> Direction | SearchResult:
+    """The compass way from one tile to another of the same Grid, as the crow flies (tiles aren't searched through
+    yet): straight along an axis within about 22 degrees of it, else the diagonal; up or down above or below."""
+    a, b = nn(origin.at), nn(target.at)
+    dx, dy = b.x - a.x, b.y - a.y
+    if dx == 0 and dy == 0:
+        return SearchResult.ALREADY_THERE if a.z == b.z else Direction.UP if b.z > a.z else Direction.DOWN
+    ns = Direction.NORTH if dy > 0 else Direction.SOUTH
+    ew = Direction.EAST if dx > 0 else Direction.WEST
+    if abs(dx) > 2 * abs(dy):
+        return ew
+    if abs(dy) > 2 * abs(dx):
+        return ns
+    return {
+        (Direction.NORTH, Direction.EAST): Direction.NORTHEAST,
+        (Direction.NORTH, Direction.WEST): Direction.NORTHWEST,
+        (Direction.SOUTH, Direction.EAST): Direction.SOUTHEAST,
+        (Direction.SOUTH, Direction.WEST): Direction.SOUTHWEST,
+    }[ns, ew]
+
+
+def _way_to(origin: Location, target: Location) -> Direction | SearchResult:
+    """The radar's way: by the rooms' exits, or as the crow flies between tiles of one Grid."""
+    if origin.grid is not None and origin.grid == target.grid:
+        return _bearing(origin, target)
+    return find_first_step(origin, target)
+
+
 def do_sradar(ch: Character, argument: str) -> None:
+    """radar: the map around the ship being piloted (a ship object's or a Vehicle's), or around staff in space; with a
+    planet's name or a buoy's, which way it is."""
     g = ch.world
-    vehicle: Object | None = None
+    vehicle: Object | Structure | None = None
     noship = False
     arg, _ = take_arg(argument)
 
     if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel < AdminLevel.IMMORTAL:
         ch.send("You are not flying a ship, maybe you want detect?\r\n")
         return
-    controls = find_control(ch)
-    if controls is None and ch.admlevel < AdminLevel.IMMORTAL:
+    driven = vehicle_at_controls(ch) if has_flag(ch, PlayerFlag.PILOTING) else None
+    controls = find_control(ch) if driven is None else None
+    if driven is None and controls is None and ch.admlevel < AdminLevel.IMMORTAL:
         ch.send("@wYou have nothing to control here!\r\n")
         return
     if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel >= AdminLevel.IMMORTAL:
         noship = True
+    elif driven is not None:
+        vehicle = driven
     else:
         vehicle = g.vehicle(obj_vnum(nn(controls).value[VAL_CONTROL_VEHICLE]))
         if vehicle is None:
             ch.send("@wYou can't find anything to pilot.\r\n")
             return
+    origin = (
+        ch.location if vehicle is None else vehicle.standing if isinstance(vehicle, Structure) else vehicle.location
+    )
 
-    if not noship and nn(vehicle).location.sector_type != Sector.SPACE:
+    if not noship and origin.sector_type != Sector.SPACE:
         ch.send("@wYour ship is not in space!\r\n")
         return
-    if noship and ch.location.sector_type != Sector.SPACE:
+    if noship and origin.sector_type != Sector.SPACE:
         ch.send("@wYou are not even in space!\r\n")
         return
 
     if not arg:
-        if ch.admlevel >= AdminLevel.IMMORTAL and noship:
-            printmap(ch.location.vnum, ch, 0, None)
-        else:
-            printmap(nn(vehicle).location.vnum, ch, 0, nn(vehicle).item_number)
+        printmap(origin, ch, 0, vehicle)
         return
 
     if ch.ping > 0:
         ch.send("@wYou need to wait a few more seconds before pinging a destination again.\r\n")
         return
 
-    origin = ch.location if noship else nn(vehicle).location
     planet = ""
     dir_: Direction | SearchResult = Direction.NORTH
-    for typed, name, room in _PLANETS:
-        if arg.lower() == typed.lower():
-            dir_ = find_first_step(origin, g.at(room))
-            planet = name
+    for p in landing.planets(g):
+        if p.warp_point and arg.lower() == nn(p.planet).lower():
+            dir_ = _way_to(origin, p.warp_point)
+            planet = nn(p.planet).capitalize()  # (as it was: its planet_name is coloured)
             break
     else:
         for typed, _, n in _BUOYS:
@@ -158,7 +182,7 @@ def do_sradar(ch: Character, argument: str) -> None:
                 return
         for typed, name, n in _BUOYS:
             if arg.lower() == typed.lower() and ch.buoy(n):
-                dir_ = find_first_step(origin, ch.buoy(n))
+                dir_ = _way_to(origin, ch.buoy(n))
                 planet = name
                 break
         else:
