@@ -1,7 +1,6 @@
 """Structures and Vehicles (PYTHON_PORT.md, "Places"): Grids that stand in a place, made from a prototype. A prototype
 is a Layout (what tiles there are and what each is like, as an Area has) with what the thing looks like from outside;
-a Vehicle's also says where its controls are, how much fuel it holds, how fast it goes, whether it warps and whether
-it may land anywhere by name.
+a Vehicle's also says where its controls are, how much fuel it holds, how fast it goes and whether it warps.
 
 A Structure (a Vehicle is one that moves) stands in a place, its Location, where it is listed after the objects, looked
 at and entered by its prototype's keywords; it is never an object, so nothing picks it up. Its tiles are its own, as an
@@ -64,7 +63,6 @@ class Prototype(Layout):
     fuel: int = 0  # a Vehicle's: how much it holds
     speed: int = 0  # a Vehicle's: 1 (slowest) to 5, how long its pilot waits after a move; 0, not at all
     warps: bool = False  # a Vehicle's: whether it has an Instant Travel Warp Accelerator (shipwarp)
-    lands_by_name: bool = False  # a Vehicle's: whether it may crash down at a landing site by name (pilot land Nexus)
 
     @property
     def key(self) -> str:

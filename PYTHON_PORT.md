@@ -187,8 +187,8 @@ Under `py/src/dbat`:
 - **Its owner and the players they authorize** lock and unlock it, with no key (`property`, `authorize`); staff make,
   move and destroy them (`structure`, `vehicle`). A Vehicle is driven from its controls tile (`pilot`), burning its
   own fuel, and lands, launches, warps (`iwarp`, if its prototype `warps`), marks buoys and shows the radar as a ship
-  object does (`systems/vehicles.py` `_piloted`); its prototype's `lands_by_name` lets it crash down at a site by
-  name. The radar draws a tile among its Area's tiles. Its zone is where it stands', however deeply nested.
+  object does (`systems/vehicles.py` `_piloted`): every ship lands by the same code, at a pad by its code or a
+  site by its name. The radar draws a tile among its Area's tiles. Its zone is where it stands', however deeply nested.
 - **A vnum is still a room's only name,** so a room can't exist without one. Rooms and players have ids that never
   change; objects and mobs get a new one each time they're loaded.
 

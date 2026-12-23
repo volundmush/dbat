@@ -124,7 +124,7 @@ def test_a_ship_and_a_house_are_made_beside_their_rooms(converted: GameWorld) ->
     assert (pod["short_description"], pod["long_description"], pod["keywords"]) == (
         "a little pod", "A little pod is resting here.", "pod ship")  # fmt: skip
     assert (pod["controls"], pod["speed"], pod["fuel"]) == ([0, 1, 0], 3, 200)
-    assert (pod["lands_by_name"], pod.get("warps", False)) == (True, False)  # (as ship 334 did: below 46100, not 18400)
+    assert not pod.get("warps", False)  # (only ship 18400 had the accelerator)
     ship = _file("vehicles/1.json")
     assert "standing" not in ship and "hatch" not in ship and ship["stood"] == 300  # (closed: as written, by default)
     assert (ship["fuel"], ship["burned"], ship["old_rooms"]) == (200, 2, {"0:0:0": 384, "0:1:0": 385})

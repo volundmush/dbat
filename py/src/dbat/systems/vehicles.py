@@ -1,8 +1,8 @@
 """Vehicles, as libs/dbat/src/systems/vehicles.cpp: ships (a VEHICLE object, the rooms it leads to, and their controls
 object) piloted, flown, warped, landed and launched; and Vehicles (entities/structures.py) driven from their controls
 tile: a direction, into a Vehicle that carries them and out of the one they're in, burning their own fuel. Both land,
-launch, warp and launch marker buoys by the same rules (_piloted, do_warp): a Vehicle's prototype says whether it
-warps and whether it may land anywhere by name, as the ship object's number did."""
+launch, warp and launch marker buoys by the same rules (_piloted, do_warp), and any ship may land at a site by its
+name; a Vehicle's prototype says whether it warps, as the ship object's number did."""
 
 from __future__ import annotations
 
@@ -49,8 +49,6 @@ lazy from dbat.systems.structures import found_here, inside_of
 __all__ = ["do_drive", "do_warp", "drive_in_direction", "find_control", "vehicle_at_controls"]
 
 _WARPING_SHIP = obj_vnum(18400)  # the one ship object with an Instant Travel Warp Accelerator
-_LAST_NAME_LANDER = obj_vnum(46099)  # ship objects up to it may crash down at a site by name
-_FIRST_ADVERTISED = obj_vnum(46000)  # and from it on they are told so
 
 
 # ---- what's piloted: a ship object (with its controls) or a Vehicle ----
@@ -77,15 +75,6 @@ def _warps(ship: Ship) -> bool:
     if isinstance(ship, Structure):
         return ship.layout is not None and ship.layout.warps
     return ship.item_number == _WARPING_SHIP
-
-
-def _lands_by_name(ship: Ship) -> tuple[bool, bool]:
-    """Whether it may crash down at a site by name, and whether its pilot is told so."""
-    if isinstance(ship, Structure):
-        named = ship.layout is not None and ship.layout.lands_by_name
-        return named, named
-    number = nn(ship.item_number)
-    return number <= _LAST_NAME_LANDER, number >= _FIRST_ADVERTISED  # (below 46000 too, though only those are told so)
 
 
 def _get_obj_in_list_type(g: GameWorld, type_: ItemType, list_: IdList) -> Object | None:
@@ -428,18 +417,16 @@ def _deactivate(ch: Character, arg2: str) -> None:
 
 
 def _land(ch: Character, vehicle: Ship, arg2: str) -> None:
-    """pilot land: on one of the planet's pads by its code, or (a ship of 46000-46099) crashing down at a site by its
-    name; a code that is no pad there aborts."""
+    """pilot land, the same for every ship: on one of the planet's pads by its code, or crashing down at a site by its
+    name; a code that is no pad there aborts. (Docking in a bigger ship is pilot into.)"""
     planet = landing.orbited(_where(vehicle))
-    named_ok, told = _lands_by_name(vehicle)
     if not arg2:
         ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
-        if told:
-            ch.send("@CSpecial Ship Ability@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n")
-            if planet is None:
-                ch.send("You are not above a planet!\r\n")
-            else:
-                ch.send(landing.landing_menu(planet, landing.sites_on(planet, ships=True)))
+        ch.send("@COr by name@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n")
+        if planet is None:
+            ch.send("You are not above a planet!\r\n")
+        else:
+            ch.send(landing.landing_menu(planet, landing.sites_on(planet, ships=True)))
         return
     if planet is None:
         ch.send("@wYou are not where you can land, you need to be in a planet's low orbit.@n\r\n")
@@ -448,9 +435,6 @@ def _land(ch: Character, vehicle: Ship, arg2: str) -> None:
     pad = landing.pad_on(planet, arg2)
     crash_at: Location | None = None
     if pad is None and not arg2.isdigit():
-        if not named_ok:
-            ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
-            return
         sites = landing.sites_on(planet, ships=True)
         site = landing.site_named(sites, arg2)
         if site is None:

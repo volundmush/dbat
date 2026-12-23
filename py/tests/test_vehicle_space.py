@@ -1,5 +1,5 @@
 """Vehicles in space (the migration's M6a, systems/vehicles.py and systems/graph.py): piloted from their controls tile
-they land on a planet's pads, or anywhere by a site's name if their prototype lets them; launch to the planet's orbit;
+they land on a planet's pads, or at a site by its name, as every ship does; launch to the planet's orbit;
 launch and deactivate marker buoys; warp (iwarp), if their prototype has the accelerator; and see the radar, in a
 room on surface.map or among a space Area's tiles, other ships pinged."""
 
@@ -11,9 +11,11 @@ from collections.abc import Iterator
 
 import pytest
 
-from dbat.consts import AdminLevel, RoomFlag, Sector
+from dbat.consts import AdminLevel, ContainerFlag, RoomFlag, Sector
+from dbat.consts.itemdata import VAL_CONTROL_FUEL, VAL_CONTROL_VEHICLE
 from dbat.entities import Character
 from dbat.entities.areas import Coordinates
+from dbat.entities.flags import set_flag
 from dbat.entities.location import GridKind, Location
 from dbat.entities.structures import Structure
 from dbat.harness import th
@@ -24,13 +26,13 @@ from dbat.storage.structures import make_structure
 from dbat.storage.world import save_prototype
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.vnum import room_vnum
+from dbat.vnum import obj_vnum, room_vnum
 
 V = GridKind.VEHICLE
 # A pod: its hatch at (0, 0, 0), its cockpit north of it
 POD = {"format": 1, "number": 1, "name": "Pod", "keywords": "pod", "short_description": "a space pod",
        "shapes": [{"reach": {"north": 1}, "sector": "inside", "name": "A cabin"}], "controls": [0, 1, 0],
-       "fuel": 50, "speed": 0, "lands_by_name": True, "warps": True}  # fmt: skip
+       "fuel": 50, "speed": 0, "warps": True}  # fmt: skip
 # Space as an Area, three tiles east to west
 SPACE = {"format": 1, "number": 1, "name": "Deep space", "zone": 3, "sector": "space", "flags": ["space"],
          "tile_name": "Deep space", "shapes": [{"reach": {"east": 4}, "sector": "space"}]}  # fmt: skip
@@ -86,7 +88,7 @@ def test_it_lands_on_a_pad_and_launches_again(world: GameWorld) -> None:
     assert "You are not where you can land" in _typed(pilot, "pilot land 1")
 
 
-def test_it_crashes_down_by_name_if_its_prototype_says(world: GameWorld) -> None:
+def test_it_crashes_down_at_a_site_by_name(world: GameWorld) -> None:
     g = world
     pod, pilot = _pod(g, _earth(g))
     seen = _typed(pilot, "pilot land kami's lookout")
@@ -95,11 +97,20 @@ def test_it_crashes_down_by_name_if_its_prototype_says(world: GameWorld) -> None
     _typed(pilot, "pilot launch")
     assert "made up place" in _typed(pilot, "pilot land atlantis") and pod.standing == g.at(300)
 
-    nn(pod.layout).lands_by_name = False
-    _typed(pilot, "pilot launch")
-    seen = _typed(pilot, "pilot land")
-    assert "Land on which pad?" in seen and "area name" not in seen
-    assert "Land on which pad?" in _typed(pilot, "pilot land atlantis") and pod.standing == _earth(g)
+    ship = nn(g.read_object(obj_vnum(334)))  # a ship object lands by name the same way (any number)
+    ship.item_number = obj_vnum(46149)  # (a fighter's: it once could only use a pad)
+    set_flag(ship, ContainerFlag.CLOSED, True)
+    ship.put_at(_earth(g))
+    controls = nn(g.read_object(obj_vnum(337)))
+    controls.value[VAL_CONTROL_VEHICLE], controls.value[VAL_CONTROL_FUEL] = 46149, 100
+    controls.put_at(g.at(301))
+    old = th.th_player(g, "Old", AdminLevel.MORTAL)
+    old.leave()
+    old.put_at(g.at(301))
+    _typed(old, "pilot ready")
+    seen = _typed(old, "pilot land")
+    assert "pilot land (area name)" in seen and "Nexus City" in seen  # (every ship is told so)
+    assert "slams into the ground" in _typed(old, "pilot land nexus city") and ship.location == g.at(300)
 
 
 def test_it_marks_buoys_and_warps_to_them(world: GameWorld) -> None:
