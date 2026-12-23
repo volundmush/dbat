@@ -248,7 +248,9 @@ async function layoutView(kind, number) {
   };
   const overrideForm = (at, heading, override) => {
     const holder = h("div", { class: "form" });
-    const of = structuredClone(schema.definitions.OverrideFile);
+    // (an Area's overrides have resets too: the list's own model, whichever it is)
+    const model = schema.properties.overrides.items.$ref.split("/").pop();
+    const of = structuredClone(schema.definitions[model]);
     of.properties.at.options = { hidden: true }; // (the heading says where)
     const editor = makeEditor(holder, { ...of, definitions: schema.definitions }, override ?? { at }, "override");
     const same = (o) => o.at.every((v, i) => v === at[i]);

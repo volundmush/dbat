@@ -7,7 +7,8 @@ is done only if it was loaded. All of it rolls the one random generator, so its 
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from typing import TYPE_CHECKING
 
 from dbat.consts import (
     BLOCK_NORMAL_RESET,
@@ -47,6 +48,10 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.vnum import mob_vnum, room_vnum, zone_vnum
 lazy from dbat.systems.spec_procs import shop_keeper
+
+if TYPE_CHECKING:
+    from dbat.entities.areas import Tile
+    from dbat.entities.place import Place
 
 __all__ = [
     "ZO_DEAD",
@@ -176,6 +181,9 @@ def reset_zone(zone: Zone) -> None:
     for room in zone.rooms():
         for reset in room.resets:
             _run_in_room(room, reset)
+    for tile, resets in _tiles_to_reset(zone):
+        for reset in resets:
+            _run_in_room(tile, reset)
 
     zone.age = 0
     for room in zone.rooms():
@@ -184,8 +192,21 @@ def reset_zone(zone: Zone) -> None:
     post_reset(zone.number)
 
 
-def _run_in_room(room: Room, reset: Reset) -> None:
-    """An entry of the room's own list, or a mob or object that follows from another of them."""
+def _tiles_to_reset(zone: Zone) -> Iterator[tuple[Tile, list[Reset]]]:
+    """The zone's Areas' tiles with resets, and theirs: by Area number, then coordinates."""
+    g = zone.world
+    for number in sorted(g.areas):
+        area = g.areas[number]
+        if area.zone_number != zone.number:
+            continue
+        for at in sorted(area.overrides):
+            resets = area.overrides[at].resets
+            if resets and (tile := area.tile(at)) is not None:
+                yield tile, resets
+
+
+def _run_in_room(room: Place, reset: Reset) -> None:
+    """An entry of the room's (or tile's) own list, or a mob or object that follows from another of them."""
     match reset:
         case LoadMob():
             _load_mob(room, reset)
@@ -198,6 +219,7 @@ def _run_in_room(room: Room, reset: Reset) -> None:
             if gone is not None:
                 gone.extract()
         case AttachTrigger() | SetVariable():
+            assert isinstance(room, Room), "a tile has no triggers or variables (refused as its Area is read)"
             _script(room, reset)
         case GiveObject() | WearObject() | PutObject():
             raise AssertionError("an object to carry, wear or put in something, with nothing it follows from")
@@ -208,7 +230,7 @@ def _wanted(g: GameWorld, loaded: int, limit: int, miss: int) -> bool:
     return loaded < limit and rand_number(g, 1, 100) >= miss
 
 
-def _load_mob(room: Room, reset: LoadMob) -> None:
+def _load_mob(room: Place, reset: LoadMob) -> None:
     """A mob into the room, unless as many of it as its room limit, loaded here, are alive."""
     g = room.world
     proto = g.mob_proto(reset.mob)
@@ -218,7 +240,7 @@ def _load_mob(room: Room, reset: LoadMob) -> None:
     assert mob is not None
     here = room.location
     full = reset.room_limit > 0 and reset.room_limit <= sum(  # (by number: this asks it of everyone, often)
-        1 for _, i in g.characters.visit() if i.hometown.vnum == room.number and i.mob_vnum() == reset.mob
+        1 for _, i in g.characters.visit() if i.hometown == here and i.mob_vnum() == reset.mob
     )
     mob.put_at(here)
     if full:
@@ -239,7 +261,7 @@ def _load_mob(room: Room, reset: LoadMob) -> None:
                 _run_in_room(room, after)
 
 
-def _load_object(room: Room, reset: LoadObject) -> None:
+def _load_object(room: Place, reset: LoadObject) -> None:
     """An object onto the floor, unless as many of it as its room limit lie here."""
     g = room.world
     proto = g.obj_proto(reset.obj)
@@ -257,7 +279,7 @@ def _load_object(room: Room, reset: LoadObject) -> None:
     _object_loaded(obj, reset.then, room)
 
 
-def _object_loaded(obj: Object, then: list[Reset], room: Room | None) -> None:
+def _object_loaded(obj: Object, then: list[Reset], room: Place | None) -> None:
     """obj's load triggers, and then, unless they purged it, what follows from it (a mob or object into the room, if
     it's one that lies there)."""
     if not events.load(obj):
@@ -329,7 +351,7 @@ def _wear_object(mob: Character, reset: WearObject) -> None:
                 raise AssertionError("what only a room can be given follows from something worn")
 
 
-def _set_door(room: Room, reset: SetDoor) -> None:
+def _set_door(room: Place, reset: SetDoor) -> None:
     door = room.exit(reset.way)
     if door is not None:
         set_flag(door, ExitFlag.CLOSED, reset.state is not DoorState.OPEN)

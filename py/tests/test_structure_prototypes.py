@@ -118,11 +118,11 @@ def test_each_kind_reads_only_its_own_files() -> None:
         world_json.prototype_loads(g, S, "2.json", json.dumps(HOUSE))
 
 
-def test_only_a_prototype_has_exits_to_the_one_theyre_in() -> None:
+def test_only_a_grid_has_exits_to_the_one_theyre_in() -> None:
     g = _world()
     area = {"format": 1, "number": 2, "name": "A", "sector": "field",
-            "overrides": [{"at": [0, 0, 0], "exits": {"up": {"to": "#A:0:0:1"}}}]}  # fmt: skip
-    with pytest.raises(LoadError, match="no number: only a prototype's exits"):
+            "overrides": [{"at": [0, 0, 0], "exits": {"up": {"to": "#S:0:0:1"}}}]}  # fmt: skip
+    with pytest.raises(LoadError, match="no number: only a Grid's exits"):  # (an Area's are to "#A:x:y:z")
         world_json.area_loads(g, "2.json", json.dumps(area))
     zone = {"format": 1, "number": 3, "name": "Z", "builders": "", "lowest": 300, "highest": 399, "lifespan": 30,
             "reset_mode": 2, "rooms": [{"number": 300, "name": "R", "description": "", "sector": "inside",

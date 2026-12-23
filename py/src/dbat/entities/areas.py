@@ -29,6 +29,7 @@ from dbat.registry import IdList
 if TYPE_CHECKING:
     from dbat.entities import Room, Zone
     from dbat.entities.location import GridRef, Location
+    from dbat.entities.resets import Reset
     from dbat.entities.room import Exit
     from dbat.structs import ExtraDescription, GameWorld
     from dbat.vnum import room_vnum, zone_vnum
@@ -48,9 +49,12 @@ __all__ = [
     "Tile",
     "TileLook",
     "TileOverride",
+    "bound_exit",
+    "bound_place",
     "copy_area",
     "delete_area",
     "put_area",
+    "unbound",
 ]
 
 
@@ -123,7 +127,8 @@ class Shape:
 @dataclass(slots=True, eq=False)
 class TileOverride:
     """One coordinate's own: whatever isn't set comes from the Shape under it (or the Area). An exit set to None is
-    blocked."""
+    blocked; one to "#A:x:y:z" (no number) leads to that tile of the Grid it's in. An Area's tile also has resets, run
+    by its zone's reset as a room's are."""
 
     sector: Sector | None = None
     name: str | None = None
@@ -132,6 +137,7 @@ class TileOverride:
     gravity: int | None = None
     extra_descriptions: list[ExtraDescription] | None = None
     exits: dict[Direction, Exit | None] = field(default_factory=lambda: {})
+    resets: list[Reset] = field(default_factory=lambda: [])  # an Area's: what its zone's reset puts back here
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,6 +253,40 @@ def sweep_grid(grid: Grid) -> int:
     return len(idle)
 
 
+def bound_place(where: Location, ref: GridRef) -> Location:
+    """A place as a Layout's exit has it, in the Grid of ref: "#A:1:0:0" (no number, the Grid's own kind) is that
+    tile of it."""
+    if where.grid is not None and where.grid.number is None and where.at is not None and where.grid.kind is ref.kind:
+        return where.world.grid_tile(ref, where.at)
+    return where
+
+
+def unbound(e: Exit) -> bool:
+    """Whether the exit leads anywhere by coordinates alone, in the Grid it's in."""
+    return any(p.grid is not None and p.grid.number is None for p in (e.to_room, e.failroom, e.totalfailroom))
+
+
+def bound_exit(
+    cache: dict[tuple[Coordinates, Direction], tuple[Exit, Exit]],
+    at: Coordinates,
+    way: Direction,
+    out: Exit,
+    ref: GridRef,
+) -> Exit:
+    """The Grid's own copy of its Layout's exit (its own door), leading into it where the Layout's leads by coordinates
+    alone; made once, kept in cache."""
+    made = cache.get((at, way))
+    if made is None or made[0] is not out:
+        copied = dataclasses.replace(
+            out,
+            to_room=bound_place(out.to_room, ref),
+            failroom=bound_place(out.failroom, ref),
+            totalfailroom=bound_place(out.totalfailroom, ref),
+        )
+        made = cache[(at, way)] = (out, copied)
+    return made[1]
+
+
 @dataclass(slots=True, eq=False)
 class Area(Layout):
     """A Grid of its own Layout, belonging to a zone."""
@@ -256,10 +296,20 @@ class Area(Layout):
     # the room each tile was, where it was made from rooms (dbat.convert_space): kept for when the rooms go, unused till
     old_rooms: dict[Coordinates, room_vnum] = field(default_factory=lambda: {})
     tiles: dict[Coordinates, Tile] = field(default_factory=lambda: {}, repr=False, compare=False)  # those in play
+    _bound: dict[tuple[Coordinates, Direction], tuple[Exit, Exit]] = field(
+        default_factory=lambda: {}, repr=False, compare=False
+    )  # its exits by coordinates alone, bound to it (bound_exit())
 
     @property
     def ref(self) -> GridRef:
         return Ref(GridKind.AREA, self.number)
+
+    def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None:
+        """As its Layout's, an exit to "#A:x:y:z" leading to that tile of it (its own exit otherwise, door and all)."""
+        out = Layout.way(self, at, way)
+        if isinstance(out, Exit) and unbound(out):
+            return bound_exit(self._bound, at, way, out, self.ref)
+        return out
 
     @property
     def zone(self) -> Zone | None:

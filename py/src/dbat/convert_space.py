@@ -10,13 +10,15 @@ and the exits that lead out of space. Every tile's old room number is kept in th
 converted for real. Before anything is written, the Area is read back from its file and every tile is checked against
 its room: name, description, sector, flags, gravity, extra descriptions, and where each exit leads.
 
-What a tile can't have yet, resets, is left out and listed. The world must be in JSON (dbat.convert_world) first. Shut
+A room's resets go to its tile; what a tile can't have yet, triggers and variables of its own, is left out and
+listed. The world must be in JSON (dbat.convert_world) first. Shut
 the game down first, too: it writes world/areas/<number>.json and the index of Areas."""
 
 from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 import dataclasses
 import io
 import os
@@ -30,7 +32,8 @@ from dbat.consts import AREA_FILES, MAP_COLS, MAP_ROWS, Direction
 from dbat.entities import Room
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileLook, TileOverride
 from dbat.entities.game_world import game_world_create
-from dbat.entities.resets import each_reset
+from dbat.entities.location import GridKind, GridRef
+from dbat.entities.resets import AttachTrigger, Reset, SetVariable
 from dbat.entities.room import Exit
 from dbat.load_error import LoadError
 from dbat.storage import files
@@ -182,9 +185,10 @@ def make_area(g: GameWorld, rooms: dict[Coordinates, room_vnum], number: int, zo
             elif ways[way] != worked_out:
                 e = room.exits[way]
                 to = e.to_room.vnum
-                if to is not None and to in where:  # to another tile, with a door, say
-                    e = dataclasses.replace(e, to_room=g.tile_at(number, where[to]))
+                if to is not None and to in where:  # to another tile, with a door, say: by its coordinates alone
+                    e = dataclasses.replace(e, to_room=g.grid_tile(GridRef(GridKind.AREA, None), where[to]))
                 o.exits[way] = dataclasses.replace(e)
+        o.resets = [copy.deepcopy(r) for r in room.resets if not isinstance(r, AttachTrigger | SetVariable)]
         if any(getattr(o, f.name) != getattr(_NOTHING, f.name) for f in dataclasses.fields(o)):
             area.overrides[at] = o
     return area
@@ -239,9 +243,13 @@ def _room_exit(e: Exit, area: Area, rooms: dict[Coordinates, room_vnum]) -> Exit
 
 def _left_out(g: GameWorld, rooms: dict[Coordinates, room_vnum]) -> Iterator[str]:
     kept = [r for n in sorted(rooms.values()) if (r := g.room(n)) is not None]
-    if reset := [r for r in kept if r.resets]:
-        count = sum(1 for r in reset for _ in each_reset(r.resets))
-        yield f"{_count(count, 'reset')} in {_count(len(reset), 'room')} ({_numbers(reset)})"
+
+    def own(r: Room) -> list[Reset]:  # (what follows from a mob or object is the mob's or object's, and is kept)
+        return [x for x in r.resets if isinstance(x, AttachTrigger | SetVariable)]
+
+    if reset := [r for r in kept if own(r)]:
+        count = sum(len(own(r)) for r in reset)
+        yield f"{_count(count, 'trigger or variable reset')} in {_count(len(reset), 'room')} ({_numbers(reset)})"
     if triggered := [r for r in kept if r.proto_script]:
         yield f"triggers in {_count(len(triggered), 'room')} ({_numbers(triggered)})"
 

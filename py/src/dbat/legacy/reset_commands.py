@@ -29,7 +29,7 @@ from dbat.entities.room import Room
 from dbat.entities.zone import Zone
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum
 
-__all__ = ["ResetCommand", "give_commands", "to_commands", "to_resets"]
+__all__ = ["ResetCommand", "give_commands", "resets_as_commands", "to_commands", "to_resets"]
 
 
 @dataclass(slots=True, eq=False)
@@ -152,6 +152,11 @@ def to_resets(commands: Iterable[ResetCommand],
 def to_commands(room: Room) -> list[ResetCommand]:
     """The room's resets as the old commands: to_resets() makes the same resets of them again."""
     return list(_commands(room.number.value, room.resets, None))
+
+
+def resets_as_commands(resets: list[Reset]) -> list[ResetCommand]:
+    """An Area tile's resets as the old commands, for showing them (a tile has no number: -1)."""
+    return list(_commands(-1, resets, None))
 
 
 def _commands(room: int, resets: list[Reset], parent: Loads | None) -> Iterator[ResetCommand]:

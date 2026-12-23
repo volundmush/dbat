@@ -18,7 +18,7 @@ from dbat.consts import Direction, WearSlot
 from dbat.vnum import mob_vnum, obj_vnum, trig_vnum
 
 if TYPE_CHECKING:
-    from dbat.entities.room import Room
+    from dbat.entities.place import Place
 
 __all__ = [
     "AttachTrigger",
@@ -154,11 +154,11 @@ def remove_resets(resets: list[Reset], gone: Callable[[Reset], bool]) -> bool:
     return found
 
 
-def missing_from(room: Room) -> list[str]:
-    """What the room's resets need that doesn't exist: a reset passes over those entries."""
+def missing_from(room: Place, resets: list[Reset]) -> list[str]:
+    """What a room's or an Area tile's resets need that doesn't exist: a reset passes over those entries."""
     g = room.world
     out: list[str] = []
-    for r, _ in each_reset(room.resets):
+    for r, _ in each_reset(resets):
         match r:
             case LoadMob() if g.mob_proto(r.mob) is None:
                 out.append(f"there is no mob #{r.mob}")

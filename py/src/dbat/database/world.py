@@ -43,6 +43,7 @@ from dbat.storage.game_json import (
 )
 from dbat.storage.world_json import (
     AreaFile,
+    AreaOverrideFile,
     DoorFile,
     ExitFile,
     ExtraFile,
@@ -79,9 +80,27 @@ def _extras(table: str) -> Spec:
     return Spec(table, ExtraFile, key=None)
 
 
-def _layout(table: str, singular: str, model: type[BaseModel], refs: dict[str, Ref] | None = None) -> Spec:
-    """An Area's or a prototype's: its shapes and overrides."""
+def _resets(table: str) -> Spec:
+    """A room's or an Area's tile's resets, in order, each with what follows from it."""
+    return Spec(
+        table,
+        (MobFile, ObjectFile, GiveFile, WearFile, PutFile, RemoveFile, DoorFile, TriggerFile, VariableFile),
+        key=None,
+        recursive="then",
+        refs={  # a reset whose mob, object or trigger is deleted goes, with what follows from it
+            "mob": Ref("mobs", ondelete="CASCADE"),
+            "obj": Ref("objects", ondelete="CASCADE"),
+            "trigger": Ref("triggers", ondelete="CASCADE"),
+        },
+    )
+
+
+def _layout(
+    table: str, singular: str, model: type[BaseModel], refs: dict[str, Ref] | None = None, area: bool = False
+) -> Spec:
+    """An Area's or a prototype's: its shapes and overrides (an Area's with their resets)."""
     override = f"{singular}_overrides"
+    resets = {"resets": _resets(f"{override[:-1]}_resets")} if area else {}
     return Spec(
         table,
         model,
@@ -92,11 +111,12 @@ def _layout(table: str, singular: str, model: type[BaseModel], refs: dict[str, R
             "shapes": Spec(f"{singular}_shapes", ShapeFile, key=None),
             "overrides": Spec(
                 override,
-                OverrideFile,
+                AreaOverrideFile if area else OverrideFile,
                 key=None,
                 children={
                     "exits": _exits(f"{override[:-1]}_exits"),
                     "extra_descriptions": _extras(f"{override[:-1]}_extras"),
+                    **resets,
                 },
             ),
         },
@@ -119,33 +139,13 @@ KINDS: dict[WorldKind, Spec] = {
                 children={
                     "exits": _exits("room_exits"),
                     "extra_descriptions": _extras("room_extras"),
-                    "resets": Spec(
-                        "resets",
-                        (
-                            MobFile,
-                            ObjectFile,
-                            GiveFile,
-                            WearFile,
-                            PutFile,
-                            RemoveFile,
-                            DoorFile,
-                            TriggerFile,
-                            VariableFile,
-                        ),
-                        key=None,
-                        recursive="then",
-                        refs={  # a reset whose mob, object or trigger is deleted goes, with what follows from it
-                            "mob": Ref("mobs", ondelete="CASCADE"),
-                            "obj": Ref("objects", ondelete="CASCADE"),
-                            "trigger": Ref("triggers", ondelete="CASCADE"),
-                        },
-                    ),
+                    "resets": _resets("resets"),
                 },
                 refs=_TRIGGERS,
             ),
         },
     ),
-    "areas": _layout("areas", "area", AreaFile, {"zone": Ref("zones")}),
+    "areas": _layout("areas", "area", AreaFile, {"zone": Ref("zones")}, area=True),
     "landing_sites": Spec("landing_sites", LandingSiteFile, fixed={"format": 1}, places=frozenset({"at"})),
     "structure_prototypes": _layout("structure_prototypes", "structure_prototype", StructurePrototypeFile),
     "vehicle_prototypes": _layout("vehicle_prototypes", "vehicle_prototype", VehiclePrototypeFile),

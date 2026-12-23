@@ -79,6 +79,7 @@ from dbat.consts import (
 from dbat.dg import uids as dg_find
 from dbat.dg.wizard import name_of_uid, stat_character_scripts, stat_object_scripts, stat_room_scripts
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectPrototype, ObjectTemplate, Room, Zone
+from dbat.entities.areas import Area, Tile
 from dbat.entities.assemblies import assemblyListToChar
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, vnum_mobile
@@ -102,7 +103,7 @@ from dbat.entities.resets import (
     each_reset,
 )
 from dbat.entities.world_audit import world_audit
-from dbat.legacy.reset_commands import ResetCommand, to_commands
+from dbat.legacy.reset_commands import ResetCommand, resets_as_commands, to_commands
 from dbat.name_table import type_name
 from dbat.skills import UNUSED_LABEL, label_of
 from dbat.storage.players import load_player
@@ -256,12 +257,15 @@ def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
     if room is None or room.zone is None:
         ch.send("No zone information available.\r\n")
         return
+    _list_zone_commands(ch, to_commands(room))
 
+
+def _list_zone_commands(ch: Character, commands: list[ResetCommand]) -> None:
     ch.send("Zone commands in this room:@y\r\n")
-    for z in to_commands(room):
-        ch.send(f"{' then ' if z.if_flag else ''}{_zone_command_line(g, z)}")
+    for z in commands:
+        ch.send(f"{' then ' if z.if_flag else ''}{_zone_command_line(ch.world, z)}")
     ch.send("@n")
-    if not room.resets:
+    if not commands:
         ch.send("None!\r\n")
 
 
@@ -389,8 +393,10 @@ def _do_stat_room(ch: Character) -> None:
     if room is not None:
         stat_room_scripts(ch, room)
         _list_zone_commands_room(ch, room.number)
-    else:  # a tile has neither, yet
-        ch.send("Triggers:\r\n  None.\r\nZone commands in this room:@y\r\n@nNone!\r\n")
+    else:  # a tile has no triggers yet; an Area's, its override's resets
+        ch.send("Triggers:\r\n  None.\r\n")
+        over = rm.grid.overrides.get(rm.at) if isinstance(rm, Tile) and isinstance(rm.grid, Area) else None
+        _list_zone_commands(ch, resets_as_commands(over.resets) if over is not None else [])
 
 
 def _do_stat_object(ch: Character, j: Object) -> None:

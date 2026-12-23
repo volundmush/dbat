@@ -40,6 +40,7 @@ lazy from dbat.olc.editor import text_or_undefined
 lazy from dbat.storage.world import (
     create_zone_files,
     delete_landing_site,
+    save_area,
     save_guilds,
     save_mobiles,
     save_objects,
@@ -233,10 +234,13 @@ class WorldEdits:
         return True
 
     def _drop_resets(self: GameWorld, gone: Callable[[Reset], bool]) -> None:
-        """Every room's resets that gone() says yes to taken out, with what follows from them."""
+        """Every room's and Area tile's resets that gone() says yes to taken out, with what follows from them."""
         for room in self.rooms.all():
             if room.resets and remove_resets(room.resets, gone):
                 self.mark_unsaved(nn(room.zone).number, SaveKind.ZON)
+        for area in self.areas.values():  # (an Area's tiles too, the Area saved at once)
+            if [o for o in area.overrides.values() if o.resets and remove_resets(o.resets, gone)]:
+                save_area(self, area)
 
     # ---- object prototypes ----
 

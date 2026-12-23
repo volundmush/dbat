@@ -170,9 +170,10 @@ Under `py/src/dbat`:
   winning), or everywhere if it has a default sector. A TileOverride changes one tile, its exits too; the other exits
   are worked out from the tiles next door. A Tile is made when someone or something comes, and forgotten when nothing
   there matters. Areas are `world/areas/<number>.json`, belong to a zone, and are edited with `areaedit` or the admin
-  panel.
+  panel. An override's exit to `#A:1:0:0` leads to that tile of the Area it's in, and its resets are run by the zone's
+  reset after its rooms' (a tile has no triggers or variables of its own yet).
 - **`.place` is the Room or the Tile, `.room` only a Room.** Most code asks `.place`. What only a room has (its
-  triggers, its resets, redit, houses, portals, tracking) asks `.room`, and refuses a tile. Staff are shown
+  triggers, redit, houses, portals, tracking) asks `.room`, and refuses a tile. Staff are shown
   `location.shown`: a room's number, or `#A2:59:399:2`.
 - **`g.find_location(word)` reads every place someone types,** in a command, an editor or a script: `300` or `#R300`,
   `#A2` (an Area's destination) or `#A2:59:399:2`. It gives `None` if there's no such place. `str(location)` writes one
@@ -308,7 +309,8 @@ becomes one Grid instead of 40,000 rooms, and player houses and ships become pla
    checked tile by tile; nothing uses it yet.
    - **Still wanted, to move space to its Area for real:** the radar (it draws from `surface.map` by room number; a
      tile shows the ordinary map), buoys and ship warps by Coordinates, the old space numbers in scripts leading to
-     their tiles (`Area.old_rooms` keeps them), and resets and triggers on overrides (32 space rooms have resets). Then
+     their tiles (`Area.old_rooms` keeps them), and triggers on overrides (`convert_space` puts the 32 space rooms'
+     resets on their tiles). Then
      `g.mapnums` and `update_space()` go.
 4. **Admin mode:** done for zones, rooms with their resets, and Areas, with a map of each Area (see "The admin panel").
 5. **Structures and Vehicles:** done (see "Data"), as a test copy. `dbat.convert_property` makes prototypes and

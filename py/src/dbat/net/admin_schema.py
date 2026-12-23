@@ -498,6 +498,7 @@ def _option(o: cedit.ConfigOption) -> _As:
     )
 
 
+_PROPERTIES["AreaOverrideFile"] = {**_PROPERTIES["OverrideFile"], "resets": _As(Room, "resets")}
 _PROPERTIES["ConfigDocument"] = {o.key: _option(o) for o in cedit.CEDIT_OPTIONS}
 _PROPERTIES["TextDocument"] = {"text": _As(title="Text", block=True)}
 _PROPERTIES["LiveObjectDocument"] = {
@@ -528,6 +529,7 @@ _TITLES = {
     "ExtraFile": "Extra description",
     "ShapeFile": "Shape",
     "OverrideFile": "Override",
+    "AreaOverrideFile": "Override",
     "MobFile": "Load a mob",
     "ObjectFile": "Load an object",
     "GiveFile": "Give an object",

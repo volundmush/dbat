@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import Direction, ExitFlag
-from dbat.entities.areas import Coordinates, Layout, Tile, sweep_grid, tile_of
+from dbat.entities.areas import Coordinates, Layout, Tile, bound_exit, sweep_grid, tile_of
 from dbat.entities.location import NOWHERE, GridKind, GridRef, Location
 from dbat.entities.room import Exit
 from dbat.vnum import room_vnum
@@ -120,13 +120,6 @@ _HATCH_FLAGS = {
     Hatch.CLOSED: ExitFlag.ISDOOR | ExitFlag.PICKPROOF | ExitFlag.CLOSED,
     Hatch.LOCKED: ExitFlag.ISDOOR | ExitFlag.PICKPROOF | ExitFlag.CLOSED | ExitFlag.LOCKED,
 }
-
-
-def _bound(where: Location, ref: GridRef) -> Location:
-    """A place as a prototype's exit has it, in the one of ref: "#S:1:0:0" is that tile of it."""
-    if where.grid is not None and where.grid.number is None and where.at is not None and where.grid.kind is ref.kind:
-        return where.world.grid_tile(ref, where.at)
-    return where
 
 
 @dataclass(slots=True, eq=False)
@@ -273,17 +266,7 @@ class Structure:
         out = layout.way(at, way) if layout is not None else None
         if not isinstance(out, Exit):
             return out
-        made = self._exits.get((at, way))
-        if made is None or made[0] is not out:
-            ref = self.ref
-            copied = dataclasses.replace(
-                out,
-                to_room=_bound(out.to_room, ref),
-                failroom=_bound(out.failroom, ref),
-                totalfailroom=_bound(out.totalfailroom, ref),
-            )
-            made = self._exits[(at, way)] = (out, copied)
-        return made[1]
+        return bound_exit(self._exits, at, way, out, self.ref)
 
     def tile(self, at: Coordinates) -> Tile | None:
         return tile_of(self, at)

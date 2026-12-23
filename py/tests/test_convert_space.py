@@ -17,7 +17,7 @@ from dbat.convert_space import NAME, ConvertFailed, check, convert_space, read_m
 from dbat.entities import Room
 from dbat.entities.areas import STEPS, Coordinates
 from dbat.entities.game_world import game_world_create
-from dbat.entities.resets import LoadMob
+from dbat.entities.resets import AttachTrigger, LoadMob
 from dbat.entities.room import Exit
 from dbat.harness import th
 from dbat.storage import files
@@ -133,17 +133,23 @@ def test_the_area_is_made_beside_the_rooms_and_each_tile_is_its_room(data: Path)
     assert area.overrides[C(0, 2, 0)].exits == {Direction.EAST: None}
     assert area.overrides[C(1, 2, 0)].exits == {Direction.WEST: None}
     hatch = nn(area.overrides[C(2, 2, 0)].exits[Direction.EAST])
-    assert (hatch.keyword, hatch.exit_info, str(hatch.to_room)) == ("hatch", ExitFlag.ISDOOR, f"#A{area.number}:3:2:0")
+    assert (hatch.keyword, hatch.exit_info, str(hatch.to_room)) == ("hatch", ExitFlag.ISDOOR, "#A:3:2:0")  # (its own)
+    assert str(nn(nn(area.tile(C(2, 2, 0))).exit(Direction.EAST)).to_room) == f"#A{area.number}:3:2:0"
 
 
 def test_what_a_tile_cant_have_is_listed_and_a_second_run_refused(data: Path) -> None:
     g = _reload(data)
-    nn(g.room(room_vnum(90100))).resets = [LoadMob(mob=mob_vnum(300), limit=1, room_limit=1)]
+    trigger = next(t for t, _ in g.trigger_prototypes.visit())
+    load = LoadMob(mob=mob_vnum(300), limit=1, room_limit=1, then=[AttachTrigger(trigger)])
+    nn(g.room(room_vnum(90100))).resets = [load, AttachTrigger(trigger)]
     with contextlib.chdir(data):
         assert save_zone(g, g.zone(zone_vnum(4)))
     report = convert_space(data, size=_SIZE)
-    assert report.left_out == ["1 reset in 1 room (90100)"]
-    assert check(_reload(data).areas[report.number], g, _map()) == []
+    assert report.left_out == ["1 trigger or variable reset in 1 room (90100)"]  # (the mob's is kept, with the mob)
+    made = _reload(data).areas[report.number]
+    assert check(made, g, _map()) == []
+    at = next(at for at, n in _map().items() if n == room_vnum(90100))
+    assert made.overrides[at].resets == [load]
     with pytest.raises(ConvertFailed, match=r"there is a Space \(test\) Area already"):
         convert_space(data, size=_SIZE)
 
