@@ -31,9 +31,6 @@ from dbat.consts import (
     VAL_FOOD_POISON,
     VAL_FOOD_PSBONUS,
     VAL_GROWTH,
-    VAL_HATCH_DEST,
-    VAL_HATCH_KEY,
-    VAL_HATCH_SPOT,
     VAL_LIGHT_HOURS,
     VAL_MATGOAL,
     VAL_MATURITY,
@@ -79,6 +76,7 @@ from dbat.entities.location import Location
 from dbat.entities.object_utils import (
     money_desc,
 )
+from dbat.entities.structures import Prototype, Structure
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
@@ -102,6 +100,7 @@ from dbat.systems.search import (
     obj_named_and_visible,
 )
 from dbat.systems.spec_procs import shop_keeper
+from dbat.systems.structures import destroy_structure, found_here, safe
 from dbat.systems.vehicles import find_control
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -124,6 +123,7 @@ from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_range
 lazy from dbat.commands.communication import CmdSay
 lazy from dbat.commands.other.player import CmdSplit
 lazy from dbat.dg import events
+lazy from dbat.storage.structures import make_structure
 
 __all__ = [
     "check_insidebag",
@@ -721,28 +721,7 @@ class CmdGarden(Command):
         action(t)
 
 
-# pack, and the counting of what a house holds
-
-
-def _house_key(house: Object) -> obj_vnum:
-    """The key to a house: the house before it, but for the first."""
-    vnum = house.item_number
-    return obj_vnum(18800) if vnum == obj_vnum(18802) else obj_vnum(raw_or_none(vnum) - 1)
-
-
-def _has_housekey(ch: Character, house: Object) -> bool:
-    # a copied house is no one's, so copies can't be sold (kept)
-    if has_flag(house, ExtraFlag.DUPLICATE):
-        return False
-    return any(key.item_number == _house_key(house) for key in ch.inventory)
-
-
-# What houses sell for, by their vnums; each has four rooms, from its key's vnum
-_HOUSES: tuple[tuple[vnum_range, int], ...] = (
-    (vnum_range(18800, 18899), 65000),
-    (vnum_range(18900, 18999), 150000),
-    (vnum_range(19100, 19199), 1000000),
-)
+# pack
 
 
 def _pack_furniture(ch: Character, obj: Object) -> None:
@@ -766,33 +745,34 @@ def _pack_furniture(ch: Character, obj: Object) -> None:
         packed.put_at(here)
 
 
-def _sell_house(ch: Character, house: Object) -> None:
+def _deployed_from(g: GameWorld, capsule: Object) -> Prototype | None:
+    """The prototype deploy makes of the capsule (the first, if several name it); None if it's no capsule."""
+    shelves = (g.structure_prototypes, g.vehicle_prototypes)
+    return next((p for shelf in shelves for p in shelf.values() if p.capsule == capsule.item_number), None)
+
+
+def _packable(s: Structure) -> bool:
+    """Whether pack sells it: one of a kind deploy makes from a capsule."""
+    return s.layout is not None and s.layout.capsule is not None
+
+
+def _sell(ch: Character, s: Structure) -> None:
+    """It sold, for its prototype's price, and taken out of the world with whatever lies inside it."""
     g = ch.world
+    name = safe(s.short_description)
     _tell_both(
         ch,
-        house,
-        "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a pile of "
-        "money can be seen on the ground!@n",
-        "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a pile "
+        None,
+        f"@CYou push a hidden button on {name}@C and a cloud of smoke erupts and covers it. As the smoke clears a pile "
         "of money can be seen on the ground!@n",
+        f"@c$n@C pushes a hidden button on {name}@C and a cloud of smokes erupts and covers it. As the smoke clears a "
+        "pile of money can be seen on the ground!@n",
     )
-    vnum = house.item_number
-    key = _house_key(house)
-    price = next((price for houses, price in _HOUSES if vnum in houses), None)
-    money = 0
-    # a house of 19000 to 19099 sells for nothing, and keeps what it holds (kept, to be looked into)
-    if price is not None:
-        money = price
-        for raw in range(key.value, key.value + 4):  # its key's vnum is its first room's (the world's convention)
-            while contents := g.at(raw).contents_ids:
-                nn(g.first_obj(contents)).extract()
-    for held in ch.inventory:
-        if held.item_number == key:
-            held.extract()
-    pile = g.create_money(money)
+    price = nn(s.layout).price
+    destroy_structure(g, s, told=False)  # (the smoke said it)
+    pile = g.create_money(price)
     if pile is not None:  # (none for nothing)
         pile.put_at(ch.location)
-    house.extract()
 
 
 class CmdPack(Command):
@@ -808,33 +788,31 @@ class CmdPack(Command):
         if not arg:
             ch.send("Pack up which type of house capsule?\nSyntax: pack (target)\r\n")
             return
+        house = found_here(ch, arg)
+        if house is not None:
+            if not _packable(house):
+                ch.send("That isn't something you can pack up!\r\n")
+            elif arg2.lower() != "yes":
+                ch.send(
+                    "This will sell off your house and delete everything inside. Are you sure? If you are then enter "
+                    "the command again with a yes at the end.\nSyntax: pack (house) yes\r\n"
+                )
+            elif house.owner != ch.idnum:
+                ch.send("You do not own this house.\r\n")
+            else:
+                _sell(ch, house)
+            return
         obj = self.find_in_room(SearchTarget(arg), "That house item doesn't seem to be around.\r\n")
         if self.reject(obj):
             return
         vnum = obj.item_number
-
         if (vnum in vnum_range(19090, 19099)) or vnum == obj_vnum(11):
             _pack_furniture(ch, obj)
             return
-        if vnum not in vnum_range(18800, 19199) or obj.type_flag != ItemType.VEHICLE:
-            ch.send("That isn't something you can pack up!\r\n")
-            return
-        if arg2.lower() != "yes":
-            ch.send(
-                "This will sell off your house and delete everything inside. Are you sure? If you are then enter the "
-                "command again with a yes at the end.\nSyntax: pack (house) yes\r\n"
-            )
-            return
-        if not _has_housekey(ch, obj):
-            ch.send("You do not own this house.\r\n")
-            return
-        _sell_house(ch, obj)
+        ch.send("That isn't something you can pack up!\r\n")
 
 
 # deploy
-
-_HOUSE_DOOR = obj_vnum(18801)
-_HOUSE_FURNISHING = obj_vnum(18803)
 
 # What each furniture capsule unpacks into
 _FURNITURE: tuple[tuple[obj_vnum, obj_vnum], ...] = (
@@ -844,17 +822,6 @@ _FURNITURE: tuple[tuple[obj_vnum, obj_vnum], ...] = (
     (obj_vnum(19083), obj_vnum(19093)),
     (obj_vnum(19085), obj_vnum(11)),
 )
-
-# Where each house capsule's houses stand, and how many rooms apart
-_HOUSE_SITES: tuple[tuple[obj_vnum, int, int], ...] = (
-    (obj_vnum(4), 18800, 4),
-    (obj_vnum(5), 18900, 5),
-    (obj_vnum(6), 19100, 5),
-)
-
-
-def _is_house_capsule(obj: Object) -> bool:
-    return any(obj.item_number == capsule for capsule, _, _ in _HOUSE_SITES)
 
 
 def _deploy_furniture(ch: Character, capsule: Object) -> None:
@@ -877,41 +844,27 @@ def _deploy_furniture(ch: Character, capsule: Object) -> None:
     capsule.extract()
 
 
-def _deploy_house(ch: Character, capsule: Object) -> None:
+def _deploy(ch: Character, capsule: Object, p: Prototype) -> None:
+    """A Structure (or Vehicle) of the prototype, standing where ch stands, theirs; the capsule used up."""
     g = ch.world
-    _, first, apart = next(site for site in _HOUSE_SITES if capsule.item_number == site[0])
-    for raw in range(first, first + 99, apart):
-        room = g.at(raw)
-        if any(obj.item_number == _HOUSE_DOOR for obj in room.contents):
-            continue
-        door = nn(g.read_object(_HOUSE_DOOR))
-        door.value[VAL_HATCH_SPOT] = raw_or_none(ch.location.vnum)
-        door.value[VAL_HATCH_DEST] = raw + 1 if raw != 18800 else 18802
-        door.value[VAL_HATCH_KEY] = raw
-        door.put_at(room)
-        ch.inventory.add(g.read_object(obj_vnum(raw)))  # its key, numbered as its first room (convention)
-        act_triple(
-            ActMessages(
-                "@WYou click the capsule and toss it to the ground. A large cloud of smoke erupts from the capsule and "
-                "after it clears a house is visible in its place!@n",
-                "",
-                "@C$n@W clicks a capsule and then tosses it to the ground. A large cloud of smoke erupts from the "
-                "capsule and after it clears a house is visible in its place!@n",
-                True,
-            ),
-            ch,
-            None,
-            None,
-        )
-        furnishing = g.read_object(_HOUSE_FURNISHING)
-        if furnishing is not None:
-            furnishing.put_at(g.at(raw + 1))
-        capsule.extract()
+    made = make_structure(g, p.kind, p.number, ch.location, ch.idnum)
+    if isinstance(made, str):
+        g.send_to_imm(f"ERROR: {p.key} failed to deploy at {ch.location.shown}: {made}")
         return
-    ch.send(
-        "@ROOC@D: @wSorry for the inconvenience, but it appears there are no houses available. Please contact "
-        "Iovan.@n\r\n"
+    act_triple(
+        ActMessages(
+            "@WYou click the capsule and toss it to the ground. A large cloud of smoke erupts from the capsule and "
+            f"after it clears {safe(made.short_description)}@W is visible in its place!@n",
+            "",
+            "@C$n@W clicks a capsule and then tosses it to the ground. A large cloud of smoke erupts from the "
+            f"capsule and after it clears {safe(made.short_description)}@W is visible in its place!@n",
+            True,
+        ),
+        ch,
+        None,
+        None,
     )
+    capsule.extract()
 
 
 class CmdDeploy(Command):
@@ -924,7 +877,7 @@ class CmdDeploy(Command):
         here = ch.location
 
         if not arg:
-            capsule = _last_carried(ch, lambda obj: _is_house_capsule(obj))
+            capsule = _last_carried(ch, lambda obj: _deployed_from(self.g, obj) is not None)
             if capsule is None:
                 ch.send("You do not have any house type capsules to deploy.@n\r\n")
                 return
@@ -934,7 +887,7 @@ class CmdDeploy(Command):
             if here.sector_type in (Sector.INSIDE, Sector.WATER, Sector.SHALLOWS, Sector.SPACE):
                 ch.send("You can not deploy that in this kind of area. Try an area more suitable for a house.\r\n")
                 return
-            _deploy_house(ch, capsule)
+            _deploy(ch, capsule, nn(_deployed_from(self.g, capsule)))
             return
 
         found = self.find_carried(

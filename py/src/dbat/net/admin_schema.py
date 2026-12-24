@@ -155,6 +155,8 @@ _STRUCTURE_PROTOTYPE = {
     "long_description": _As(title="Shown where it stands (A small capsule house stands here.)"),
     "outside_description": _As(title="Looked at from outside", block=True),
     **_LAYOUT,
+    "capsule": _As(title="The capsule object deploy makes one from (its number; empty, none)"),
+    "price": _As(title="What pack sells one for", least=0),
 }
 
 # By model, then property. (A property not here keeps only what the model says of it.)

@@ -4,7 +4,8 @@
   100 characters, a lifespan past 240 minutes, a reset's chance past 100%, a Shape's reach below 0...);
 - an exit to a room that isn't there (redit and areaedit ask again), a reset of a mob, object or trigger that isn't
   there (zedit asks again);
-- a prototype's destination, or a Vehicle's controls, where it has no tile (no one could enter it, or drive it);
+- a prototype's destination, or a Vehicle's controls, where it has no tile (no one could enter it, or drive it); its
+  capsule, an object that isn't there;
 - a zone's levels above the level cap, or a new maximum below its minimum (zedit checks only that: a minimum may be
   set above a maximum of 0, as 5 zones have);
 - a mob's or object's trigger that isn't there (the script editor asks again); a shop's keeper, products or rooms, or
@@ -318,7 +319,7 @@ def area_problems(g: GameWorld, document: AreaFile | StructurePrototypeFile) -> 
 
 def prototype_problems(g: GameWorld, kind: GridKind, document: StructurePrototypeFile) -> set[str]:
     """An Area's problems, and its destination or controls where there's no tile (unless it can't be read at all,
-    which is refused as it's read)."""
+    which is refused as it's read); its capsule, an object that isn't there."""
     problems = area_problems(g, document)
     try:
         p = prototype_from_document(g, kind, document)
@@ -328,6 +329,8 @@ def prototype_problems(g: GameWorld, kind: GridKind, document: StructurePrototyp
         problems.add(f"destination: there is no tile at {p.destination}, where it is entered")
     if isinstance(document, VehiclePrototypeFile) and p.controls is not None and not p.has_tile(p.controls):
         problems.add(f"controls: there is no tile at {p.controls}")
+    if p.capsule is not None and g.obj_proto(p.capsule) is None:
+        problems.add(f"capsule: there is no object {p.capsule.value}")
     return problems
 
 

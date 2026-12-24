@@ -316,9 +316,10 @@ becomes one Grid instead of 40,000 rooms, and player houses and ships become pla
 4. **Admin mode:** done for zones, rooms with their resets, and Areas, with a map of each Area (see "The admin panel").
 5. **Structures and Vehicles:** done (see "Data"), as a test copy. `dbat.convert_property` makes prototypes and
    instances of the players' ships and houses beside their rooms, checked tile by tile and object by object; they stand
-   nowhere, and the game still uses the rooms.
-   - **Still wanted, for the switch:** capsule houses (deploy and pack make Structures; none is deployed in play, three
-     old house files hold a door the game doesn't load, and the small houses' rooms have records and leftovers);
+   nowhere, and the game still uses the rooms. `deploy` makes one of the prototype that names the capsule, where its
+   player stands and theirs; `pack` sells one deploy makes, for its prototype's price.
+   - **Still wanted, for the switch:** the old capsule houses' leftovers (three old house files hold a door the game
+     doesn't load, and the small houses' rooms have records: the migration's M8);
      driving into one of today's ship objects; the converted ones
      standing where they stood (`stood`), and the ship and hatch objects, controls, keys and old rooms gone; resets on
      tiles (173 in the converted rooms); help entries for `property`, `authorize`, `structure` and `vehicle`; the

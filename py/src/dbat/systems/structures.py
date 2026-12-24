@@ -196,9 +196,10 @@ def move_structure(g: GameWorld, s: Structure, where: Location) -> str | None:
     return None
 
 
-def destroy_structure(g: GameWorld, s: Structure) -> None:
+def destroy_structure(g: GameWorld, s: Structure, *, told: bool = True) -> None:
     """It taken out of the world, its file with it (its number is never used again): whoever is inside comes out,
-    what stands inside it is moved out with them, and what lies inside goes with it."""
+    what stands inside it is moved out with them, and what lies inside goes with it. Where it stood is told it
+    vanished, unless the caller tells it otherwise (told=False)."""
     out = way_out(g, s)
     inner = [o for o in (*g.structures.values(), *g.vehicles.values()) if o is not s and inside_of(o.standing) is s]
     for o in inner:
@@ -213,7 +214,8 @@ def destroy_structure(g: GameWorld, s: Structure) -> None:
         for obj in list(tile.inventory):
             obj.extract()
     s.tiles.clear()
-    out.send(f"{s.short_description.capitalize()} vanishes.\r\n")
+    if told:
+        out.send(f"{s.short_description.capitalize()} vanishes.\r\n")
     del g.instances(s.kind)[s.number]
     delete_structure_file(s)
 

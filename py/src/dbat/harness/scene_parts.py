@@ -50,9 +50,11 @@ from dbat.consts import (
     ZoneFlag,
 )
 from dbat.entities import Character, Object, Room
+from dbat.entities.areas import Coordinates
 from dbat.entities.flags import set_flag
-from dbat.entities.location import NOWHERE
+from dbat.entities.location import NOWHERE, GridKind
 from dbat.entities.room import Exit
+from dbat.entities.structures import Prototype, Structure
 from dbat.harness import scene_kit as kit
 from dbat.harness.legacy_api import room_contents, room_people
 from dbat.harness.scene_kit import ARENA, cast
@@ -340,26 +342,73 @@ def ship(att: Character, controls: obj_vnum, fuel: int, canisters: list[int] | N
         carry(att, made(name="canister", vnum=obj_vnum(17290), weight=weight))
 
 
-def house(att: Character, vnum: obj_vnum, keyed: bool, type_: ItemType = ItemType.VEHICLE) -> Object:
-    """pack: a house of this vnum, its rooms with something in each, and its key if asked."""
+# deploy's capsule houses as prototypes (dbat.convert_property makes them of the rooms): capsule, short, price
+_CAPSULE_HOUSES = {
+    4: ("a small capsule house", 65000),
+    5: ("a deluxe capsule house", 150000),
+    6: ("an excel capsule house", 1000000),
+}
+
+
+def _house_prototype(g: GameWorld, capsule: int | None) -> Prototype:
+    """The prototype deploy makes of the capsule (put into the world the first time); with none, a house that no
+    capsule makes, as one made of a house's rooms."""
+    import json
+
+    from dbat.storage import world_json
+    from dbat.storage.world import save_prototype
+
+    shelf = g.structure_prototypes
+    found = next((p for p in shelf.values() if p.capsule == (None if capsule is None else obj_vnum(capsule))), None)
+    if found is not None:
+        return found
+    short, price = _CAPSULE_HOUSES[capsule] if capsule is not None else ("an odd house", 0)
+    document = {
+        "format": 1,
+        "number": shelf.next,
+        "name": short,
+        "keywords": "house capsule",
+        "short_description": short,
+        "long_description": f"{short.capitalize()} stands here.",
+        "shapes": [{"reach": {"east": 1}, "sector": "inside", "flags": ["house"], "name": "A room"}],
+        "capsule": capsule,
+        "price": price,
+    }
+    p = world_json.prototype_loads(g, GridKind.STRUCTURE, f"{shelf.next}.json", json.dumps(document))
+    shelf.next += 1
+    save_prototype(g, p)
+    return p
+
+
+def house(att: Character, vnum: obj_vnum, keyed: bool, type_: ItemType = ItemType.VEHICLE) -> Object | Structure:
+    """pack: a house of this kind (by the old house objects' numbers: 18800 to 18899 the small, then the deluxe, then
+    the excel; 19000 to 19099 one no capsule makes) by the arena, something on each tile, att's if keyed; a thing
+    called a house, if of another type."""
+    from dbat.storage.structures import make_structure
+
     g = att.world
-    home = here(g, made(name="house", vnum=vnum, type=type_))
-    key = obj_vnum(18800) if vnum == obj_vnum(18802) else obj_vnum(vnum.value - 1)
-    for n in range(key.value, key.value + 4):
-        room = room_vnum(n)
-        kit.room_stock(g, room)
-        here(g, made(name="furnishing"), room)
-    if keyed:
-        carry(att, made(name="key", vnum=key))
-    return home
+    if type_ != ItemType.VEHICLE:
+        return here(g, made(name="house", vnum=vnum, type=type_))
+    capsule = next(
+        (c for c, first in ((4, 18800), (5, 18900), (6, 19100)) if vnum.value in range(first, first + 100)), None
+    )
+    p = _house_prototype(g, capsule)
+    s = make_structure(g, GridKind.STRUCTURE, p.number, g.at(ARENA.value), att.idnum if keyed else None)
+    assert isinstance(s, Structure)
+    for at in (Coordinates(0, 0, 0), Coordinates(1, 0, 0)):
+        here_ = s.tile(at)
+        assert here_ is not None
+        make(g, made(name="furnishing")).put_at(here_.location)
+    return s
 
 
 def capsule(att: Character, vnum: obj_vnum, rpp: int = 10, sect: Sector = Sector.FIELD) -> None:
-    """deploy: a capsule of this vnum, a place for a house, and the house sites from `first`, `taken` of them
-    taken."""
+    """deploy: a capsule of this vnum, and a place for a house."""
     g = att.world
 
     carry(att, made(name="capsule", vnum=vnum))
+    if vnum.value in _CAPSULE_HOUSES:
+        _house_prototype(g, vnum.value)
     _game("char_set_rp")(att, rpp)
     r = g.room(ARENA)
     if r is not None:
@@ -367,14 +416,8 @@ def capsule(att: Character, vnum: obj_vnum, rpp: int = 10, sect: Sector = Sector
 
 
 def sites(g: GameWorld, first: room_vnum, step: int, taken: int) -> None:
-    for n in range(first.value, first.value + 100, step):
-        room = room_vnum(n)
-        kit.room_stock(g, room)
-        kit.room_stock(g, room_vnum(n + 1))
-        kit.stock(g, [obj_vnum(n)])
-        if taken > 0:
-            here(g, made(name="door", vnum=obj_vnum(18801)), room)
-        taken -= 1
+    """(The rooms deploy used to put houses in: a Structure stands where its player does, so there are none to
+    take.)"""
 
 
 def furniture(att: Character, vnum: obj_vnum, flags: list[RoomFlag] | None = None) -> None:

@@ -6,7 +6,8 @@ as they are, for the game to go on using.
 
 What it makes:
 
-- A prototype for each kind of capsule house (deploy's three: 18800, 18900 and 19100, from the first house of each)
+- A prototype for each kind of capsule house (deploy's three: 18800, 18900 and 19100, from the first house of each,
+  with its capsule, 4, 5 or 6, and what pack sold it for)
   and for each model of the ships it converts (from the model's first ship: "Saiyan Pod No. 1" for the Saiyan Pods).
   Each room is a tile at the coordinates its compass exits give (one that can't be placed so goes beyond the others),
   and what each room joins is joined the same: an exit to a room of the set leads to its tile ("#S:x:y:z"), any other
@@ -21,8 +22,8 @@ What it makes:
 
 A ship or house whose rooms differ from its model's or kind's first gets a special layout of its own. Each remembers
 where it stood and the room each tile was made from. Left out, and counted: the records in zone 0 (the game's own
-rooms, as the auction's), the capsule houses (no house deployed in play; deploy is to be reworked), the ships' rooms
-with a record and no ship in play.
+rooms, as the auction's), the capsule houses (no house deployed in play; deploy makes Structures of their
+prototypes), the ships' rooms with a record and no ship in play.
 
 Before anything is written, every tile is checked against its room (name, description, sector, flags, gravity, extra
 descriptions, exits) and the objects on it against its room's, object by object, as read back from the files. It prints
@@ -84,8 +85,12 @@ lazy from dbat.storage import kept_json, structure_json, world_json  # lazy: pyd
 
 __all__ = ["CAPSULES", "PropertyReport", "convert_property", "main"]
 
-# deploy's capsule houses: (the first room, rooms each, what the kind is called)
-CAPSULES = ((18800, 4, "Small capsule house"), (18900, 5, "Deluxe capsule house"), (19100, 5, "Excel capsule house"))
+# deploy's capsule houses: (the first room, rooms each, what the kind is called, its capsule, what pack sold it for)
+CAPSULES = (
+    (18800, 4, "Small capsule house", 4, 65000),
+    (18900, 5, "Deluxe capsule house", 5, 150000),
+    (19100, 5, "Excel capsule house", 6, 1000000),
+)
 POOL = range(18800, 19200)  # deploy's rooms
 _GAME_ZONE = 0  # the game's own rooms (the Void, the storage room, the auction's): their records keep their objects
 _WARPING_SHIP = 18400  # the one ship with an Instant Travel Warp Accelerator (systems/vehicles.py, before Vehicles)
@@ -636,7 +641,7 @@ def _left_out(g: GameWorld, records: dict[room_vnum, House], made: list[_Made]) 
     pool = [n for n in records if n.value in POOL]
     pool_objects = sum(len(list(g.at(n.value).contents)) for n in pool)
     doors = 0
-    for first, size, _ in CAPSULES:
+    for first, size, *_ in CAPSULES:
         for raw in range(first, first + 99, size):
             kept = None if raw in {n.value for n in pool} else g.world_store.get("houses", raw)
             if kept is not None:
@@ -696,7 +701,7 @@ def _convert_in(g: GameWorld, report: PropertyReport) -> None:
     taken = {n for m in ships for n in m.rooms.rooms.values()}
     houses = _houses(g, {n: h for n, h in candidates.items() if RoomFlag.SHIP not in nn_room(g, n).room_flags}, taken)
     made = ships + houses
-    for first, size, name in CAPSULES:
+    for first, size, name, capsule, price in CAPSULES:
         if g.room(room_vnum(first)) is None:
             continue
         s = _Set(
@@ -707,6 +712,7 @@ def _convert_in(g: GameWorld, report: PropertyReport) -> None:
         house = g.obj_proto(obj_vnum(18802 if first == 18800 else first + 1))
         _named_as(p, house, name)
         p.name = name
+        p.capsule, p.price = obj_vnum(capsule), price  # (deploy makes one from its capsule, pack sells it)
         _write_prototype(g, p, s, report)
     holders = _key_holders(g, {m.key for m in made if m.key is not None})
     prototypes: dict[tuple[GridKind, str], Prototype] = {}

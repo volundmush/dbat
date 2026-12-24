@@ -70,6 +70,7 @@ __all__ = ["KINDS", "SqlWorld", "WorldKind", "counters", "metadata"]  # (metadat
 _PLACES = frozenset({"to", "fail_room", "total_fail_room"})
 _TRIGGERS = {"triggers": Ref("triggers")}
 _GONE_WITH_IT = Ref("objects", ondelete="CASCADE")
+_CAPSULE = Ref("objects", ondelete="SET NULL")  # a prototype's capsule deleted: it is deployed from none
 
 
 def _exits(table: str) -> Spec:
@@ -147,8 +148,12 @@ KINDS: dict[WorldKind, Spec] = {
     ),
     "areas": _layout("areas", "area", AreaFile, {"zone": Ref("zones")}, area=True),
     "landing_sites": Spec("landing_sites", LandingSiteFile, fixed={"format": 1}, places=frozenset({"at"})),
-    "structure_prototypes": _layout("structure_prototypes", "structure_prototype", StructurePrototypeFile),
-    "vehicle_prototypes": _layout("vehicle_prototypes", "vehicle_prototype", VehiclePrototypeFile),
+    "structure_prototypes": _layout(
+        "structure_prototypes", "structure_prototype", StructurePrototypeFile, {"capsule": _CAPSULE}
+    ),
+    "vehicle_prototypes": _layout(
+        "vehicle_prototypes", "vehicle_prototype", VehiclePrototypeFile, {"capsule": _CAPSULE}
+    ),
     "mobs": Spec(
         "mobs", MobPrototypeFile, children={"affects": Spec("mob_affects", MobAffectFile, key=None)}, refs=_TRIGGERS
     ),

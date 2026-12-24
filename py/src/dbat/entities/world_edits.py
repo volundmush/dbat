@@ -44,6 +44,7 @@ lazy from dbat.storage.world import (
     save_guilds,
     save_mobiles,
     save_objects,
+    save_prototype,
     save_shops,
     save_zone,
 )
@@ -339,6 +340,12 @@ class WorldEdits:
         self._drop_resets(
             lambda r: isinstance(r, LoadObject | GiveObject | WearObject | PutObject | RemoveObject) and r.obj == rnum
         )
+        # No prototype is deployed from it any more.
+        for shelf in (self.structure_prototypes, self.vehicle_prototypes):
+            for p in shelf.values():
+                if p.capsule == rnum:
+                    p.capsule = None
+                    save_prototype(self, p)
         self.object_prototypes.take(rnum)
         return rnum
 

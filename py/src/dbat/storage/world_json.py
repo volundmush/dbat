@@ -317,6 +317,8 @@ class StructurePrototypeFile(FileModel):
     destination: Triple = (0, 0, 0)  # where it's entered
     shapes: list[ShapeFile] = []
     overrides: list[OverrideFile] = []  # an exit to "#S:x:y:z": that tile of the Structure it's in
+    capsule: int | None = None  # the capsule object deploy makes one from
+    price: int = 0  # what pack sells one for
 
 
 class VehiclePrototypeFile(StructurePrototypeFile):
@@ -648,6 +650,8 @@ def prototype_from_document(g: GameWorld, kind: GridKind, f: StructurePrototypeF
     p.short_description = f.short_description
     p.long_description = game_text(f.long_description)
     p.outside_description = game_text(f.outside_description)
+    p.capsule = None if f.capsule is None else obj_vnum(f.capsule)
+    p.price = f.price
     if isinstance(f, VehiclePrototypeFile):
         p.controls = None if f.controls is None else _at(f.controls)
         p.fuel = f.fuel
@@ -921,6 +925,8 @@ def prototype_document(p: Prototype) -> StructurePrototypeFile:
         "long_description": file_text(p.long_description),
         "outside_description": file_text(p.outside_description),
         **_layout_fields(p),
+        "capsule": None if p.capsule is None else p.capsule.value,
+        "price": p.price,
     }
     if p.kind is GridKind.VEHICLE:
         controls = None if p.controls is None else _triple(p.controls)

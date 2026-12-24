@@ -222,6 +222,10 @@ def test_whats_refused(world: GameWorld) -> None:
     assert "where it is entered" in _refused(
         "bad_document", admin_writes.put_prototype_document, g, GOD, S, 2, lost, "*"
     )
+    no_capsule = house.model_copy(update={"capsule": 99999})
+    assert "no object 99999" in _refused(
+        "bad_document", admin_writes.put_prototype_document, g, GOD, S, 2, no_capsule, "*"
+    )
     ship = VehiclePrototypeFile.model_validate(SHIP | {"controls": [0, 9, 0]})
     assert "Controls" in _refused("bad_document", admin_writes.create_prototype_document, g, GOD, V, ship)
     _refused("bad_document", admin_writes.create_prototype_document, g, GOD, V, house)  # a structure's document

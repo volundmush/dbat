@@ -27,7 +27,7 @@ from dbat.consts import Direction, ExitFlag
 from dbat.entities.areas import Coordinates, Layout, Tile, bound_exit, sweep_grid, tile_of
 from dbat.entities.location import NOWHERE, GridKind, GridRef, Location
 from dbat.entities.room import Exit
-from dbat.vnum import room_vnum
+from dbat.vnum import obj_vnum, room_vnum
 
 if TYPE_CHECKING:
     from dbat.entities import Zone
@@ -63,6 +63,8 @@ class Prototype(Layout):
     fuel: int = 0  # a Vehicle's: how much it holds
     speed: int = 0  # a Vehicle's: 1 (slowest) to 5, how long its pilot waits after a move; 0, not at all
     warps: bool = False  # a Vehicle's: whether it has an Instant Travel Warp Accelerator (shipwarp)
+    capsule: obj_vnum | None = None  # the capsule object deploy makes one from, where its player stands
+    price: int = 0  # what pack sells one for
 
     @property
     def key(self) -> str:

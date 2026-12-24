@@ -38,6 +38,7 @@ from dbat.entities.field_paths import setter
 from dbat.entities.flags import set_flag
 from dbat.entities.object import ObjectAffect
 from dbat.entities.room import Exit
+from dbat.entities.structures import Structure
 from dbat.harness.legacy_api import room_people
 from dbat.legacy.planets import PLANET_FLAGS
 from dbat.races import Race
@@ -797,8 +798,9 @@ def obj_aff_set(obj: Object, flag: AffFlag, on: bool) -> None:
     set_flag(obj, flag, on)
 
 
-def obj_extra_set(obj: Object, flag: ExtraFlag, on: bool) -> None:
-    set_flag(obj, flag, on)
+def obj_extra_set(obj: Object | Structure, flag: ExtraFlag, on: bool) -> None:
+    if isinstance(obj, Object):  # (a Structure has no flags: pack's copied house, now one like any other)
+        set_flag(obj, flag, on)
 
 
 def obj_wear_set(obj: Object, part: WearFlag, on: bool) -> None:
