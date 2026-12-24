@@ -1,0 +1,223 @@
+"""dbat.migrate, the world side (the migration's M7a): the old fixture's world migrated into a new database, the old
+folder only read, the same each time; and the spec's rules (dbat/migrate/rules.py) applied to its documents."""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import shutil
+from collections.abc import Iterator
+from pathlib import Path
+from typing import cast
+
+import pytest
+from pydantic import BaseModel
+
+from dbat.convert_content import convert_content
+from dbat.convert_world import convert_world
+from dbat.export import export_world
+from dbat.harness.th import FIXTURE
+from dbat.import_world import read_world
+from dbat.migrate.__main__ import main
+from dbat.migrate.pipeline import MigrationFailed, migrate
+from dbat.migrate.report import report_text
+from dbat.migrate.rules import NewZone, Planet, Rooms, Spec, apply_spec, place_slots
+from dbat.storage.world_json import ZoneFile
+from dbat.storage.world_store import WorldKind
+
+type Documents = dict[WorldKind, list[BaseModel]]
+
+
+def _tree(top: Path) -> dict[str, str]:
+    return {
+        str(p.relative_to(top)): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(top.rglob("*"))
+        if p.is_file()
+    }
+
+
+@pytest.fixture
+def old(tmp_path: Path) -> Path:
+    """A copy of the fixture's old world, with the JSON world and database of an earlier conversion beside it, which the
+    migration leaves out."""
+    folder = tmp_path / "old"
+    shutil.copytree(FIXTURE, folder)
+    (folder / "world" / "zones").mkdir()
+    (folder / "world" / "zones" / "999.json").write_text("not the world")
+    (folder / "dbat.sqlite3").write_text("not a database")
+    return folder
+
+
+def test_the_fixture_migrates_the_same_each_time_and_the_old_folder_is_only_read(old: Path, tmp_path: Path) -> None:
+    before = _tree(old)
+    exported: list[dict[str, str]] = []
+    for i in (1, 2):
+        new = tmp_path / f"new{i}.sqlite3"
+        done = migrate(old, new, Spec())
+        assert done, done.stopped
+        assert new.is_file() and not Path(f"{new}-wal").exists()
+        export_world(new, tmp_path / f"out{i}")
+        exported.append(_tree(tmp_path / f"out{i}"))
+    assert exported[0] == exported[1]
+    assert "world/zones/0.json" in exported[0] and "world/zones/999.json" not in exported[0]
+    assert _tree(old) == before
+    assert not list(tmp_path.glob("dbat-migrate.*"))  # the copy it worked in is gone
+    text = report_text(done)
+    assert "The spec: 0 zones made" in text and "#5 Earth, the planet 'earth': 0 rooms" in text
+    assert done.check == [c for c in done.check if "Object #3" in c]  # the fixture's own (charges, contents)
+
+
+def test_what_it_refuses(old: Path, tmp_path: Path) -> None:
+    with pytest.raises(MigrationFailed, match="isn't a data folder"):
+        migrate(tmp_path, tmp_path / "new.sqlite3", Spec())
+    with pytest.raises(MigrationFailed, match="only read"):
+        migrate(old, old / "new.sqlite3", Spec())
+    (tmp_path / "there.sqlite3").write_text("")
+    with pytest.raises(MigrationFailed, match="--replace"):
+        migrate(old, tmp_path / "there.sqlite3", Spec())
+    assert migrate(old, tmp_path / "there.sqlite3", Spec(), replace=True)
+
+
+def test_stopped_by_the_spec_writes_nothing_but_the_report(old: Path, tmp_path: Path) -> None:
+    new = tmp_path / "new.sqlite3"
+    done = migrate(old, new, Spec(deleted=[300]))
+    assert not done and not new.exists()
+    assert done.applied is not None and done.applied.rooms_deleted == 1
+    assert any("the configuration's" in b and "room 300" in b for b in done.applied.blocked)
+    assert "Leading to a deleted room:" in report_text(done)
+
+
+def test_the_command(old: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    new = tmp_path / "new.sqlite3"
+    assert main([str(old), str(new)]) == 0
+    assert "Migrated 27 zones" in capsys.readouterr().out
+    assert (tmp_path / "new.sqlite3.report.txt").read_text().startswith("dbat.migrate ")
+    assert main([str(old), str(new)]) == 1  # there already
+    assert "--replace" in capsys.readouterr().err
+
+
+# ---- the rules -------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def converted(tmp_path_factory: pytest.TempPathFactory) -> Documents:
+    folder = tmp_path_factory.mktemp("converted") / "data"
+    shutil.copytree(FIXTURE, folder)
+    convert_world(folder)
+    convert_content(folder)
+    return read_world(folder)[0]
+
+
+@pytest.fixture
+def documents(converted: Documents) -> Documents:
+    return copy.deepcopy(converted)
+
+
+def _zones(documents: Documents) -> dict[int, ZoneFile]:
+    return {z.number: z for z in cast("list[ZoneFile]", documents["zones"])}
+
+
+def _room_zone(documents: Documents, number: int) -> int | None:
+    return next((z.number for z in _zones(documents).values() for r in z.rooms if r.number == number), None)
+
+
+def _unreferenced(documents: Documents) -> Iterator[int]:
+    """The rooms nothing leads to."""
+    led_to = {slot.get() for slot in place_slots(documents)}
+    for z in _zones(documents).values():
+        for r in z.rooms:
+            if r.number not in led_to:
+                yield r.number
+
+
+def test_new_zones_parents_and_settings(documents: Documents) -> None:
+    spec = Spec(
+        zones=[NewZone(700, "The Afterlife", settings={"lifespan": 12}), NewZone(701, "King Kai's", parent=700)],
+        parents={3: Planet("earth"), 4: 700},
+        settings={Planet("vegeta"): {"gravity": 20}, 701: {"dragon_balls": False}},
+    )
+    applied = apply_spec(spec, documents)
+    assert applied, applied.problems
+    zones = _zones(documents)
+    assert (zones[700].name, zones[700].lifespan, zones[700].parent) == ("The Afterlife", 12, None)
+    assert (zones[701].parent, zones[701].dragon_balls) == (700, False)
+    assert zones[3].parent == next(z.number for z in zones.values() if z.planet == "earth")
+    assert zones[4].parent == 700
+    assert next(z for z in zones.values() if z.planet == "vegeta").gravity == 20
+    assert [z.number for z in documents["zones"]] == sorted(zones)  # type: ignore[attr-defined]
+    assert (applied.zones_made, applied.parents_set, applied.settings_set) == (2, 2, 2)
+
+
+def test_rooms_moved_and_deleted(documents: Documents) -> None:
+    gone, *_ = _unreferenced(documents)
+    in_zone_4 = sorted(r.number for r in _zones(documents)[4].rooms if r.number != gone)[:3]
+    spec = Spec(zones=[NewZone(700, "Moved")], moved={Rooms(in_zone_4[0], in_zone_4[-1]): 700}, deleted=[gone])
+    applied = apply_spec(spec, documents)
+    assert applied, (applied.problems, applied.blocked)
+    assert [r.number for r in _zones(documents)[700].rooms] == in_zone_4
+    assert _room_zone(documents, gone) is None
+    assert (applied.rooms_moved, applied.rooms_deleted) == (3, 1)
+
+
+def test_what_is_wrong_in_a_spec(documents: Documents) -> None:
+    spec = Spec(
+        zones=[NewZone(3, "Taken"), NewZone(700, "Bad", settings={"colour": "red"})],
+        parents={999: 3, 3: Planet("pluto"), 4: 4},
+        settings={3: {"gravity": "heavy"}},
+        moved={123456: 3, 300: 998},
+        deleted=[Rooms(900000, 900010), 300],
+    )
+    problems = apply_spec(spec, documents).problems
+    assert any("there is a zone #3 already" in p for p in problems)
+    assert any("has no setting colour" in p for p in problems)
+    assert any("no zone #999" in p for p in problems)
+    assert any("no zone the planet 'pluto'" in p for p in problems)
+    assert any("zone #4 is in itself" in p for p in problems)
+    assert any("the settings of #3: gravity" in p for p in problems)
+    assert any("no room #123456" in p for p in problems)
+    assert any("no zone #998" in p for p in problems)
+    assert any("no rooms 900000 to 900010" in p for p in problems)
+    assert any("room 300 is deleted too" in p for p in problems)
+
+
+def test_what_leads_to_a_deleted_room_blocks(documents: Documents) -> None:
+    exits_in = {
+        cast("int", slot.get()): slot.where
+        for slot in place_slots(documents)
+        if "exit" in slot.where and slot.get() not in (0, 300) and not slot.where.startswith(f"room {slot.get()}'")
+    }
+    target, where = next(iter(sorted(exits_in.items())))
+    blocked = apply_spec(Spec(deleted=[target]), documents).blocked
+    assert f"{where} leads to room {target}, which is deleted" in blocked
+
+
+def test_every_place_a_document_holds_is_looked_at() -> None:
+    """A field that holds a place (a room's number or a tile: int | str) is one place_slots() knows; a new one must be
+    added there, or the migration wouldn't see what leads to a room it deletes."""
+    from dbat.storage import content_json, structure_json, world_json
+
+    places: set[object] = {int | str, int | str | None, list[int | str], list[int | str] | None}
+    found = {
+        (name, field)
+        for module in (world_json, content_json, structure_json)
+        for name, model in vars(module).items()
+        if isinstance(model, type) and issubclass(model, BaseModel) and model.__module__ == module.__name__
+        for field, info in model.model_fields.items()
+        if info.annotation in places
+    }
+    assert found == {
+        ("ExitFile", "to"),
+        ("ExitFile", "fail_room"),
+        ("ExitFile", "total_fail_room"),
+        ("ZoneSettings", "orbit"),
+        ("ZoneSettings", "warp_point"),
+        ("ZoneSettings", "launch_from"),
+        ("ZoneFile", "orbit"),
+        ("ZoneFile", "warp_point"),
+        ("ZoneFile", "launch_from"),
+        ("LandingSiteFile", "at"),
+        ("ShopFile", "rooms"),
+        ("StructureFile", "standing"),  # a Structure's or Vehicle's, which are the game's state, not its world: M8's
+        ("StructureFile", "stood"),
+        ("StructureDocument", "standing"),
+    }

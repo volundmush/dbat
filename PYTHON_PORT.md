@@ -133,6 +133,12 @@ Under `py/src/dbat`:
   away keeps its record, unloaded. `dbat.import_world` makes each old house record's room one. `hcontrol`, `house`,
   `hsedit`, the panel's Houses and the keep-out of private houses are gone; HOUSE stays a builder's flag (relaxing,
   "Items Stored", gardens), and ATRIUM means nothing now.
+- **The migration** (`dbat/migrate/`): `python -m dbat.migrate OLD_DATA NEW_FILE` makes a new database of a copy of
+  the live data folder, which it only reads: the old world files converted afresh and imported as above, then the
+  rules in `migrate/spec.py` applied (new zones, parents, zones' settings, rooms moved or deleted; a planet's zone named
+  by its key), then the game's boot run on the result as the check. Anything that still leads to a deleted room (an
+  exit, an orbit, a landing site, a shop, a start room) stops it; the report beside the new file lists what each step
+  did and what stood in the way. Two runs give the same export. The world only, so far (M7a).
 - **So is the rest of `etc/`** (`storage/etc_json.py`): the clock, the toplist, the bans, the disabled commands, the
   mail, the auction and the boards, each a document by name with its lists as rows, read and
   checked the same way (live's all read by name); the logs players write to (`storage/reports.py`), an entry a row, an

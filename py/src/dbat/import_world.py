@@ -18,6 +18,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
 from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database
@@ -30,7 +31,7 @@ from dbat.storage.save_rooms import SaveRoomsMade, save_rooms_from_houses
 from dbat.storage.world_files import read_world_files
 from dbat.storage.world_store import WorldKind
 
-__all__ = ["ImportFailed", "Imported", "import_world", "main"]
+__all__ = ["ImportFailed", "Imported", "import_world", "main", "read_world", "store_world"]
 
 
 class ImportFailed(Exception):
@@ -47,6 +48,14 @@ class Imported:
 
 def import_world(data_dir: Path, database: Path | None = None) -> Imported:
     """The world's files in data_dir put into the database, in place of its world; ImportFailed if nothing was."""
+    documents, following, imported = read_world(data_dir)
+    store_world(documents, following, database or data_dir / DATABASE_FILE)
+    return imported
+
+
+def read_world(data_dir: Path) -> tuple[dict[WorldKind, list[BaseModel]], dict[WorldKind, int], Imported]:
+    """The world's files in data_dir as the import puts them in (the old planet flags, landing tables and house records
+    made over), with the next numbers the indexes keep, and what was made; ImportFailed if they can't be read."""
     try:
         documents, following = read_world_files(data_dir)
     except LoadError as e:
@@ -54,7 +63,17 @@ def import_world(data_dir: Path, database: Path | None = None) -> Imported:
     planets = planets_from_flags(documents)
     landing = landing_from_tables(documents)
     save_rooms = save_rooms_from_houses(documents, data_dir)
-    engine = open_database(str(database or data_dir / DATABASE_FILE))
+    return (
+        documents,
+        following,
+        Imported({kind: len(docs) for kind, docs in documents.items()}, planets, landing, save_rooms),
+    )
+
+
+def store_world(documents: dict[WorldKind, list[BaseModel]], following: dict[WorldKind, int], database: Path) -> None:
+    """The documents put into the database in place of its world, then each kind read back and compared;
+    ImportFailed if nothing was."""
+    engine = open_database(str(database))
     try:
         store = SqlWorld(engine)
         store.replace_all(documents, following)
@@ -65,7 +84,6 @@ def import_world(data_dir: Path, database: Path | None = None) -> Imported:
         raise ImportFailed(f"the database refused: {e.__cause__ or e}") from e
     finally:
         engine.dispose()
-    return Imported({kind: len(docs) for kind, docs in documents.items()}, planets, landing, save_rooms)
 
 
 def main(argv: list[str] | None = None) -> int:

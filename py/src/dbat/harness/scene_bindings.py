@@ -40,7 +40,8 @@ _SKIP: tuple[str, ...] = ("dbat.settings", "dbat.net.protocol", "dbat.net.messag
                           "dbat.storage.world_json", "dbat.storage.structure_json",
                           "dbat.storage.content_json", "dbat.storage.character_json", "dbat.storage.state_files",
                           "dbat.storage.kept_json", "dbat.import_state", "dbat.storage.etc_json",
-                          "dbat.storage.planets", "dbat.storage.landing", "dbat.net.admin_landing")  # fmt: skip
+                          "dbat.storage.planets", "dbat.storage.landing", "dbat.net.admin_landing",
+                          "dbat.migrate")  # fmt: skip
 
 
 def game_index() -> dict[str, Callable[..., Any]]:
@@ -53,7 +54,7 @@ def game_index() -> dict[str, Callable[..., Any]]:
     found: dict[str, Callable[..., Any]] = {}
     late: dict[str, Callable[..., Any]] = {}
     for m in pkgutil.walk_packages(dbat.__path__, "dbat."):
-        if m.name.startswith(("dbat.harness", "dbat.database.", "dbat.portal.")) or m.name in _SKIP:
+        if m.name.startswith(("dbat.harness", "dbat.database.", "dbat.portal.", "dbat.migrate.")) or m.name in _SKIP:
             continue
         mod = importlib.import_module(m.name)
         into = late if m.name in _LAST else found

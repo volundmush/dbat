@@ -1,0 +1,303 @@
+"""What the migration's spec (dbat/migrate/spec.py) can say, and how it is applied to the old world's documents, as
+dbat.import_world reads them (its planet flags already zones, its landing tables sites, its house records Save Rooms).
+
+A zone is named by its number, or a planet's zone by its key (Planet("earth")): the import makes those, numbered after
+the old zones. A room is named by its number, or a run of them by Rooms(first, last), both kept.
+
+The spec is applied in this order: the new zones made, the parents set, the zones' settings set, the rooms moved, the
+rooms deleted. A spec that names what isn't there, or a zone in itself, is wrong, and nothing is migrated; and so is a
+world in which something still leads to a deleted room (an exit, a zone's orbit, a landing site, a shop, a start room):
+each is listed, to be changed in the spec or the world first."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import cast
+
+from pydantic import BaseModel, ValidationError
+
+from dbat.olc.cedit import CEDIT_OPTIONS, OptionType
+from dbat.storage.content_json import ShopFile
+from dbat.storage.world_json import (
+    AreaFile,
+    ExitFile,
+    LandingSiteFile,
+    OverrideFile,
+    RoomFile,
+    StructurePrototypeFile,
+    ZoneFile,
+    ZoneSettings,
+)
+from dbat.storage.world_store import WorldKind
+
+__all__ = [
+    "Applied",
+    "NewZone",
+    "PlaceSlot",
+    "Planet",
+    "Rooms",
+    "Spec",
+    "apply_spec",
+    "place_slots",
+]
+
+
+@dataclass(frozen=True)
+class Planet:
+    """A planet's zone, by its key ("earth")."""
+
+    key: str
+
+
+type ZoneRef = int | Planet
+
+
+@dataclass(frozen=True)
+class Rooms:
+    """The rooms numbered first to last, both kept."""
+
+    first: int
+    last: int
+
+    def __contains__(self, number: int) -> bool:
+        return self.first <= number <= self.last
+
+
+type RoomRef = int | Rooms
+
+
+@dataclass(frozen=True)
+class NewZone:
+    """A zone the old world hadn't: one to hold others, or rooms moved to it. settings: any other of a zone's settings
+    (world_json.ZoneSettings), by name."""
+
+    number: int
+    name: str
+    parent: ZoneRef | None = None
+    settings: Mapping[str, object] = field(default_factory=dict[str, object])
+
+
+@dataclass(frozen=True)
+class Spec:
+    zones: Sequence[NewZone] = ()  # the zones to make
+    parents: Mapping[ZoneRef, ZoneRef | None] = field(default_factory=dict[ZoneRef, ZoneRef | None])  # zone: its parent
+    settings: Mapping[ZoneRef, Mapping[str, object]] = field(
+        default_factory=dict[ZoneRef, Mapping[str, object]]
+    )  # zone: its settings to change, by name (world_json.ZoneSettings)
+    moved: Mapping[RoomRef, ZoneRef] = field(default_factory=dict[RoomRef, ZoneRef])  # rooms: the zone they go to
+    deleted: Sequence[RoomRef] = ()  # the rooms to delete
+
+
+@dataclass
+class Applied:
+    """What the spec did, and what was wrong."""
+
+    zones_made: int = 0
+    parents_set: int = 0
+    settings_set: int = 0
+    rooms_moved: int = 0
+    rooms_deleted: int = 0
+    problems: list[str] = field(default_factory=list[str])  # where the spec is wrong
+    blocked: list[str] = field(default_factory=list[str])  # what leads to a deleted room
+
+    def __bool__(self) -> bool:
+        return not (self.problems or self.blocked)
+
+
+# ---- the places the world's documents hold ----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PlaceSlot:
+    """Somewhere a document holds a place (a room's number, or a tile as "#A2:59:399:2"): what it is, for a report,
+    and how to read and change it."""
+
+    where: str
+    get: Callable[[], int | str | None]
+    set: Callable[[int | str | None], None]
+
+
+def _attribute(where: str, model: BaseModel, name: str) -> PlaceSlot:
+    return PlaceSlot(where, lambda: cast("int | str | None", getattr(model, name)), lambda v: setattr(model, name, v))
+
+
+def _item(where: str, values: list[int | str], i: int) -> PlaceSlot:
+    def put(v: int | str | None) -> None:
+        assert v is not None
+        values[i] = v
+
+    return PlaceSlot(where, lambda: values[i], put)
+
+
+_EXIT_PLACES = ("to", "fail_room", "total_fail_room")
+_ZONE_PLACES = ("orbit", "warp_point", "launch_from")
+_CONFIG_ROOMS = tuple(o.key for o in CEDIT_OPTIONS if o.type is OptionType.ROOM)
+
+
+def _exits(what: str, exits: Mapping[str, ExitFile | None]) -> Iterator[PlaceSlot]:
+    for way, e in exits.items():
+        if e is not None:
+            for name in _EXIT_PLACES:
+                yield _attribute(f"{what}'s exit {way} ({name.replace('_', ' ')})", e, name)
+
+
+def _overrides(what: str, overrides: list[OverrideFile]) -> Iterator[PlaceSlot]:
+    for o in overrides:
+        yield from _exits(f"{what}, tile {o.at[0]}:{o.at[1]}:{o.at[2]}", o.exits)
+
+
+def place_slots(documents: dict[WorldKind, list[BaseModel]]) -> Iterator[PlaceSlot]:
+    """Every place the world's documents hold: the rooms' exits, the zones' orbits, warp points and launches, the
+    Areas' and prototypes' tiles' exits, the landing sites, the shops' rooms and the start rooms."""
+    for zone in cast("list[ZoneFile]", documents.get("zones", [])):
+        for name in _ZONE_PLACES:
+            yield _attribute(f"zone {zone.number}'s {name.replace('_', ' ')}", zone, name)
+        for room in zone.rooms:
+            yield from _exits(f"room {room.number}", room.exits)
+    for area in cast("list[AreaFile]", documents.get("areas", [])):
+        yield from _overrides(f"Area {area.number}", area.overrides)
+    for kind in ("structure_prototypes", "vehicle_prototypes"):
+        for proto in cast("list[StructurePrototypeFile]", documents.get(kind, [])):
+            yield from _overrides(f"{kind.replace('_', ' ').removesuffix('s')} {proto.number}", proto.overrides)
+    for site in cast("list[LandingSiteFile]", documents.get("landing_sites", [])):
+        yield _attribute(f"landing site {site.number} ({site.name})", site, "at")
+    for shop in cast("list[ShopFile]", documents.get("shops", [])):
+        for i in range(len(shop.rooms)):
+            yield _item(f"shop {shop.number}'s rooms", shop.rooms, i)
+    for config in documents.get("config", []):
+        for key in _CONFIG_ROOMS:
+            yield _attribute(f"the configuration's {key}", config, key)
+
+
+# ---- applying the spec -----------------------------------------------------------------------------------------
+
+
+_NOT_SETTINGS = {"format", "number", "rooms"}
+
+
+def _show(ref: ZoneRef | RoomRef) -> str:
+    match ref:
+        case Planet(key):
+            return f"the planet {key!r}"
+        case Rooms(first, last):
+            return f"rooms {first} to {last}"
+        case int():
+            return f"#{ref}"
+
+
+class _World:
+    def __init__(self, documents: dict[WorldKind, list[BaseModel]], applied: Applied) -> None:
+        self.zones = cast("list[ZoneFile]", documents.setdefault("zones", []))
+        self.applied = applied
+
+    def zone(self, ref: ZoneRef, what: str) -> ZoneFile | None:
+        """The zone ref names, or None, with the problem noted."""
+        for z in self.zones:
+            if (z.planet == ref.key) if isinstance(ref, Planet) else (z.number == ref):
+                return z
+        self.applied.problems.append(f"{what}: there is no zone {_show(ref)}")
+        return None
+
+    def rooms(self, ref: RoomRef, what: str) -> list[tuple[ZoneFile, RoomFile]]:
+        """The rooms ref names, with their zones, in number order; none, with the problem noted."""
+        found = sorted(
+            (
+                (z, r)
+                for z in self.zones
+                for r in z.rooms
+                if (r.number in ref if isinstance(ref, Rooms) else r.number == ref)
+            ),
+            key=lambda zr: zr[1].number,
+        )
+        if not found:
+            self.applied.problems.append(
+                f"{what}: there is no room {_show(ref)}"
+                if isinstance(ref, int)
+                else f"{what}: there are no {_show(ref)}"
+            )
+        return found
+
+    def settings(self, zone: ZoneFile, settings: Mapping[str, object], what: str) -> bool:
+        wrong = sorted(set(settings) - (set(ZoneSettings.model_fields) - _NOT_SETTINGS))
+        if wrong:
+            self.applied.problems.append(f"{what}: a zone has no setting {', '.join(wrong)}")
+            return False
+        try:
+            changed = ZoneFile.model_validate(zone.model_dump() | dict(settings))
+        except ValidationError as e:
+            shown = "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors())
+            self.applied.problems.append(f"{what}: {shown}")
+            return False
+        for name in settings:
+            setattr(zone, name, getattr(changed, name))
+        return True
+
+    def loops(self) -> list[int]:
+        """The zones in themselves, through their parents."""
+        by_number = {z.number: z for z in self.zones}
+        looped: list[int] = []
+        for z in self.zones:
+            seen: set[int] = set()
+            at: ZoneFile | None = z
+            while at is not None and at.parent is not None:
+                if at.number in seen:
+                    looped.append(z.number)
+                    break
+                seen.add(at.number)
+                at = by_number.get(at.parent)
+        return looped
+
+
+def apply_spec(spec: Spec, documents: dict[WorldKind, list[BaseModel]]) -> Applied:
+    """The world's documents changed in place by spec, as the module says; what it did, and what was wrong."""
+    applied = Applied()
+    world = _World(documents, applied)
+    for new in spec.zones:
+        what = f"the new zone #{new.number}"
+        if any(z.number == new.number for z in world.zones):
+            applied.problems.append(f"{what}: there is a zone #{new.number} already")
+            continue
+        zone = ZoneFile.model_validate(
+            {"format": 1, "number": new.number, "name": new.name, "builders": "", "lifespan": 30, "reset_mode": 0}
+        )
+        if world.settings(zone, new.settings, what):
+            world.zones.append(zone)
+            applied.zones_made += 1
+            if new.parent is not None and (parent := world.zone(new.parent, what)) is not None:
+                zone.parent = parent.number
+    for ref, parent_ref in spec.parents.items():
+        what = f"the parent of {_show(ref)}"
+        zone = world.zone(ref, what)
+        parent = world.zone(parent_ref, what) if parent_ref is not None else None
+        if zone is not None and (parent is not None or parent_ref is None):
+            zone.parent = parent.number if parent is not None else None
+            applied.parents_set += 1
+    for ref, settings in spec.settings.items():
+        what = f"the settings of {_show(ref)}"
+        if (zone := world.zone(ref, what)) is not None and world.settings(zone, settings, what):
+            applied.settings_set += 1
+    applied.problems += [f"zone #{n} is in itself, through its parents" for n in world.loops()]
+    deleted = {r.number for ref in spec.deleted for _, r in world.rooms(ref, f"deleting {_show(ref)}")}
+    for ref, to in spec.moved.items():
+        what = f"moving {_show(ref)}"
+        target = world.zone(to, what)
+        for zone, room in world.rooms(ref, what):
+            if room.number in deleted:
+                applied.problems.append(f"{what}: room {room.number} is deleted too")
+            elif target is not None and zone is not target:
+                zone.rooms.remove(room)
+                target.rooms.append(room)
+                applied.rooms_moved += 1
+        if target is not None:
+            target.rooms.sort(key=lambda r: r.number)
+    for zone in world.zones:
+        kept = [r for r in zone.rooms if r.number not in deleted]
+        applied.rooms_deleted += len(zone.rooms) - len(kept)
+        zone.rooms = kept
+    world.zones.sort(key=lambda z: z.number)
+    if deleted:
+        for slot in place_slots(documents):
+            if (v := slot.get()) in deleted:
+                applied.blocked.append(f"{slot.where} leads to room {v}, which is deleted")
+    return applied
