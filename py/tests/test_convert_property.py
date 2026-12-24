@@ -1,7 +1,7 @@
 """dbat.convert_property on the fixture world, with a player's ship and a house made in it and saved as the game saves
-them (rooms and objects, the house files, etc/hcontrol, a rent file holding the ship's key): a Vehicle and a Structure
-made beside the rooms, standing nowhere, each tile and object as in its room, the owner and the key holder; booted, and
-visited with goto; not made twice."""
+them (rooms and objects, what their rooms keep, the old etc/hcontrol, a rent file holding the ship's key): a Vehicle
+and a Structure made beside the rooms, standing nowhere, each tile and object as in its room, the owner and the key
+holder; booted, and visited with goto; not made twice."""
 
 from __future__ import annotations
 
@@ -12,7 +12,17 @@ from pathlib import Path
 
 import pytest
 
-from dbat.consts import AdminLevel, ContainerFlag, Direction, ExitFlag, HouseMode, ItemType, RoomFlag, Sector
+from dbat.consts import (
+    HCONTROL_FILE,
+    AdminLevel,
+    ContainerFlag,
+    Direction,
+    ExitFlag,
+    HouseMode,
+    ItemType,
+    RoomFlag,
+    Sector,
+)
 from dbat.consts.rents import Rent
 from dbat.convert_property import convert_property
 from dbat.convert_space import ConvertFailed
@@ -23,11 +33,12 @@ from dbat.entities.location import GridKind, GridRef
 from dbat.entities.room import Exit
 from dbat.export import export_world
 from dbat.harness import th
-from dbat.storage.etc import save_house_control
-from dbat.storage.houses import save_house
+from dbat.legacy import hcontrol
+from dbat.legacy.hcontrol import House
 from dbat.storage.rent import write_rent
+from dbat.storage.save_rooms import save_room
 from dbat.storage.world import save_objects, save_zone
-from dbat.structs import GameWorld, House
+from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import obj_vnum, room_vnum, zone_vnum
 
@@ -60,12 +71,13 @@ def _saved_world(g: GameWorld) -> None:
     """A two-room ship (384, its hatch room, and 385, north of it, with its controls) standing at room 300, its key held
     by Keyholder; and a house (386, and 387 east of it, whose closed door out leads to room 300), owned by Owner."""
     hatch_room, cabin = (
-        _room(g, 384, "A hatch room", RoomFlag.HOUSE | RoomFlag.SHIP),
-        _room(g, 385, "A cabin", RoomFlag.HOUSE | RoomFlag.SHIP),
+        _room(g, 384, "A hatch room", RoomFlag.HOUSE | RoomFlag.SHIP | RoomFlag.SAVE),
+        _room(g, 385, "A cabin", RoomFlag.HOUSE | RoomFlag.SHIP | RoomFlag.SAVE),
     )
     hatch_room.set_exit(Direction.NORTH, Exit(to_room=g.at(385)))
     cabin.set_exit(Direction.SOUTH, Exit(to_room=g.at(384)))
-    hall, study = _room(g, 386, "A hall", RoomFlag.HOUSE), _room(g, 387, "A study", RoomFlag.HOUSE)
+    house = RoomFlag.HOUSE | RoomFlag.SAVE  # (Save Rooms, as the import makes the house records' rooms)
+    hall, study = _room(g, 386, "A hall", house), _room(g, 387, "A study", house)
     hall.set_exit(Direction.EAST, Exit(to_room=g.at(387)))
     study.set_exit(Direction.WEST, Exit(to_room=g.at(386)))
     study.set_exit(
@@ -88,13 +100,11 @@ def _saved_world(g: GameWorld) -> None:
     owner, keyholder = th.th_player(g, "Owner", AdminLevel.MORTAL), th.th_player(g, "Keyholder", AdminLevel.MORTAL)
     keyholder.inventory.add(g.read_object(obj_vnum(KEY)))
     assert write_rent(keyholder, Rent.CRASH, 0, "crashsave")
-    for n in (384, 385):
-        g.houses.append(House(vnum=room_vnum(n), owner=owner.idnum, mode=HouseMode.UNOWNED))
-    for n in (386, 387):
-        g.houses.append(House(vnum=room_vnum(n), owner=owner.idnum, mode=HouseMode.PRIVATE))
+    records = [House(vnum=room_vnum(n), owner=owner.idnum, mode=HouseMode.UNOWNED) for n in (384, 385)]
+    records += [House(vnum=room_vnum(n), owner=owner.idnum, mode=HouseMode.PRIVATE) for n in (386, 387)]
     for n in (384, 385, 386, 387):
-        save_house(g, room_vnum(n))
-    save_house_control(g)
+        save_room(g, nn(g.room(room_vnum(n))))
+    Path(HCONTROL_FILE).write_text(hcontrol.dumps(g, records), encoding="utf-8")  # (the old file, as it was)
     zone = nn(g.zone(zone_vnum(3)))
     assert save_zone(g, zone) and save_objects(g, zone)
 

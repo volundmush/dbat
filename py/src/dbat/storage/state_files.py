@@ -1,9 +1,10 @@
 """The game's state as files (the migration's M2): read_state_files() reads a data folder's player files (the player
 index, each player's file, aliases, script variables, introductions and sense memory, and the lockout list) and what
-is kept of objects (rent files, house files, and the Structures' and Vehicles'), and the rest of etc (the clock, the
-mail, the boards and the rest: storage/etc_json.py), as the game before M2 wrote them,
-for dbat.import_state to put in the database; write_state_files() writes the database's back out as those files, as
-the game wrote them (dbat.export, and the harness before it compares them)."""
+is kept of objects (rent files, house files: what Save Rooms keep now, and the Structures' and Vehicles'), and the
+rest of etc (the clock, the mail, the boards and the rest: storage/etc_json.py), as the game before M2 wrote them, for
+dbat.import_state to put in the database; write_state_files() writes the database's back out as those files, as
+the game wrote them (dbat.export, and the harness before it compares them). The old etc/hcontrol isn't read here:
+dbat.import_world makes its records' rooms Save Rooms."""
 
 from __future__ import annotations
 
@@ -91,7 +92,7 @@ def read_state_files(data: Path) -> tuple[dict[WorldKind, list[BaseModel]], dict
     lockout = data / (lockout_path() or "")
     found["lockout"] = [cj.lockout_document(read(str(lockout)))] if lockout.is_file() else []
     found["rents"] = [kept_json.rent_document(k, read(str(p))) for k, p in _owned(data, PlayerFile.RENT)]
-    found["houses"] = [kept_json.house_document(n, read(str(p))) for n, p in _houses(data)]
+    found["saved_rooms"] = [kept_json.saved_room_document(n, read(str(p))) for n, p in _houses(data)]
     for kind, folder in _STRUCTURES.items():
         found[kind] = [_structure(p, n) for n, p in _numbered(data, folder)]
         index = data / folder / "index.json"
@@ -108,7 +109,7 @@ def _boards(data: Path) -> list[tuple[int, Path]]:
 
 def read_etc_files(data: Path, *, state: bool) -> dict[WorldKind, list[BaseModel]]:
     """A data folder's etc files as documents (M2c): the game's (state: the clock, the toplist, the bans, the
-    disabled commands, the house control file, the mail, the auction, the boards and the logs players write to), or
+    disabled commands, the mail, the auction, the boards and the logs players write to), or
     what it only reads (the level tables, the context help and the invalid names, the world's)."""
     found: dict[WorldKind, list[BaseModel]] = {}
     for kind, (path, document, _) in etc_json.ETC_FILES.items():
@@ -180,12 +181,12 @@ def write_state_files(store: WorldStore, data: Path) -> None:
 
 
 def _write_kept(store: WorldStore, data: Path) -> None:
-    """The houses' files and the Structures' and Vehicles' (with their kind's index), each folder holding those
-    alone."""
+    """What each Save Room keeps (house/<vnum>.house, as a house's file was) and the Structures' and Vehicles' (with
+    their kind's index), each folder holding those alone."""
     written: set[Path] = set()
-    for document in cast("list[kept_json.HouseDocument]", store.all("houses")):
+    for document in cast("list[kept_json.SavedRoomDocument]", store.all("saved_rooms")):
         path = data / LIB_HOUSE / f"{document.room:d}.house"
-        _write(path, kept_json.house_text(document))
+        _write(path, kept_json.kept_text(document))
         written.add(path)
     for _, path in _houses(data):
         if path not in written:

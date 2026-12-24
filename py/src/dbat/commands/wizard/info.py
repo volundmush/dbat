@@ -112,7 +112,6 @@ from dbat.storage.rent import list_rent
 from dbat.structs import ExtraDescription, GameWorld, IdList
 from dbat.systems.class_ import ability_mod_value, class_desc_str
 from dbat.systems.guild import show_guild
-from dbat.systems.houses import hcontrol_list_houses
 from dbat.systems.search import (
     SearchTarget,
     generic_find,
@@ -1182,10 +1181,6 @@ def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[Character, str]
     return show
 
 
-def _show_houses(ch: Character, value: str) -> None:
-    hcontrol_list_houses(ch)
-
-
 def _show_snoop(ch: Character, value: str) -> None:
     g = ch.world
     count = 0
@@ -1276,7 +1271,7 @@ _SHOW_FIELDS: tuple[tuple[str, int, Callable[[Character, str], None] | None], ..
         _show_flagged_rooms("Godrooms\r\n--------------------------\r\n", RoomFlag.GODROOM),
     ),
     ("shops", AdminLevel.IMMORTAL, show_shops),
-    ("houses", AdminLevel.GOD, _show_houses),
+    ("saverooms", AdminLevel.GOD, _show_flagged_rooms("Save Rooms\r\n----------\r\n", RoomFlag.SAVE)),
     ("snoop", AdminLevel.GREATER_GOD, _show_snoop),
     ("assemblies", AdminLevel.IMMORTAL, _show_assemblies),
     ("guilds", AdminLevel.GOD, show_guild),
@@ -1704,12 +1699,10 @@ def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> list[str]:
                 problems.append(f"- Exit {j.label} cannot connect to {ex.to_room.shown} (zone off limits).\r\n")
     rm = nn(g.room(i))
     if any(
-        has_flag(rm, f)
-        for f in (RoomFlag.ATRIUM, RoomFlag.HOUSE, RoomFlag.HOUSE_CRASH, RoomFlag.OLC, RoomFlag.BFS_MARK)
-    ):
+        has_flag(rm, f) for f in (RoomFlag.ATRIUM, RoomFlag.HOUSE_CRASH, RoomFlag.OLC, RoomFlag.BFS_MARK)
+    ):  # (HOUSE is a builder's now: see consts/roomflags.py)
         problems.append(
             f"- Has illegal affection bits set ({'ATRIUM' if has_flag(rm, RoomFlag.ATRIUM) else ''} "
-            f"{'HOUSE' if has_flag(rm, RoomFlag.HOUSE) else ''} "
             f"{'HCRSH' if has_flag(rm, RoomFlag.HOUSE_CRASH) else ''} {'OLC' if has_flag(rm, RoomFlag.OLC) else ''} "
             f"{'*' if has_flag(rm, RoomFlag.BFS_MARK) else ''})\r\n"
         )

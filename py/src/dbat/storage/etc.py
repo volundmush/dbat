@@ -1,12 +1,11 @@
 """The game's etc files, in the database: the config, the clock, the auction, the toplist, the bans and invalid
-names, the disabled commands, the assemblies, the house control file and the mail (PORT_HISTORY.md §8.15; M1b and
+names, the disabled commands, the assemblies and the mail (PORT_HISTORY.md §8.15; M1b and
 M2c). The game still reads and writes each as its file's text (dbat.legacy), which storage/etc_json.py keeps as a
 document by name."""
 
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass, field
 from typing import cast
 
 from dbat.consts import (
@@ -19,23 +18,22 @@ from dbat.consts import (
 )
 from dbat.consts.config import DFLT_DIR
 from dbat.entities import Object
-from dbat.legacy import assemblies, auction, bans, config, disabled, hcontrol, mail, time_file, toplist
+from dbat.legacy import assemblies, auction, bans, config, disabled, mail, time_file, toplist
 from dbat.legacy.text import TextReader
 from dbat.load_error import LoadError
 from dbat.storage import files
-from dbat.structs import GameWorld, House, TimeInfo
+from dbat.structs import GameWorld, TimeInfo
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, room_vnum
 lazy from dbat.commands.table import commands_table
 lazy from dbat.entities.assemblies import assemblyAddComponent, assemblyCreate
-lazy from dbat.storage import etc_json, game_json  # lazy: pydantic
+lazy from dbat.storage import etc_json, game_json, world_json  # lazy: pydantic
 lazy from dbat.storage.world import DATABASE, stored
 lazy from dbat.storage.world_store import WorldKind
 lazy from dbat.systems.config import load_default_config
 lazy from dbat.value_semantics import assign
 
 __all__ = [
-    "HouseFile",
     "etc_reader",
     "load_assemblies",
     "load_assemblies_file",
@@ -44,7 +42,6 @@ __all__ = [
     "load_config",
     "load_config_file",
     "load_disabled",
-    "load_house_control",
     "load_invalid_names",
     "load_mail",
     "load_toplist",
@@ -55,20 +52,10 @@ __all__ = [
     "save_bans",
     "save_config",
     "save_disabled",
-    "save_house_control",
     "save_mail",
     "save_time",
     "save_toplist",
 ]
-
-
-@dataclass(slots=True, eq=False)
-class HouseFile:
-    """dbat/house.hpp"""
-
-    houses: list[House] = field(default_factory=lambda: [])
-    missing: bool = False
-    converted: bool = False
 
 
 AUCTION_ROOM = room_vnum(80)
@@ -84,7 +71,7 @@ def load_config(g: GameWorld) -> None:
         return
     try:
         install = game_json.config_from_document(g, found[0])
-    except game_json.BadDocument as e:
+    except world_json.BadDocument as e:
         mud_log(f"SYSERR: {DATABASE}: the configuration: {e}")
         sys.exit(1)
     install.CONFFILE = g.config_info.CONFFILE
@@ -255,29 +242,6 @@ def load_assemblies_file(g: GameWorld) -> None:
         mud_log(f"SYSERR: assemblyBootAssemblies(): Couldn't open file '{ASSEMBLIES_FILE}' for reading.")
         return
     assemblies.loads(g, reader)
-
-
-def load_house_control(g: GameWorld) -> HouseFile:
-    """The houses the house control file holds (missing, if the database has none); LoadError if it can't be
-    read."""
-    got = HouseFile()
-    try:
-        reader = etc_reader(g, "house_control")
-    except LoadError:
-        got.missing = True
-        return got
-    if hcontrol.is_binary(reader.text):
-        if reader.text:
-            raise NotImplementedError("the old binary house control file: convert it with the C++ server first")
-        got.converted = True
-        return got
-    got.houses = hcontrol.loads(g, reader)
-    return got
-
-
-def save_house_control(g: GameWorld) -> None:
-    """Saves the house control information."""
-    _save(g, "house_control", hcontrol.dumps(g, g.houses))
 
 
 def save_mail(g: GameWorld) -> bool:

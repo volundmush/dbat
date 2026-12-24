@@ -182,7 +182,9 @@ def test_a_prototypes_tile_resets_run_once_as_one_is_made(world: GameWorld) -> N
 
     staff = th.th_player(g, "Staff", AdminLevel.IMPLEMENTOR)
     staff.leave()
-    staff.put_at(nn(made[0].tile(Coordinates(1, 0, 0))).location)
+    first = made[0]
+    assert isinstance(first, Structure)
+    staff.put_at(nn(first.tile(Coordinates(1, 0, 0))).location)
     seen = _typed(staff, "stat room")
     assert "Zone commands in this room:" in seen and "None!" not in seen.split("Zone commands in this room:")[1]
 

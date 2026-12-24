@@ -17,8 +17,6 @@
 - an assembly's product or component that isn't there (assedit asks again);
 - the configuration's numbers beyond cedit's limits, a room of it that isn't there, a message of more than one line, a
   ~ in a text (the file ends it with one); a text page longer than tedit lets it be;
-- a house's room, owner or guests that aren't there, an atrium direction with no exit, more than MAX_GUESTS guests or
-  the owner among them (hsedit asks again);
 - a zone's builders changed by a Builder (zedit: "Access Denied"), its range changed by anyone below Implementor, or to
   one overlapping another zone's or leaving out a mob, object, trigger, shop or guild (which the next save would
   destroy: zedit.left_outside).
@@ -34,7 +32,6 @@ from typing import cast
 
 from pydantic import BaseModel
 
-from dbat.consts import MAX_GUESTS, Direction
 from dbat.entities.location import GridKind
 from dbat.net import admin_schema, staff
 from dbat.net.account_service import Refused
@@ -53,7 +50,6 @@ from dbat.storage.game_json import (
     PAGES,
     AssemblyDocument,
     HelpDocument,
-    HouseDocument,
     SocialDocument,
     TextDocument,
 )
@@ -86,7 +82,6 @@ __all__ = [
     "config_problems",
     "content_problems",
     "game_problems",
-    "house_problems",
     "must_be_better",
     "prototype_problems",
     "room_problems",
@@ -280,31 +275,6 @@ def text_problems(name: str, document: TextDocument) -> set[str]:
     """A text page's: no longer than tedit lets it be."""
     longest = PAGES[name][1]
     return {f"text is longer than {longest} characters"} if len(document.text) > longest else set()
-
-
-def house_problems(g: GameWorld, document: HouseDocument) -> set[str]:
-    """A house's: what hsedit refuses (a room, owner or guest that isn't there, an atrium direction with no exit, too
-    many guests, the owner a guest too)."""
-    problems: set[str] = set()
-    if document.room < 0 or g.room(room_vnum(document.room)) is None:
-        problems.add(f"room: there is no room {document.room}")
-    elif document.direction is not None:
-        direction = Direction.__members__.get(document.direction.upper())
-        exit_ = g.at(room_vnum(document.room)).exit(direction) if direction is not None else None
-        if exit_ is None or not exit_.to_room:
-            problems.add(f"direction: there is no exit {document.direction} from room {document.room}")
-    if document.owner != 0 and g.player_name(document.owner) is None:
-        problems.add(f"owner: there is no player {document.owner}")
-    for i, guest in enumerate(document.guests):
-        if g.player_name(guest) is None:
-            problems.add(f"guests.{i}: there is no player {guest}")
-        elif guest == document.owner:
-            problems.add(f"guests.{i}: the owner isn't a guest too")
-        elif guest in document.guests[:i]:
-            problems.add(f"guests.{i}: listed already")
-    if len(document.guests) > MAX_GUESTS:
-        problems.add(f"guests: a house has at most {MAX_GUESTS}")
-    return problems
 
 
 def area_problems(g: GameWorld, document: AreaFile | StructurePrototypeFile) -> set[str]:

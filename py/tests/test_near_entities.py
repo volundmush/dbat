@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from dbat.consts import AssemblyType, Ban
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy
-from dbat.structs import BanEntry, Board, BoardMessage, GameWorld, House
+from dbat.structs import BanEntry, Board, BoardMessage, GameWorld
 from dbat.systems.bans import isbanned
 from dbat.systems.boards import _nth_message  # pyright: ignore[reportPrivateUsage]
-from dbat.vnum import obj_vnum, room_vnum
+from dbat.vnum import obj_vnum
 
 
 def test_messages_are_numbered_from_either_end() -> None:
@@ -47,10 +47,3 @@ def test_assemblies_stay_in_vnum_order() -> None:
     assert assemblyDestroy(g, obj_vnum(20)) and g.assembly(obj_vnum(20)) is None
     found = g.assembly(obj_vnum(25))
     assert found is not None and found.lVnum == obj_vnum(25)
-
-
-def test_houses() -> None:
-    g = GameWorld()
-    h = House(vnum=room_vnum(5))
-    g.houses.append(h)
-    assert g.house(room_vnum(5)) is h and g.house(room_vnum(6)) is None

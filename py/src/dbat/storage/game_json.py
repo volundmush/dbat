@@ -1,11 +1,10 @@
 """The game's tables the admin panel edits, as documents: help entries, socials and assemblies (as hedit, aedit and
-assedit edit them), the game's configuration (cedit's), its text pages (tedit's) and its houses (hsedit's). They are
-still saved in their own files' forms (storage/text.py, storage/etc.py, etc/config, text/, etc/hcontrol); these are
+assedit edit them), the game's configuration (cedit's) and its text pages (tedit's). They are
+still saved in their own files' forms (storage/text.py, storage/etc.py, etc/config, text/); these are
 what the panel reads and writes, and what the history keeps.
 
 A help entry is known by its first keyword, a social by its command (storage/game_keys.py); an assembly by the object
-it makes; a text page by tedit's name for it ("motd"); the configuration, which is one, as "game"; a house by its
-room.
+it makes; a text page by tedit's name for it ("motd"); the configuration, which is one, as "game".
 
 The configuration's document is made from cedit's options (olc/cedit.py's CEDIT_OPTIONS), a property for each by its
 key in etc/config: a room as its number (-1: none, where it may be), the creation method by name, a message without its
@@ -18,21 +17,18 @@ from typing import Any, cast
 
 from pydantic import BaseModel, create_model
 
-from dbat.consts import AssemblyType, CreationMethod, Direction, HouseFlag, HouseMode, Position
+from dbat.consts import AssemblyType, CreationMethod, Position
 from dbat.olc.cedit import CEDIT_OPTIONS, ConfigOption, OptionType
 from dbat.olc.tedit import TEDIT_FILES
 from dbat.storage.world_json import (
-    BadDocument,
     FileModel,
     file_text,
-    flag_names,
-    flags_named,
     member_named,
     name_of,
 )
-from dbat.structs import Assembly, Config, GameWorld, HelpEntry, House, SocialMessages
+from dbat.structs import Assembly, Config, GameWorld, HelpEntry, SocialMessages
 from dbat.util.args import take_quoted
-from dbat.vnum import obj_vnum, raw_or_none, room_vnum
+from dbat.vnum import obj_vnum
 
 __all__ = [
     "CONFIG_KEY",
@@ -42,7 +38,6 @@ __all__ = [
     "ComponentFile",
     "ConfigDocument",
     "HelpDocument",
-    "HouseDocument",
     "SocialDocument",
     "TextDocument",
     "TextPageDocument",
@@ -54,8 +49,6 @@ __all__ = [
     "first_keyword",
     "help_document",
     "help_text",
-    "house_document",
-    "house_from_document",
     "social_document",
     "social_from_document",
     "text_document",
@@ -252,54 +245,3 @@ class TextPageDocument(FileModel):
 def text_document(g: GameWorld, name: str) -> TextDocument | None:
     page = PAGES.get(name)
     return None if page is None else TextDocument(text=file_text(getattr(g, page[0]) or ""))
-
-
-# ---- the houses ----
-
-
-class HouseDocument(FileModel):
-    """A house, by its room (as hsedit edits it). Its atrium is the room its direction leads to."""
-
-    room: int
-    owner: int = 0  # a player's id; 0: nobody
-    direction: str | None = None  # of the exit to its atrium
-    type: str = "private"
-    built_on: int = 0  # a time, in seconds since 1970
-    last_payment: int = 0
-    guests: list[int] = []  # players' ids
-    flags: list[str] = []
-
-
-def house_document(house: House) -> HouseDocument:
-    direction = Direction.by_id(house.exit_num)
-    return HouseDocument(
-        room=raw_or_none(house.vnum),
-        owner=house.owner,
-        direction=name_of(direction) if direction is not None else None,
-        type=name_of(house.mode),
-        built_on=house.built_on,
-        last_payment=house.last_payment,
-        guests=list(house.guests),
-        flags=flag_names(house.bitvector),
-    )
-
-
-def house_from_document(g: GameWorld, document: HouseDocument, base: House) -> House:
-    """A copy of base (what isn't in the document kept) as the document has it; BadDocument if it can't be. Its atrium
-    is where its direction's exit leads (the Void, with none: as a new one in hsedit)."""
-    house = copy.deepcopy(base)
-    house.vnum = room_vnum(document.room)
-    house.owner = document.owner
-    if document.direction is None:
-        house.exit_num, house.atrium = -1, g.at(0)
-    else:
-        direction = member_named(Direction, document.direction, "direction")
-        exit_ = g.at(house.vnum).exit(direction)
-        if exit_ is None or not exit_.to_room:
-            raise BadDocument(f"there is no exit {document.direction} from room {document.room}")
-        house.exit_num, house.atrium = direction.id, exit_.to_room
-    house.mode = member_named(HouseMode, document.type, "house type")
-    house.built_on, house.last_payment = document.built_on, document.last_payment
-    house.guests = list(document.guests)
-    house.bitvector = flags_named(HouseFlag, document.flags, "house flag")
-    return house

@@ -1,5 +1,5 @@
 """The rest of etc in the database (the migration's M2c): the clock, the toplist, the bans, the disabled commands, the
-house control file, the mail, the auction, the boards, the level tables, the context help, the invalid names and the
+mail, the auction, the boards, the level tables, the context help, the invalid names and the
 logs players write to, as documents by name (dbat/storage/etc_json.py); a file not as the game writes it kept as its
 text; dbat.import_state and dbat.export, from files to the database and back."""
 
@@ -34,7 +34,7 @@ def world() -> Iterator[GameWorld]:
     th.th_shutdown(g)
 
 
-_ETC = ("etc/time", "etc/plrmail", "etc/badsites", "etc/hcontrol", "etc/levels", "misc/xnames", "misc/bugs",
+_ETC = ("etc/time", "etc/plrmail", "etc/badsites", "etc/levels", "misc/xnames", "misc/bugs",
         "intro/P-T/toplist.itr")  # fmt: skip
 
 
@@ -53,11 +53,6 @@ def test_each_kind_is_kept_by_name() -> None:
     bans = etc_json.bans_document("all bad.example 1700000000 Boss\n")
     assert (bans.text, bans.bans[0].kind, bans.bans[0].site, bans.bans[0].banned_by) == (
         None, "all", "bad.example", "Boss")  # fmt: skip
-    house = (f"{etc_json.house_control_text(etc_json.HouseControlDocument())}#300\nAtrium: 301\nExit: 0\nBuilt: 5\n"
-             "Mode: 0\nOwner: 3\nPaid: 6\nBits: 3\nBuiltBy: 3\nGuests: 4 9\n")  # fmt: skip
-    houses = etc_json.house_control_document(house)
-    h = houses.houses[0]
-    assert (houses.text, h.exit, h.mode, h.flags, h.guests) == (None, "north", "private", ["noguests", "free"], [4, 9])
     letter = "Hello,\nthere: ü\n"
     mail = etc_json.mail_document(f"# dbat plrmail 2\n#3 4 5 {len(letter.encode()):d}\n{letter}\n")
     assert (mail.text, mail.letters[0].body) == (None, letter)
@@ -73,11 +68,6 @@ def test_a_file_not_as_the_game_writes_it_is_kept_whole() -> None:
         assert etc_json.bans_text(etc_json.bans_document(text)) == text
     hand = "#1\nContext help 1.~\n"  # no "* CONTEXT_" note
     assert etc_json.context_help_document(hand).text == hand
-    odd = "# dbat hcontrol 2\n#300\nAtrium: 301\nExit: -20516\nBuilt: 5\nMode: 3\nOwner: 3\nPaid: 6\nBits: 0\n" \
-          "BuiltBy: 3\nGuests:\n"  # fmt: skip
-    kept = etc_json.house_control_document(odd)
-    assert (kept.text, kept.houses[0].exit) == (None, "-20516")  # a way out naming no direction: its number
-    assert etc_json.house_control_text(kept) == odd
 
 
 def test_the_game_keeps_etc_in_the_database(world: GameWorld) -> None:

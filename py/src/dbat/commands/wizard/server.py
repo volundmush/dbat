@@ -22,7 +22,7 @@ from dbat.systems.text_pages import do_reboot
 from dbat.util.args import take_arg
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int
-lazy from dbat.storage.houses import save_all_houses
+lazy from dbat.storage.save_rooms import save_rooms
 lazy from dbat.storage.structures import save_changed_structures
 
 __all__ = ["CmdCopyover", "CmdDc", "CmdLag", "CmdSaveall", "CmdShutdown", "CmdWizlock", "CmdWizupdate"]
@@ -240,9 +240,9 @@ class CmdSaveall(Command):
             ch.send("You are not holy enough to use this privelege.\n\r")
         else:
             g.save_all()
-            save_all_houses(g)
+            save_rooms(g)
             save_changed_structures(g)
-            ch.send("World and house files saved.\n\r")
+            ch.send("World and Save Rooms saved.\n\r")
 
 
 class CmdWizupdate(Command):

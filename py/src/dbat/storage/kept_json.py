@@ -1,5 +1,5 @@
-"""What is kept of objects as documents (the migration's M2b): a player's rent file (what they carry and wear), a
-house's file (what lies in it), and what lies on a Structure's or Vehicle's tiles. The database keeps these
+"""What is kept of objects as documents (the migration's M2b): a player's rent file (what they carry and wear), what
+a Save Room keeps (once a house's file), and what lies on a Structure's or Vehicle's tiles. The database keeps these
 (dbat.database.state); dbat.export writes them as the files they were, and dbat.import_state reads those back.
 
 Each is a list of object records (dbat.legacy.object_records), a document each: its prototype's number (none for an
@@ -26,18 +26,18 @@ from dbat.storage.world_json import BadDocument, ExtraFile, FileModel, flag_name
 from dbat.util.cint import int32
 
 __all__ = [
-    "HouseDocument",
     "KeptObjectFile",
     "KeptStructureDocument",
     "RentDocument",
+    "SavedRoomDocument",
     "TileObjectsFile",
-    "house_document",
-    "house_text",
     "kept_structure",
+    "kept_text",
     "objects_document",
     "objects_text",
     "rent_document",
     "rent_text",
+    "saved_room_document",
     "structure_file",
     "tile_objects",
 ]
@@ -253,7 +253,7 @@ def objects_text(records: Sequence[KeptObjectFile]) -> str:
     return "".join(_record_text(r) for r in records)
 
 
-# ---- a rent file, a house's, a tile's ----
+# ---- a rent file, a Save Room's, a tile's ----
 
 
 class RentDocument(FileModel):
@@ -296,25 +296,26 @@ def rent_text(document: RentDocument) -> str:
     )
 
 
-class HouseDocument(FileModel):
-    """A house's file: the records of what lies in it; or, if it isn't as the game writes it, its text."""
+class SavedRoomDocument(FileModel):
+    """A Save Room's: the records of what lies in it (as a house's file had them); or, if it isn't as the game writes
+    it, its text."""
 
-    room: int  # the house's room
+    room: int  # its number
     objects: list[KeptObjectFile] = []
     text: str | None = None
 
 
-def house_document(room: int, text: str) -> HouseDocument:
+def saved_room_document(room: int, text: str) -> SavedRoomDocument:
     found = objects_document(text)
-    return HouseDocument(room=room, text=text) if found is None else HouseDocument(room=room, objects=found)
+    return SavedRoomDocument(room=room, text=text) if found is None else SavedRoomDocument(room=room, objects=found)
 
 
-def house_text(document: HouseDocument | TileObjectsFile) -> str:
+def kept_text(document: SavedRoomDocument | TileObjectsFile) -> str:
     return document.text if document.text is not None else objects_text(document.objects)
 
 
 class TileObjectsFile(FileModel):
-    """What lies on one of a Structure's or Vehicle's tiles, as a house's file has it."""
+    """What lies on one of a Structure's or Vehicle's tiles, as a Save Room's records."""
 
     tile: str  # "x:y:z"
     objects: list[KeptObjectFile] = []
@@ -360,5 +361,5 @@ def kept_structure(f: StructureFile) -> KeptStructureDocument:
 def structure_file(document: KeptStructureDocument) -> StructureFile:
     held = document.model_dump(exclude={"contents"})
     return StructureFile.model_validate(
-        held | {"format": 1, "contents": {t.tile: house_text(t) for t in document.contents}}
+        held | {"format": 1, "contents": {t.tile: kept_text(t) for t in document.contents}}
     )

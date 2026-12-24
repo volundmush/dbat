@@ -37,7 +37,7 @@ from dbat.storage.world import DATABASE, stored
 from dbat.structs import SIZEOF, GameWorld
 from dbat.util.log import mud_log
 from dbat.util.stringutils import prune_crlf
-lazy from dbat.storage import game_json  # lazy: pydantic
+lazy from dbat.storage import game_json, world_json  # lazy: pydantic
 lazy from dbat.storage.etc import etc_reader
 
 __all__ = [
@@ -118,7 +118,7 @@ def load_socials(g: GameWorld) -> None:
     mud_log(f"Social table contains {g.top_of_socialt} socials.")
     try:
         g.soc_mess_list = [game_json.social_from_document(d) for d in documents]
-    except game_json.BadDocument as e:
+    except world_json.BadDocument as e:
         raise LoadError(DATABASE, 0, f"a social: {e}") from None
     g.top_of_socialt = len(documents) - 1
 

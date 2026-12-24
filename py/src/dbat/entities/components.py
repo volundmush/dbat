@@ -246,12 +246,13 @@ class CarriedInventory(Inventory):
         obj.carried_by = None
 
 
-def _house_crash(where: Location) -> None:
-    """A house's room is saved again when what's in it changes; so is a Structure, when what's on its tiles does."""
+def _mark_changed(where: Location) -> None:
+    """A Save Room is marked to be saved again when what's in it changes; so is a Structure, when what's on its tiles
+    does."""
     from dbat.entities.areas import Tile
     from dbat.entities.flags import set_flag
 
-    if RoomFlag.HOUSE in where.room_flags:
+    if RoomFlag.SAVE in where.room_flags:
         set_flag(where.room, RoomFlag.HOUSE_CRASH, True)
     place = where.place
     if isinstance(place, Tile):
@@ -291,7 +292,7 @@ class ContainerInventory(Inventory):
             carrier = tmp_obj.carried_by
             if carrier is not None:
                 carrier.carry_weight = carrier.carry_weight + obj.weight
-        _house_crash(obj_to.location)
+        _mark_changed(obj_to.location)
 
     def remove(self, obj: Object) -> None:
         """obj_from_obj()"""
@@ -309,7 +310,7 @@ class ContainerInventory(Inventory):
             carrier = temp.carried_by
             if carrier is not None:
                 carrier.carry_weight = carrier.carry_weight - obj.weight
-        _house_crash(obj_from.location)
+        _mark_changed(obj_from.location)
         obj.in_obj = None
 
 
@@ -341,7 +342,7 @@ class RoomInventory(Inventory):
             obj.posted_to = None
             obj.posttype = 0
         self._owner.contents.remove(obj.id)
-        _house_crash(obj.location)
+        _mark_changed(obj.location)
         obj.location = NOWHERE
 
 
@@ -436,7 +437,7 @@ def object_to_room(obj: Object | None, where: Location) -> None:
         if obj.location.sector_type != Sector.FLYING:
             act("$p @Cfalls down and smacks the ground.@n", None, obj)
     _special_level(obj)
-    _house_crash(where)
+    _mark_changed(where)
 
 
 class Occupants(_CharacterList):

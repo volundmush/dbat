@@ -18,12 +18,12 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
 - **Accounts and the world's content are in one database** (accounts with hashed passwords; zones with their rooms,
   Areas, prototypes, mobs, objects, shops, guilds and triggers; help, socials, assemblies, the configuration and the
   text pages; the players' files, aliases, script variables, introductions and sense memory; what they carry, what
-  lies in houses, and the Structures and Vehicles), and the world and the players can be written out as files and read
+  Save Rooms keep, and the Structures and Vehicles), and the world and the players can be written out as files and read
   back. Mail, boards and the rest of `etc/` are still saved in the old text files.
 - **Admin mode covers every OasisOLC editor:** a web panel at `/admin/`, entered by an account, edits what the telnet
   editors do, and Structures and Vehicles with their prototypes.
 - **Houses and ships can be places of their own** (Structures and Vehicles), but today's are still rooms: a converted
-  copy waits for the switch.
+  copy waits for the switch. The house system is gone: a room flagged SAVE keeps what lies in it.
 - **Not started:** GMCP and other structured data, the new character creation, permanent ids, and a world that
   persists.
 
@@ -50,7 +50,7 @@ Under `py/src/dbat`:
 | `entities/` | `Character`, `Object`, `Room`, `Zone`, `Shop`, `Guild` and `GameWorld`, with their logic as methods (§8.8) |
 | `combat/` | hits, attacks, damage, death, mobs' fighting, experience (§8.13, §8.20) |
 | `commands/` | a class for each command, found by itself at the start (§8.10) |
-| `systems/` | shops, mail, houses, zone resets, weather and the other services (§8.18) |
+| `systems/` | shops, mail, zone resets, weather and the other services (§8.18) |
 | `dg/` | DG Scripts: the language, its triggers and commands (§8.9) |
 | `olc/` | the builders' editors (§8.16) |
 | `loop/` | the clock, a pass of the game, the heartbeat, background jobs (§8.18) |
@@ -122,14 +122,19 @@ Under `py/src/dbat`:
   document of a kind where they had no file of it. No foreign keys yet: the files have index entries without players,
   places that are no rooms now, and sense memory that mixes players' ids with mobs' numbers (M8 converts them).
   `dbat.import_state` puts the files in (the world's import leaves the players), and `dbat.export` writes them out.
-- **So is what's kept of objects** (`storage/kept_json.py`): a rent file, a house's, and what lies on a Structure's or
+- **So is what's kept of objects** (`storage/kept_json.py`): a rent file, what a Save Room keeps, and what lies on a Structure's or
   Vehicle's tiles are object records, a row each (values by name for the item type, affects, extra descriptions and
   spells as rows), read by the grammar the game writes them in and written back to check; one that isn't so (13 rent
   and 13 house files of the C++'s on live) is kept as its text until the game saves it again. Structures and Vehicles
   name their prototype by a foreign key (one in use can't be deleted); where they stand is as their files have it
   (M8). No backups: a save is whole or not at all, so a crash save cleared no longer comes back from its `.bak`.
+- **Save Rooms** (`storage/save_rooms.py`) replace the house system: a room flagged SAVE keeps what lies in it, put
+  back at boot and saved with autosave, copyover and shutdown (`game saverooms` lists them). A room whose flag is taken
+  away keeps its record, unloaded. `dbat.import_world` makes each old house record's room one. `hcontrol`, `house`,
+  `hsedit`, the panel's Houses and the keep-out of private houses are gone; HOUSE stays a builder's flag (relaxing,
+  "Items Stored", gardens), and ATRIUM means nothing now.
 - **So is the rest of `etc/`** (`storage/etc_json.py`): the clock, the toplist, the bans, the disabled commands, the
-  house records, the mail, the auction and the boards, each a document by name with its lists as rows, read and
+  mail, the auction and the boards, each a document by name with its lists as rows, read and
   checked the same way (live's all read by name); the logs players write to (`storage/reports.py`), an entry a row, an
   imported file one entry; and, with the world, the level tables (read, but nothing uses them), the context help and
   the invalid names. The game still reads and writes each as its file's text. The server's logs stay files, and so do
@@ -173,7 +178,7 @@ Under `py/src/dbat`:
   panel. An override's exit to `#A:1:0:0` leads to that tile of the Area it's in, and its resets are run by the zone's
   reset after its rooms' (a tile has no triggers or variables of its own yet).
 - **`.place` is the Room or the Tile, `.room` only a Room.** Most code asks `.place`. What only a room has (its
-  triggers, redit, houses, portals, tracking) asks `.room`, and refuses a tile. Staff are shown
+  triggers, redit, Save Rooms, portals, tracking) asks `.room`, and refuses a tile. Staff are shown
   `location.shown`: a room's number, or `#A2:59:399:2`.
 - **`g.find_location(word)` reads every place someone types,** in a command, an editor or a script: `300` or `#R300`,
   `#A2` (an Area's destination) or `#A2:59:399:2`. It gives `None` if there's no such place. `str(location)` writes one
@@ -218,12 +223,12 @@ Under `py/src/dbat`:
 - **The API** is under `/api/v1/admin` (`net/admin.py`): zones, rooms, Areas, the prototypes of Structures and
   Vehicles, and the Structures and Vehicles themselves (their owner, authorized players, place and prototype); and
   every other editor's kind, each a `PanelKind` (`net/admin_kinds.py`, the kinds in `net/admin_content.py` and
-  `net/admin_game.py`): mobs, objects, shops, guilds, triggers, houses, objects in the game, help, socials,
+  `net/admin_game.py`): mobs, objects, shops, guilds, triggers, objects in the game, help, socials,
   assemblies, text pages and the configuration. Each is listed, read with an ETag, and put, made or deleted with it as
   `If-Match`; the history, and undo. A document is the file's own model where there is one (`storage/world_json.py`,
   `storage/content_json.py`), else one made for the panel (`storage/game_json.py`), and its JSON Schema
   (`net/admin_schema.py`) draws the page's form.
-- **Who may** is the zone rule for what a zone holds (rooms, mobs, objects, shops, guilds, triggers, houses), and the
+- **Who may** is the zone rule for what a zone holds (rooms, mobs, objects, shops, guilds, triggers), and the
   telnet editor's level for the rest (help Immortal, socials Builder, assemblies God, text pages tedit's level for each,
   the configuration and objects in the game Implementor).
 - **A change is live at once:** it goes through what the editors use (their save steps are shared functions where they
@@ -289,14 +294,12 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
   guild uses it (medit and oedit take those out with it, which undo couldn't put back); shops, guilds, triggers, help
   entries, socials and assemblies may be deleted in the panel, which their editors can't do.
 - **What the editors do that the panel doesn't yet:**
-  - names beside the numbers in resets, as zedit lists them, and players' names beside a house's owner and guests,
-    which are ids (dates are seconds since 1970);
+  - names beside the numbers in resets, as zedit lists them;
   - redit's warning for a trigger meant for something other than a room;
   - undoing a room's delete puts back the room, but not the exits that led to it from other rooms;
   - the news (newsedit adds an entry; it isn't a page to edit);
   - an object's values by what they mean for its type (they are a list of numbers, as oedit's "C" shows them).
-- **The configuration and house records** are written to their files only if OLC saves itself, as cedit and hsedit
-  do.
+- **The configuration** is written to its file only if OLC saves itself, as cedit does.
 - **Accounts' levels** can be changed only through the API so far: the page has no screen for them.
 - **The telnet editors stay** until Andrew decides otherwise.
 
@@ -320,7 +323,7 @@ becomes one Grid instead of 40,000 rooms, and player houses and ships become pla
    player stands and theirs; `pack` sells one deploy makes, for its prototype's price. A prototype's tiles may have
    resets, run once as one is made (the capsule houses' sink); a load trigger waits for triggers on tiles.
    - **Still wanted, for the switch:** the old capsule houses' leftovers (three old house files hold a door the game
-     doesn't load, and the small houses' rooms have records: the migration's M8);
+     doesn't load, and the small houses' rooms, Save Rooms now: the migration's M8);
      driving into one of today's ship objects; the converted ones
      standing where they stood (`stood`), and the ship and hatch objects, controls, keys and old rooms gone; resets on
      tiles (173 in the converted rooms); help entries for `property`, `authorize`, `structure` and `vehicle`; the

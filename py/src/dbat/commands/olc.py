@@ -33,7 +33,7 @@ from dbat.entities.location import read_place
 from dbat.net.messages import To, act
 from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.editor import text_or_undefined
-from dbat.storage.etc import save_assemblies, save_house_control
+from dbat.storage.etc import save_assemblies
 from dbat.storage.text import reload_help, save_help, save_socials
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_zone
 from dbat.structs import GameWorld, guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
@@ -58,7 +58,6 @@ lazy from dbat.olc.assedit import start_assembly_editor
 lazy from dbat.olc.editor import clear_screen
 lazy from dbat.olc.gedit import GuildEditor, start_guild_editor
 lazy from dbat.olc.hedit import start_help_editor
-lazy from dbat.olc.hsedit import HouseEditor, start_house_editor
 lazy from dbat.olc.medit import MobEditor, start_mob_editor
 lazy from dbat.olc.oedit import ObjectEditor, start_iedit, start_object_editor
 lazy from dbat.olc.redit import RoomEditor, redit_save_internally, start_room_editor
@@ -547,80 +546,6 @@ def do_arealist(ch: Character, argument: str) -> None:
             f"@g{a.number:>5}@n {raw_or_none(a.zone_number):>5} @y{a.name:<30.30}@n {len(a.shapes):>6} "
             f"{len(a.overrides):>9} {len(a.tiles):>7}\r\n"
         )
-
-
-def do_oasis_hsedit(ch: Character, argument: str) -> None:
-    g = ch.world
-    buf1, rest = take_arg(argument)
-    buf2, rest = take_arg(rest)
-    chosen: int | None = None  # a house's room, or after "save" a zone's number
-    save = False
-
-    # If there aren't any arguments...grab the number of the current room...
-    if not buf1:
-        here = ch.location.vnum
-        chosen = here.value if here is not None else None
-    elif (room := read_place(buf1)) is not None:
-        chosen = room.value
-    elif buf1[0].isdigit():  # too big to be a room's
-        ch.send("Sorry, there is no zone for that number!\r\n")
-        return
-    else:
-        if buf1.lower() != "save":
-            ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
-            return
-        save = True
-        chosen = zone_to_save(ch, buf2)
-        if chosen is None:
-            return
-    number = chosen if chosen is not None else 0
-
-    # Check that whatever it is isn't already being edited.
-    for dd in g.each_connection():
-        session = dd.olc
-        if (
-            not save
-            and dd.state == ConnectionState.HSEDIT
-            and isinstance(session, HouseEditor)
-            and session.number == room_vnum(number)
-        ):
-            ch.send(f"That house is currently being edited by {nn(dd.character).name_seen_by(ch)}.\r\n")
-            return
-
-    d = nn(ch.desc)
-    editor = HouseEditor(d)
-    editor.attach("do_oasis_hsedit")
-
-    zone = editor.zone = g.zone(zone_vnum(number)) if save else g.zone_for_room(room_vnum(number))
-    if zone is None:
-        ch.send("Sorry, there is no zone for that number!\r\n")
-        d.olc = None
-        return
-    # Everyone but IMPLs can only edit zones they have been assigned.
-    if not ch.can_edit_zone(zone):
-        ch.send(f" You do not have permission to edit zone {zone.number}. Try zone {raw_or_none(ch.olc_zone)}.\r\n")
-        mudlog(
-            g,
-            LogLevel.BRIEF,
-            AdminLevel.BUILDER,
-            True,
-            f"OLC: {ch.display_name()} tried to edit zone {zone.number} allowed zone {raw_or_none(ch.olc_zone)}",
-        )
-        d.olc = None
-        return
-    if save:
-        ch.send(f"Saving all houses in zone {zone.number}.\r\n")
-        mudlog(
-            g,
-            LogLevel.COMPLETE,
-            max(AdminLevel.BUILDER, ch.invis_level),
-            True,
-            f"OLC: {ch.display_name()} saves house info for zone {zone.number}.",
-        )
-        save_house_control(g)
-        d.olc = None
-        return
-    start_house_editor(d, editor, number)
 
 
 def do_oasis_aedit(ch: Character, argument: str) -> None:
@@ -1394,14 +1319,6 @@ class CmdHedit(OasisCommand):
 
     def edit(self) -> None:
         do_oasis_hedit(self.ch, self.args)
-
-
-class CmdHsedit(OasisCommand):
-    names = ("hsedit",)
-    min_admin = AdminLevel.BUILDER
-
-    def edit(self) -> None:
-        do_oasis_hsedit(self.ch, self.args)
 
 
 class CmdLinks(OasisCommand):

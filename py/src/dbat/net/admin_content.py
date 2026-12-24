@@ -15,9 +15,7 @@ loads it, or a shop keeps or makes it, or a guild has it as master: the editors 
 history's undo couldn't put them back. Shops, guilds and triggers have no delete in their editors: here a shop or guild
 is deleted (its keeper or master given back its own procedure), and a trigger while nothing has it or attaches it.
 
-Houses, by their rooms, are here too (the zone rule, as hsedit), saved as hsedit saves (etc/hcontrol written if OLC
-saves itself); and the objects in the game, by their ids, as iedit edits one (an Implementor only; none made or
-deleted)."""
+The objects in the game are here too, by their ids, as iedit edits one (an Implementor only; none made or deleted)."""
 
 from __future__ import annotations
 
@@ -27,12 +25,11 @@ from typing import cast
 
 from pydantic import BaseModel
 
-from dbat.consts import MAX_HOUSES, AdminLevel, HouseMode, ItemType, LogLevel, RoomFlag
+from dbat.consts import AdminLevel, ItemType, LogLevel
 from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.olc import TriggerEditor
 from dbat.dg.triggers import TriggerPrototype
 from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Shop, Zone
-from dbat.entities.flags import set_flag
 from dbat.entities.objects import obj_assign
 from dbat.entities.resets import (
     AttachTrigger,
@@ -49,7 +46,6 @@ from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.net.admin_kinds import PanelKind, register
 from dbat.olc.gedit import GuildEditor
-from dbat.olc.hsedit import HouseEditor
 from dbat.olc.medit import MobEditor
 from dbat.olc.oedit import ObjectEditor, commit_individual
 from dbat.olc.sedit import ShopEditor
@@ -68,24 +64,18 @@ from dbat.storage.content_json import (
     read_shop,
     read_trigger,
 )
-from dbat.storage.etc import save_house_control
-from dbat.storage.game_json import HouseDocument, house_from_document
-from dbat.storage.houses import delete_house
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_triggers
 from dbat.storage.world_json import BadDocument
-from dbat.structs import GameWorld, House
+from dbat.structs import GameWorld
 from dbat.systems.spec_procs import guild as guild_proc
 from dbat.systems.spec_procs import shop_keeper
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
-from dbat.value_semantics import assign
-from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, room_vnum, shop_vnum, trig_vnum, zone_vnum
+from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, shop_vnum, trig_vnum, zone_vnum
 
 __all__ = [
     "GuildListed",
     "Guilds",
-    "HouseListed",
-    "Houses",
     "LiveObjectListed",
     "LiveObjects",
     "MobListed",
@@ -536,91 +526,6 @@ def _editable(account: Account, zone: Zone | None) -> bool:
     except Refused:
         return False
     return True
-
-
-class HouseListed(BaseModel):
-    """A house, in its list: its owner's name, if it has one."""
-
-    number: int  # its room's
-    name: str  # the room's
-    owner: str
-    type: str
-    guests: int
-    zone: int | None
-    editable: bool
-
-
-@register
-class Houses(_InZone):
-    """The houses, each by its room (as hsedit edits them). A house's saved objects aren't changed here: deleted, as
-    in hsedit, its record and its rooms' house flags go, and its objects' file."""
-
-    thing = "house"
-    route = "houses"
-    singular = "house"
-    model = HouseDocument
-    listed = HouseListed
-
-    def number_of(self, document: BaseModel) -> int:
-        return cast("HouseDocument", document).room
-
-    def editor_number(self, session: object) -> int | None:
-        return session.number.value if isinstance(session, HouseEditor) else None
-
-    def write(self, g: GameWorld, account: Account, number: int, document: BaseModel, new: bool) -> None:
-        assert isinstance(document, HouseDocument)
-        now = history.document_of(g, "house", number)
-        admin_rules.must_be_better(
-            admin_rules.house_problems(g, cast("HouseDocument", now)) if now is not None else set(),
-            admin_rules.house_problems(g, document),
-        )
-        vnum = room_vnum(number)
-        existing = g.house(vnum)
-        if existing is None and len(g.houses) >= MAX_HOUSES:
-            raise Refused("bad_document", f"There are {MAX_HOUSES} houses, as many as there may be.")
-        base = existing or House(vnum=vnum, atrium=g.at(0), exit_num=-1, built_on=g.now(), mode=HouseMode.PRIVATE)
-        try:
-            house = house_from_document(g, document, base)
-        except BadDocument as e:
-            raise _bad(e) from None
-        if new and not document.built_on:
-            house.built_on = g.now()  # (as a new one in hsedit)
-        # As hsedit's save
-        if existing is not None:
-            assign(existing, house)
-        else:
-            g.houses.append(house)
-        set_flag(nn(g.room(vnum)), RoomFlag.HOUSE, True)
-        if house.atrium.room is not None:
-            set_flag(house.atrium.room, RoomFlag.ATRIUM, True)
-        mudlog(g, LogLevel.COMPLETE, AdminLevel.BUILDER, True, f"OLC: {account.user} edits house {number}")
-        if g.config_info.operation.auto_save_olc:
-            save_house_control(g)
-
-    def remove(self, g: GameWorld, account: Account, number: int) -> None:
-        # As hsedit's delete
-        found = nn(g.house(room_vnum(number)))
-        room = g.room(found.vnum)
-        if room is not None:
-            set_flag(room, RoomFlag.HOUSE, False)
-            set_flag(room, RoomFlag.HOUSE_CRASH, False)
-        delete_house(g, found.vnum)
-        g.houses.remove(found)
-        save_house_control(g)
-
-    def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
-        def row(house: House, room: str, owner: str) -> Callable[[int | None, bool], BaseModel]:
-            return lambda zone, editable: HouseListed(
-                number=raw_or_none(house.vnum), name=room, owner=owner, type=house.mode.name.lower(),
-                guests=len(house.guests), zone=zone, editable=editable)  # fmt: skip
-
-        out: list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]] = []
-        for house in sorted(g.houses, key=lambda h: raw_or_none(h.vnum)):
-            room = g.room(house.vnum)
-            name = room.name if room is not None else ""
-            owner = g.player_name(house.owner) or "" if house.owner else ""
-            out.append((raw_or_none(house.vnum), (name, owner), row(house, name, owner)))
-        return out
 
 
 class LiveObjectListed(BaseModel):

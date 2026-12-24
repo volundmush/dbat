@@ -44,6 +44,7 @@ def family(name: str) -> type[GameFlag]:
 
 
 FLAG_TABLES = {"room_bits": "RoomFlag", "equipment_types": "BodyPart"}  # the C++'s tables, now a family's labels()
+ADDED = {"RoomFlag": ("SAVE",)}  # flags the Python added at the end of a family (the migration's): the C++ had none
 
 
 ENUM_TABLES = {
@@ -104,22 +105,46 @@ def expected_at(case: Case, names: NameTable, i: int) -> object:
     return case.r if 0 <= i < len(names) else fixture("UNDEFINED")
 
 
+def added(name: str) -> tuple[str, ...]:
+    """The flags the Python added to a family, by the family's C++ name (room_flag) or its table's (room_bits)."""
+    return ADDED.get(FLAG_TABLES.get(name, "".join(p.capitalize() for p in name.split("_"))), ())
+
+
+def without_added(name: str, v: GameFlag) -> GameFlag:
+    for label in added(name):
+        found = v.by_label(label)
+        assert found is not None
+        v &= ~found
+    return v
+
+
+def an_added_bit(case: Case) -> bool:
+    """A case asking about a bit past the C++'s end that the Python's added flags now hold."""
+    if not added(case.a[0]) or case.f not in ("flag_from_index", "name_table", "type_name"):
+        return False
+    fam = family_named(FLAG_TABLES[case.a[0]]) if case.a[0] in FLAG_TABLES else family(case.a[0])
+    return any(bit(fam.by_label(label)) == case.a[1] for label in added(case.a[0]))
+
+
 @pytest.mark.parametrize("case", list(cases("flags")), ids=lambda c: c.where)
 def test_flags(case: Case) -> None:
+    if an_added_bit(case):
+        return  # the flag's own: test_save_rooms.py
     match case.f:
         case "flag_count":
-            assert family(case.a[0]).count() == case.r
+            assert family(case.a[0]).count() == case.r + len(added(case.a[0]))
         case "flag_name":
             names = family(case.a[0]).labels()
             assert fixture(names[case.a[1]]) == expected_at(case, names, case.a[1])
         case "flag_names":
-            assert fixture(family(case.a[0]).from_words(case.a[1]).label_list() or "None ") == case.r
+            v = without_added(case.a[0], family(case.a[0]).from_words(case.a[1]))
+            assert fixture(v.label_list() or "None ") == case.r
         case "flag_mask_names":
             v = family(case.a[0]).from_words(case.a[1])  # "None " only with no bit at all (one may have no label)
             assert fixture(v.mask_label_list() if v.word(0) else "None ") == case.r
         case "flags":  # every one of the family's flags that's set (a gap is none, K27)
             fam = family(case.a[0])
-            v = fam.from_words(case.a[1])
+            v = without_added(case.a[0], fam.from_words(case.a[1]))
             assert [i for i in range(fam.count()) if v.has_bit(i)] == case.r
         case "flag_by_name":
             assert bit(family(case.a[0]).by_label(text(case.a[1]))) == case.r

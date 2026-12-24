@@ -205,9 +205,9 @@ def save_changed_players(g: GameWorld) -> None:
 
 def autosave(g: GameWorld) -> None:
     """The heartbeat's each minute: once the configured minutes have passed, everyone whose things changed and every
-    house saved."""
+    Save Room saved."""
     from dbat.net.resume import note_resume_rooms
-    from dbat.storage.houses import save_all_houses
+    from dbat.storage.save_rooms import save_rooms
     from dbat.storage.structures import save_changed_structures
 
     g.mins_since_crashsave += 1
@@ -215,5 +215,5 @@ def autosave(g: GameWorld) -> None:
         g.mins_since_crashsave = 0
         save_changed_players(g)
         note_resume_rooms(g)
-        save_all_houses(g)
+        save_rooms(g)
         save_changed_structures(g)

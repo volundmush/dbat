@@ -67,7 +67,6 @@ from dbat.skills import Skill
 from dbat.systems import landing
 from dbat.systems.broadcast import fly_zone, send_to_scouter, send_to_sense
 from dbat.systems.guild import slot_count
-from dbat.systems.houses import House_can_enter
 from dbat.systems.local_limits import timed_dt
 from dbat.systems.races import get_size
 from dbat.systems.search import (
@@ -588,15 +587,12 @@ def _passes_exit(ch: Character, dir_: Direction, need_movement: int, need_specia
 
 
 def _may_enter(ch: Character, dir_: Direction) -> bool:
-    """Whether ch may enter the room that way: private, crowded or godly rooms, and the zone's limits."""
+    """Whether ch may enter the room that way: crowded or godly rooms, and the zone's limits."""
     g = ch.world
 
     def there() -> Location:
         return nn(ch.exit(dir_)).to_room
 
-    if RoomFlag.ATRIUM in ch.location.room_flags and not House_can_enter(ch, there().vnum):
-        ch.send("That's private property -- no trespassing!\r\n")
-        return False
     if RoomFlag.TUNNEL in there().room_flags and there().player_count() >= g.config_info.play.tunnel_size:
         if g.config_info.play.tunnel_size > 1:
             ch.send("There isn't enough room for you to go there!\r\n")
@@ -1625,9 +1621,6 @@ def _portal_move_cost(ch: Character, dest_room: Location, need_specials_check: b
             ch.send("You are too exhausted to follow.\r\n")
         else:
             ch.send("You are too exhausted.\r\n")
-        return -1
-    if RoomFlag.ATRIUM in ch.location.room_flags and not House_can_enter(ch, dest_room.vnum):
-        ch.send("That's private property -- no trespassing!\r\n")
         return -1
     if RoomFlag.TUNNEL in dest_room.room_flags and dest_room.player_count() >= g.config_info.play.tunnel_size:
         if g.config_info.play.tunnel_size > 1:

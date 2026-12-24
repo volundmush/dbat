@@ -69,15 +69,16 @@ from dbat.entities.location import NOWHERE, GridKind, GridRef, Location
 from dbat.entities.object import ObjectTemplate
 from dbat.entities.resets import LoadObject, each_reset
 from dbat.entities.structures import Hatch, Prototype, Structure
+from dbat.legacy.hcontrol import House
 from dbat.load_error import LoadError
 from dbat.olc.limits import MAX_DUPLICATES
 from dbat.registry import IdList
-from dbat.storage.etc import load_config, load_house_control
-from dbat.storage.houses import load_house
+from dbat.storage.etc import load_config
 from dbat.storage.players import load_index
+from dbat.storage.save_rooms import load_saved_room, read_house_records
 from dbat.storage.structures import instance_folder, load_structures, save_structure
 from dbat.storage.world import NOT_IMPORTED, prototype_folder, save_prototype
-from dbat.structs import GameWorld, House
+from dbat.structs import GameWorld
 from dbat.util.log import set_logfile
 from dbat.vnum import obj_vnum, room_vnum
 lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database  # lazy: SQLAlchemy
@@ -198,7 +199,8 @@ def _joined(g: GameWorld, start: room_vnum, belongs: set[room_vnum] | None = Non
 
 
 def _flags(room: Room) -> RoomFlag:
-    return room.room_flags & ~RoomFlag.HOUSE_CRASH  # (set in play, when its objects change)
+    # (HCRSH set in play, when its objects change; a Structure keeps what lies on its tiles itself, not as Save Rooms)
+    return room.room_flags & ~(RoomFlag.HOUSE_CRASH | RoomFlag.SAVE)
 
 
 def _self(g: GameWorld, kind: GridKind, at: Coordinates) -> Location:
@@ -365,8 +367,8 @@ def _hatch_of(obj: Object) -> Hatch:
 
 
 def _boot(g: GameWorld) -> list[House]:
-    """The world, the players and the house records, and the objects of the houses the game loads (as boot_houses
-    does, without writing etc/hcontrol back)."""
+    """The world, the players and the house records (the old etc/hcontrol), and what their rooms keep, as the house
+    system loaded them (a record whose owner or room is gone, or whose room has one already, passed over)."""
     g.config_info.CONFFILE = CONFIG_FILE
     load_config(g)
     boot_world(g)
@@ -374,11 +376,11 @@ def _boot(g: GameWorld) -> list[House]:
     load_structures(g, GridKind.STRUCTURE)
     load_structures(g, GridKind.VEHICLE)
     kept: list[House] = []
-    for h in load_house_control(g).houses:
+    for h in read_house_records(g).houses:
         if g.player_name(h.owner) is None or g.room(h.vnum) is None or any(k.vnum == h.vnum for k in kept):
-            continue  # as boot_houses passes it over
+            continue
         kept.append(h)
-        load_house(g, h.vnum)
+        load_saved_room(g, h.vnum)
     return kept
 
 
@@ -653,9 +655,9 @@ def _left_out(g: GameWorld, records: dict[room_vnum, House], made: list[_Made]) 
     doors = 0
     for first, size, *_ in CAPSULES:
         for raw in range(first, first + 99, size):
-            kept = None if raw in {n.value for n in pool} else g.world_store.get("houses", raw)
+            kept = None if raw in {n.value for n in pool} else g.world_store.get("saved_rooms", raw)
             if kept is not None:
-                text = kept_json.house_text(cast("kept_json.HouseDocument", kept))
+                text = kept_json.kept_text(cast("kept_json.SavedRoomDocument", kept))
                 doors += bool(re.search(r"^#18801\s*$", text, re.M))
     yield (
         f"the capsule houses: none is deployed in play; {_count(len(pool), 'record')} in their rooms, with "

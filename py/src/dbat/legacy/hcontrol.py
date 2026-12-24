@@ -1,4 +1,6 @@
-"""The house control file, etc/hcontrol, as libs/dbat/src/db/etc/hcontrol.cpp: who owns each house, and how.
+"""The house control file, etc/hcontrol, as libs/dbat/src/db/etc/hcontrol.cpp: who owns each house, and how. The game
+no longer reads it: dbat.import_world makes each record's room a Save Room (storage/save_rooms.py), and the migration
+reads who owned them.
 
   # dbat hcontrol 2
   #<house room vnum>
@@ -19,18 +21,44 @@ raises, but for an empty file, which converts to no houses.)
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 from dbat.consts import MAX_GUESTS, HouseFlag, HouseMode
-from dbat.entities.location import Location
+from dbat.entities.location import NOWHERE, Location
 from dbat.game_enum import member_or
 from dbat.legacy.fields import TagField, dumps_tagged, number_field, read_tagged
 from dbat.legacy.text import TextReader, scanf
-from dbat.structs import GameWorld, House
+from dbat.structs import GameWorld
 from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
 
-__all__ = ["HEADER", "dumps", "house_flags_from_number", "house_flags_number", "is_binary", "loads"]
+__all__ = ["HEADER", "House", "dumps", "house_flags_from_number", "house_flags_number", "is_binary", "loads",
+           "record_rooms"]  # fmt: skip
 
 HEADER = "# dbat hcontrol 2"
 _RECORD_SIZE = 200  # legacy_binary.hpp: the old file's records
+
+
+@dataclass(slots=True, eq=False)
+class House:
+    """A house record, as dbat/house.hpp: read for the migration alone (the house system is gone: its rooms are Save
+    Rooms)."""
+
+    vnum: room_vnum | None = room_vnum(0)
+    atrium: Location = NOWHERE
+    exit_num: int = 0
+    built_on: int = 0
+    mode: HouseMode = HouseMode.PRIVATE
+    owner: int = 0
+    guests: list[int] = field(default_factory=lambda: [])  # up to MAX_GUESTS
+    last_payment: int = 0
+    bitvector: HouseFlag = field(default_factory=lambda: HouseFlag(0))
+    builtby: int = 0
+    spare2: int = 0
+    spare3: int = 0
+    spare4: int = 0
+    spare5: int = 0
+    spare6: int = 0
+    spare7: int = 0
 
 
 def house_flags_number(flags: HouseFlag) -> int:
@@ -138,3 +166,8 @@ def dumps(g: GameWorld, houses: list[House]) -> str:
     """The file: the header, then each house's number and fields."""
     fields = (_atrium(g), *_FIELDS)
     return f"{HEADER}\n" + "".join(f"#{raw_or_none(h.vnum):d}\n" + dumps_tagged(h, fields) for h in houses)
+
+
+def record_rooms(text: str) -> list[int]:
+    """The room number of each record of the file's text, in its order (without reading the rest of them)."""
+    return [n for line in text.splitlines() if line.startswith("#") and (n := scanf(line[1:], "%d")[0]) is not None]

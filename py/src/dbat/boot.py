@@ -19,10 +19,10 @@ from dbat.entities.resets import missing_from
 from dbat.load_error import LoadError
 from dbat.storage.boards import init_boards
 from dbat.storage.etc import load_assemblies, load_bans, load_disabled, load_invalid_names, load_mail, read_time
-from dbat.storage.houses import boot_houses
 from dbat.storage.paths import ensure_directory
 from dbat.storage.players import load_index
 from dbat.storage.rent import clean_all
+from dbat.storage.save_rooms import boot_save_rooms
 from dbat.storage.structures import load_structures
 from dbat.storage.text import load_context_help, load_help, load_levels, load_socials, load_text_pages
 from dbat.storage.world import load_areas, load_content, load_landing_sites, load_prototypes, load_zones
@@ -122,12 +122,8 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
 
     # Moved here so the object limit code works. -gg 6/24/98
     if not g.mini_mud:
-        mud_log("Booting houses.")
-        try:
-            boot_houses(g)
-        except LoadError as e:
-            mud_log(f"SYSERR: {e.text()}")
-            raise SystemExit(1) from None
+        mud_log("Loading Save Rooms.")
+        boot_save_rooms(g)
 
     mud_log("Loading Structures and Vehicles.")
     try:

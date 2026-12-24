@@ -304,13 +304,11 @@ def _kinds() -> list[kind]:
         load_bans,
         load_config_file,
         load_disabled,
-        load_house_control,
         load_invalid_names,
         load_mail,
         load_toplist,
         read_time,
     )
-    from dbat.storage.houses import load_house_file
     from dbat.storage.players import (
         intro_name_file,
         load_player_file,
@@ -320,6 +318,7 @@ def _kinds() -> list[kind]:
         sensed_file,
     )
     from dbat.storage.rent import load_rent_file
+    from dbat.storage.save_rooms import load_saved_room_file, read_house_records
     from dbat.storage.text import load_context_help, load_levels, load_socials_file, read_page
     from dbat.storage.world import read_index
     from dbat.vnum import obj_vnum, room_vnum
@@ -351,7 +350,7 @@ def _kinds() -> list[kind]:
         return load_board(c.g, obj_vnum(3099))
 
     def house(vnum: int) -> Callable[[case_context], object]:
-        return lambda c: load_house_file(c.g, room_vnum(vnum))
+        return lambda c: load_saved_room_file(c.g, room_vnum(vnum))
 
     def account_file(c: case_context) -> object:
         c.account = Account()
@@ -512,7 +511,7 @@ def _kinds() -> list[kind]:
             lambda c: load_disabled(c.g),
             _world_roots("disabled"),
         ),
-        kind("hcontrol", s / "etc/hcontrol", "etc/hcontrol", "empty", lambda c: load_house_control(c.g), lambda c: {}),
+        kind("hcontrol", s / "etc/hcontrol", "etc/hcontrol", "empty", lambda c: read_house_records(c.g), lambda c: {}),
         kind("mail", s / "etc/plrmail", "etc/plrmail", "empty", lambda c: load_mail(c.g), _world_roots("mail")),
         kind("board", s / "etc/boards/3099", "etc/boards/3099", "protos", board, lambda c: {}),
         kind("auction", s / "etc/auction", "etc/auction", "protos", auction, lambda c: {"objects": c.account}),
@@ -645,8 +644,8 @@ class _log_lines(io.StringIO):
 
 # The kinds kept in the database (M2c): a case's file is imported into a database of its own, as dbat.import_state
 # does, and the game reads it from there
-_IN_DATABASE = frozenset({"levels", "context help", "time", "toplist", "bans", "xnames", "disabled", "hcontrol",
-                          "mail", "board", "auction"})  # fmt: skip
+_IN_DATABASE = frozenset({"levels", "context help", "time", "toplist", "bans", "xnames", "disabled", "mail",
+                          "board", "auction"})  # fmt: skip
 _template: Path | None = None
 
 

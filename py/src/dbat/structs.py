@@ -23,8 +23,6 @@ from dbat.consts import (
     ConnectionState,
     ContextHelp,
     CreationMethod,
-    HouseFlag,
-    HouseMode,
     ItemType,
     PindexFlag,
     PlayerFlag,
@@ -94,7 +92,6 @@ __all__ = [
     "FeatInfo",
     "GameWorld",
     "HelpEntry",
-    "House",
     "MailLetter",
     "OperationConfig",
     "PlayConfig",
@@ -453,28 +450,6 @@ class HelpEntry:
 
 
 @dataclass(slots=True, eq=False)
-class House:
-    """dbat/house.hpp"""
-
-    vnum: room_vnum | None = room_vnum(0)
-    atrium: Location = NOWHERE
-    exit_num: int = 0
-    built_on: int = 0
-    mode: HouseMode = HouseMode.PRIVATE
-    owner: int = 0
-    guests: list[int] = field(default_factory=lambda: [])  # up to MAX_GUESTS
-    last_payment: int = 0
-    bitvector: HouseFlag = field(default_factory=lambda: HouseFlag(0))
-    builtby: int = 0
-    spare2: int = 0
-    spare3: int = 0
-    spare4: int = 0
-    spare5: int = 0
-    spare6: int = 0
-    spare7: int = 0
-
-
-@dataclass(slots=True, eq=False)
 class MailLetter:
     """dbat/mail.hpp"""
 
@@ -604,7 +579,6 @@ class GameWorld(WorldEdits):
     BOARDNEWIMM: int = 0
     BOARDNEWMORT: int = 0
     mail: list[MailLetter] = field(default_factory=lambda: [])
-    houses: list[House] = field(default_factory=lambda: [])  # up to MAX_HOUSES
     areas: dict[int, Area] = field(default_factory=lambda: {})  # by number (entities/areas.py)
     next_area: int = 1  # the next new Area's number: one is never used again
     landing_sites: dict[int, LandingSite] = field(default_factory=lambda: {})  # by number (entities/landing.py)
@@ -802,9 +776,6 @@ class GameWorld(WorldEdits):
         """The zone of the room numbered vnum; if there is no such room, the one whose range a new one would be in."""
         room = self.rooms.find(vnum)
         return room.zone if room is not None else self.zone_holding(vnum)
-
-    def house(self, vnum: room_vnum | None) -> House | None:
-        return next((h for h in self.houses if h.vnum == vnum), None)
 
     def guild(self, vnum: guild_vnum) -> Guild | None:
         """The guild numbered vnum, or None."""

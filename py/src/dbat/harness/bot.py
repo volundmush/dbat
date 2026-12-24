@@ -286,8 +286,8 @@ def _save_everything(g: GameWorld) -> None:
     """Saves everything, the way the game does when it shuts down (test_bot's save_everything())."""
     from dbat.entities.characters import desc_is_playing
     from dbat.storage.etc import save_time
-    from dbat.storage.houses import save_all_houses
     from dbat.storage.players import save_player
+    from dbat.storage.save_rooms import save_rooms
     from dbat.systems.rent import save_belongings, save_changed_players
 
     for d in g.each_connection():
@@ -295,7 +295,7 @@ def _save_everything(g: GameWorld) -> None:
             save_belongings(d.character)  # first, as it clears the flag saying it needs doing
             save_player(d.character)
     save_changed_players(g)
-    save_all_houses(g)
+    save_rooms(g)
     save_time(g, g.time_info)
     _save_zones(g)
 

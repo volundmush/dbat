@@ -1368,14 +1368,8 @@ def with_droid(ch: Character) -> None:
 
 
 def full_of_houses(ch: Character) -> None:
-    """The house list full (MAX_HOUSES of them), of houses in rooms that aren't there"""
-    g = ch.world
-    from dbat.consts import MAX_HOUSES
-    from dbat.structs import House
-    from dbat.vnum import room_vnum
-
-    while len(g.houses) < MAX_HOUSES:
-        g.houses.append(House(vnum=room_vnum(90000 + len(g.houses))))
+    """The house list full (MAX_HOUSES of them), of houses in rooms that aren't there: nothing now (the house system,
+    hcontrol and hsedit, is gone)."""
 
 
 def no_autosave(ch: Character) -> None:

@@ -26,7 +26,7 @@ from dbat.legacy.reset_commands import ResetCommand
 from dbat.net.accounts import Account
 from dbat.net.session import ChargenDraft, CommandQueue, GameSession, History, QueuedLine
 from dbat.registry import IdList, IdTable, VnumTable
-from dbat.storage.etc import HouseFile
+from dbat.storage.save_rooms import HouseRecords
 from dbat.systems.aliases import Alias
 from dbat.systems.transformations import TransformBonus
 from dbat.vnum import obj_vnum, room_vnum
@@ -35,7 +35,17 @@ ALL = (
     [c for n in structs.__all__ if isinstance(c := getattr(structs, n), type)]
     + [getattr(entities, n) for n in entities.__all__]
     + [Exit, ResetCommand, ObjectAffect, SpellbookSpell, Affect, ShopBuyType, ScriptData, ScriptMemory, SkillLevel]
-    + [PlayerSpecials, PlayerTimes, AbilityScores, MobSpecials, Alias, TransformBonus, Account, ChargenDraft, HouseFile]
+    + [
+        PlayerSpecials,
+        PlayerTimes,
+        AbilityScores,
+        MobSpecials,
+        Alias,
+        TransformBonus,
+        Account,
+        ChargenDraft,
+        HouseRecords,
+    ]
     + [TriggerTemplate, TriggerPrototype, Trigger]
     + [GameSession, CommandQueue, QueuedLine, History, OutputBuffer, TelnetLink]
 )
@@ -82,7 +92,7 @@ def test_game_world_create() -> None:
     g = game_world_create()
     assert g.top_of_socialt == -1 and g.exp_multiplier == 1.0 and not g.SHADOW_DRAGON1
     assert g.rooms.empty() and g.characters.empty()
-    assert g.houses == [] and g.ban_list == [] and g.bboards == [] and g.assemblies == []
+    assert g.ban_list == [] and g.bboards == [] and g.assemblies == []
 
 
 def test_vnum_table_order() -> None:

@@ -8,9 +8,10 @@ import pytest
 from dbat.commands.table import commands_table
 from golden import Case, cases, fixture
 
-CASES = [c for c in cases("commands") if c.r[3]]  # those with a function: not RESERVED or the end marker
-ENTRIES = {e.name: e for e in commands_table().entries}
 PYTHON_ONLY = {"areaedit", "arealist", "authorize", "property", "structure", "vehicle"}  # the places plan's
+REMOVED = {"hcontrol", "house", "hsedit"}  # the migration's: the house system went
+CASES = [c for c in cases("commands") if c.r[3] and c.r[0] not in REMOVED]  # with a function: not RESERVED or the end
+ENTRIES = {e.name: e for e in commands_table().entries}
 
 
 def test_same_names() -> None:

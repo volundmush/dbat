@@ -16,6 +16,7 @@ from dbat.structs import SocialMessages
 
 WINNERS = Path(__file__).parent / "reference" / "command_winners.txt.zst"
 LEVELS = [(level, admin) for level in (-1, 0, 1, 2) for admin in range(7)]
+REMOVED = {"hcontrol", "house", "hsedit"}  # the migration's: the house system went
 
 
 @dataclass
@@ -35,7 +36,7 @@ def test_every_prefix_picks_what_the_old_table_did() -> None:
         for (level, admin), want in zip(LEVELS, cells.split(" "), strict=True):
             match = table.find(_Someone(level, admin), prefix)  # type: ignore[arg-type]
             got = match.name if match is not None else "-"
-            if got != want:
+            if got != want and want not in REMOVED:
                 wrong.append(f"{prefix!r} at level {level}, admin {admin}: {got}, not {want}")
     assert not wrong, "\n".join(wrong[:20])
 
@@ -44,8 +45,9 @@ def test_every_old_name_has_its_command() -> None:
     names = {e.name for e in CommandTable(all_commands()).entries}
     cells = zstd.decompress(WINNERS.read_bytes()).decode()
     old = {w for line in cells.splitlines() for w in line.split("\t")[1].split(" ")} - {"-"}
-    assert old <= names
-    assert len(names) == 533 + 6  # the old table's rows, less RESERVED and the end marker; and the places plan's
+    assert old - REMOVED <= names and not names & REMOVED
+    # the old table's rows, less RESERVED and the end marker; the places plan's; less REMOVED
+    assert len(names) == 533 + 6 - 3
 
 
 def test_each_class_names_itself_and_priorities_step_by_five() -> None:

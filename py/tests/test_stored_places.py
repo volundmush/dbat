@@ -12,10 +12,11 @@ from dbat.entities.character import PlayerSpecials
 from dbat.entities.game_world import game_world_create
 from dbat.entities.location import NOWHERE
 from dbat.legacy import hcontrol, time_file
+from dbat.legacy.hcontrol import House
 from dbat.legacy.pfile import PFILE_TAGS, PfileWriter, loads, reset
 from dbat.legacy.text import TextReader
 from dbat.net.resume import place_to_return_to
-from dbat.structs import GameWorld, House
+from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import room_vnum, shop_vnum, zone_vnum
 

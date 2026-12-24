@@ -1,9 +1,9 @@
 """The players in the database (the migration's M2a), and what is kept of objects (M2b: what players carry, what
-lies in houses, and the Structures and Vehicles with what lies on their tiles), as tables made from their documents
+lies in Save Rooms, and the Structures and Vehicles with what lies on their tiles), as tables made from their documents
 (dbat.storage.character_json, dbat.database.documents): each player's file (with their skills, skill bonuses and
 affects as rows), the player index in its order, and each player's aliases, script variables, introductions and sense
 memory, and the lockout list. And the rest of etc (M2c): the clock, the toplist, the bans, the disabled commands,
-the house control file, the mail, the auction, the bulletin boards and the logs players write to.
+the mail, the auction, the bulletin boards and the logs players write to.
 
 They are the game's state, not its world: an import of the world (dbat.import_world) leaves them, and
 dbat.import_state replaces them. They name one another and the world by what their files hold (names, numbers and
@@ -38,10 +38,8 @@ from dbat.storage.etc_json import (
     BoardDocument,
     BoardMessageFile,
     BoardReaderFile,
-    ControlledHouseFile,
     DisabledCommandFile,
     DisabledDocument,
-    HouseControlDocument,
     LetterFile,
     MailDocument,
     ReportEntryFile,
@@ -50,7 +48,13 @@ from dbat.storage.etc_json import (
     ToplistDocument,
     ToplistPlaceFile,
 )
-from dbat.storage.kept_json import HouseDocument, KeptObjectFile, KeptStructureDocument, RentDocument, TileObjectsFile
+from dbat.storage.kept_json import (
+    KeptObjectFile,
+    KeptStructureDocument,
+    RentDocument,
+    SavedRoomDocument,
+    TileObjectsFile,
+)
 from dbat.storage.world_json import ExtraFile
 from dbat.storage.world_store import WorldKind
 
@@ -106,9 +110,10 @@ STATE_KINDS: dict[WorldKind, Spec] = {
         "intro_lists", IntrosDocument, key="key", children={"introductions": Spec("introductions", IntroFile, key=None)}
     ),
     "senses": Spec("sense_lists", SensesDocument, key="key"),
-    # what is kept (M2b): what players carry, what lies in houses, Structures and Vehicles
+    # what is kept (M2b): what players carry, what lies in Save Rooms, Structures and Vehicles
     "rents": Spec("rent_files", RentDocument, key="key", children={"objects": _objects("rented_objects")}),
-    "houses": Spec("house_files", HouseDocument, key="room", children={"objects": _objects("house_objects")}),
+    "saved_rooms": Spec("saved_rooms", SavedRoomDocument, key="room",
+                        children={"objects": _objects("saved_room_objects")}),
     "structures": _kept("structures", "structure_prototypes"),
     "vehicles": _kept("vehicles", "vehicle_prototypes"),
     "lockout": Spec(
@@ -121,8 +126,6 @@ STATE_KINDS: dict[WorldKind, Spec] = {
     "bans": Spec("ban_lists", BansDocument, key=None, children={"bans": Spec("bans", BanFile, key=None)}),
     "disabled": Spec("disabled_lists", DisabledDocument, key=None,
                      children={"commands": Spec("disabled_commands", DisabledCommandFile, key=None)}),
-    "house_control": Spec("house_controls", HouseControlDocument, key=None,
-                          children={"houses": Spec("controlled_houses", ControlledHouseFile, key=None)}),
     "mail": Spec("mailboxes", MailDocument, key=None, children={"letters": Spec("letters", LetterFile, key=None)}),
     "auction": Spec("auctions", AuctionDocument, key=None,
                     children={"lots": Spec("auction_lots", AuctionLotFile, key=None)}),

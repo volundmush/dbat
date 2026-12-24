@@ -1,5 +1,5 @@
 """The rest of the game's files as documents (the migration's M2c): the clock (etc/time), the toplist, the bans and
-the invalid names, the disabled commands, the house control file, the mail, the auction, the bulletin boards, the
+the invalid names, the disabled commands, the mail, the auction, the bulletin boards, the
 level tables, the OLC's context help, and the logs players write to (bugs, typos, ideas, requests and customs). The
 database keeps them (dbat.database.state, and dbat.database.world for the level tables, the context help and the
 invalid names, which the game only reads); dbat.export writes them as the files they were, and dbat.import_state (or
@@ -23,7 +23,6 @@ from dbat.consts import (
     CURRENT_BOARD_VER,
     DISABLED_FILE,
     END_MARKER,
-    HCONTROL_FILE,
     LEVEL_CONFIG,
     MAIL_FILE,
     NUM_CLASSES,
@@ -31,18 +30,13 @@ from dbat.consts import (
     XNAME_FILE,
     Ban,
     ContextHelp,
-    Direction,
-    HouseFlag,
-    HouseMode,
 )
-from dbat.legacy.hcontrol import HEADER as HCONTROL_HEADER
-from dbat.legacy.hcontrol import house_flags_from_number, house_flags_number
 from dbat.legacy.mail import HEADER as MAIL_HEADER
 from dbat.legacy.time_file import FIELDS as TIME_FIELDS
 from dbat.legacy.toplist import PLACES
 from dbat.senseis import Sensei
 from dbat.storage.paths import PlayerFile, player_file
-from dbat.storage.world_json import BadDocument, FileModel, flag_names, flags_named, member_named, name_of
+from dbat.storage.world_json import BadDocument, FileModel, member_named, name_of
 
 __all__ = [
     "ETC_FILES",
@@ -58,10 +52,8 @@ __all__ = [
     "BoardReaderFile",
     "ContextHelpDocument",
     "ContextHelpFile",
-    "ControlledHouseFile",
     "DisabledCommandFile",
     "DisabledDocument",
-    "HouseControlDocument",
     "InvalidNameFile",
     "InvalidNamesDocument",
     "LetterFile",
@@ -83,8 +75,6 @@ __all__ = [
     "context_help_text",
     "disabled_document",
     "disabled_text",
-    "house_control_document",
-    "house_control_text",
     "invalid_names_document",
     "invalid_names_text",
     "levels_document",
@@ -382,116 +372,6 @@ def disabled_text(document: DisabledDocument) -> str:
 
 def disabled_document(text: str) -> DisabledDocument:
     return _checked(text, _read_disabled, disabled_text, lambda t: DisabledDocument(text=t))
-
-
-# ---- etc/hcontrol: who owns each house, and how ----------------------------------------------------------------------
-
-
-class ControlledHouseFile(FileModel):
-    room: int  # the house's room
-    atrium: int | None = None  # the room outside
-    exit: str | None = None  # the way out to it, a direction's name (or its number, if it names none)
-    built_at: int = 0
-    mode: str  # how it's owned: "private", "god", "clan" or "unowned"
-    owner: int = 0  # the owner's id
-    paid_at: int = 0  # when it was last paid for
-    flags: list[str] = []
-    built_by: int = 0
-    guests: list[int] = []  # their ids
-    spare: list[int] | None = None  # the six spare numbers, if any isn't 0
-
-
-class HouseControlDocument(FileModel):
-    houses: list[ControlledHouseFile] = []
-    text: str | None = None
-
-
-_HOUSE = re.compile(rf"#({_INT})\n")
-_TAG = re.compile(rf"(\w+): ({_INT}(?: {_INT})*)\n")
-_GUESTS = re.compile(rf"Guests:((?: {_INT})*)\n")
-_HOUSE_TAGS = ("Atrium", "Exit", "Built", "Mode", "Owner", "Paid", "Bits", "BuiltBy")
-
-
-def _exit_name(n: int) -> str | None:
-    if n == -1:
-        return None
-    direction = Direction.by_id(n)
-    return name_of(direction) if direction is not None else str(n)
-
-
-def _exit_number(name: str | None) -> int:
-    if name is None:
-        return -1
-    if name.lstrip("-").isdecimal():
-        return int(name)
-    return member_named(Direction, name, "direction").id
-
-
-def _read_house(lines: _Lines, room: int) -> ControlledHouseFile:
-    values: dict[str, int] = {}
-    for tag in _HOUSE_TAGS:
-        found = lines.take(_TAG)
-        if found[1] != tag:
-            raise _NotCanonical
-        values[tag] = int(found[2])
-    guests = [int(n) for n in lines.take(_GUESTS)[1].split()]
-    spare = lines.maybe(re.compile(rf"Spare:((?: {_INT}){{6}})\n"))
-    flags = house_flags_from_number(values["Bits"])
-    if house_flags_number(flags) != values["Bits"]:
-        raise _NotCanonical  # bits no flag names
-    mode = HouseMode.by_id(values["Mode"])
-    if mode is None:
-        raise _NotCanonical
-    return ControlledHouseFile(
-        room=room,
-        atrium=None if values["Atrium"] == -1 else values["Atrium"],
-        exit=_exit_name(values["Exit"]),
-        built_at=values["Built"],
-        mode=name_of(mode),
-        owner=values["Owner"],
-        paid_at=values["Paid"],
-        flags=flag_names(flags),
-        built_by=values["BuiltBy"],
-        guests=guests,
-        spare=None if spare is None else [int(n) for n in spare[1].split()],
-    )
-
-
-def _read_house_control(lines: _Lines) -> HouseControlDocument:
-    lines.take(re.compile(rf"{HCONTROL_HEADER}\n"))
-    houses: list[ControlledHouseFile] = []
-    while not lines.done():
-        houses.append(_read_house(lines, int(lines.take(_HOUSE)[1])))
-    return HouseControlDocument(houses=houses)
-
-
-def _house_text(h: ControlledHouseFile) -> str:
-    bits = house_flags_number(flags_named(HouseFlag, h.flags, "house flag"))
-    out = [
-        f"#{h.room:d}\n",
-        f"Atrium: {-1 if h.atrium is None else h.atrium:d}\n",
-        f"Exit: {_exit_number(h.exit):d}\n",
-        f"Built: {h.built_at:d}\n",
-        f"Mode: {member_named(HouseMode, h.mode, 'house mode').id:d}\n",
-        f"Owner: {h.owner:d}\n",
-        f"Paid: {h.paid_at:d}\n",
-        f"Bits: {bits:d}\n",
-        f"BuiltBy: {h.built_by:d}\n",
-        "Guests:" + "".join(f" {guest:d}" for guest in h.guests) + "\n",
-    ]
-    if h.spare is not None:
-        out.append("Spare:" + "".join(f" {n:d}" for n in h.spare) + "\n")
-    return "".join(out)
-
-
-def house_control_text(document: HouseControlDocument) -> str:
-    if document.text is not None:
-        return document.text
-    return f"{HCONTROL_HEADER}\n" + "".join(_house_text(h) for h in document.houses)
-
-
-def house_control_document(text: str) -> HouseControlDocument:
-    return _checked(text, _read_house_control, house_control_text, lambda t: HouseControlDocument(text=t))
 
 
 # ---- etc/plrmail: the letters waiting to be received -----------------------------------------------------------------
@@ -832,7 +712,6 @@ ETC_FILES: dict[str, tuple[str, Callable[[str], Any], Callable[[Any], str]]] = {
     "toplist": (TOPLIST_FILE, toplist_document, toplist_text),
     "bans": (BAN_FILE, bans_document, bans_text),
     "disabled": (DISABLED_FILE, disabled_document, disabled_text),
-    "house_control": (HCONTROL_FILE, house_control_document, house_control_text),
     "mail": (MAIL_FILE, mail_document, mail_text),
     "auction": (AUCTION_FILE, auction_document, auction_text),
     "levels": (LEVEL_CONFIG, levels_document, levels_text),

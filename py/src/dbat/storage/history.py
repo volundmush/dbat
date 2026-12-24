@@ -1,14 +1,15 @@
 """The world's side of the history of changes (storage/changes.py): each zone's, room's, Area's, prototype's,
 Structure's and Vehicle's document as JSON, and each mob's, object's, shop's, guild's and trigger's, and each object's
 in the game (as iedit edits it), as the admin panel has it (storage/world_json.py, storage/structure_json.py,
-storage/content_json.py), and each help entry's, social's and assembly's, the configuration's, each text page's and
-each house's (storage/game_json.py), and a change to one recorded with what it was before and is after.
+storage/content_json.py), and each help entry's, social's and assembly's, the configuration's and each text page's
+(storage/game_json.py), and a change to one recorded with what it was before and is after. The houses' old changes
+are still listed (the house system is gone).
 
 Most are known by a number (a house by its room, an object in the game by its id); a help entry by its first keyword,
 a social by its command, a text page by its name, the configuration as "game" (their Key is a str).
 
 The admin panel records its changes here, and so do the telnet editors (redit, zedit, areaedit, medit, oedit, sedit,
-gedit, trigedit, hedit, aedit, assedit, cedit, tedit, hsedit, iedit) when they save, so that the history has both
+gedit, trigedit, hedit, aedit, assedit, cedit, tedit, iedit) when they save, so that the history has both
 while both exist. Who made one is an account's name.
 
 A prototype's change is recorded as kind "prototype", its key saying which kind: "#SP2" (structure prototype 2), "#VP2"
@@ -186,8 +187,7 @@ def document_of(g: GameWorld, kind: Thing, number: Key) -> BaseModel | None:
             a = g.assembly(obj_vnum(number)) if number >= 0 else None
             return None if a is None else game_json.assembly_document(a)
         case "house":
-            house = g.house(room_vnum(number)) if number >= 0 else None
-            return None if house is None else game_json.house_document(house)
+            return None  # (gone with the house system: its old changes are still listed)
         case "live_object":
             obj = g.objects.find(number)
             return None if obj is None else content_json.live_object_document(obj)

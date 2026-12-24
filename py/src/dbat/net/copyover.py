@@ -13,8 +13,8 @@ from dbat.consts import AdminLevel, ConnectionState, LogLevel
 from dbat.net import platform
 from dbat.net.resume import note_resume_rooms
 from dbat.storage.etc import save_time
-from dbat.storage.houses import save_all_houses
 from dbat.storage.players import save_player
+from dbat.storage.save_rooms import save_rooms
 from dbat.storage.structures import save_changed_structures
 from dbat.structs import GameWorld
 from dbat.systems.rent import save_belongings
@@ -100,7 +100,7 @@ def finish_copyover(g: GameWorld) -> None:
         return
     g.save_all()
     save_time(g, g.time_info)
-    save_all_houses(g)
+    save_rooms(g)
     save_changed_structures(g)
     _save_players(g)
 

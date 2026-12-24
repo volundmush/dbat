@@ -1103,15 +1103,14 @@ def uid_stats(att: Character) -> None:
 
 def heartbeat_all(att: Character) -> None:
     """The heartbeat at pulse 0, where every beat is due: the hourly and daily ones too, and autosave (on, its minute
-    come round), saving a house."""
+    come round), saving a Save Room."""
     g = att.world
     from dbat.loop.heartbeat import HEARTBEAT
-    from dbat.structs import House
 
     csd = g.config_info.csd
     csd.auto_save = True
     g.mins_since_crashsave = csd.autosave_time - 1
-    g.houses.append(House(vnum=ARENA, owner=att.idnum))
+    kit.room_set_flag(g, ARENA, RoomFlag.SAVE, True)
     _no_idling(g)
     HEARTBEAT.run(g, 0)
     att.send(f"autosaved: {'true' if g.mins_since_crashsave == 0 else 'false'}\r\n")

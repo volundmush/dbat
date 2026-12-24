@@ -22,7 +22,6 @@ from dbat.dg.scripts import ScriptData
 from dbat.entities import Zone
 from dbat.entities.location import Location
 from dbat.flags import FLAG_WORDS, GameFlag
-from dbat.legacy.hcontrol import house_flags_number
 from dbat.legacy.reset_commands import to_commands
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.cint import int16
@@ -268,17 +267,6 @@ def tables(g: GameWorld, out: TextIO) -> None:
         out.write(f"text {name} {text(getattr(g, field))}\n")
 
 
-def houses(g: GameWorld, out: TextIO) -> None:
-    for h in g.houses:
-        guests = "".join(f" {guest}" for guest in h.guests)
-        out.write(
-            f"house {raw_or_none(h.vnum)} atrium {raw_or_none(h.atrium.vnum)} exit {h.exit_num} built {h.built_on} "
-            f"mode {h.mode.id} owner {h.owner} paid {h.last_payment} bits {house_flags_number(h.bitvector)} by "
-            f"{h.builtby} "
-            f"guests{guests}\n"
-        )
-
-
 def mail(g: GameWorld, out: TextIO) -> None:
     """The letters waiting, in the order they will be received."""
     for m in g.mail:
@@ -404,7 +392,7 @@ SECTIONS: list[tuple[str, tuple[str, ...], Callable[[GameWorld, TextIO], None] |
     ("help", ("help", "context"), help_),
     ("socials", ("social",), socials),
     ("tables", ("levels", "ban", "invalid", "disabled", "assembly", "top", "time", "text"), tables),
-    ("houses", ("house",), houses),
+    ("houses", ("house",), None),  # (the house system is gone)
     ("mail", ("letter",), mail),
     ("boards", ("board",), boards),
     ("world", ("world", "count"), world),

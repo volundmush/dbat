@@ -621,7 +621,7 @@ def test_config_and_text_pages_in_firefox(admin_site: AdminSite, tmp_path: Path)
     admin_site.run(client)
 
 
-def test_houses_and_live_objects_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
+def test_live_objects_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
     g = admin_site.served.g
 
     def client(c: httpx.Client) -> None:
@@ -629,18 +629,6 @@ def test_houses_and_live_objects_in_firefox(admin_site: AdminSite, tmp_path: Pat
         b = Browser(tmp_path)
         try:
             _sign_in(b, root, "Boss")
-            b.click("#nav a[href='#/houses']")
-            assert b.wait_text("main h1", "Houses (") == "Houses (0)"
-            b.click("main .actions button")  # New house
-            b.cmd("POST", "/alert/text", {"text": "300"})
-            b.cmd("POST", "/alert/accept", {})
-            assert b.wait_text("main h1", "House 300") == "House 300: private, owner nobody"
-            assert b.wait_text("#notice", "made") == "House 300 made."
-            assert g.house(room_vnum(300)) is not None
-            assert not b.js("return document.querySelector('button.copy') !== null")  # (made in its room, not copied)
-            assert "null" not in b.js("return document.querySelector('main').innerText")
-            b.shot("18-house")
-
             b.click("#nav a[href='#/live_objects']")
             assert b.wait_text("main h1", "Objects in the game (").startswith("Objects in the game (")
             thing = next(o for o in g.each_object() if o.short_description == "thing number 35")

@@ -49,13 +49,11 @@ from dbat.storage.etc import (
     save_auction,
     save_bans,
     save_disabled,
-    save_house_control,
     save_mail,
     save_time,
     save_toplist,
 )
 from dbat.storage.files import read as read_text
-from dbat.storage.houses import save_all_houses
 from dbat.storage.players import (
     load_player,
     read_aliases,
@@ -66,6 +64,7 @@ from dbat.storage.players import (
     write_aliases,
 )
 from dbat.storage.rent import load_rent
+from dbat.storage.save_rooms import save_rooms
 from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_triggers, save_zone
 from dbat.structs import GameWorld
@@ -101,8 +100,6 @@ SAVED = [
     ("world/triggers", ".json"),
     ("etc", "config"),
     ("etc", "plrmail"),
-    ("etc", "hcontrol"),
-    ("etc", "hcontrol.bak"),
     ("etc", "time"),
     ("etc", "auction"),
     ("etc", "assemblies"),
@@ -157,8 +154,7 @@ def roundtrip(g: GameWorld) -> None:
     save_index(g)
     for b in g.bboards:
         save_board(g, b)
-    save_all_houses(g)
-    save_house_control(g)
+    save_rooms(g)
     save_mail(g)
     save_bans(g)
     save_disabled(g)
