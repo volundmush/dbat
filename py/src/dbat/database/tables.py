@@ -7,7 +7,7 @@ from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, MetaData, St
 __all__ = ["HEAD", "account_customs", "account_slots", "accounts", "changes", "metadata", "refresh_tokens",
            "resume_tokens"]  # fmt: skip
 
-HEAD = "0015"  # the newest migration
+HEAD = "0016"  # the newest migration
 
 metadata = MetaData()
 

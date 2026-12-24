@@ -268,7 +268,7 @@ def check_resets(g: GameWorld) -> None:
         return
     for zone in g.zones.all():
         for room in zone.rooms():
-            for missing in missing_from(room, room.resets):
+            for missing in missing_from(g, room.resets, room):
                 text = f"SYSERR: zone #{zone.number}'s resets: room #{room.number}: {missing}"
                 mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, text)
     for number in sorted(g.areas):
@@ -276,6 +276,13 @@ def check_resets(g: GameWorld) -> None:
         for at in sorted(area.overrides):
             resets = area.overrides[at].resets
             tile = area.tile(at) if resets else None
-            for missing in missing_from(tile, resets) if tile is not None else ():
+            for missing in missing_from(g, resets, tile) if tile is not None else ():
                 text = f"SYSERR: Area #{number}'s resets: tile {at}: {missing}"
                 mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, text)
+    for shelf in (g.structure_prototypes, g.vehicle_prototypes):
+        for number in sorted(shelf):
+            p = shelf[number]
+            for at in sorted(p.overrides):
+                for missing in missing_from(g, p.overrides[at].resets):
+                    text = f"SYSERR: {p.key}'s resets: tile {at}: {missing}"
+                    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, text)

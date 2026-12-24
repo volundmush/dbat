@@ -128,7 +128,8 @@ class Shape:
 class TileOverride:
     """One coordinate's own: whatever isn't set comes from the Shape under it (or the Area). An exit set to None is
     blocked; one to "#A:x:y:z" (no number) leads to that tile of the Grid it's in. An Area's tile also has resets, run
-    by its zone's reset as a room's are."""
+    by its zone's reset as a room's are; a prototype's tile, resets run once, when a Structure or Vehicle is made of
+    it."""
 
     sector: Sector | None = None
     name: str | None = None
@@ -137,7 +138,8 @@ class TileOverride:
     gravity: int | None = None
     extra_descriptions: list[ExtraDescription] | None = None
     exits: dict[Direction, Exit | None] = field(default_factory=lambda: {})
-    resets: list[Reset] = field(default_factory=lambda: [])  # an Area's: what its zone's reset puts back here
+    # an Area's: what its zone's reset puts back here; a prototype's: what is put here when one is made
+    resets: list[Reset] = field(default_factory=lambda: [])
 
 
 @dataclass(frozen=True, slots=True)

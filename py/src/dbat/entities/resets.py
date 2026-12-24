@@ -19,6 +19,7 @@ from dbat.vnum import mob_vnum, obj_vnum, trig_vnum
 
 if TYPE_CHECKING:
     from dbat.entities.place import Place
+    from dbat.structs import GameWorld
 
 __all__ = [
     "AttachTrigger",
@@ -154,9 +155,9 @@ def remove_resets(resets: list[Reset], gone: Callable[[Reset], bool]) -> bool:
     return found
 
 
-def missing_from(room: Place, resets: list[Reset]) -> list[str]:
-    """What a room's or an Area tile's resets need that doesn't exist: a reset passes over those entries."""
-    g = room.world
+def missing_from(g: GameWorld, resets: list[Reset], room: Place | None = None) -> list[str]:
+    """What a room's or a tile's resets need that doesn't exist: a reset passes over those entries. (A door only with
+    the room: a prototype's tile has none until one is made.)"""
     out: list[str] = []
     for r, _ in each_reset(resets):
         match r:
@@ -166,7 +167,7 @@ def missing_from(room: Place, resets: list[Reset]) -> list[str]:
                 g.obj_proto(r.obj) is None
             ):
                 out.append(f"there is no object #{r.obj}")
-            case SetDoor() if room.exit(r.way) is None:
+            case SetDoor() if room is not None and room.exit(r.way) is None:
                 out.append(f"there is no door {r.way.label}")
             case AttachTrigger() if g.trigger_prototypes.find(r.trigger) is None:
                 out.append(f"there is no trigger #{r.trigger}")

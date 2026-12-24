@@ -1,7 +1,8 @@
 """deploy and pack with Structures (the migration's M6b, commands/objects.py): a capsule that a prototype names makes a
 Structure (or Vehicle) of it where its player stands, theirs; pack sells one of a kind deploy makes, for its
 prototype's price, to its owner alone, and it goes with whatever lies inside; a prototype's capsule and price in its
-file and the database, and its capsule cleared when that object prototype is deleted."""
+file and the database, and its capsule cleared when that object prototype is deleted; its tiles' resets, run once as
+one is made."""
 
 from __future__ import annotations
 
@@ -156,3 +157,36 @@ def test_capsule_and_price_are_kept_and_a_deleted_capsule_is_cleared(world: Game
     assert p.capsule is None
     stored = g.world_store.get("structure_prototypes", 1)
     assert isinstance(stored, StructurePrototypeFile) and stored.capsule is None
+
+
+def test_a_prototypes_tile_resets_run_once_as_one_is_made(world: GameWorld) -> None:
+    g = world
+    sink = obj_vnum(322)
+    reset = {"do": "load_object", "obj": sink.value, "limit": 10000}
+    document = {**HOUSE, "number": 2, "overrides": [{"at": [1, 0, 0], "resets": [reset]}]}
+    p = world_json.prototype_loads(g, S, "2.json", json.dumps(document))
+    g.structure_prototypes.next = 3
+    save_prototype(g, p)
+    stored = g.world_store.get("structure_prototypes", 2)
+    assert isinstance(stored, StructurePrototypeFile) and stored.overrides[0].resets[0].do == "load_object"
+
+    from dbat.storage.structures import make_structure
+
+    made = [make_structure(g, S, 2, g.at(300)) for _ in range(2)]
+    for house in made:
+        assert isinstance(house, Structure)
+        assert [o.item_number for o in nn(house.tile(Coordinates(1, 0, 0))).inventory] == [sink]
+        assert not list(nn(house.tile(Coordinates(0, 0, 0))).inventory)
+    again = make_structure(g, S, 2, g.at(300), number=9)  # (an undo's: put back, nothing put there)
+    assert isinstance(again, Structure) and not list(nn(again.tile(Coordinates(1, 0, 0))).inventory)
+
+    staff = th.th_player(g, "Staff", AdminLevel.IMPLEMENTOR)
+    staff.leave()
+    staff.put_at(nn(made[0].tile(Coordinates(1, 0, 0))).location)
+    seen = _typed(staff, "stat room")
+    assert "Zone commands in this room:" in seen and "None!" not in seen.split("Zone commands in this room:")[1]
+
+    g.delete_object_prototype(sink)
+    assert not p.overrides[Coordinates(1, 0, 0)].resets
+    stored = g.world_store.get("structure_prototypes", 2)
+    assert isinstance(stored, StructurePrototypeFile) and not stored.overrides[0].resets

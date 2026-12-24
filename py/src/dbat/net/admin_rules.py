@@ -59,7 +59,6 @@ from dbat.storage.game_json import (
 )
 from dbat.storage.world_json import (
     AreaFile,
-    AreaOverrideFile,
     BadDocument,
     ExitFile,
     GiveFile,
@@ -312,8 +311,7 @@ def area_problems(g: GameWorld, document: AreaFile | StructurePrototypeFile) -> 
     problems = set(_limits(document))
     for i, o in enumerate(document.overrides):
         problems.update(_exits(g, o.exits, f"overrides.{i}.exits."))
-        if isinstance(o, AreaOverrideFile):
-            problems.update(_resets(g, list(o.resets), f"overrides.{i}.resets."))
+        problems.update(_resets(g, list(o.resets), f"overrides.{i}.resets."))
     return problems
 
 

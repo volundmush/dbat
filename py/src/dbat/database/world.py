@@ -43,7 +43,6 @@ from dbat.storage.game_json import (
 )
 from dbat.storage.world_json import (
     AreaFile,
-    AreaOverrideFile,
     DoorFile,
     ExitFile,
     ExtraFile,
@@ -96,12 +95,9 @@ def _resets(table: str) -> Spec:
     )
 
 
-def _layout(
-    table: str, singular: str, model: type[BaseModel], refs: dict[str, Ref] | None = None, area: bool = False
-) -> Spec:
-    """An Area's or a prototype's: its shapes and overrides (an Area's with their resets)."""
+def _layout(table: str, singular: str, model: type[BaseModel], refs: dict[str, Ref] | None = None) -> Spec:
+    """An Area's or a prototype's: its shapes and overrides, with their resets."""
     override = f"{singular}_overrides"
-    resets = {"resets": _resets(f"{override[:-1]}_resets")} if area else {}
     return Spec(
         table,
         model,
@@ -112,12 +108,12 @@ def _layout(
             "shapes": Spec(f"{singular}_shapes", ShapeFile, key=None),
             "overrides": Spec(
                 override,
-                AreaOverrideFile if area else OverrideFile,
+                OverrideFile,
                 key=None,
                 children={
                     "exits": _exits(f"{override[:-1]}_exits"),
                     "extra_descriptions": _extras(f"{override[:-1]}_extras"),
-                    **resets,
+                    "resets": _resets(f"{override[:-1]}_resets"),
                 },
             ),
         },
@@ -146,7 +142,7 @@ KINDS: dict[WorldKind, Spec] = {
             ),
         },
     ),
-    "areas": _layout("areas", "area", AreaFile, {"zone": Ref("zones")}, area=True),
+    "areas": _layout("areas", "area", AreaFile, {"zone": Ref("zones")}),
     "landing_sites": Spec("landing_sites", LandingSiteFile, fixed={"format": 1}, places=frozenset({"at"})),
     "structure_prototypes": _layout(
         "structure_prototypes", "structure_prototype", StructurePrototypeFile, {"capsule": _CAPSULE}

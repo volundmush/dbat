@@ -49,7 +49,6 @@ from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum, vnum_range
 
 __all__ = [
     "AreaFile",
-    "AreaOverrideFile",
     "BadDocument",
     "ExtraFile",
     "FileModel",
@@ -281,10 +280,9 @@ class OverrideFile(FileModel):
     gravity: int | None = None
     extra_descriptions: list[ExtraFile] | None = None
     exits: dict[str, ExitFile | None] = {}  # null: blocked; to "#A:x:y:z": that tile of the Grid it's in
-
-
-class AreaOverrideFile(OverrideFile):
-    resets: list[ResetFile] = []  # what the zone's reset puts back here (no triggers or variables: a tile has none)
+    # an Area's: what the zone's reset puts back here; a prototype's: what is put here when one is made (no triggers
+    # or variables: a tile has none)
+    resets: list[ResetFile] = []
 
 
 class AreaFile(FileModel):
@@ -298,7 +296,7 @@ class AreaFile(FileModel):
     flags: list[str] = []
     destination: Triple = (0, 0, 0)
     shapes: list[ShapeFile] = []
-    overrides: list[AreaOverrideFile] = []
+    overrides: list[OverrideFile] = []
     old_rooms: dict[str, int] = {}  # "x:y:z": the room the tile was made from
 
 
@@ -579,12 +577,13 @@ def _override(g: GameWorld, f: OverrideFile, here: GridKind | None = None) -> Ti
             member_named(Direction, way, "direction"): None if e is None else _exit(g, e, here)
             for way, e in f.exits.items()
         },
-        resets=_tile_resets(f.resets) if isinstance(f, AreaOverrideFile) else [],
+        resets=_tile_resets(f.resets),
     )
 
 
 def _tile_resets(files: list[ResetFile]) -> list[Reset]:
-    """An Area's tile's resets: those of a room, but a tile has no triggers or variables of its own."""
+    """An Area's or a prototype's tile's resets: those of a room, but a tile has no triggers or variables of its
+    own."""
     resets = _resets(files)
     for r, owner in each_reset(resets):
         if owner is None and isinstance(r, AttachTrigger | SetVariable):
@@ -861,15 +860,13 @@ def _shape_file(s: Shape) -> ShapeFile:
     )
 
 
-def _override_file(at: Coordinates, o: TileOverride, area: bool = False) -> OverrideFile:
+def _override_file(at: Coordinates, o: TileOverride) -> OverrideFile:
     extras = None
     if o.extra_descriptions is not None:
         extras = [
             ExtraFile(keyword=file_text(x.keyword), description=file_text(x.description)) for x in o.extra_descriptions
         ]
-    model = AreaOverrideFile if area else OverrideFile
-    more: dict[str, Any] = {"resets": _reset_files(o.resets)} if area else {}
-    return model(
+    return OverrideFile(
         at=_triple(at),
         sector=None if o.sector is None else name_of(o.sector),
         name=None if o.name is None else file_text(o.name),
@@ -880,7 +877,7 @@ def _override_file(at: Coordinates, o: TileOverride, area: bool = False) -> Over
         exits={
             name_of(way): None if (e := o.exits[way]) is None else _exit_file(e) for way in Direction if way in o.exits
         },
-        **more,
+        resets=_reset_files(o.resets),
     )
 
 
@@ -894,9 +891,7 @@ def _layout_fields(layout: Area | Prototype) -> dict[str, Any]:
         "flags": flag_names(layout.flags),
         "destination": _triple(layout.destination),
         "shapes": [_shape_file(s) for s in layout.shapes],
-        "overrides": [
-            _override_file(at, layout.overrides[at], isinstance(layout, Area)) for at in sorted(layout.overrides)
-        ],
+        "overrides": [_override_file(at, layout.overrides[at]) for at in sorted(layout.overrides)],
     }
 
 

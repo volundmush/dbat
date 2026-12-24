@@ -7,7 +7,7 @@ as they are, for the game to go on using.
 What it makes:
 
 - A prototype for each kind of capsule house (deploy's three: 18800, 18900 and 19100, from the first house of each,
-  with its capsule, 4, 5 or 6, and what pack sold it for)
+  with its capsule, 4, 5 or 6, what pack sold it for, and a reset of the sink deploy put in its second room)
   and for each model of the ships it converts (from the model's first ship: "Saiyan Pod No. 1" for the Saiyan Pods).
   Each room is a tile at the coordinates its compass exits give (one that can't be placed so goes beyond the others),
   and what each room joins is joined the same: an exit to a room of the set leads to its tile ("#S:x:y:z"), any other
@@ -67,9 +67,10 @@ from dbat.entities.areas import Coordinates, Shape, ShapeKind, Tile, TileOverrid
 from dbat.entities.game_world import game_world_create
 from dbat.entities.location import NOWHERE, GridKind, GridRef, Location
 from dbat.entities.object import ObjectTemplate
-from dbat.entities.resets import each_reset
+from dbat.entities.resets import LoadObject, each_reset
 from dbat.entities.structures import Hatch, Prototype, Structure
 from dbat.load_error import LoadError
+from dbat.olc.limits import MAX_DUPLICATES
 from dbat.registry import IdList
 from dbat.storage.etc import load_config, load_house_control
 from dbat.storage.houses import load_house
@@ -93,6 +94,7 @@ CAPSULES = (
 )
 POOL = range(18800, 19200)  # deploy's rooms
 _GAME_ZONE = 0  # the game's own rooms (the Void, the storage room, the auction's): their records keep their objects
+_SINK = obj_vnum(18803)  # deploy's Large Steel Sink
 _WARPING_SHIP = 18400  # the one ship with an Instant Travel Warp Accelerator (systems/vehicles.py, before Vehicles)
 _COMPASS = (
     Direction.NORTH,
@@ -633,6 +635,14 @@ def nn_layout(s: Structure) -> Prototype:
     return layout
 
 
+def _furnished(g: GameWorld, p: Prototype, at: Coordinates | None) -> None:
+    """A capsule house's sink, as deploy put one in each new house's second room: a reset on its tile, run as one is
+    made (any number of them)."""
+    if at is None or g.obj_proto(_SINK) is None:
+        return
+    p.overrides.setdefault(at, TileOverride()).resets.append(LoadObject(_SINK, limit=MAX_DUPLICATES))
+
+
 def _left_out(g: GameWorld, records: dict[room_vnum, House], made: list[_Made]) -> Iterator[str]:
     converted = {n for m in made for n in m.rooms.rooms.values()}
     game = [n for n in records if _in_zone(g, n, _GAME_ZONE)]
@@ -713,6 +723,7 @@ def _convert_in(g: GameWorld, report: PropertyReport) -> None:
         _named_as(p, house, name)
         p.name = name
         p.capsule, p.price = obj_vnum(capsule), price  # (deploy makes one from its capsule, pack sells it)
+        _furnished(g, p, s.where.get(room_vnum(first + 1)))
         _write_prototype(g, p, s, report)
     holders = _key_holders(g, {m.key for m in made if m.key is not None})
     prototypes: dict[tuple[GridKind, str], Prototype] = {}

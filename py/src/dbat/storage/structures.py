@@ -19,6 +19,7 @@ from dbat.util.log import mud_log
 lazy from dbat.storage import kept_json, structure_json  # lazy: pydantic
 lazy from dbat.storage.world import stored
 lazy from dbat.storage.world_json import BadDocument
+lazy from dbat.systems.zone_reset import furnish
 
 __all__ = [
     "delete_structure_file",
@@ -90,8 +91,9 @@ def save_changed_structures(g: GameWorld) -> None:
 def make_structure(
     g: GameWorld, kind: GridKind, prototype: int, where: Location, owner: int | None = None, number: int | None = None
 ) -> Structure | str:
-    """A new one of the prototype, standing there, with the next number (used up), saved; or why it can't be. (With a
-    number, that one: a destroyed one put back by an undo.)"""
+    """A new one of the prototype, standing there, with the next number (used up), what its tiles' resets put there,
+    saved; or why it can't be. (With a number, that one: a destroyed one put back by an undo, with nothing put
+    there.)"""
     p = g.prototypes(kind).get(prototype)
     if p is None:
         return f"There is no {g.prototypes(kind).label} {prototype}."
@@ -106,6 +108,8 @@ def make_structure(
     s.hatch = Hatch.CLOSED
     shelf[s.number] = s
     shelf.next = max(shelf.next, n + 1)
+    if number is None:
+        furnish(s)
     save_structure(g, s)
     return s
 

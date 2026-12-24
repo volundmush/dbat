@@ -102,6 +102,7 @@ from dbat.entities.resets import (
     WearObject,
     each_reset,
 )
+from dbat.entities.structures import Structure
 from dbat.entities.world_audit import world_audit
 from dbat.legacy.reset_commands import ResetCommand, resets_as_commands, to_commands
 from dbat.name_table import type_name
@@ -393,9 +394,11 @@ def _do_stat_room(ch: Character) -> None:
     if room is not None:
         stat_room_scripts(ch, room)
         _list_zone_commands_room(ch, room.number)
-    else:  # a tile has no triggers yet; an Area's, its override's resets
+    else:  # a tile has no triggers yet; its override's resets (an Area's, or a Structure's layout's, run when made)
         ch.send("Triggers:\r\n  None.\r\n")
-        over = rm.grid.overrides.get(rm.at) if isinstance(rm, Tile) and isinstance(rm.grid, Area) else None
+        grid = rm.grid if isinstance(rm, Tile) else None
+        layout = grid if isinstance(grid, Area) else grid.layout if isinstance(grid, Structure) else None
+        over = layout.overrides.get(rm.at) if layout is not None and isinstance(rm, Tile) else None
         _list_zone_commands(ch, resets_as_commands(over.resets) if over is not None else [])
 
 

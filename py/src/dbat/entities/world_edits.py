@@ -235,13 +235,18 @@ class WorldEdits:
         return True
 
     def _drop_resets(self: GameWorld, gone: Callable[[Reset], bool]) -> None:
-        """Every room's and Area tile's resets that gone() says yes to taken out, with what follows from them."""
+        """Every room's, Area tile's and prototype tile's resets that gone() says yes to taken out, with what follows
+        from them."""
         for room in self.rooms.all():
             if room.resets and remove_resets(room.resets, gone):
                 self.mark_unsaved(nn(room.zone).number, SaveKind.ZON)
         for area in self.areas.values():  # (an Area's tiles too, the Area saved at once)
             if [o for o in area.overrides.values() if o.resets and remove_resets(o.resets, gone)]:
                 save_area(self, area)
+        for shelf in (self.structure_prototypes, self.vehicle_prototypes):
+            for p in shelf.values():
+                if [o for o in p.overrides.values() if o.resets and remove_resets(o.resets, gone)]:
+                    save_prototype(self, p)
 
     # ---- object prototypes ----
 

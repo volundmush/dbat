@@ -317,7 +317,8 @@ becomes one Grid instead of 40,000 rooms, and player houses and ships become pla
 5. **Structures and Vehicles:** done (see "Data"), as a test copy. `dbat.convert_property` makes prototypes and
    instances of the players' ships and houses beside their rooms, checked tile by tile and object by object; they stand
    nowhere, and the game still uses the rooms. `deploy` makes one of the prototype that names the capsule, where its
-   player stands and theirs; `pack` sells one deploy makes, for its prototype's price.
+   player stands and theirs; `pack` sells one deploy makes, for its prototype's price. A prototype's tiles may have
+   resets, run once as one is made (the capsule houses' sink); a load trigger waits for triggers on tiles.
    - **Still wanted, for the switch:** the old capsule houses' leftovers (three old house files hold a door the game
      doesn't load, and the small houses' rooms have records: the migration's M8);
      driving into one of today's ship objects; the converted ones

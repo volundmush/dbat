@@ -52,9 +52,11 @@ lazy from dbat.systems.spec_procs import shop_keeper
 if TYPE_CHECKING:
     from dbat.entities.areas import Tile
     from dbat.entities.place import Place
+    from dbat.entities.structures import Structure
 
 __all__ = [
     "ZO_DEAD",
+    "furnish",
     "is_empty",
     "post_reset",
     "pre_reset",
@@ -203,6 +205,18 @@ def _tiles_to_reset(zone: Zone) -> Iterator[tuple[Tile, list[Reset]]]:
             resets = area.overrides[at].resets
             if resets and (tile := area.tile(at)) is not None:
                 yield tile, resets
+
+
+def furnish(s: Structure) -> None:
+    """What its layout's tiles' resets put there, run once, as it is made: by coordinates."""
+    layout = s.layout
+    if layout is None:
+        return
+    for at in sorted(layout.overrides):
+        resets = layout.overrides[at].resets
+        if resets and (tile := s.tile(at)) is not None:
+            for reset in resets:
+                _run_in_room(tile, reset)
 
 
 def _run_in_room(room: Place, reset: Reset) -> None:
