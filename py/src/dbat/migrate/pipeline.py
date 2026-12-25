@@ -311,7 +311,7 @@ def rewrite_tiles(database: Path, made: Property) -> Rewritten:
         return Rewritten()
     store = SqlWorld(open_database(str(database)))
     try:
-        documents = {kind: store.all(kind) for kind in _NAMING}
+        documents: dict[WorldKind, list[BaseModel]] = {kind: store.all(kind) for kind in _NAMING}
         done, changed = rewrite(documents, made.tiles, set(), done_with=made.done_with, gone=made.gone)
         for kind, docs in changed.items():
             store.save(kind, docs)

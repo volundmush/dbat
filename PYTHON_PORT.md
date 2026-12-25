@@ -260,6 +260,10 @@ Under `py/src/dbat`:
   `game.js`) beside the shared `core.js` and `forms.js`. Forms are drawn by json-editor, kept in `web/admin/vendor/` at a
   pinned version. An Area's map (`map.js`) works out its tiles as `entities/areas.py` does; a browser test checks
   the two agree.
+- **A zone's page lays out its rooms by their exits** (`systems/room_layout.py`, drawn by `rooms_map.js`), as an Area's
+  tiles would be and as `convert_property` places a ship's rooms. Pieces the exits don't join sit in rows, and each
+  exit is marked as fitting, one way, disagreeing, In or Out, or leading out of the zone. It is for planning which
+  rooms become an Area.
 
 ## What's still wanted
 

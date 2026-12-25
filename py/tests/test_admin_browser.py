@@ -1,8 +1,8 @@
 """The admin page in a browser: headless Firefox, driven through geckodriver's WebDriver API (plain HTTP, so nothing
-more to install). Signing in, the zones, a zone, a room changed and saved, its history and undo, an Area's form and
-map (an override changed, made and removed from its tile), the whole history, and an account that isn't staff turned
-away; and that the map (map.js) puts the same tiles where the game does. Skipped where Firefox or geckodriver isn't
-installed.
+more to install). Signing in, the zones, a zone (its rooms laid out by their exits, one clicked), a room changed and
+saved, its history and undo, an Area's form and map (an override changed, made and removed from its tile), the whole
+history, and an account that isn't staff turned away; and that the map (map.js) puts the same tiles where the game
+does. Skipped where Firefox or geckodriver isn't installed.
 
 Screenshots of each step are left in the test's own temporary directory."""
 
@@ -28,7 +28,7 @@ from dbat.entities.location import GridKind
 from dbat.storage import world_json
 from dbat.storage.game_keys import help_entry
 from dbat.util.asserts import nn
-from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, trig_vnum
+from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
 
 _FIXTURES = (admin_site_fixture,)
 EL = "element-6066-11e4-a52e-4f735466cecf"  # (WebDriver's key for an element)
@@ -137,13 +137,13 @@ class Browser:
                 self.driver.wait(10)
 
 
-def _click_tile(b: Browser, x: int, y: int) -> None:
-    """A click on the map, in the middle of the tile at (x, y) of the level shown."""
-    b.js("document.querySelector('canvas.area-map').scrollIntoView({block: 'center'})")
-    view = b.js("const c = document.querySelector('canvas.area-map');"
+def _click_tile(b: Browser, x: int, y: int, canvas: str = "canvas.area-map") -> None:
+    """A click on the map (or a zone's rooms laid out), in the middle of the tile at (x, y) of the level shown."""
+    b.js(f"document.querySelector('{canvas}').scrollIntoView({{block: 'center'}})")
+    view = b.js(f"const c = document.querySelector('{canvas}');"
                 "return {...c.dataset, shown: c.getBoundingClientRect().width / c.width}")  # fmt: skip
     pixels = float(view["scale"]) * view["shown"]  # (a tile's width, as shown)
-    b.click_at("canvas.area-map", round((x - float(view["cx"])) * pixels),
+    b.click_at(canvas, round((x - float(view["cx"])) * pixels),
                round((float(view["cy"]) - y) * pixels))  # fmt: skip
 
 
@@ -196,7 +196,13 @@ def test_the_page_in_firefox(admin_site: AdminSite, tmp_path: Path) -> None:
             assert b.wait_text("main h1", "Zone 4").startswith("Zone 4: ")
             b.find("input[name='root[name]']")
             assert "Hard-coded Room 409" in b.wait_text("main", "Hard-coded Room 409")
+            four = sorted(r.number.value for r in nn(g.zone(zone_vnum(4))).rooms())
+            assert b.wait_text(".layout-counts", "rooms in").startswith(f"{len(four)} rooms in ")
             b.shot("2-zone")
+            b.js("document.querySelector('canvas.rooms-map').scrollIntoView({block: 'center'})")
+            b.shot("2b-zone-layout")
+            _click_tile(b, 0, 0, "canvas.rooms-map")  # (the lowest-numbered room, where the layout starts)
+            assert b.wait_text("main h1", f"Room {four[0]}").startswith(f"Room {four[0]}: ")
 
             b.go(f"{root}/admin/#/room/409")
             assert b.wait_text("main h1", "Room 409").startswith("Room 409: ")

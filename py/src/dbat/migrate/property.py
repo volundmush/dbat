@@ -50,7 +50,6 @@ from dbat.convert_property import (
     key_holders,
     make_from_rooms,
     model_prototype,
-    placed,
     ships_in_play,
 )
 from dbat.database.engine import open_database
@@ -69,6 +68,7 @@ from dbat.storage.structures import save_structure
 from dbat.storage.world import save_zone
 from dbat.storage.world_store import WorldKind
 from dbat.structs import GameWorld
+from dbat.systems.room_layout import placed
 from dbat.util.log import set_logfile
 from dbat.vnum import obj_vnum, room_vnum
 

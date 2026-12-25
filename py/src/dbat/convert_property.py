@@ -79,6 +79,7 @@ from dbat.storage.save_rooms import load_saved_room, read_house_records
 from dbat.storage.structures import instance_folder, load_structures, save_structure
 from dbat.storage.world import NOT_IMPORTED, prototype_folder, save_prototype
 from dbat.structs import GameWorld
+from dbat.systems.room_layout import placed
 from dbat.util.log import set_logfile
 from dbat.vnum import obj_vnum, room_vnum
 lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database  # lazy: SQLAlchemy
@@ -97,18 +98,6 @@ POOL = range(18800, 19200)  # deploy's rooms
 _GAME_ZONE = 0  # the game's own rooms (the Void, the storage room, the auction's): their records keep their objects
 _SINK = obj_vnum(18803)  # deploy's Large Steel Sink
 _WARPING_SHIP = 18400  # the one ship with an Instant Travel Warp Accelerator (systems/vehicles.py, before Vehicles)
-_COMPASS = (
-    Direction.NORTH,
-    Direction.EAST,
-    Direction.SOUTH,
-    Direction.WEST,
-    Direction.UP,
-    Direction.DOWN,
-    Direction.NORTHWEST,
-    Direction.NORTHEAST,
-    Direction.SOUTHEAST,
-    Direction.SOUTHWEST,
-)
 
 
 @dataclass(slots=True)
@@ -140,35 +129,6 @@ class RoomSet:
 
 
 # ---- placing rooms ----
-
-
-def placed(g: GameWorld, start: room_vnum, members: set[room_vnum]) -> dict[Coordinates, room_vnum]:
-    """The rooms at the coordinates their compass exits give, start at 0:0:0; one that can't be placed so (reached
-    only another way, or its place taken) starts again beyond the others."""
-    at: dict[room_vnum, Coordinates] = {}
-    taken: dict[Coordinates, room_vnum] = {}
-
-    def spread(first: room_vnum, c: Coordinates) -> None:
-        at[first], taken[c] = c, first
-        queue = [first]
-        while queue:
-            n = queue.pop(0)
-            room = g.room(n)
-            assert room is not None
-            for way in _COMPASS:
-                e = room.exits.get(way)
-                to = e.to_room.vnum if e is not None else None
-                step = at[n].step(way)
-                if to is None or to not in members or to in at or step is None or step in taken:
-                    continue
-                at[to], taken[step] = step, to
-                queue.append(to)
-
-    spread(start, Coordinates())
-    for n in sorted(members, key=lambda r: r.value):
-        if n not in at:
-            spread(n, Coordinates(max(c.x for c in taken) + 2, 0, 0))
-    return {c: n for n, c in sorted(at.items(), key=lambda item: item[0].value)}
 
 
 def _joined(g: GameWorld, start: room_vnum, belongs: set[room_vnum] | None = None) -> set[room_vnum]:

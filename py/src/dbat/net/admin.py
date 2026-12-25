@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from dbat.entities import Room, Zone
-from dbat.entities.areas import Area
+from dbat.entities.areas import Area, Coordinates
 from dbat.entities.location import GridKind
 from dbat.entities.structures import Prototype, Structure
 from dbat.net import admin_kinds, admin_writes, staff
@@ -42,6 +42,7 @@ from dbat.storage.world_json import (
     zone_document,
 )
 from dbat.structs import GameWorld
+from dbat.systems.room_layout import ExitFit, study
 from dbat.vnum import room_vnum, zone_vnum
 
 __all__ = ["ADMIN", "AdminApi", "etag"]
@@ -100,6 +101,33 @@ class RoomListed(BaseModel):
     sector: str
     exits: dict[str, str] = Field(description='Where each leads, by direction: "#R300", "#A2:59:399:2" or "nowhere"')
     editable: bool
+
+
+class LaidRoom(BaseModel):
+    number: int
+    name: str
+    sector: str
+    at: tuple[int, int, int] = Field(description="Where its exits put it, east, north and up from the first room")
+    piece: int = Field(
+        description="Which piece it is in: rooms its exits don't join to the first start pieces of their own"
+    )
+
+
+class LaidExit(BaseModel):
+    room: int
+    way: str
+    to: str = Field(description='Where it leads: "#R300", "#A2:59:399:2" or "nowhere"')
+    fit: ExitFit = Field(
+        description="fits: to the room next door that way, which leads back; one_way: the same, but it doesn't lead "
+        "back; disagrees: to a room of the zone that isn't next door that way; unplaced: in or out, to a room of the "
+        "zone; out: to a room of another zone, or a tile; nowhere: to nothing"
+    )
+    there: int | None = Field(None, description="For one that disagrees, the room next door that way, if one is")
+
+
+class ZoneLayout(BaseModel):
+    rooms: list[LaidRoom]
+    exits: list[LaidExit]
 
 
 class AreaListed(BaseModel):
@@ -201,6 +229,10 @@ def find_prototype(g: GameWorld, kind: GridKind, number: int) -> Prototype:
     return p
 
 
+def _xyz(c: Coordinates) -> tuple[int, int, int]:
+    return c.x, c.y, c.z
+
+
 def _may_edit(account: Account, zone: Zone | None) -> bool:
     return zone is not None and staff.may_edit_zone(account, zone)
 
@@ -288,6 +320,7 @@ class AdminApi:
         routes.add_api_route(f"{ADMIN}/me", self.me, methods=["GET"], responses=signed_in)
         routes.add_api_route(f"{ADMIN}/accounts/{{name}}/level", self.set_level, methods=["PUT"], responses=signed_in)
         routes.add_api_route(f"{ADMIN}/zones", self.zones, methods=["GET"], responses=signed_in)
+        routes.add_api_route(f"{ADMIN}/zones/{{number}}/layout", self.zone_layout, methods=["GET"], responses=signed_in)
         routes.add_api_route(f"{ADMIN}/rooms", self.rooms, methods=["GET"], responses=signed_in)
         routes.add_api_route(f"{ADMIN}/areas", self.areas, methods=["GET"], responses=signed_in)
         routes.add_api_route(
@@ -502,6 +535,40 @@ class AdminApi:
             ]
 
         return await self.rest.game.ask(listed)
+
+    async def zone_layout(self, request: Request, bearer: Bearer, number: int) -> ZoneLayout:
+        """A zone's rooms laid out by their exits, as a Grid's tiles would be (systems/room_layout.py), with each of
+        their exits and how it agrees: to study which rooms could become an Area."""
+        find = self._staff(request, bearer)
+
+        def laid(g: GameWorld) -> ZoneLayout:
+            find(g)
+            rooms = list(find_zone(g, number).rooms())
+            done = study(g, rooms)
+            return ZoneLayout(
+                rooms=[
+                    LaidRoom(
+                        number=r.number.value,
+                        name=r.name,
+                        sector=r.sector_type.name.lower(),
+                        at=_xyz(done.layout.at[r.number]),
+                        piece=done.layout.piece[r.number],
+                    )
+                    for r in rooms
+                ],
+                exits=[
+                    LaidExit(
+                        room=e.room.value,
+                        way=e.way.name.lower(),
+                        to=e.to,
+                        fit=e.fit,
+                        there=None if e.there is None else e.there.value,
+                    )
+                    for e in done.exits
+                ],
+            )
+
+        return await self.rest.game.ask(laid)
 
     async def rooms(
         self, request: Request, bearer: Bearer, zone: InZone = None, q: Search = None, limit: Most = 1000

@@ -63,6 +63,10 @@ button.danger { color: var(--bad); border-color: var(--bad); }
 .map .legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .5rem 0; font-size: .9em; }
 .map .legend i { display: inline-block; width: .9em; height: .9em; margin-right: .3rem; vertical-align: -.1em;
   border: 1px solid var(--line); }
+/* a zone's rooms laid out by their exits (rooms_map.js) */
+.map canvas.rooms-map { cursor: pointer; image-rendering: auto; }
+.fit-one_way { color: #b37400; } .fit-disagrees { color: #c0283a; } .fit-unplaced { color: #8a5cc2; }
+.fit-out { color: #2f7fc1; } .fit-fits { color: #777; }
 .tile { border-top: 1px solid var(--line); margin-top: .6rem; }
 .tile h3 { font-size: 1rem; margin: .6rem 0; }
 .fold { display: inline-block; width: 1.2rem; border: 0; background: none; padding: 0; cursor: pointer; color: inherit; }

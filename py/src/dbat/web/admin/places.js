@@ -3,6 +3,7 @@
 import { addViews, goTo, h, json, say, schemaOf, session, trying } from "./core.js";
 import { documentForm, editableMark, liveHistory, load, makeEditor, put } from "./forms.js";
 import { AreaMap } from "./map.js";
+import { RoomsMap } from "./rooms_map.js";
 
 // ---- zones ----
 
@@ -116,12 +117,13 @@ function exitsText(exits) {
 }
 
 async function zoneView(number) {
-  const [doc, rooms, areas, history, zones] = await Promise.all([
+  const [doc, rooms, areas, history, zones, layout] = await Promise.all([
     load("zones", number),
     json("GET", `/admin/rooms?zone=${number}&limit=100000`),
     json("GET", `/admin/areas?zone=${number}`),
     liveHistory("zone", String(number)),
     json("GET", "/admin/zones"),
+    json("GET", `/admin/zones/${number}/layout`),
   ]);
   const tree = zoneTree(zones);
   const above = ancestry(tree, number).slice(0, -1);
@@ -158,8 +160,58 @@ async function zoneView(number) {
     h("h2", {}, `Areas (${areas.length})`),
     h("div", { class: "actions" }, h("button", { type: "button", onclick: () => newArea(number) }, "New Area")),
     areaRows.length ? h("ul", {}, areaRows) : h("p", { class: "muted" }, "None."),
+    rooms.length ? layoutSection(layout) : null,
     history.element,
   ];
+}
+
+// How an exit fits the layout: what the counts call them, and what the list calls one
+const FITS = [
+  ["fits", "fit", "fits"], ["one_way", "don't lead back", "doesn't lead back"],
+  ["disagrees", "disagree", "disagrees"], ["unplaced", "lead in or out", "leads in or out"],
+  ["out", "lead out of the zone", "leads out of the zone"], ["nowhere", "lead nowhere", "leads nowhere"],
+];
+
+const many = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
+
+// The zone's rooms laid out by their exits, as an Area's tiles would be, and the exits that don't fit: to plan
+// which rooms could become an Area.
+function layoutSection(layout) {
+  const map = new RoomsMap({ onPick: (n) => goTo(`#/room/${n}`) });
+  map.setLayout(layout);
+  const pieces = new Set(layout.rooms.map((r) => r.piece)).size;
+  const counts = new Map(FITS.map(([fit]) => [fit, 0]));
+  for (const e of layout.exits) counts.set(e.fit, counts.get(e.fit) + 1);
+  const odd = layout.exits.filter((e) => ["disagrees", "one_way", "unplaced"].includes(e.fit));
+  const names = new Map(layout.rooms.map((r) => [r.number, r.name]));
+  const rows = odd.map((e) => h("tr", {},
+    h("td", { class: "number" }, h("a", { href: `#/room/${e.room}` }, String(e.room))),
+    h("td", {}, names.get(e.room)),
+    h("td", {}, e.way),
+    h("td", {}, e.to),
+    h("td", { class: `fit-${e.fit}` }, FITS.find(([fit]) => fit === e.fit)[2]
+      + (e.there != null ? ` (${e.there} is next door that way)` : "")),
+    h("td", {}, h("button", { type: "button", onclick: () => map.show(e.room) }, "Show"))));
+  return h("section", { class: "layout" },
+    h("h2", {}, "Rooms laid out by their exits"),
+    h("p", { class: "muted" }, "Each room where its compass exits put it, as an Area's tiles would be, from the ",
+      "lowest-numbered; rooms the exits don't join to it make pieces of their own, set out in rows beside and below ",
+      "it. Click a room to open it."),
+    h("p", { class: "layout-counts" }, `${many(layout.rooms.length, "room")} in ${many(pieces, "piece")}; `
+      + `of their ${many(layout.exits.length, "exit")}, `
+      + FITS.map(([fit, words, one]) => `${counts.get(fit)} ${counts.get(fit) === 1 ? one : words}`).join(", ")
+      + "."),
+    map.element,
+    h("p", { class: "legend" },
+      h("span", { class: "fit-fits" }, "grey: fits"), " · ", h("span", { class: "fit-one_way" }, "orange: one way"),
+      " · ", h("span", { class: "fit-disagrees" }, "red: disagrees"), " · ",
+      h("span", { class: "fit-unplaced" }, "purple: in or out"), " · ", h("span", { class: "fit-out" }, "blue: out"),
+      " · triangles: up and down"),
+    odd.length
+      ? h("table", { class: "odd-exits" }, h("thead", {}, h("tr", {},
+        h("th", {}, "Room"), h("th", {}, "Name"), h("th", {}, "Way"), h("th", {}, "To"), h("th", {}, "How"),
+        h("th", {}, ""))), h("tbody", {}, rows))
+      : h("p", { class: "muted" }, "Every exit within the zone fits."));
 }
 
 async function newRoom(zone) {

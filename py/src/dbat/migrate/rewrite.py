@@ -170,7 +170,7 @@ def _scripts(triggers: Iterable[TriggerPrototypeFile], moved: Mapping[int, str],
 
 
 _NUMBERS_ONLY: frozenset[WorldKind] = frozenset({"config"})  # its rooms are numbers: no tile
-_PROTOTYPES: frozenset[WorldKind] = frozenset({"structure_prototypes", "vehicle_prototypes"})  # (one tile for every one)
+_PROTOTYPES: frozenset[WorldKind] = frozenset({"structure_prototypes", "vehicle_prototypes"})  # (one for every one)
 
 
 def _places(kind: WorldKind, slots: Iterable[PlaceSlot], moved: Mapping[int, str], deleted: Set[int],
