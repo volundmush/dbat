@@ -6,8 +6,8 @@ the old zones. A room is named by its number, or a run of them by Rooms(first, l
 
 The spec is applied in this order: the new zones made, the parents set, the zones' settings set, the rooms moved, the
 rooms deleted. A spec that names what isn't there, or a zone in itself, is wrong, and nothing is migrated; and so is a
-world in which something still leads to a deleted room (an exit, a zone's orbit, a landing site, a shop, a start room):
-each is listed, to be changed in the spec or the world first."""
+world in which something still names a deleted room (an exit, a zone's orbit, a landing site, a shop, a start room, a
+script: dbat/migrate/rewrite.py finds them): each is listed, to be changed in the spec or the world first."""
 
 from __future__ import annotations
 
@@ -105,11 +105,10 @@ class Applied:
     rooms_moved: int = 0
     rooms_deleted: int = 0
     problems: list[str] = field(default_factory=list[str])  # where the spec is wrong
-    blocked: list[str] = field(default_factory=list[str])  # what leads to a deleted room
     deleted: set[int] = field(default_factory=set[int])  # the rooms deleted
 
     def __bool__(self) -> bool:
-        return not (self.problems or self.blocked)
+        return not self.problems
 
 
 # ---- the places the world's documents hold ----------------------------------------------------------------------
@@ -123,10 +122,13 @@ class PlaceSlot:
     where: str
     get: Callable[[], int | str | None]
     set: Callable[[int | str | None], None]
+    room: int | None = None  # the room holding it (an exit's), if a room does
 
 
-def _attribute(where: str, model: BaseModel, name: str) -> PlaceSlot:
-    return PlaceSlot(where, lambda: cast("int | str | None", getattr(model, name)), lambda v: setattr(model, name, v))
+def _attribute(where: str, model: BaseModel, name: str, room: int | None = None) -> PlaceSlot:
+    return PlaceSlot(
+        where, lambda: cast("int | str | None", getattr(model, name)), lambda v: setattr(model, name, v), room
+    )
 
 
 def _item(where: str, values: list[int | str], i: int) -> PlaceSlot:
@@ -142,11 +144,11 @@ _ZONE_PLACES = ("orbit", "warp_point", "launch_from")
 _CONFIG_ROOMS = tuple(o.key for o in CEDIT_OPTIONS if o.type is OptionType.ROOM)
 
 
-def _exits(what: str, exits: Mapping[str, ExitFile | None]) -> Iterator[PlaceSlot]:
+def _exits(what: str, exits: Mapping[str, ExitFile | None], room: int | None = None) -> Iterator[PlaceSlot]:
     for way, e in exits.items():
         if e is not None:
             for name in _EXIT_PLACES:
-                yield _attribute(f"{what}'s exit {way} ({name.replace('_', ' ')})", e, name)
+                yield _attribute(f"{what}'s exit {way} ({name.replace('_', ' ')})", e, name, room)
 
 
 def _overrides(what: str, overrides: list[OverrideFile]) -> Iterator[PlaceSlot]:
@@ -161,7 +163,7 @@ def place_slots(documents: dict[WorldKind, list[BaseModel]]) -> Iterator[PlaceSl
         for name in _ZONE_PLACES:
             yield _attribute(f"zone {zone.number}'s {name.replace('_', ' ')}", zone, name)
         for room in zone.rooms:
-            yield from _exits(f"room {room.number}", room.exits)
+            yield from _exits(f"room {room.number}", room.exits, room.number)
     for area in cast("list[AreaFile]", documents.get("areas", [])):
         yield from _overrides(f"Area {area.number}", area.overrides)
     for kind in ("structure_prototypes", "vehicle_prototypes"):
@@ -353,8 +355,4 @@ def apply_spec(spec: Spec, documents: dict[WorldKind, list[BaseModel]]) -> Appli
         applied.rooms_deleted += len(zone.rooms) - len(kept)
         zone.rooms = kept
     world.zones.sort(key=lambda z: z.number)
-    if deleted:
-        for slot in place_slots(documents):
-            if room_number(v := slot.get()) in deleted:
-                applied.blocked.append(f"{slot.where} leads to room {v}, which is deleted")
     return applied

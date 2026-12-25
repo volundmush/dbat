@@ -38,9 +38,11 @@ from dbat.export import export_world
 from dbat.harness import th
 from dbat.legacy import hcontrol
 from dbat.legacy.hcontrol import House
+from dbat.migrate.pipeline import rewrite_tiles
 from dbat.migrate.property import convert_pods_and_houses
 from dbat.storage import kept_json
 from dbat.storage.character_json import PlayerIndexDocument
+from dbat.storage.content_json import TriggerPrototypeFile
 from dbat.storage.rent import write_rent
 from dbat.storage.save_rooms import save_room
 from dbat.storage.world import save_objects, save_zone
@@ -220,6 +222,23 @@ def test_the_migration_makes_the_ship_a_vehicle_where_it_stood(migrating: GameWo
     assert str(keyholder.load_room) == "#V1:0:1:0"
     chairs = [o for t in ship.tiles.values() for o in g.objects_in(t.contents) if o.item_number == obj_vnum(CHAIR)]
     assert len(chairs) == 1 and not any(o.type_flag is ItemType.HATCH for o in g.at(384).contents)
+
+
+def test_a_script_naming_the_pods_rooms_names_its_tiles(migrating: GameWorld) -> None:
+    store = migrating.world_store
+    trigger = cast("TriggerPrototypeFile", store.all("triggers")[0])
+    trigger.script = "wteleport %actor% 385\nif %actor.room.vnum% == 384\n  wecho In the pod.\nend"
+    store.save("triggers", [trigger])
+    done = convert_pods_and_houses(Path.cwd(), Path(DATABASE_FILE))
+    rewritten = rewrite_tiles(Path(DATABASE_FILE), done)
+    where = f"trigger {trigger.number} ({trigger.name}), line"
+    assert rewritten.rewritten == [
+        f"{where} 1: wteleport's room, room 385, is #V1:0:1:0",
+        f"{where} 2: a comparison of where actor is, room 384, is #V1:0:0:0",
+    ]
+    g = th.th_start_again(WHEN)
+    script = cast("TriggerPrototypeFile", g.world_store.get("triggers", trigger.number)).script
+    assert script.split("\n")[:2] == ["wteleport %actor% #V1:0:1:0", "if %actor.place% == #V1:0:0:0"]
 
 
 def test_a_pod_with_nothing_stored_inside_is_deleted(migrating: GameWorld) -> None:

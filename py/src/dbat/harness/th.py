@@ -89,6 +89,7 @@ __all__ = [
     "th_use_world",
     "th_world_files",
     "th_write_case_record",
+    "th_write_surface_map",
 ]
 
 FIXTURE = Path(__file__).resolve().parents[4] / "libs/dbat/tests/fixtures/world"
@@ -113,7 +114,7 @@ def th_before_boot(hook: Callable[[], None]) -> None:
     _before_boot = hook
 
 
-def _write_surface_map() -> None:
+def th_write_surface_map() -> None:
     """The real one is 240KB of real rooms, so write one that's all the same room."""
     with open("surface.map", "w", encoding="utf-8") as fl:
         for _ in range(MAP_ROWS + 1):
@@ -214,7 +215,7 @@ def th_boot_at(when: int) -> GameWorld:
         shutil.copytree(FIXTURE, data_dir, dirs_exist_ok=True, symlinks=True)
     os.chdir(data_dir)
     if _world_source is None:
-        _write_surface_map()
+        th_write_surface_map()
     th_convert_world()
     if _before_boot is not None:
         _before_boot()

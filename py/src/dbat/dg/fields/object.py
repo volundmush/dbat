@@ -163,6 +163,7 @@ fields("itemflag", _itemflag)
 fields.path("level", "level")
 fields("name", _name_obj)
 fields("next_in_list", _next_in_list)
+fields("place", lambda q, o: str(obj_room(o)))  # where it is, or whoever has it: "#R300", a tile
 fields("room", lambda q, o: room_uid(here.vnum) if (here := obj_room(o)) else "")
 fields("setaffects", lambda q, o: _toggle_flag(q, AffFlag, o, "bitvector"))
 fields("setextra", lambda q, o: _toggle_flag(q, ExtraFlag, o, "extra_flags"))

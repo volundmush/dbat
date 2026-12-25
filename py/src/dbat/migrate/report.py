@@ -78,10 +78,13 @@ def report_text(done: Migrated) -> str:
             "",
         ]
         lines += _listed("Wrong in the spec", a.problems)
-        lines += _listed("Leading to a deleted room", a.blocked)
     if done.settled is not None:
         lines += _listed("In a deleted room, now where mortals start", done.settled.to_start)
         lines += _listed("Kept in a deleted room", done.settled.blocked)
+    if (r := done.rewritten) is not None:
+        lines += _listed("Naming a deleted room (each stops the migration)", r.blocked)
+        lines += _listed("Naming a room now a tile, rewritten", r.rewritten)
+        lines += _listed("Naming a room now a tile, left as it was (it can't name a tile)", r.left)
     if done.counts:
         lines += ["The world: " + ", ".join(f"{n} {kind.replace('_', ' ')}" for kind, n in done.counts.items()), ""]
     if done.state:

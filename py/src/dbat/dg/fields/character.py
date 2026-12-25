@@ -313,6 +313,7 @@ fields("maxmove", lambda q, c: _number(c.maximum_stamina()))
 fields("move", _move)
 fields("name", lambda q, c: c.display_name())
 fields("next_in_room", _next_in_room)
+fields("place", lambda q, c: str(c.location))  # "#R300", or a tile: "#V1:0:1:0"
 fields("plr", lambda q, c: _named_flag(q, PlayerFlag, lambda f: has_flag(c, f)))
 fields("pos", _pos)
 fields("prac", _prac)

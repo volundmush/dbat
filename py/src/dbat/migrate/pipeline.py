@@ -47,6 +47,7 @@ from dbat.import_state import store_state
 from dbat.import_world import Imported, ImportFailed, read_world, store_world
 from dbat.load_error import LoadError
 from dbat.migrate.property import Property, convert_pods_and_houses
+from dbat.migrate.rewrite import Rewritten, rewrite
 from dbat.migrate.rules import Applied, Settled, Spec, apply_spec, room_number, settle_state
 from dbat.storage import kept_json
 from dbat.storage.content_json import CONTENT_KINDS
@@ -60,7 +61,7 @@ from dbat.storage.world_store import WorldKind
 from dbat.structs import GameWorld
 from dbat.util.log import set_logfile
 
-__all__ = ["JSON_FOLDERS", "Migrated", "MigrationFailed", "ZoneShown", "migrate"]
+__all__ = ["JSON_FOLDERS", "Migrated", "MigrationFailed", "ZoneShown", "migrate", "rewrite_tiles"]
 
 # the world as JSON, as a converter or the game wrote it: left out of the copy, which converts the old files afresh
 JSON_FOLDERS = (
@@ -119,6 +120,7 @@ class Migrated:
     check: list[str] = field(default_factory=list[str])  # what the game's boot said was wrong (SYSERR)
     players: PlayersChecked | None = None
     pods_and_houses: Property | None = None  # what became of the pods and capsule houses
+    rewritten: Rewritten | None = None  # what named a deleted room, or one now a tile, and what was done
     stopped: str = ""  # why it was stopped, if it was
 
     def __bool__(self) -> bool:
@@ -265,8 +267,9 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
         if isinstance(z, ZoneFile)
     ]
     done.counts = {kind: len(docs) for kind, docs in documents.items()}
-    if not done.applied or done.settled.blocked:
-        done.stopped = "the spec is wrong, or something leads to a room it deletes"
+    done.rewritten, _ = rewrite(documents | state, {}, done.applied.deleted)
+    if not done.applied or done.settled.blocked or not done.rewritten:
+        done.stopped = "the spec is wrong, or something names a room it deletes"
         return
     database = work / DATABASE_FILE
     try:
@@ -286,8 +289,35 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
     except (PropertyFailed, LoadError, DatabaseError) as e:
         done.stopped = f"the pods and capsule houses couldn't be made: {e.text() if isinstance(e, LoadError) else e}"
         return
+    try:
+        done.rewritten.add(rewrite_tiles(database, done.pods_and_houses))
+    except DatabaseError as e:
+        done.stopped = f"what names the rooms made into tiles couldn't be rewritten: {e}"
+        return
     done.check, done.players = _check(work, database)
     _move(database, new)
+
+
+# what can name a room (dbat/migrate/rewrite.py)
+_NAMING: tuple[WorldKind, ...] = (
+    "zones", "areas", "structure_prototypes", "vehicle_prototypes", "landing_sites", "shops", "config", "triggers",
+    "objects", "rents", "saved_rooms", "structures", "vehicles",
+)  # fmt: skip
+
+
+def rewrite_tiles(database: Path, made: Property) -> Rewritten:
+    """What names a room made into a tile (by the pods and capsule houses), in the new database, rewritten."""
+    if not made.tiles:
+        return Rewritten()
+    store = SqlWorld(open_database(str(database)))
+    try:
+        documents = {kind: store.all(kind) for kind in _NAMING}
+        done, changed = rewrite(documents, made.tiles, set(), done_with=made.done_with, gone=made.gone)
+        for kind, docs in changed.items():
+            store.save(kind, docs)
+    finally:
+        store.close()
+    return done
 
 
 def _mortal_start(documents: dict[WorldKind, list[BaseModel]]) -> int:

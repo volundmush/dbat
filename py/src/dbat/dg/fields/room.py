@@ -117,6 +117,7 @@ fields("fishing", lambda q, r: "1" if RoomFlag.FISHING in r.room_flags else "0")
 fields.path("gravity", "gravity")
 fields("id", lambda q, r: _number(r.number.value + ROOM_ID_BASE) if q.g.rooms.find(r.number) is not None else "")
 fields.path("name", "name")
+fields("place", lambda q, r: str(r.location))  # "#R300"
 fields("planet", lambda q, r: (r.zone.on_planet() if r.zone is not None else None) or "")
 fields("people", lambda q, r: character_uid(r.people.newest()) if r.people else "")
 fields("roomflag", _roomflag)

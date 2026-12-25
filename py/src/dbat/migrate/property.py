@@ -103,6 +103,9 @@ class Property:
     save_rooms_ended: int = 0  # rooms no longer Save Rooms
     resets_removed: int = 0  # their resets that put a hatch, controls, a ship or a key in them
     log: list[str] = field(default_factory=list[str])  # what the game logged as wrong meanwhile (SYSERR)
+    tiles: dict[int, str] = field(default_factory=dict[int, str])  # each room made into a tile: that tile
+    done_with: set[int] = field(default_factory=set[int])  # the rooms of those deleted, and deploy's
+    gone: set[int] = field(default_factory=set[int])  # the objects taken out of play: keys, hatches, controls, ships
 
 
 def _capsule_houses(g: GameWorld, records: dict[room_vnum, House], loaded: set[room_vnum]) -> list[Made]:
@@ -333,6 +336,9 @@ def convert_pods_and_houses(work: Path, database: Path) -> Property:
             _end_rooms(g, done, set(tiles), gone)
             _clean_kept(g, done, gone)
             _move_players(g, done, tiles)
+            done.tiles = {n: t for n, t in sorted(tiles.items()) if t}
+            done.done_with = {n for n, t in tiles.items() if not t}
+            done.gone = {v.value for v in gone}
     finally:
         set_logfile(before)
         engine.dispose()

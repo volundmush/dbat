@@ -4,6 +4,7 @@ accounts, migrated into a new database, the old folder only read, the same each 
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
 import shutil
@@ -17,11 +18,13 @@ from pydantic import BaseModel
 from dbat.convert_content import convert_content
 from dbat.convert_world import convert_world
 from dbat.export import export_world
+from dbat.harness import th
 from dbat.harness.th import FIXTURE
 from dbat.import_world import read_world
 from dbat.migrate.__main__ import main
 from dbat.migrate.pipeline import MigrationFailed, migrate
 from dbat.migrate.report import report_text
+from dbat.migrate.rewrite import rewrite
 from dbat.migrate.rules import Applied, NewZone, Planet, Rooms, Spec, apply_spec, place_slots, settle_state
 from dbat.storage.kept_json import SavedRoomDocument
 from dbat.storage.state_files import read_state_files
@@ -96,8 +99,9 @@ def test_stopped_by_the_spec_writes_nothing_but_the_report(old: Path, tmp_path: 
     done = migrate(old, new, Spec(deleted=[300]))
     assert not done and not new.exists()
     assert done.applied is not None and done.applied.rooms_deleted == 1
-    assert any("the configuration's" in b and "room 300" in b for b in done.applied.blocked)
-    assert "Leading to a deleted room:" in report_text(done)
+    assert done.rewritten is not None
+    assert any("the configuration's" in b and "room 300" in b for b in done.rewritten.blocked)
+    assert "Naming a deleted room (each stops the migration):" in report_text(done)
 
 
 def test_the_command(old: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -166,7 +170,7 @@ def test_rooms_moved_and_deleted(documents: Documents) -> None:
     in_zone_4 = sorted(r.number for r in _zones(documents)[4].rooms if r.number != gone)[:3]
     spec = Spec(zones=[NewZone(700, "Moved")], moved={Rooms(in_zone_4[0], in_zone_4[-1]): 700}, deleted=[gone])
     applied = apply_spec(spec, documents)
-    assert applied, (applied.problems, applied.blocked)
+    assert applied, applied.problems
     assert [r.number for r in _zones(documents)[700].rooms] == in_zone_4
     assert _room_zone(documents, gone) is None
     assert (applied.rooms_moved, applied.rooms_deleted) == (3, 1)
@@ -200,7 +204,8 @@ def test_what_leads_to_a_deleted_room_blocks(documents: Documents) -> None:
         if "exit" in slot.where and slot.get() not in (0, 300) and not slot.where.startswith(f"room {slot.get()}'")
     }
     target, where = next(iter(sorted(exits_in.items())))
-    blocked = apply_spec(Spec(deleted=[target]), documents).blocked
+    applied = apply_spec(Spec(deleted=[target]), documents)
+    blocked = rewrite(documents, {}, applied.deleted)[0].blocked
     assert f"{where} leads to room {target}, which is deleted" in blocked
 
 
@@ -254,3 +259,16 @@ def test_a_player_in_a_deleted_room_goes_where_mortals_start(tmp_path: Path) -> 
         "room 100 is deleted, and it keeps objects (a Save Room's)"
     ]
     assert settle_state(Applied(), state, 300).blocked == []
+
+
+@pytest.mark.slow
+def test_the_rehearsal_plays_the_new_database(old: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """--rehearse: dbat.harness.live on what was migrated (about a minute); the old folder needs its surface map, as the
+    server does (the fixture has none: the harness writes one)."""
+    new = tmp_path / "new.sqlite3"
+    assert main([str(old), str(new), "--rehearse"]) == 1
+    assert "has no surface.map" in capsys.readouterr().out
+    with contextlib.chdir(old):
+        th.th_write_surface_map()
+    assert main([str(old), str(new), "--replace", "--rehearse"]) == 0, capsys.readouterr().out
+    assert "The rehearsal (dbat.harness.live on it): passed" in (tmp_path / "new.sqlite3.report.txt").read_text()
