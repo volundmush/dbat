@@ -18,12 +18,16 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
 - **Accounts and the world's content are in one database** (accounts with hashed passwords; zones with their rooms,
   Areas, prototypes, mobs, objects, shops, guilds and triggers; help, socials, assemblies, the configuration and the
   text pages; the players' files, aliases, script variables, introductions and sense memory; what they carry, what
-  Save Rooms keep, and the Structures and Vehicles), and the world and the players can be written out as files and read
-  back. Mail, boards and the rest of `etc/` are still saved in the old text files.
+  Save Rooms keep, the Structures and Vehicles, and the rest of `etc/`: mail, boards, the clock and the rest), and the
+  world and the players can be written out as files and read back.
 - **Admin mode covers every OasisOLC editor:** a web panel at `/admin/`, entered by an account, edits what the telnet
   editors do, and Structures and Vehicles with their prototypes.
-- **Houses and ships can be places of their own** (Structures and Vehicles), but today's are still rooms: a converted
-  copy waits for the switch. The house system is gone: a room flagged SAVE keeps what lies in it.
+- **Houses and ships can be places of their own** (Structures and Vehicles). The house system is gone: a room flagged
+  SAVE keeps what lies in it.
+- **The switch is ready to rehearse:** `dbat.migrate` makes the whole database of the live game's old files in one
+  step, re-runnable, with a report and a rehearsal; the players' pods and capsule houses become Vehicles and
+  Structures. README.md has the nightly run and switch day. Its rules (`migrate/spec.py`) are empty: the world comes
+  over as it is, and the grid conversion comes later.
 - **Not started:** GMCP and other structured data, the new character creation, permanent ids, and a world that
   persists.
 
@@ -326,29 +330,29 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 
 ### Places: zones, Locations and Grids
 
-*The five phases are done; moving space, and houses and ships, over for real waits for a plan of its own.* Space
-becomes one Grid instead of 40,000 rooms, and player houses and ships become places of their own. A player needn't notice whether they are in a room or a Grid.
+*The five phases are done, and the migration moves the players' houses and ships over; moving space waits for the
+grid conversion.* Space becomes one Grid instead of 40,000 rooms, and player houses and ships places of their own. A
+player needn't notice whether they are in a room or a Grid.
 
 1. **Zones and resets:** done.
 2. **Location** in place of `in_room`: done.
 3. **Grids and Areas:** done (see "Data"). Space is still rooms. `dbat.convert_space` makes a test Area from them,
    checked tile by tile; nothing uses it yet.
-   - **Still wanted, to move space to its Area for real:** the old space numbers in scripts leading to
-     their tiles (`Area.old_rooms` keeps them), and triggers on overrides (`convert_space` puts the 32 space rooms'
-     resets on their tiles). Then
-     `g.mapnums` and `update_space()` go.
+   - **Still wanted, to move space to its Area for real** (with the grid conversion): the move itself, as a rule in
+     `migrate/spec.py`, whose rewriting then points the scripts naming space rooms at their tiles; and triggers and
+     DG Scripts on tiles, which Andrew wants in any case. Then `g.mapnums` and `update_space()` go.
+   - **An object's place values** (a portal's destination, a hatch's ship) hold only a room's number, not a tile. A
+     portal leading only to rooms is fine for now, but they should take tiles later. The migration lists those it
+     can't rewrite.
 4. **Admin mode:** done for zones, rooms with their resets, and Areas, with a map of each Area (see "The admin panel").
-5. **Structures and Vehicles:** done (see "Data"), as a test copy. `dbat.convert_property` makes prototypes and
-   instances of the players' ships and houses beside their rooms, checked tile by tile and object by object; they stand
-   nowhere, and the game still uses the rooms. `deploy` makes one of the prototype that names the capsule, where its
+5. **Structures and Vehicles:** done (see "Data"). The migration makes the players' pods and capsule houses into
+   Vehicles and Structures where they stood (`dbat.convert_property` still makes a test copy beside the rooms).
+   `deploy` makes one of the prototype that names the capsule, where its
    player stands and theirs; `pack` sells one deploy makes, for its prototype's price. A prototype's tiles may have
    resets, run once as one is made (the capsule houses' sink); a load trigger waits for triggers on tiles.
-   - **Still wanted, for the switch:** the old capsule houses' leftovers (three old house files hold a door the game
-     doesn't load, and the small houses' rooms, Save Rooms now: the migration's M8);
-     driving into one of today's ship objects; the converted ones
-     standing where they stood (`stood`), and the ship and hatch objects, controls, keys and old rooms gone; resets on
-     tiles (173 in the converted rooms); help entries for `property`, `authorize`, `structure` and `vehicle`; the
-     panel showing what lies inside one; the world's own ships (the Shooting Star, the Falcon), still rooms.
+   - **Still wanted:** driving into one of today's ship objects; help entries for `property`, `authorize`,
+     `structure` and `vehicle`; the panel showing what lies inside one; the world's own ships (the Shooting Star, the
+     Falcon, and the hatches and controls resets load in 15 zones), still rooms until the grid conversion.
 
 ### Ids, and a world that persists
 
@@ -395,6 +399,13 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 
 | Date | Decision |
 |---|---|
+| 2026-12-24 | The migration's rules stay empty for now: the engine first, the grid conversion later. Mobs whose sensei the game doesn't know come over as Commoners. |
+| 2026-12-24 | An object's place values may stay room numbers for now (portals between rooms are fine); they should take tiles later. |
+| 2026-12-23 | Every ship lands by a site's name, by the same code; a small ship docking in a larger one is `pilot into`. |
+| 2026-12-23 | Tiles must be able to hold triggers and DG Scripts; it can wait. Prototypes may hold resets, run as one is made. |
+| 2026-12-22 | A landing site is one place, with no random spread; an unknown pad code always aborts the landing. The flyers' and ships' tables keep their differences. |
+| 2026-12-21 | Planets are zones marked with a key, never rooms; a zone's flags are inherited. A number that names nothing (and isn't 0 or -1) may be dropped. |
+| 2026-12-20 | The migration: one SQLite file for everything; pods and capsule houses to their key holders (the last to log in owns); the house system retired for Save Rooms; keys, hatches and controls removed; `pack` sells as before; the rules a Python spec, and anything naming a deleted room stops it. |
 | 2026-12-19 | Every OasisOLC editor comes to the admin panel, cedit, tedit, hsedit and iedit too. |
 | 2026-12-19 | Mobs, objects, shops, guilds and triggers move to JSON first (S9 brought forward), so the panel edits their files' records. |
 | 2026-12-19 | A house record whose mode is "unowned" gives a converted ship no owner: its key holders are authorized. |

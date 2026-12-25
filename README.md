@@ -32,11 +32,68 @@ uv sync              # the game plus the development tools: pytest, ruff, pyrigh
 This creates `py/.venv`, downloading Python 3.15 first if the machine doesn't have it. If uv says it can't find
 3.15, update uv (`uv self update`) and run it again.
 
+### Moving the live game over: the migration
+
+The live game runs the C++ server, on the old files. `dbat.migrate` makes the Python server's whole database of them in
+one step: the accounts, the world, the players and what they carry, the rest of what the game saves, and the players'
+pods and capsule houses as Vehicles and Structures. It does what the next two sections do one at a time, and more. It
+only reads the folder it is given, and gives the same result each time, so it can be run again and again until the
+switch.
+
+**Every night, on a copy.** While the C++ server runs, copy its data folder and migrate the copy:
+
+```sh
+cp -a data /tmp/dbat-copy
+py/.venv/bin/python -m dbat.migrate /tmp/dbat-copy /tmp/dbat-new.sqlite3 --replace --rehearse
+rm -rf /tmp/dbat-copy
+```
+
+- **It takes about two minutes** on the live data, and five with the rehearsal. A copy taken in the middle of a save
+  may be a little off; switch day's isn't.
+- **The new database is written only if nothing stood in the way.** What stops it, each listed with where it is: a
+  mistake in the rules, something that names a room the rules delete (an exit, a landing site, a shop, a start room, a
+  Structure's place, an object's value, a script's line), a deleted Save Room, or the game failing to boot on the
+  result.
+- **The report** goes beside it either way (`/tmp/dbat-new.sqlite3.report.txt`, or where `--report` says). Read it each
+  time: what the game's boot found wrong; every player loaded as the login loads them, with what they carry; each pod
+  and capsule house and what became of it; the keys, hatches and controls taken out; players whose place is now a
+  pod's tile, or gone (they enter where mortals start); and script lines rewritten, or left as they were. It holds
+  players' names, so keep it private.
+- **`--rehearse` then plays it:** the real server and Portal on what was migrated, logging in and playing, through a
+  copyover, a reboot and a crash, as the tests' `dbat.harness.live` does. It needs the copy's `surface.map`. It says
+  whether it passed, and the report gets what it printed.
+- **The rules for the switch** (new zones and what holds them, rooms moved to other zones or deleted, planets, landing
+  sites) go in `py/src/dbat/migrate/spec.py`. It is empty for now, so the world comes over as it is.
+- **To look around the result yourself,** make a folder holding it as `dbat.sqlite3` and a copy of `surface.map`, and
+  start a server on it (`py/.venv/bin/python -m dbat -q -d that/folder`) with ports the live game isn't using.
+
+**Switch day:**
+
+1. A day or so before, stop building, so the last nightly report is what you'll get.
+2. Shut the C++ server down (`shutdown die` in the game), so everything is saved and nothing changes.
+3. Migrate its data folder once more, as above, and read the report.
+4. Put the old folder aside and make the new one. The database and the surface map are all the Python server needs;
+   it makes the rest:
+
+   ```sh
+   mv data data-cpp
+   mkdir data
+   cp /tmp/dbat-new.sqlite3 data/dbat.sqlite3
+   cp data-cpp/surface.map data/
+   ```
+
+5. Start the Python server and the Portal (see [below](#running-it-for-real-autorunsh-and-portalsh)). If players
+   connected to the C++ on another port than 1280, put that port in `portal.toml` first.
+
+**Keep `data-cpp`** somewhere safe and private: its `user/` files hold every password in plain text. It is the only way
+back, as the C++ server can't read the new database. Going back means stopping the Python server and putting
+`data-cpp` back as `data`, which loses everything since the switch.
+
 ### Importing the accounts (once)
 
-Accounts are kept in an SQLite database, `dbat.sqlite3` in the data folder. A world from before that has them in text
-files (`user/*/*.usr`), and the server won't start on it until they are imported. With the game shut down, from the
-folder the server starts in:
+For a world of your own, or to do the migration's steps one at a time. Accounts are kept in an SQLite database,
+`dbat.sqlite3` in the data folder. A world from before that has them in text files (`user/*/*.usr`), and the server
+won't start on it until they are imported. With the game shut down, from the folder the server starts in:
 
 ```sh
 py/.venv/bin/python -m dbat.import_accounts data
@@ -128,8 +185,9 @@ and listed. To make it again, delete the Area in the admin panel. Builders can l
 
 ### Ships and houses as Structures and Vehicles, as a test (optional)
 
-The players' ships and houses can be made into Structures and Vehicles, beside the rooms they are today, to try them
-out on real data. Nothing in the game uses them yet: they stand nowhere, and the rooms and the ship objects stay. On a
+The migration (above) does this for real, with each pod where it stood and its rooms gone. On its own, the players'
+ships and houses can be made into Structures and Vehicles, beside the rooms they are today, to try them out on real
+data. Nothing in the game uses them yet: they stand nowhere, and the rooms and the ship objects stay. On a
 converted world, its players imported too (it needs them, for whose each is), with the game shut down:
 
 ```sh
