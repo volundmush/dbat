@@ -106,3 +106,16 @@ def test_a_content_file_is_named_by_its_zone(old: Path, monkeypatch: pytest.Monk
     (old / "world/triggers/3.json").rename(old / "world/triggers/4.json")
     with pytest.raises(LoadError, match="must agree"):
         load_content_files(game_world_create(), "triggers")
+
+
+def test_a_sensei_the_game_doesnt_know_is_a_commoner(old: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """As the game has always loaded such a mob, and so it's saved: counted, not told as a problem."""
+    mob = old / "world/mob/3.mob"
+    text = mob.read_text()
+    at = text.index("0 0 0 0\n", text.index("#300"))  # gold, experience, race, sensei
+    mob.write_text(text[:at] + "0 0 0 99\n" + text[at + len("0 0 0 0\n") :])
+    assert main([str(old)]) == 0
+    out = capsys.readouterr().out
+    assert "1 mobs had a sensei the game doesn't know, and are Commoners, as it loaded them." in out
+    assert "Invalid class" not in out
+    assert '"sensei": "commoner"' in (old / "world/mobs/3.json").read_text()

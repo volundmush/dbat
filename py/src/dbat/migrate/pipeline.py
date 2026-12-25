@@ -1,21 +1,26 @@
 """The migration's steps (dbat.migrate): a copy of the old data folder made to work in, its old world converted and
-read as dbat.import_world reads it, the spec applied, the world put into a new database, and the game's own boot run
-on that database as the check. The old folder is only read; the new database is moved into place only if all went
-well, and the report is written either way."""
+read as dbat.import_world reads it, and its players and the rest of the game's state as dbat.import_state does; the
+spec applied to both; the world, the state and the accounts put into a new database; and the game's own boot run on
+that database as the check, with every player loaded as the login loads them. The old folder is only read; the new
+database is moved into place only if all went well, and the report is written either way."""
 
 from __future__ import annotations
 
 import contextlib
 import io
 import os
+import re
 import shutil
 import sqlite3
 import tempfile
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
-from dbat.boot import boot_world
+from pydantic import BaseModel
+
+from dbat.boot import boot_db
 from dbat.consts import (
     AREA_FILES,
     CONFIG_FILE,
@@ -32,14 +37,25 @@ from dbat.convert_world import ConvertFailed as WorldFailed
 from dbat.convert_world import convert_world
 from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database
 from dbat.database.world import SqlWorld
+from dbat.entities.character import Character, PlayerSpecials
+from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
+from dbat.import_accounts import ImportFailed as AccountsFailed
+from dbat.import_accounts import ImportReport, import_accounts
+from dbat.import_state import store_state
 from dbat.import_world import Imported, ImportFailed, read_world, store_world
 from dbat.load_error import LoadError
-from dbat.migrate.rules import Applied, Spec, apply_spec
+from dbat.migrate.rules import Applied, Settled, Spec, apply_spec, room_number, settle_state
+from dbat.storage import kept_json
 from dbat.storage.content_json import CONTENT_KINDS
 from dbat.storage.etc import load_config
+from dbat.storage.players import load_player
+from dbat.storage.rent import load_rent
+from dbat.storage.state_files import read_state_files
 from dbat.storage.world import content_folder
 from dbat.storage.world_json import ZoneFile
+from dbat.storage.world_store import WorldKind
+from dbat.structs import GameWorld
 from dbat.util.log import set_logfile
 
 __all__ = ["JSON_FOLDERS", "Migrated", "MigrationFailed", "ZoneShown", "migrate"]
@@ -70,17 +86,36 @@ class ZoneShown:
 
 
 @dataclass
+class PlayersChecked:
+    """Every player loaded from the new database as the login loads them, with what they carry."""
+
+    loaded: int = 0
+    cleaned: list[str] = field(default_factory=list[str])  # who the boot cleaned out (deleted, or away too long)
+    no_file: list[str] = field(default_factory=list[str])  # in the player index, with no player file
+    not_indexed: list[str] = field(default_factory=list[str])  # a player file the index doesn't name: never loaded
+    not_loaded: list[str] = field(default_factory=list[str])  # whose file couldn't be read
+    at_start: list[str] = field(default_factory=list[str])  # whose place is gone: they enter where mortals start
+    objects: int = 0  # what they carry, loaded
+    records: int = 0  # what their rent files hold
+
+
+@dataclass
 class Migrated:
     """What the run did: each step's, in order, as far as it got."""
 
     old: Path
     new: Path
     converted: list[str] = field(default_factory=list[str])  # what the converters said the old files had wrong
+    commoners: list[int] = field(default_factory=list[int])  # mobs whose sensei the game doesn't know, now Commoners
     imported: Imported | None = None
+    state: dict[str, int] = field(default_factory=dict[str, int])  # the state's documents, by kind
     applied: Applied | None = None
+    settled: Settled | None = None
+    accounts: ImportReport | None = None
     zones: list[ZoneShown] = field(default_factory=list[ZoneShown])
     counts: dict[str, int] = field(default_factory=dict[str, int])  # what went in, by kind
     check: list[str] = field(default_factory=list[str])  # what the game's boot said was wrong (SYSERR)
+    players: PlayersChecked | None = None
     stopped: str = ""  # why it was stopped, if it was
 
     def __bool__(self) -> bool:
@@ -108,10 +143,14 @@ def _syserrs(log: str) -> list[str]:
     return list(dict.fromkeys(x.removeprefix("SYSERR: ").strip() for x in lines if x.startswith("SYSERR")))
 
 
-def _check(work: Path, database: Path) -> list[str]:
-    """The game's boot of the world, from the new database: what it said was wrong."""
+def _check(work: Path, database: Path) -> tuple[list[str], PlayersChecked | None]:
+    """The game's boot from the new database, and each player loaded: what the boot said was wrong, and what came of
+    the players. On a copy of the database, as booting and loading a player save."""
+    checked = work / f"check.{DATABASE_FILE}"
+    _checkpoint(database)
+    shutil.copyfile(database, checked)
     log = io.StringIO()
-    engine = open_database(str(database))
+    engine = open_database(str(checked))
     before = set_logfile(log)
     try:
         with contextlib.chdir(work):
@@ -119,19 +158,72 @@ def _check(work: Path, database: Path) -> list[str]:
             g.world_store = SqlWorld(engine)
             g.config_info.CONFFILE = CONFIG_FILE
             load_config(g)
-            boot_world(g)
+            g.no_rent_check = True  # (what every player keeps is counted, a timed-out rent file too)
+            had = {k for doc in g.world_store.all("characters") if isinstance(k := getattr(doc, "key"), str)}  # noqa: B009
+            boot_db(g)
+            booted = _syserrs(log.getvalue())
+            players = _players(g, had)
     except LoadError as e:
-        return [*_syserrs(log.getvalue()), f"the game couldn't boot: {e.text()}"]
+        return [*_syserrs(log.getvalue()), f"the game couldn't boot: {e.text()}"], None
     finally:
         set_logfile(before)
         engine.dispose()
-    return _syserrs(log.getvalue())
+        for suffix in ("", "-wal", "-shm"):
+            Path(f"{checked}{suffix}").unlink(missing_ok=True)
+    return booted, players
+
+
+_RECORD = re.compile(r"^#-?\d+\s*$", re.M)  # an object's record, in a rent file
+
+
+def _players(g: GameWorld, had: set[str]) -> PlayersChecked:
+    """Each player in the index loaded, placed where the login places them, and given what they carry; had: whose
+    player files there were before the boot (which cleans out some, as at every boot)."""
+    from dbat.dg.registry import register_character
+    from dbat.net.login import start_room
+
+    checked = PlayersChecked()
+    there = {k for doc in g.world_store.all("characters") if isinstance(k := getattr(doc, "key"), str)}  # noqa: B009
+    checked.cleaned = sorted(had - there)
+    checked.not_indexed = sorted(there - {entry.name.lower() for entry in g.player_table})
+    for entry in list(g.player_table):
+        if not entry.name:
+            continue  # (one the boot cleaned out)
+        if entry.name.lower() not in there:
+            if entry.name.lower() not in had:
+                checked.no_file.append(entry.name)
+            continue
+        ch = Character(g)
+        clear_char(ch)
+        ch.player_specials = PlayerSpecials()
+        if load_player(entry.name, ch) < 0:
+            checked.not_loaded.append(entry.name)
+            continue
+        checked.loaded += 1
+        if not ch.load_room.exists():
+            checked.at_start.append(entry.name)
+        ch.id = ch.idnum
+        register_character(ch)
+        ch.put_at(start_room(ch))
+        before = len(g.objects)
+        if load_rent(ch) >= 0:
+            checked.objects += len(g.objects) - before
+        kept = g.world_store.get("rents", entry.name.lower())
+        if kept is not None:
+            checked.records += len(_RECORD.findall(kept_json.rent_text(cast("kept_json.RentDocument", kept))))
+        ch.extract()
+    return checked
+
+
+def _checkpoint(database: Path) -> None:
+    """What the database's -wal file holds brought into it."""
+    with contextlib.closing(sqlite3.connect(database)) as c:
+        c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
 
 def _move(database: Path, new: Path) -> None:
     """The finished database put at new, with what its -wal file held brought in first."""
-    with contextlib.closing(sqlite3.connect(database)) as c:
-        c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    _checkpoint(database)
     for suffix in ("-wal", "-shm"):
         Path(f"{database}{suffix}").unlink(missing_ok=True)
         Path(f"{new}{suffix}").unlink(missing_ok=True)
@@ -145,6 +237,7 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
         done.converted += [f"world: {p}" for p in world.problems]
         content = convert_content(work)
         done.converted += [f"content: {p}" for p in content.problems]
+        done.commoners = content.commoners
         log = io.StringIO()
         before = set_logfile(log)
         try:
@@ -155,24 +248,45 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
     except (WorldFailed, ContentFailed, ImportFailed) as e:
         done.stopped = f"the old world couldn't be read: {e}"
         return
+    try:
+        state, state_following = read_state_files(work)
+    except LoadError as e:
+        done.stopped = f"the old players' files couldn't be read: {e.text()}"
+        return
+    done.state = {kind: len(docs) for kind, docs in state.items()}
     done.applied = apply_spec(spec, documents)
+    done.settled = settle_state(done.applied, state, _mortal_start(documents))
     done.zones = [
         ZoneShown(z.number, z.name, z.parent, z.planet, len(z.rooms))
         for z in documents.get("zones", [])
         if isinstance(z, ZoneFile)
     ]
     done.counts = {kind: len(docs) for kind, docs in documents.items()}
-    if not done.applied:
+    if not done.applied or done.settled.blocked:
         done.stopped = "the spec is wrong, or something leads to a room it deletes"
         return
     database = work / DATABASE_FILE
     try:
         store_world(documents, following, database)
+        store_state(state, state_following, database)
     except (ImportFailed, DatabaseError) as e:
-        done.stopped = f"the world couldn't be put in the database: {e}"
+        done.stopped = f"the world and the players couldn't be put in the database: {e}"
         return
-    done.check = _check(work, database)
+    if any(work.glob("user/*/*.usr")):
+        try:
+            done.accounts = import_accounts(work, database)
+        except (AccountsFailed, DatabaseError) as e:
+            done.stopped = f"the accounts couldn't be put in the database: {e}"
+            return
+    done.check, done.players = _check(work, database)
     _move(database, new)
+
+
+def _mortal_start(documents: dict[WorldKind, list[BaseModel]]) -> int:
+    """Where mortals start, as the configuration has it: where a player in a deleted room goes."""
+    config = documents.get("config", [])
+    start = room_number(cast("int | str", getattr(config[0], "mortal_start_room"))) if config else None  # noqa: B009
+    return start if start is not None else 300
 
 
 def migrate(old: Path, new: Path, spec: Spec, *, replace: bool = False) -> Migrated:

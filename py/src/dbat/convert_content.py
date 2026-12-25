@@ -17,6 +17,7 @@ import contextlib
 import dataclasses
 import io
 import os
+import re
 import shutil
 import sys
 from collections.abc import Iterator
@@ -50,6 +51,11 @@ class ConvertFailed(Exception):
 class ConvertReport:
     counts: dict[str, int] = field(default_factory=dict[str, int])  # by kind
     problems: list[str] = field(default_factory=list[str])  # what the old files had that the game couldn't use
+    commoners: list[int] = field(default_factory=list[int])  # mobs whose sensei the game doesn't know: Commoners
+
+
+# a mob whose sensei the game doesn't know, which it has always loaded as a Commoner, and which is saved as one
+_COMMONER = re.compile(r"Invalid class -?\d+ for mob #(\d+)")
 
 
 def read_old_content(g: GameWorld) -> None:
@@ -200,7 +206,10 @@ def convert_content(data_dir: Path) -> ConvertReport:
             shutil.rmtree(_UNFINISHED, ignore_errors=True)
     lines = (line.partition(" :: ")[2] for line in log.getvalue().splitlines())
     # (both loads tell of the same problems: once is enough)
-    report.problems = list(dict.fromkeys(x.removeprefix("SYSERR: ") for x in lines if x.startswith("SYSERR")))
+    told = dict.fromkeys(x.removeprefix("SYSERR: ") for x in lines if x.startswith("SYSERR"))
+    commoners = {line: _COMMONER.fullmatch(line) for line in told}
+    report.problems = [line for line, commoner in commoners.items() if commoner is None]
+    report.commoners = sorted(int(commoner[1]) for commoner in commoners.values() if commoner is not None)
     return report
 
 
@@ -216,6 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     c = report.counts
     print(f"Converted {c['mobs']} mobs, {c['objects']} objects, {c['shops']} shops, {c['guilds']} guilds and "
           f"{c['triggers']} triggers.")  # fmt: skip
+    if report.commoners:
+        print(f"{len(report.commoners)} mobs had a sensei the game doesn't know, and are Commoners, as it loaded them.")
     for problem in report.problems:
         print(f"In the old files, {problem.rstrip('.')}.")
     print(

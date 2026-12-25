@@ -18,7 +18,9 @@ from typing import cast
 from pydantic import BaseModel, ValidationError
 
 from dbat.olc.cedit import CEDIT_OPTIONS, OptionType
+from dbat.storage.character_json import PlayerIndexDocument
 from dbat.storage.content_json import ShopFile
+from dbat.storage.kept_json import SavedRoomDocument
 from dbat.storage.world_json import (
     AreaFile,
     ExitFile,
@@ -37,9 +39,13 @@ __all__ = [
     "PlaceSlot",
     "Planet",
     "Rooms",
+    "Settled",
     "Spec",
     "apply_spec",
     "place_slots",
+    "room_number",
+    "settle_state",
+    "state_place_slots",
 ]
 
 
@@ -100,6 +106,7 @@ class Applied:
     rooms_deleted: int = 0
     problems: list[str] = field(default_factory=list[str])  # where the spec is wrong
     blocked: list[str] = field(default_factory=list[str])  # what leads to a deleted room
+    deleted: set[int] = field(default_factory=set[int])  # the rooms deleted
 
     def __bool__(self) -> bool:
         return not (self.problems or self.blocked)
@@ -168,6 +175,55 @@ def place_slots(documents: dict[WorldKind, list[BaseModel]]) -> Iterator[PlaceSl
     for config in documents.get("config", []):
         for key in _CONFIG_ROOMS:
             yield _attribute(f"the configuration's {key}", config, key)
+
+
+_PLAYER_PLACES = ("load_room", "hometown", "death_room", "buoy_1", "buoy_2", "buoy_3")
+
+
+def state_place_slots(documents: dict[WorldKind, list[BaseModel]]) -> Iterator[PlaceSlot]:
+    """Every place the players' documents hold: where each was, their hometown, where they died, their buoys, and
+    the room of the ship they were in (the player index's)."""
+    for character in documents.get("characters", []):
+        key = cast("str", getattr(character, "key"))  # noqa: B009
+        for name in _PLAYER_PLACES:
+            yield _attribute(f"player {key}'s {name.replace('_', ' ')}", character, name)
+    for index in cast("list[PlayerIndexDocument]", documents.get("player_index", [])):
+        for entry in index.players:
+            yield _attribute(f"player {entry.name.lower()}'s ship room", entry, "ship_room")
+
+
+def room_number(v: int | str | None) -> int | None:
+    """The room a place names (not a tile, or nothing)."""
+    if isinstance(v, int):
+        return v
+    if isinstance(v, str) and v.strip().lstrip("-").isdecimal():
+        return int(v)
+    return None
+
+
+@dataclass
+class Settled:
+    """What became of the state's places."""
+
+    to_start: list[str] = field(default_factory=list[str])  # places in a deleted room, now the mortal start room
+    blocked: list[str] = field(default_factory=list[str])  # what is kept in a deleted room
+
+
+def settle_state(applied: Applied, documents: dict[WorldKind, list[BaseModel]], start: int) -> Settled:
+    """The state's documents, after the spec: a player's place in a deleted room becomes start (where mortals start),
+    as it is written there; a Save Room's objects in a deleted room would be lost, so they block."""
+    settled = Settled()
+    if not applied.deleted:
+        return settled
+    for slot in state_place_slots(documents):
+        v = slot.get()
+        if room_number(v) in applied.deleted:
+            slot.set(start if isinstance(v, int) else str(start))
+            settled.to_start.append(f"{slot.where} was room {v}")
+    for kept in cast("list[SavedRoomDocument]", documents.get("saved_rooms", [])):
+        if kept.room in applied.deleted:
+            settled.blocked.append(f"room {kept.room} is deleted, and it keeps objects (a Save Room's)")
+    return settled
 
 
 # ---- applying the spec -----------------------------------------------------------------------------------------
@@ -279,6 +335,7 @@ def apply_spec(spec: Spec, documents: dict[WorldKind, list[BaseModel]]) -> Appli
             applied.settings_set += 1
     applied.problems += [f"zone #{n} is in itself, through its parents" for n in world.loops()]
     deleted = {r.number for ref in spec.deleted for _, r in world.rooms(ref, f"deleting {_show(ref)}")}
+    applied.deleted = deleted
     for ref, to in spec.moved.items():
         what = f"moving {_show(ref)}"
         target = world.zone(to, what)
@@ -298,6 +355,6 @@ def apply_spec(spec: Spec, documents: dict[WorldKind, list[BaseModel]]) -> Appli
     world.zones.sort(key=lambda z: z.number)
     if deleted:
         for slot in place_slots(documents):
-            if (v := slot.get()) in deleted:
+            if room_number(v := slot.get()) in deleted:
                 applied.blocked.append(f"{slot.where} leads to room {v}, which is deleted")
     return applied

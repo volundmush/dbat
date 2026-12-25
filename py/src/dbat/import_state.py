@@ -15,6 +15,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
 from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database
@@ -25,7 +26,7 @@ from dbat.settings import SettingsError, load_settings
 from dbat.storage.state_files import read_state_files
 from dbat.storage.world_store import WorldKind
 
-__all__ = ["import_state", "main"]
+__all__ = ["import_state", "main", "store_state"]
 
 
 def import_state(data_dir: Path, database: Path | None = None) -> dict[WorldKind, int]:
@@ -35,7 +36,14 @@ def import_state(data_dir: Path, database: Path | None = None) -> dict[WorldKind
         documents, following = read_state_files(data_dir)
     except LoadError as e:
         raise ImportFailed(e.text()) from None
-    engine = open_database(str(database or data_dir / DATABASE_FILE))
+    store_state(documents, following, database or data_dir / DATABASE_FILE)
+    return {kind: len(docs) for kind, docs in documents.items()}
+
+
+def store_state(documents: dict[WorldKind, list[BaseModel]], following: dict[WorldKind, int], database: Path) -> None:
+    """The state's documents (read_state_files()) put into the database in place of its state, and read back:
+    ImportFailed if they didn't come back the same."""
+    engine = open_database(str(database))
     try:
         store = SqlWorld(engine)
         store.replace_state(documents, following)
@@ -49,7 +57,6 @@ def import_state(data_dir: Path, database: Path | None = None) -> dict[WorldKind
         raise ImportFailed(f"the database refused: {e.__cause__ or e}") from e
     finally:
         engine.dispose()
-    return {kind: len(docs) for kind, docs in documents.items()}
 
 
 def main(argv: list[str] | None = None) -> int:
