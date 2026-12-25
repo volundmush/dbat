@@ -1,7 +1,9 @@
 """dbat.convert_property on the fixture world, with a player's ship and a house made in it and saved as the game saves
 them (rooms and objects, what their rooms keep, the old etc/hcontrol, a rent file holding the ship's key): a Vehicle
 and a Structure made beside the rooms, standing nowhere, each tile and object as in its room, the owner and the key
-holder; booted, and visited with goto; not made twice."""
+holder; booted, and visited with goto; not made twice. And the migration's step (dbat/migrate/property.py) on the
+same world: the ship a Vehicle where it stood, owned by the holder of its key who logged in last, its key, hatch and
+controls gone, its rooms no longer Save Rooms, a player in it on its tile; a pod with nothing stored inside deleted."""
 
 from __future__ import annotations
 
@@ -9,6 +11,7 @@ import json
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -35,6 +38,9 @@ from dbat.export import export_world
 from dbat.harness import th
 from dbat.legacy import hcontrol
 from dbat.legacy.hcontrol import House
+from dbat.migrate.property import convert_pods_and_houses
+from dbat.storage import kept_json
+from dbat.storage.character_json import PlayerIndexDocument
 from dbat.storage.rent import write_rent
 from dbat.storage.save_rooms import save_room
 from dbat.storage.world import save_objects, save_zone
@@ -165,3 +171,65 @@ def test_booted_and_visited(converted: GameWorld) -> None:
     seen = re.sub(r"@.", "", th.th_output(staff))
     assert "A cabin" in seen and "a chair" in seen.lower()
     assert g.at(385).place is not None and any(o.item_number == obj_vnum(CHAIR) for o in g.at(385).contents)  # (as was)
+
+
+# ---- the migration's step --------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def migrating() -> Iterator[GameWorld]:
+    """The world above, with a second holder of the ship's key who logged in later, and the first in its cabin."""
+    g = th.th_boot_at(WHEN)
+    _saved_world(g)
+    later = th.th_player(g, "Later", AdminLevel.MORTAL)
+    later.inventory.add(g.read_object(obj_vnum(KEY)))
+    assert write_rent(later, Rent.CRASH, 0, "crashsave")
+    th.th_stop(g)  # (which saves everyone, as logging in now, nowhere)
+    store = g.world_store
+    index = cast("PlayerIndexDocument", store.all("player_index")[0])
+    for entry in index.players:
+        entry.last_logon += 100 if entry.name == "later" else 0
+    store.replace("player_index", [index])
+    keyholder = nn(store.get("characters", "keyholder"))
+    setattr(keyholder, "load_room", "385")  # noqa: B010
+    store.save("characters", [keyholder])
+    yield g
+    th.th_shutdown(g)
+
+
+def _held(g: GameWorld, name: str) -> list[int | None]:
+    rent = cast("kept_json.RentDocument", g.world_store.get("rents", name.lower()))
+    return [r.object for r in rent.objects]
+
+
+def test_the_migration_makes_the_ship_a_vehicle_where_it_stood(migrating: GameWorld) -> None:
+    done = convert_pods_and_houses(Path.cwd(), Path(DATABASE_FILE))
+    assert [(o.what, o.became, o.made, o.standing, o.owner, o.authorized, o.objects) for o in done.outcomes] == [
+        ("a little pod, room 384", "owned", "Vehicle #V1", "room 300", "later", 1, 1)
+    ]  # (the house of rooms 386 and 387 is no capsule house: they stay Save Rooms)
+    assert done.removed == {"from the rent files": 2}  # (what its rooms kept is on its tiles, or gone whole)
+    assert done.save_rooms_ended == 2 and done.players_moved == ["player keyholder's load room, room 385, is #V1:0:1:0"]
+    g = th.th_start_again(WHEN)
+    ship = g.vehicles[1]
+    later, keyholder = nn(th.th_existing_player(g, "Later")), nn(th.th_existing_player(g, "Keyholder"))
+    assert ship.standing == g.at(300) and ship.owner == later.idnum and ship.authorized == {keyholder.idnum}
+    assert KEY not in _held(g, "Later") and KEY not in _held(g, "Keyholder")
+    assert g.world_store.get("saved_rooms", 384) is None and g.world_store.get("saved_rooms", 386) is not None
+    assert RoomFlag.SAVE not in nn(g.room(room_vnum(385))).room_flags
+    assert RoomFlag.SAVE in nn(g.room(room_vnum(386))).room_flags
+    assert str(keyholder.load_room) == "#V1:0:1:0"
+    chairs = [o for t in ship.tiles.values() for o in g.objects_in(t.contents) if o.item_number == obj_vnum(CHAIR)]
+    assert len(chairs) == 1 and not any(o.type_flag is ItemType.HATCH for o in g.at(384).contents)
+
+
+def test_a_pod_with_nothing_stored_inside_is_deleted(migrating: GameWorld) -> None:
+    store = migrating.world_store
+    cabin = cast("kept_json.SavedRoomDocument", store.get("saved_rooms", 385))
+    cabin.objects = [r for r in cabin.objects if r.object != CHAIR]  # (its controls alone)
+    store.save("saved_rooms", [cabin])
+    done = convert_pods_and_houses(Path.cwd(), Path(DATABASE_FILE))
+    assert [(o.what, o.became, o.made) for o in done.outcomes] == [("a little pod, room 384", "deleted", "")]
+    g = th.th_start_again(WHEN)
+    assert not g.vehicles and KEY not in _held(g, "Later")
+    assert g.world_store.get("saved_rooms", 384) is None and g.world_store.get("saved_rooms", 385) is None
+    assert str(nn(th.th_existing_player(g, "Keyholder")).load_room) == "#R385"  # (as it was: a room)

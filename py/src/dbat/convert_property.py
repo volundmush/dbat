@@ -127,7 +127,7 @@ class PropertyReport:
 
 
 @dataclass(slots=True)
-class _Set:
+class RoomSet:
     """Rooms that become one Grid."""
 
     rooms: dict[Coordinates, room_vnum]
@@ -142,7 +142,7 @@ class _Set:
 # ---- placing rooms ----
 
 
-def _placed(g: GameWorld, start: room_vnum, members: set[room_vnum]) -> dict[Coordinates, room_vnum]:
+def placed(g: GameWorld, start: room_vnum, members: set[room_vnum]) -> dict[Coordinates, room_vnum]:
     """The rooms at the coordinates their compass exits give, start at 0:0:0; one that can't be placed so (reached
     only another way, or its place taken) starts again beyond the others."""
     at: dict[room_vnum, Coordinates] = {}
@@ -207,7 +207,7 @@ def _self(g: GameWorld, kind: GridKind, at: Coordinates) -> Location:
     return Location(g, None, GridRef(kind, None), at)
 
 
-def _layout(g: GameWorld, kind: GridKind, s: _Set) -> Prototype:
+def _layout(g: GameWorld, kind: GridKind, s: RoomSet) -> Prototype:
     """The rooms' Layout: a Shape for each room with its look, an override with its extra descriptions and whichever
     of its exits the tiles don't work out."""
     p = Prototype(g, kind=kind, destination=s.destination)
@@ -273,7 +273,7 @@ def _expected_ways(
     return out
 
 
-def _check(layout: Prototype, g: GameWorld, s: _Set) -> list[str]:
+def _check(layout: Prototype, g: GameWorld, s: RoomSet) -> list[str]:
     """Where a tile isn't as its room is."""
     wrong: list[str] = []
     where = s.where
@@ -303,9 +303,15 @@ def _check(layout: Prototype, g: GameWorld, s: _Set) -> list[str]:
 
 
 def _comparable(p: Prototype) -> dict[str, object]:
-    """What makes two layouts the same (not what it's called, nor its fuel)."""
+    """What makes two layouts the same (not what it's called, nor its fuel, nor its resets)."""
     kept = ("description", "tile_name", "sector", "flags", "destination", "shapes", "overrides", "controls")
-    return {k: v for k, v in world_json.prototype_document(p).model_dump().items() if k in kept}
+    out = {k: v for k, v in world_json.prototype_document(p).model_dump().items() if k in kept}
+    # (nor what its resets put in one as it's made: one made from rooms has what lay in them)
+    overrides = [
+        {k: v for k, v in o.items() if k != "resets"} for o in cast("list[dict[str, object]]", out["overrides"])
+    ]
+    out["overrides"] = [o for o in overrides if any(v not in (None, {}) for k, v in o.items() if k != "at")]
+    return out
 
 
 # ---- what it is called ----
@@ -343,12 +349,12 @@ def _named_as(p: Prototype, obj: ObjectTemplate | None, name: str) -> None:
 
 
 @dataclass(slots=True)
-class _Made:
+class Made:
     """One to be made: its rooms, and what it takes from them."""
 
     kind: GridKind
     model: str
-    rooms: _Set
+    rooms: RoomSet
     stood: Location = NOWHERE
     hatch: Hatch = Hatch.CLOSED
     records: list[House] = field(default_factory=lambda: [])
@@ -366,7 +372,7 @@ def _hatch_of(obj: Object) -> Hatch:
     )
 
 
-def _boot(g: GameWorld) -> list[House]:
+def boot_with_houses(g: GameWorld) -> list[House]:
     """The world, the players and the house records (the old etc/hcontrol), and what their rooms keep, as the house
     system loaded them (a record whose owner or room is gone, or whose room has one already, passed over)."""
     g.config_info.CONFFILE = CONFIG_FILE
@@ -390,9 +396,9 @@ def _in_zone(g: GameWorld, n: room_vnum, zone: int) -> bool:
     return held is not None and held.number.value == zone
 
 
-def _ships(g: GameWorld, records: dict[room_vnum, House]) -> list[_Made]:
+def ships_in_play(g: GameWorld, records: dict[room_vnum, House]) -> list[Made]:
     """Each ship in play: put back where it stands by its hatch, lying in a house room."""
-    made: list[_Made] = []
+    made: list[Made] = []
     models: dict[str, ObjectTemplate] = {}
     for proto in sorted(
         (p for p in g.object_prototypes.all() if p.type_flag is ItemType.VEHICLE and p.item_number is not None),
@@ -416,7 +422,7 @@ def _ships(g: GameWorld, records: dict[room_vnum, House]) -> list[_Made]:
         if g.room(inside) is None or inside.value in POOL:
             continue
         members = _joined(g, inside)
-        s = _Set(_placed(g, inside, members))
+        s = RoomSet(placed(g, inside, members))
         controls = next(
             (
                 o
@@ -428,7 +434,7 @@ def _ships(g: GameWorld, records: dict[room_vnum, House]) -> list[_Made]:
         )
         model = _plain(_unnumbered(proto.short_description))
         made.append(
-            _Made(
+            Made(
                 GridKind.VEHICLE,
                 model,
                 s,
@@ -445,9 +451,9 @@ def _ships(g: GameWorld, records: dict[room_vnum, House]) -> list[_Made]:
     return made
 
 
-def _houses(g: GameWorld, records: dict[room_vnum, House], taken: set[room_vnum]) -> list[_Made]:
+def _houses(g: GameWorld, records: dict[room_vnum, House], taken: set[room_vnum]) -> list[Made]:
     """Each other house: the rooms of its records joined by their exits, entered where one leads out."""
-    made: list[_Made] = []
+    made: list[Made] = []
     left = sorted((n for n in records if n not in taken), key=lambda n: n.value)
     done: set[room_vnum] = set()
     for n in left:
@@ -467,15 +473,15 @@ def _houses(g: GameWorld, records: dict[room_vnum, House], taken: set[room_vnum]
             stood, dropped = e.to_room, {(entrance, way)}
             if ExitFlag.ISDOOR not in e.exit_info:  # (a door is closed, or locked, by its zone's resets, not saved)
                 hatch = Hatch.OPEN
-        s = _Set(_placed(g, entrance, members), dropped=dropped)
+        s = RoomSet(placed(g, entrance, members), dropped=dropped)
         name = nn_room(g, min(members, key=lambda r: r.value)).name.split(" - ")[0]
         made.append(
-            _Made(GridKind.STRUCTURE, _plain(name), s, stood=stood, hatch=hatch, records=[records[m] for m in members])
+            Made(GridKind.STRUCTURE, _plain(name), s, stood=stood, hatch=hatch, records=[records[m] for m in members])
         )
     return made
 
 
-def _key_holders(g: GameWorld, keys: set[int]) -> dict[int, set[int]]:
+def key_holders(g: GameWorld, keys: set[int]) -> dict[int, set[int]]:
     """By key, the players holding one in their rent file."""
     out: dict[int, set[int]] = {k: set() for k in keys}
     for p in g.player_table:
@@ -506,20 +512,20 @@ def _signature(g: GameWorld, ids: Iterable[int] | IdList) -> list[object]:
     )
 
 
-def _model_prototype(g: GameWorld, m: _Made, report: PropertyReport) -> Prototype:
+def model_prototype(g: GameWorld, m: Made, report: PropertyReport) -> Prototype:
     """The model's prototype, from its first ship's rooms (or this one's, if that has none)."""
     shelf = g.prototypes(m.kind)
     s = m.rooms
     if m.first is not None and g.room(room_vnum(m.first.value[VAL_VEHICLE_ROOM])) is not None:
         start = room_vnum(m.first.value[VAL_VEHICLE_ROOM])
-        s = _Set(_placed(g, start, _joined(g, start)))
+        s = RoomSet(placed(g, start, _joined(g, start)))
     p = _layout(g, m.kind, s)
     p.number = shelf.next
     _named_as(p, m.first, m.model)
     if m.controls is not None:
-        controls_at = _controls_at(g, m)
-        if controls_at is not None and p.has_tile(controls_at):  # (the first ship's rooms laid out as this one's)
-            p.controls = controls_at
+        at = controls_at(g, m)
+        if at is not None and p.has_tile(at):  # (the first ship's rooms laid out as this one's)
+            p.controls = at
         proto = g.obj_proto(m.controls.item_number) if m.controls.item_number is not None else None
         p.fuel = max(m.controls.value[VAL_CONTROL_FUEL], proto.value[VAL_CONTROL_FUEL] if proto is not None else 0)
         p.speed = m.controls.value[VAL_CONTROL_ENGINE] if 0 <= m.controls.value[VAL_CONTROL_ENGINE] <= 5 else 0
@@ -529,7 +535,7 @@ def _model_prototype(g: GameWorld, m: _Made, report: PropertyReport) -> Prototyp
     return p
 
 
-def _write_prototype(g: GameWorld, p: Prototype, s: _Set, report: PropertyReport) -> None:
+def _write_prototype(g: GameWorld, p: Prototype, s: RoomSet, report: PropertyReport) -> None:
     text = world_json.prototype_dumps(p)
     again = world_json.prototype_loads(game_world_create(), p.kind, f"{prototype_folder(p.kind)}{p.number}.json", text)
     again.world = g
@@ -546,23 +552,38 @@ def _write_prototype(g: GameWorld, p: Prototype, s: _Set, report: PropertyReport
         report.structure_prototypes += 1
 
 
-def _make(g: GameWorld, m: _Made, prototype: Prototype, holders: dict[int, set[int]], report: PropertyReport) -> None:
-    """The Structure or Vehicle, written and read back, its tiles and objects checked."""
+def old_owners(g: GameWorld, m: Made, holders: dict[int, set[int]]) -> tuple[int | None, set[int]]:
+    """Who owns one and who may use it, as this test copy has it: the owner of its records, if they're owned, and as
+    authorized, its records' guests and whoever holds its key."""
+    owners = [h.owner for h in m.records if h.mode is not HouseMode.UNOWNED and g.player_name(h.owner) is not None]
+    authorized = {i for h in m.records for i in h.guests if g.player_name(i) is not None}
+    if m.key is not None:
+        authorized |= holders.get(m.key, set())
+    return (owners[0] if owners else None), authorized
+
+
+def make_from_rooms(
+    g: GameWorld,
+    m: Made,
+    prototype: Prototype,
+    owners: tuple[int | None, set[int]],
+    report: PropertyReport,
+    *,
+    left_out: frozenset[obj_vnum] = frozenset(),
+) -> Structure:
+    """The Structure or Vehicle, written and read back, its tiles and objects checked: owners, its owner and those
+    authorized; what lies in its rooms on its tiles, but its controls, its hatch and the objects left_out."""
     shelf = g.instances(m.kind)
     s = Structure(g, kind=m.kind, number=shelf.next, prototype=prototype.number)
     own = _layout(g, m.kind, m.rooms)
-    own.controls = _controls_at(g, m)
+    own.controls = controls_at(g, m)
     _named_as(own, m.first, m.model)
     own.fuel, own.speed, own.number = prototype.fuel, prototype.speed, prototype.number
     own.warps = prototype.warps
     if _comparable(own) != _comparable(prototype):
         s.special = own
         report.specials += 1
-    owners = [h.owner for h in m.records if h.mode is not HouseMode.UNOWNED and g.player_name(h.owner) is not None]
-    s.owner = owners[0] if owners else None
-    s.authorized = {i for h in m.records for i in h.guests if g.player_name(i) is not None}
-    if m.key is not None:
-        s.authorized |= holders.get(m.key, set())
+    s.owner, s.authorized = owners[0], set(owners[1])
     if s.owner is not None:
         s.authorized.discard(s.owner)
     if m.controls is not None:
@@ -576,10 +597,14 @@ def _make(g: GameWorld, m: _Made, prototype: Prototype, holders: dict[int, set[i
     s.hatch = m.hatch
     shelf[s.number] = s
     shelf.next = s.number + 1
-    left_out = {o.id for o in (m.controls, m.hatch_object) if o is not None}
+    skipped = {o.id for o in (m.controls, m.hatch_object) if o is not None}
     wanted: dict[Coordinates, list[object]] = {}
     for at, n in m.rooms.rooms.items():
-        moving = [o for o in g.at(n.value).contents if o.id not in left_out and o.type_flag is not ItemType.VEHICLE]
+        moving = [
+            o
+            for o in g.at(n.value).contents
+            if o.id not in skipped and o.type_flag is not ItemType.VEHICLE and o.item_number not in left_out
+        ]
         wanted[at] = _signature(g, [o.id for o in moving])
         tile = s.tile(at)
         assert tile is not None
@@ -616,9 +641,10 @@ def _make(g: GameWorld, m: _Made, prototype: Prototype, holders: dict[int, set[i
         for e in o.exits.values()
         if e is not None and e.to_room.grid is None
     )
+    return again
 
 
-def _controls_at(g: GameWorld, m: _Made) -> Coordinates | None:
+def controls_at(g: GameWorld, m: Made) -> Coordinates | None:
     """The tile its controls lie on."""
     if m.controls is None:
         return None
@@ -645,7 +671,7 @@ def _furnished(g: GameWorld, p: Prototype, at: Coordinates | None) -> None:
     p.overrides.setdefault(at, TileOverride()).resets.append(LoadObject(_SINK, limit=MAX_DUPLICATES))
 
 
-def _left_out(g: GameWorld, records: dict[room_vnum, House], made: list[_Made]) -> Iterator[str]:
+def _left_out(g: GameWorld, records: dict[room_vnum, House], made: list[Made]) -> Iterator[str]:
     converted = {n for m in made for n in m.rooms.rooms.values()}
     game = [n for n in records if _in_zone(g, n, _GAME_ZONE)]
     if game:
@@ -675,6 +701,27 @@ def _left_out(g: GameWorld, records: dict[room_vnum, House], made: list[_Made]) 
         yield f"triggers in {_count(len(triggered), 'room')}, as a tile can't have them yet"
 
 
+def capsule_prototypes(g: GameWorld, report: PropertyReport) -> dict[int, Prototype]:
+    """A prototype for each kind of capsule house (CAPSULES), of its first house's rooms, by that room's number."""
+    made: dict[int, Prototype] = {}
+    for first, size, name, capsule, price in CAPSULES:
+        if g.room(room_vnum(first)) is None:
+            continue
+        s = RoomSet(
+            placed(g, room_vnum(first), {room_vnum(n) for n in range(first, first + size) if g.room(room_vnum(n))})
+        )
+        p = _layout(g, GridKind.STRUCTURE, s)
+        p.number = g.structure_prototypes.next
+        house = g.obj_proto(obj_vnum(18802 if first == 18800 else first + 1))
+        _named_as(p, house, name)
+        p.name = name
+        p.capsule, p.price = obj_vnum(capsule), price  # (deploy makes one from its capsule, pack sells it)
+        _furnished(g, p, s.where.get(room_vnum(first + 1)))
+        _write_prototype(g, p, s, report)
+        made[first] = p
+    return made
+
+
 PLAYERS_NOT_IMPORTED = (
     "the database has no players: with the game shut down, run python -m dbat.import_state on the data folder "
     '(README.md, "Converting the world")'
@@ -701,7 +748,7 @@ def _convert(report: PropertyReport) -> None:
 def _convert_in(g: GameWorld, report: PropertyReport) -> None:
     if not g.world_store.all("player_index"):
         raise ConvertFailed(PLAYERS_NOT_IMPORTED)  # (whose the houses and pods are)
-    kept = _boot(g)
+    kept = boot_with_houses(g)
     if any(s.old_rooms for kind in GridKind if kind is not GridKind.AREA for s in g.instances(kind).values()):
         raise ConvertFailed(
             "some were made from rooms already: to make them again, delete them and the prototypes they were made "
@@ -709,31 +756,18 @@ def _convert_in(g: GameWorld, report: PropertyReport) -> None:
         )
     records = {h.vnum: h for h in kept if isinstance(h.vnum, room_vnum)}
     candidates = {n: h for n, h in records.items() if not _in_zone(g, n, _GAME_ZONE) and n.value not in POOL}
-    ships = _ships(g, records)
+    ships = ships_in_play(g, records)
     taken = {n for m in ships for n in m.rooms.rooms.values()}
     houses = _houses(g, {n: h for n, h in candidates.items() if RoomFlag.SHIP not in nn_room(g, n).room_flags}, taken)
     made = ships + houses
-    for first, size, name, capsule, price in CAPSULES:
-        if g.room(room_vnum(first)) is None:
-            continue
-        s = _Set(
-            _placed(g, room_vnum(first), {room_vnum(n) for n in range(first, first + size) if g.room(room_vnum(n))})
-        )
-        p = _layout(g, GridKind.STRUCTURE, s)
-        p.number = g.structure_prototypes.next
-        house = g.obj_proto(obj_vnum(18802 if first == 18800 else first + 1))
-        _named_as(p, house, name)
-        p.name = name
-        p.capsule, p.price = obj_vnum(capsule), price  # (deploy makes one from its capsule, pack sells it)
-        _furnished(g, p, s.where.get(room_vnum(first + 1)))
-        _write_prototype(g, p, s, report)
-    holders = _key_holders(g, {m.key for m in made if m.key is not None})
+    capsule_prototypes(g, report)
+    holders = key_holders(g, {m.key for m in made if m.key is not None})
     prototypes: dict[tuple[GridKind, str], Prototype] = {}
     for m in made:
         prototype = prototypes.get((m.kind, m.model))
         if prototype is None:
-            prototype = prototypes[(m.kind, m.model)] = _model_prototype(g, m, report)
-        _make(g, m, prototype, holders, report)
+            prototype = prototypes[(m.kind, m.model)] = model_prototype(g, m, report)
+        make_from_rooms(g, m, prototype, old_owners(g, m, holders), report)
     report.left_out = list(_left_out(g, records, made))
 
 

@@ -140,8 +140,11 @@ Under `py/src/dbat`:
   deleted room becomes where mortals start, and a Save Room that is deleted stops it. The check is the game's whole
   boot on the result, then every player loaded as the login loads them, with what they carry. Anything that still
   leads to a deleted room (an exit, an orbit, a landing site, a shop, a start room) stops it; the report beside the
-  new file lists what each step did and what stood in the way. Two runs give the same export. Pods and capsule houses
-  are still to come (M8b); the spec stays empty until the grid is converted.
+  new file lists what each step did and what stood in the way. Two runs give the same export. Pods in play and
+  capsule houses become Vehicles and Structures (`migrate/property.py`, by `convert_property`'s machinery): owned by
+  the key holder who logged in last, the others authorized; one with nothing stored inside isn't made; keys, hatches,
+  controls and ship objects leave the rent files and Save Rooms, and the converted rooms' resets. The world's other
+  ships (hatches loaded by resets in 15 zones) stay as they are until the grid is converted; so does the spec, empty.
 - **So is the rest of `etc/`** (`storage/etc_json.py`): the clock, the toplist, the bans, the disabled commands, the
   mail, the auction and the boards, each a document by name with its lists as rows, read and
   checked the same way (live's all read by name); the logs players write to (`storage/reports.py`), an entry a row, an

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable
 
 from dbat.migrate.pipeline import Migrated
+from dbat.migrate.property import Property
 
 __all__ = ["report_text", "summary"]
 
@@ -29,6 +31,34 @@ def summary(done: Migrated) -> str:
         )
         + "."
     )
+
+
+def _pods_and_houses(h: Property) -> list[str]:
+    tally = Counter((o.what.partition(", room")[0], o.became) for o in h.outcomes)
+    lines = ["The pods and capsule houses: " + (", ".join(f"{n} {what} {became}" for (what, became), n in
+                                                          sorted(tally.items())) or "none"), ""]  # fmt: skip
+    shown = [
+        f"{o.what}: {o.became}"
+        + (f", {o.made} at {o.standing}" if o.made else "")
+        + (f", owned by {o.owner}" if o.owner else "")
+        + (f", {o.authorized} authorized" if o.authorized else "")
+        + (f", {o.objects} objects" if o.made else "")
+        for o in h.outcomes
+    ]
+    lines += _listed("Each one", shown)
+    removed = [f"{n} {where}" for where, n in sorted(h.removed.items())]
+    if h.not_removed:
+        removed.append(f"{h.not_removed} left in rent files or Save Rooms kept as text")
+    lines += _listed("Keys, hatches, controls and ship objects taken out", removed)
+    lines += _listed("Keys kept, as they open a door in the world too", [f"#{k}" for k in h.keys_kept])
+    lines += _listed("Players' places now a tile", h.players_moved)
+    lines += [
+        f"Rooms made into one, or deploy's: {h.save_rooms_ended} no longer Save Rooms, "
+        f"{h.resets_removed} resets taken out",
+        "",
+    ]
+    lines += _listed("What the game logged as wrong meanwhile", h.log)
+    return lines
 
 
 def report_text(done: Migrated) -> str:
@@ -59,6 +89,8 @@ def report_text(done: Migrated) -> str:
     if done.accounts is not None:
         lines += [f"The accounts: {done.accounts.accounts}, with {done.accounts.customs} customs", ""]
         lines += _listed("Left out of the accounts", done.accounts.left_out)
+    if (h := done.pods_and_houses) is not None:
+        lines += _pods_and_houses(h)
     if not done.stopped:
         lines += _listed("What the game's boot found wrong", done.check)
     if (p := done.players) is not None:

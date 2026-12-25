@@ -33,6 +33,7 @@ from dbat.consts import (
 )
 from dbat.convert_content import ConvertFailed as ContentFailed
 from dbat.convert_content import convert_content
+from dbat.convert_space import ConvertFailed as PropertyFailed
 from dbat.convert_world import ConvertFailed as WorldFailed
 from dbat.convert_world import convert_world
 from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database
@@ -45,6 +46,7 @@ from dbat.import_accounts import ImportReport, import_accounts
 from dbat.import_state import store_state
 from dbat.import_world import Imported, ImportFailed, read_world, store_world
 from dbat.load_error import LoadError
+from dbat.migrate.property import Property, convert_pods_and_houses
 from dbat.migrate.rules import Applied, Settled, Spec, apply_spec, room_number, settle_state
 from dbat.storage import kept_json
 from dbat.storage.content_json import CONTENT_KINDS
@@ -116,6 +118,7 @@ class Migrated:
     counts: dict[str, int] = field(default_factory=dict[str, int])  # what went in, by kind
     check: list[str] = field(default_factory=list[str])  # what the game's boot said was wrong (SYSERR)
     players: PlayersChecked | None = None
+    pods_and_houses: Property | None = None  # what became of the pods and capsule houses
     stopped: str = ""  # why it was stopped, if it was
 
     def __bool__(self) -> bool:
@@ -138,7 +141,7 @@ def _copy(old: Path, work: Path) -> None:
     shutil.copytree(old, work, symlinks=False, ignore=_ignored(old), dirs_exist_ok=True)
 
 
-def _syserrs(log: str) -> list[str]:
+def syserrs(log: str) -> list[str]:
     lines = (line.partition(" :: ")[2] for line in log.splitlines())
     return list(dict.fromkeys(x.removeprefix("SYSERR: ").strip() for x in lines if x.startswith("SYSERR")))
 
@@ -161,10 +164,10 @@ def _check(work: Path, database: Path) -> tuple[list[str], PlayersChecked | None
             g.no_rent_check = True  # (what every player keeps is counted, a timed-out rent file too)
             had = {k for doc in g.world_store.all("characters") if isinstance(k := getattr(doc, "key"), str)}  # noqa: B009
             boot_db(g)
-            booted = _syserrs(log.getvalue())
+            booted = syserrs(log.getvalue())
             players = _players(g, had)
     except LoadError as e:
-        return [*_syserrs(log.getvalue()), f"the game couldn't boot: {e.text()}"], None
+        return [*syserrs(log.getvalue()), f"the game couldn't boot: {e.text()}"], None
     finally:
         set_logfile(before)
         engine.dispose()
@@ -244,7 +247,7 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
             documents, following, done.imported = read_world(work)
         finally:
             set_logfile(before)
-        done.converted += [f"import: {p}" for p in _syserrs(log.getvalue())]
+        done.converted += [f"import: {p}" for p in syserrs(log.getvalue())]
     except (WorldFailed, ContentFailed, ImportFailed) as e:
         done.stopped = f"the old world couldn't be read: {e}"
         return
@@ -278,6 +281,11 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
         except (AccountsFailed, DatabaseError) as e:
             done.stopped = f"the accounts couldn't be put in the database: {e}"
             return
+    try:
+        done.pods_and_houses = convert_pods_and_houses(work, database)
+    except (PropertyFailed, LoadError, DatabaseError) as e:
+        done.stopped = f"the pods and capsule houses couldn't be made: {e.text() if isinstance(e, LoadError) else e}"
+        return
     done.check, done.players = _check(work, database)
     _move(database, new)
 
