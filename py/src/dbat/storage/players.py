@@ -114,7 +114,7 @@ def save_index(g: GameWorld) -> None:
 def delete_player_files(name: str, g: GameWorld | None = None) -> None:
     """Everything kept for the player called name: their documents, and their files still kept as files."""
     if g is not None:
-        for kind in ("characters", "aliases", "variables", "intros", "senses"):
+        for kind in ("characters", "aliases", "variables", "intros", "senses", "rents"):  # (all with the first)
             stored(
                 g, lambda kind=kind: g.world_store.delete(kind, _key(name)), f"SYSERR: Couldn't delete {name}'s {kind}"
             )
@@ -193,6 +193,7 @@ def save_player(ch: Character) -> None:
     if ch.trp < ch.rp:
         ch.trp = ch.rp
     if d is not None and d.account.user:
+        ch.loguser = d.account.user  # (whose it is: kept when it is saved without a connection)
         d.save_account()
 
     # remove affects from eq and spells (from char_to_store)
@@ -203,8 +204,6 @@ def save_player(ch: Character) -> None:
         copy.copy(ch.affected[i]) if i < len(ch.affected) else Affect(bitvector=AffFlag.DONTUSE)  # type 0: none
         for i in range(MAX_AFFECT)
     ]
-
-    save_variables(ch)
 
     if len(ch.affected) > MAX_AFFECT + 1:
         mud_log("SYSERR: WARNING: OUT OF STORE ROOM FOR AFFECTED TYPES!!!")
@@ -217,6 +216,7 @@ def save_player(ch: Character) -> None:
 
     document = character_json.character_document(_key(ch.display_name()), pfile.dumps(ch, tmp_aff))
     stored(g, lambda: g.world_store.save("characters", [document]), f"SYSERR: Couldn't write player file {path}")
+    save_variables(ch)  # (after: they are the player's, who must be there first)
 
     # add spell and eq affections back in now
     for af in tmp_aff:

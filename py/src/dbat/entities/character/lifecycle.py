@@ -356,7 +356,8 @@ class Lifecycle:
         self.load_room = NOWHERE
         self.set_speaking(SKILL_LANG_COMMON)
         self.feat_points = 1
-        # initialize plrobjs so it doesn't complain on startup.
+        # initialize plrobjs so it doesn't complain on startup (the player saved first: what they keep is theirs)
+        save_player(self)
         save_belongings(self)
 
     def roll_mob_stats(self: Character) -> None:

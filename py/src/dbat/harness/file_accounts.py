@@ -1,6 +1,7 @@
 """The accounts kept in files, as the C++ keeps them: user/<bucket>/<name>.usr, and the customs beside them in .cus
 (their formats are dbat.legacy.accounts'). The harness plays with these, so that what a journey leaves can be compared
-with the references byte for byte."""
+with the references byte for byte. Given the game's database, each is a row in its accounts table too (without its
+password), kept as its file is: a player is their account's there, by a foreign key (dbat.database.state)."""
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ import contextlib
 import copy
 import os
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from dbat.consts import AdminLevel
 from dbat.legacy import accounts
@@ -17,6 +19,9 @@ from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP
+
+if TYPE_CHECKING:
+    from sqlalchemy import Engine
 
 __all__ = ["FileAccounts", "PlainPasswords"]
 
@@ -36,11 +41,12 @@ class PlainPasswords:
 class FileAccounts:
     """dbat.net.accounts.AccountStore, in the current directory's files."""
 
-    __slots__ = ("_levels", "_refresh_tokens", "_resume_tokens")
+    __slots__ = ("_levels", "_refresh_tokens", "_resume_tokens", "_rows")
 
     passwords = PlainPasswords()
 
-    def __init__(self) -> None:
+    def __init__(self, rows: Engine | None = None) -> None:
+        self._rows = rows  # the database whose accounts table has a row for each
         self._refresh_tokens: dict[str, tuple[str, int]] = {}  # (the files have no place for them)
         self._resume_tokens: dict[str, tuple[ResumePoint, int | None]] = {}
         self._levels: dict[str, AdminLevel] = {}  # superuser levels, by the name in lower case (nor for these)
@@ -66,7 +72,41 @@ class FileAccounts:
             mud_log(f"ERROR: could not save user, {name}, to filename, {path}.")
             return False
         a.user = saved.user
+        self._keep_row(saved)
         return True
+
+    def _keep_row(self, a: Account) -> None:
+        if self._rows is None:
+            return
+        from sqlalchemy.dialects.sqlite import insert as upsert
+
+        from dbat.database.tables import accounts as table
+
+        row = {"key": a.user.lower(), "name": a.user, "email": a.email, "password_hash": "", "password_any_case": False,
+               "total": a.total, "rpp": a.rpp, "level": a.level, "rbank": a.rbank}  # fmt: skip
+        from sqlalchemy import delete, insert, select
+
+        from dbat.database.tables import account_slots
+
+        with self._rows.begin() as connection:
+            made = upsert(table).values(row)
+            connection.execute(made.on_conflict_do_update(index_elements=["key"], set_=row))
+            id_ = connection.execute(select(table.c.id).where(table.c.key == row["key"])).scalar_one()
+            connection.execute(delete(account_slots).where(account_slots.c.account_id == id_))
+            slots = [{"account_id": id_, "slot": n, "character": name} for n, name in enumerate(a.slots, 1)
+                     if name and name.lower() != "empty"]  # fmt: skip
+            if slots:
+                connection.execute(insert(account_slots), slots)
+
+    def keep_rows_in(self, rows: Engine) -> None:
+        """Their rows kept in rows from now on (a forked case's own database)."""
+        self._rows = rows
+
+    def keep_rows(self) -> None:
+        """A row for each account file there is (the fixture's, before its players are put in the database)."""
+        for path in sorted(Path("user").glob("*/*.usr")):
+            if (a := self.find(path.stem)) is not None:
+                self._keep_row(a)
 
     def exists(self, name: str) -> bool:
         return self._read(name) is not None
@@ -131,6 +171,13 @@ class FileAccounts:
         self._levels.pop(name.lower(), None)
         with contextlib.suppress(OSError):
             os.remove(path)
+        if self._rows is not None:
+            from sqlalchemy import delete
+
+            from dbat.database.tables import accounts as table
+
+            with self._rows.begin() as connection:
+                connection.execute(delete(table).where(table.c.key == name.lower()))
         return True
 
     # ---- refresh tokens ----

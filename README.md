@@ -52,8 +52,12 @@ rm -rf /tmp/dbat-copy
   may be a little off; switch day's isn't.
 - **The new database is written only if nothing stood in the way.** What stops it, each listed with where it is: a
   mistake in the rules, something that names a room the rules delete (an exit, a landing site, a shop, a start room, a
-  Structure's place, an object's value, a script's line), a deleted Save Room, or the game failing to boot on the
-  result.
+  Structure's place, an object's value, a script's line), a deleted Save Room, a player listed in two accounts'
+  slots whose file names neither, or the game failing to boot on the result.
+- **Each player is the account whose slots list them,** as the account menu shows; only if no slots list them, or two
+  do, the one their file names (it says only who was connected at their last save, "NOUSER" after a lost link or a
+  copyover). A player no account has is left out, with their aliases, variables and what they carry; so is anything
+  of a player's whose player isn't there. The report counts both.
 - **The report** goes beside it either way (`/tmp/dbat-new.sqlite3.report.txt`, or where `--report` says). Read it each
   time: what the game's boot found wrong; every player loaded as the login loads them, with what they carry; each pod
   and capsule house and what became of it; the keys, hatches and controls taken out; players whose place is now a
@@ -144,7 +148,9 @@ py/.venv/bin/python -m dbat.import_state data
 
 The first two take under a minute each, compare what they wrote with the old files, and list anything in them that the
 game couldn't use. The world's import takes about 20 seconds on a large world, the players' a few, and each reads
-everything back to check it. Each puts in everything, or nothing.
+everything back to check it. Each puts in everything, or nothing. Import the accounts first: each player goes in as
+the account's whose slots list them (or the one their file names), or with none, and what is a player's whose player
+isn't there is left out.
 
 - **The database is the world from then on,** and the players': the game, the editors and the admin panel save there,
   and the files aren't read again. To see them as files, for review or for git, write them out (`world/`, `plrfiles/`

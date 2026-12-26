@@ -90,8 +90,8 @@ def _prepare(dest: str, world: str | None) -> None:
     for old in Path(dest).glob(f"{DATABASE_FILE}*"):  # (made again: world, players, these accounts)
         old.unlink()
     import_world(Path(dest))
+    import_accounts(Path(dest))  # (before the players: they are its accounts')
     import_state(Path(dest))
-    import_accounts(Path(dest))
     th.th_shutdown(g)
     os.chdir(here)
 

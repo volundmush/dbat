@@ -89,6 +89,16 @@ def report_text(done: Migrated) -> str:
         lines += ["The world: " + ", ".join(f"{n} {kind.replace('_', ' ')}" for kind, n in done.counts.items()), ""]
     if done.state:
         lines += ["The state: " + ", ".join(f"{n} {kind.replace('_', ' ')}" for kind, n in done.state.items()), ""]
+    if (o := done.owned) is not None:
+        lines += [
+            f"Whose the players are: {o.by_slots} by the account whose slots list them, {o.by_file} by their file "
+            f"(listed by two accounts, or by none); {o.left_out} no account has, left out with what is theirs",
+            "",
+        ]
+        if o.unowned:
+            unowned = ", ".join(f"{n} {kind}" for kind, n in o.unowned.items())
+            lines += [f"A player's, with no player, left out: {unowned}", ""]
+        lines += _listed("Whose account can't be told (each stops the migration)", o.blocked)
     if done.accounts is not None:
         lines += [f"The accounts: {done.accounts.accounts}, with {done.accounts.customs} customs", ""]
         lines += _listed("Left out of the accounts", done.accounts.left_out)

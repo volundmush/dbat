@@ -222,11 +222,12 @@ def _player_in(g: GameWorld, name: str, admlevel: AdminLevel, room: room_vnum) -
     from dbat.legacy.text import TextReader
     from dbat.storage.character_json import variables_document
 
-    _remove_player_files(g, name)
-    if saved_variables and name == "Actor":
+    def saved(_: Character) -> None:
         text = "savedvar 0 a saved value\nincontext 5 in context five\n\nbare\n"
         g.world_store.save("variables", [variables_document("actor", script_vars.loads(TextReader("", text)))])
-    ch = th.th_player(g, name, admlevel)
+
+    _remove_player_files(g, name)
+    ch = th.th_player(g, name, admlevel, saved if saved_variables and name == "Actor" else None)
     ch.leave()
     char_to_room(ch, room)
     th.th_take_output(ch)

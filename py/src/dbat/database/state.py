@@ -6,9 +6,12 @@ memory, and the lockout list. And the rest of etc (M2c): the clock, the toplist,
 the mail, the auction, the bulletin boards and the logs players write to.
 
 They are the game's state, not its world: an import of the world (dbat.import_world) leaves them, and
-dbat.import_state replaces them. They name one another and the world by what their files hold (names, numbers and
-places as text), not by foreign keys: the files have entries without players, players without entries, places that
-are no rooms now, and sense memory mixing players' ids with mobs' numbers. The migration (M8) converts them."""
+dbat.import_state replaces them. A player is their account's (a foreign key to it, by its id: deleted with it), and a
+player's aliases, variables, introductions, sense memory and what they carry are the player's (by the player's id:
+deleted with them), though the documents name them (Ref.as_id); neither id is given out twice. The rest name one
+another and the world by what their files hold (names, numbers and places as text), not by foreign keys: the player
+index has entries without players, places may be no rooms now, and sense memory mixes players' ids with mobs'
+numbers."""
 
 from __future__ import annotations
 
@@ -79,11 +82,16 @@ def _kept(table: str, prototypes: str) -> Spec:
                                            children={"objects": _objects(f"{singular}_tile_objects")})})  # fmt: skip
 
 
+# a player's: their aliases, variables, introductions, sense memory and what they carry
+_PLAYER = Ref("characters", "key", "CASCADE", as_id="character_id")
+
 STATE_KINDS: dict[WorldKind, Spec] = {
     "characters": Spec(
         "characters",
         CharacterDocument,
         key="key",
+        refs={"account": Ref("accounts", "key", "CASCADE", as_id="account_id", fold=True, shown="name")},
+        autoincrement=True,
         children={
             "skills": Spec("character_skills", SkillFile, key=None),
             "skill_bonuses": Spec("character_skill_bonuses", SkillFile, key=None),
@@ -98,20 +106,30 @@ STATE_KINDS: dict[WorldKind, Spec] = {
         children={"players": Spec("player_index_entries", PlayerEntryFile, key=None)},
     ),  # one
     "aliases": Spec(
-        "alias_lists", AliasesDocument, key="key", children={"aliases": Spec("aliases", AliasFile, key=None)}
+        "alias_lists",
+        AliasesDocument,
+        key="key",
+        refs={"key": _PLAYER},
+        children={"aliases": Spec("aliases", AliasFile, key=None)},
     ),
     "variables": Spec(
         "variable_lists",
         VariablesDocument,
         key="key",
+        refs={"key": _PLAYER},
         children={"variables": Spec("player_variables", VariableFile, key=None)},
     ),
     "intros": Spec(
-        "intro_lists", IntrosDocument, key="key", children={"introductions": Spec("introductions", IntroFile, key=None)}
+        "intro_lists",
+        IntrosDocument,
+        key="key",
+        refs={"key": _PLAYER},
+        children={"introductions": Spec("introductions", IntroFile, key=None)},
     ),
-    "senses": Spec("sense_lists", SensesDocument, key="key"),
+    "senses": Spec("sense_lists", SensesDocument, key="key", refs={"key": _PLAYER}),
     # what is kept (M2b): what players carry, what lies in Save Rooms, Structures and Vehicles
-    "rents": Spec("rent_files", RentDocument, key="key", children={"objects": _objects("rented_objects")}),
+    "rents": Spec("rent_files", RentDocument, key="key", refs={"key": _PLAYER},
+                  children={"objects": _objects("rented_objects")}),
     "saved_rooms": Spec("saved_rooms", SavedRoomDocument, key="room",
                         children={"objects": _objects("saved_room_objects")}),
     "structures": _kept("structures", "structure_prototypes"),

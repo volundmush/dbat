@@ -19,7 +19,10 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
   Areas, prototypes, mobs, objects, shops, guilds and triggers; help, socials, assemblies, the configuration and the
   text pages; the players' files, aliases, script variables, introductions and sense memory; what they carry, what
   Save Rooms keep, the Structures and Vehicles, and the rest of `etc/`: mail, boards, the clock and the rest), and the
-  world and the players can be written out as files and read back.
+  world and the players can be written out as files and read back. A player is their account's, and their aliases,
+  variables, introductions, sense memory and rent file are theirs, by foreign keys on ids that are never given out
+  twice (`Ref.as_id` in `database/documents.py`: the documents still name them); the player index, the account slots,
+  a Structure's or Vehicle's owner and a Save Room's room still name what they mean by name or number.
 - **Admin mode covers every OasisOLC editor:** a web panel at `/admin/`, entered by an account, edits what the telnet
   editors do, and Structures and Vehicles with their prototypes.
 - **Houses and ships can be places of their own** (Structures and Vehicles). The house system is gone: a room flagged
@@ -140,7 +143,9 @@ Under `py/src/dbat`:
 - **The migration** (`dbat/migrate/`): `python -m dbat.migrate OLD_DATA NEW_FILE` makes a new database of a copy of
   the live data folder, which it only reads: the old world files converted afresh and imported as above, then the
   rules in `migrate/spec.py` applied (new zones, parents, zones' settings, rooms moved or deleted; a planet's zone named
-  by its key). The players, the rest of the state and the accounts go in beside the world; a player's place in a
+  by its key). The accounts, then the players and the rest of the state, go in beside the world; each player is the
+  account whose slots list them (or, listed by none or two, the one their file names), and one no account has is left
+  out, with what is theirs (`storage/player_accounts.py`); a player's place in a
   deleted room becomes where mortals start, and a Save Room that is deleted stops it. The check is the game's whole
   boot on the result, then every player loaded as the login loads them, with what they carry. Anything that still
   names a deleted room (an exit, an orbit, a landing site, a shop, a start room, a Structure's place, an object's
@@ -401,6 +406,7 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 |---|---|
 | 2026-12-24 | The migration's rules stay empty for now: the engine first, the grid conversion later. Mobs whose sensei the game doesn't know come over as Commoners. |
 | 2026-12-24 | An object's place values may stay room numbers for now (portals between rooms are fine); they should take tiles later. |
+| 2026-12-26 | A player belongs to their account, and their aliases, variables, introductions, sense memory and rent file to them, by foreign keys on ids. Places stay text like "#R300": a load that fails is handled already. The account comes from the account slots, not the file's User line (a linkless save wrote "NOUSER"); players no account has are defunct, left out of the migration. Accounts with no characters still come over. |
 | 2026-12-23 | Every ship lands by a site's name, by the same code; a small ship docking in a larger one is `pilot into`. |
 | 2026-12-23 | Tiles must be able to hold triggers and DG Scripts; it can wait. Prototypes may hold resets, run as one is made. |
 | 2026-12-22 | A landing site is one place, with no random spread; an unknown pad code always aborts the landing. The flyers' and ships' tables keep their differences. |

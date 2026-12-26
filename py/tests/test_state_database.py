@@ -14,7 +14,7 @@ from typing import Any, cast
 
 import pytest
 
-from dbat import export, import_state, import_world
+from dbat import export, import_accounts, import_state, import_world
 from dbat.consts import AdminLevel, AffFlag, Apply
 from dbat.database.engine import DATABASE_FILE, open_database
 from dbat.database.world import SqlWorld
@@ -116,6 +116,7 @@ def test_the_players_come_back_from_the_database_as_their_files(world: GameWorld
     copy = tmp_path / "copy"
     shutil.copytree(Path.cwd(), copy, ignore=shutil.ignore_patterns(f"{DATABASE_FILE}*"))
     import_world.import_world(copy)
+    import_accounts.import_accounts(copy, passwords=lambda p: p)  # (first: the players are its accounts')
     counts = import_state.import_state(copy)
     assert counts["characters"] == 4 and counts["player_index"] == 1
     _clean(copy / DATABASE_FILE)

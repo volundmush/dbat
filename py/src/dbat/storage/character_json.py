@@ -137,6 +137,7 @@ class _Tag:
     annotation: Any
     read: Callable[[_Found, str, TextReader], None]
     write: Callable[[str, Any], str] | None
+    none_as: str | None = None  # what the file says for none (the account's: "NOUSER"), read as none
 
 
 def _int(tag: str, field: str, number: Callable[[str], int] = c_atol, *, written: bool = True) -> _Tag:
@@ -159,6 +160,16 @@ def _text(tag: str, field: str) -> _Tag:
         found[field] = _raw(line)
 
     return _Tag(tag, field, str, read, lambda t, v: f"{t}: {v}\n")
+
+
+def _account(tag: str) -> _Tag:
+    """The account the player is in: none, "NOUSER" in the file (the game's account_name() of no account)."""
+
+    def read(found: _Found, line: str, _: TextReader) -> None:
+        if (v := _raw(line)) != "NOUSER":
+            found["account"] = v
+
+    return _Tag(tag, "account", str, read, lambda t, v: f"{t}: {v}\n", "NOUSER")
 
 
 def _place(tag: str, field: str) -> _Tag:
@@ -442,7 +453,7 @@ _MEANING_NOTHING = ("Ecls", "Mcls", "Clan", "Clar", "Damg", "Eali", "Page", "Shi
 # In the order the game writes them (dbat.legacy.pfile.PFILE_TAGS), then those only older files have
 _TAGS: tuple[_Tag, ...] = (
     _text("Name", "name"),
-    _text("User", "account"),
+    _account("User"),
     _text("Voic", "voice"),
     _text("RPfe", "feature"),
     _int("Trns", "ability_trains"),
@@ -638,7 +649,11 @@ def pfile_text(document: BaseModel) -> str:
     held = document.__dict__
     out: list[str] = []
     for t in _TAGS:
-        if t.write is None or (value := held.get(t.field)) is None:
+        if t.write is None:
+            continue
+        if (value := held.get(t.field)) is None:
+            if t.none_as is not None:
+                out.append(t.write(t.tag, t.none_as))
             continue
         if t.field == "genomes":
             value = _genome_numbers(_race_of(held), value)

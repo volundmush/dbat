@@ -42,7 +42,7 @@ from dbat.entities.character import Character, PlayerSpecials
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.import_accounts import ImportFailed as AccountsFailed
-from dbat.import_accounts import ImportReport, import_accounts
+from dbat.import_accounts import ImportReport, import_accounts, read_accounts
 from dbat.import_state import store_state
 from dbat.import_world import Imported, ImportFailed, read_world, store_world
 from dbat.load_error import LoadError
@@ -52,6 +52,7 @@ from dbat.migrate.rules import Applied, Settled, Spec, apply_spec, room_number, 
 from dbat.storage import kept_json
 from dbat.storage.content_json import CONTENT_KINDS
 from dbat.storage.etc import load_config
+from dbat.storage.player_accounts import Owned, own_players
 from dbat.storage.players import load_player
 from dbat.storage.rent import load_rent
 from dbat.storage.state_files import read_state_files
@@ -114,6 +115,7 @@ class Migrated:
     state: dict[str, int] = field(default_factory=dict[str, int])  # the state's documents, by kind
     applied: Applied | None = None
     settled: Settled | None = None
+    owned: Owned | None = None  # whose the players are
     accounts: ImportReport | None = None
     zones: list[ZoneShown] = field(default_factory=list[ZoneShown])
     counts: dict[str, int] = field(default_factory=dict[str, int])  # what went in, by kind
@@ -259,6 +261,15 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
         done.stopped = f"the old players' files couldn't be read: {e.text()}"
         return
     done.state = {kind: len(docs) for kind, docs in state.items()}
+    has_accounts = any(work.glob("user/*/*.usr"))
+    try:
+        done.owned = own_players(state, read_accounts(work) if has_accounts else [])
+    except AccountsFailed as e:
+        done.stopped = f"the accounts couldn't be read: {e}"
+        return
+    if done.owned.blocked:
+        done.stopped = "a player's account can't be told (the report names them)"
+        return
     done.applied = apply_spec(spec, documents)
     done.settled = settle_state(done.applied, state, _mortal_start(documents))
     done.zones = [
@@ -274,16 +285,20 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
     database = work / DATABASE_FILE
     try:
         store_world(documents, following, database)
-        store_state(state, state_following, database)
     except (ImportFailed, DatabaseError) as e:
-        done.stopped = f"the world and the players couldn't be put in the database: {e}"
+        done.stopped = f"the world couldn't be put in the database: {e}"
         return
-    if any(work.glob("user/*/*.usr")):
+    if has_accounts:  # (before the players, who are theirs)
         try:
             done.accounts = import_accounts(work, database)
         except (AccountsFailed, DatabaseError) as e:
             done.stopped = f"the accounts couldn't be put in the database: {e}"
             return
+    try:
+        store_state(state, state_following, database)
+    except (ImportFailed, DatabaseError) as e:
+        done.stopped = f"the players couldn't be put in the database: {e}"
+        return
     try:
         done.pods_and_houses = convert_pods_and_houses(work, database)
     except (PropertyFailed, LoadError, DatabaseError) as e:

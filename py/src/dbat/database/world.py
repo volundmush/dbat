@@ -280,7 +280,8 @@ class SqlWorld:
             for spec in STATE_KINDS.values():
                 connection.execute(delete(spec.t))
             connection.execute(delete(counters).where(counters.c.kind.in_(list(STATE_KINDS))))
-            for kind, docs in documents.items():
-                write_all(connection, STATE_KINDS[kind], docs)
+            for kind, spec in STATE_KINDS.items():  # (in their order: the players before what is theirs)
+                if kind in documents:
+                    write_all(connection, spec, documents[kind])
             if following:
                 connection.execute(insert(counters), [{"kind": k, "next": n} for k, n in following.items()])

@@ -21,6 +21,9 @@ __all__ = ["DATABASE_FILE", "DatabaseError", "make_engine", "open_database"]
 DATABASE_FILE = "dbat.sqlite3"  # in the data folder, unless the settings name another
 _CHECKPOINT_EVERY = 1000  # commits, reads' among them: the -wal file stays at a few megabytes at most
 _CHECKPOINT_TRIES = 20
+_BEFORE_FORK_BYTES = (
+    8 << 20
+)  # a -wal file this large is brought in before a fork (a forked process's commits aren't counted)
 _MIGRATIONS = Path(__file__).parent / "migrations"
 
 
@@ -55,6 +58,16 @@ class _Checkpoints:
             self._commits = 0
             Thread(target=self._checkpoint, name="checkpoint", daemon=True).start()
 
+    def before_fork(self) -> None:
+        """What forked processes (the harness's cases) wrote brought in, if the -wal file has grown: each counts its
+        commits, and ends before it would bring them in itself."""
+        try:
+            grown = os.path.getsize(f"{self._path}-wal") >= _BEFORE_FORK_BYTES
+        except OSError:
+            return
+        if grown:
+            self._checkpoint()
+
     def _checkpoint(self) -> None:
         """Until it has brought in all there is, when the -wal file is used again from its start: what is saved while
         it works is left for another try."""
@@ -88,10 +101,15 @@ def make_engine(path: str) -> Engine:
     engine = create_engine(URL.create("sqlite", database=os.path.abspath(path)), hide_parameters=True)
     event.listen(engine, "connect", _connected)
     event.listen(engine, "begin", _begin)
-    event.listen(engine, "commit", _Checkpoints(path).committed)
+    checkpoints = _Checkpoints(os.path.abspath(path))
+    event.listen(engine, "commit", checkpoints.committed)
     # a forked process (the harness's cases) opens its own connections, as SQLite needs; its parent's stay its parent's
     ref = weakref.ref(engine)
-    os.register_at_fork(after_in_child=lambda: (e := ref()) is not None and e.dispose(close=False))
+    kept = weakref.ref(checkpoints)  # (alive while the engine's listener is)
+    os.register_at_fork(
+        before=lambda: (c := kept()) is not None and c.before_fork(),
+        after_in_child=lambda: (e := ref()) is not None and e.dispose(close=False),
+    )
     return engine
 
 

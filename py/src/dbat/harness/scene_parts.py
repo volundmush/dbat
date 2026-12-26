@@ -667,8 +667,12 @@ def spirited(ch: Character, ki: int) -> None:
 
 
 def named(att: Character, name: str) -> None:
-    """... called this (the C++'s char_set_pc_name())."""
+    """... called this (the C++'s char_set_pc_name()); a player saved by the new name, as what they keep is saved by
+    it and must be theirs."""
+    from dbat.storage.players import save_player
+
     att.name = name
+    save_player(att)
 
 
 def silk(att: Character, vnum: obj_vnum = obj_vnum(16703), forged: bool = False) -> Object:

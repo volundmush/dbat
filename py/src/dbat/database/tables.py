@@ -7,7 +7,7 @@ from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, MetaData, St
 __all__ = ["HEAD", "account_customs", "account_slots", "accounts", "changes", "metadata", "refresh_tokens",
            "resume_tokens"]  # fmt: skip
 
-HEAD = "0017"  # the newest migration
+HEAD = "0018"  # the newest migration
 
 metadata = MetaData()
 
@@ -38,6 +38,7 @@ accounts = Table(
     Column("rbank", Integer, nullable=False),
     # what the admin panel lets it do, an AdminLevel; none: not set yet (the next boot sets it from its characters)
     Column("superuser_level", Integer),
+    sqlite_autoincrement=True,  # (an id never given out twice: its players name it)
 )
 
 account_slots = Table(

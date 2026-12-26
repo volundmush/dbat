@@ -532,7 +532,8 @@ def buoy_tag(tag: str, n: int) -> PfileTag:
 # In the order they are written
 PFILE_TAGS: tuple[PfileTag, ...] = (
     field_tag("Name", "name", lambda r: r.value, lambda w, t: w.text_unless_empty(t, w.ch.display_name())),
-    field_tag("User", "loguser", lambda r: r.value, lambda w, t: w.text(t, w.ch.account_name())),
+    # (the account it is in: the one it was saved in last while connected, not "NOUSER" for a save without one)
+    field_tag("User", "loguser", lambda r: r.value, lambda w, t: w.text(t, w.ch.loguser or w.ch.account_name())),
     text_field("Voic", "voice"),
     text_field("RPfe", "feature"),
     int_field("Trns", "ability_trains", 0),

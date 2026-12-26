@@ -11,8 +11,9 @@ foreign key) and which name a place.
 - Anything else nested (a list of flags, a dict of values by name) is a JSON column, by name, never by place.
 
 A foreign key is checked when the transaction commits (deferred), so a save may write what names each other in any
-order. Saving a document deletes its row, which takes its children with it (ON DELETE CASCADE), and writes it again:
-what names it does so by its key, not its id, and is untouched."""
+order. Saving a document changes its row in place (its id stays: what names it is untouched) and writes its children
+again; deleting one takes its children with it (ON DELETE CASCADE). A foreign key may hold another row's id while the
+document names that row (Ref.as_id: a player's aliases name the player, and are kept by the player's id)."""
 
 from __future__ import annotations
 
@@ -57,11 +58,19 @@ __all__ = ["Ref", "Spec", "build", "place_text", "read_all", "read_one", "remove
 @dataclass(frozen=True, slots=True)
 class Ref:
     """A foreign key: the table, and the column (unique) a number names its row by; and what becomes of a row naming
-    one that is deleted (none: the delete is refused). A list's rows naming it are always taken out of the list."""
+    one that is deleted (none: the delete is refused). A list's rows naming it are always taken out of the list.
+
+    With `as_id`, the document names the row by its column (a player's name, an account's) but the table keeps the
+    row's id, in the column as_id names (character_id): written, the name is looked up (in lower case, if `fold`),
+    and read, the row's `shown` column (its column, if none) is the document's. A name naming no row is kept as none
+    (refused, if the field may not be none: a player's aliases need the player)."""
 
     table: str
     column: str = "number"
     ondelete: Literal["CASCADE", "SET NULL"] | None = None
+    as_id: str | None = None
+    fold: bool = False
+    shown: str | None = None
 
 
 @dataclass(slots=True)
@@ -81,6 +90,7 @@ class Spec:
     fixed: dict[str, object] = field(default_factory=dict[str, object])  # fields not kept, and what they're read as
     tag: str = "do"  # what tells a union's members apart
     recursive: str | None = None  # a field holding more of these (a reset's "then"), kept in this table
+    autoincrement: bool = False  # ids never given out again, though the row with the highest is deleted (players')
     # made by build()
     table_obj: Table | None = None
     parent: Spec | None = None
@@ -220,6 +230,13 @@ def _fk(ref: Ref, name: str, *, nullable: bool = True, cycle: bool = False) -> C
     return Column(name, Integer, deferred, nullable=nullable, index=True)
 
 
+def _id_fk(ref: Ref, *, nullable: bool, unique: bool) -> Column[Any]:
+    """A Ref's as_id column: the row's id (deferred, as _fk's)."""
+    assert ref.as_id is not None
+    deferred = ForeignKey(f"{ref.table}.id", ondelete=ref.ondelete, deferrable=True, initially="DEFERRED")
+    return Column(ref.as_id, Integer, deferred, nullable=nullable, unique=unique or None, index=True)
+
+
 _IN_LIST = Ref("rooms", ondelete="CASCADE")  # a room deleted leaves a list of places
 _LEADS_NOWHERE = Ref("rooms", ondelete="SET NULL")  # an exit to a room deleted leads nowhere
 
@@ -295,6 +312,8 @@ def build(metadata: MetaData, spec: Spec, parent: Spec | None = None) -> None:
             )
         elif name in spec.places:
             columns += _place_columns(spec.table, name, nullable)
+        elif name in spec.refs and spec.refs[name].as_id is not None:
+            columns.append(_id_fk(spec.refs[name], nullable=nullable, unique=name == spec.key))
         elif name in spec.refs:
             columns.append(_fk(spec.refs[name], name, nullable=nullable))
         elif _is_triple(bare):
@@ -306,7 +325,7 @@ def build(metadata: MetaData, spec: Spec, parent: Spec | None = None) -> None:
             columns.append(Column(name, JSON(none_as_null=True), nullable=nullable))
     if required:
         columns.append(CheckConstraint(f"blocked OR ({' AND '.join(required)})", name=f"{spec.table}_unless_blocked"))
-    spec.table_obj = Table(spec.table, metadata, *columns)
+    spec.table_obj = Table(spec.table, metadata, *columns, sqlite_autoincrement=spec.autoincrement)
     kept = {"id", "position", "blocked", "parent_id", spec.named, spec.owner if parent is not None else None}
     spec.blank = {c.name: None for c in spec.table_obj.columns if c.name not in kept}
     for child in spec.children.values():
@@ -418,13 +437,57 @@ def _chunks[T](xs: Sequence[T]) -> Iterable[Sequence[T]]:
     return (xs[i : i + _CHUNK] for i in range(0, len(xs), _CHUNK))
 
 
+def _by_id(spec: Spec) -> dict[str, Ref]:
+    """The spec's fields kept as another row's id (Ref.as_id)."""
+    return {name: ref for name, ref in spec.refs.items() if ref.as_id is not None}
+
+
+def _target(spec: Spec, ref: Ref) -> Table:
+    return spec.t.metadata.tables[ref.table]
+
+
+def _folded(ref: Ref, v: object) -> object:
+    return v.lower() if ref.fold and isinstance(v, str) else v
+
+
+def _ids_of(connection: Connection, spec: Spec, ref: Ref, names: Iterable[object]) -> dict[object, int]:
+    """The ids of the rows of ref's table these name (folded, if it folds)."""
+    target = _target(spec, ref)
+    column = target.c[ref.column]
+    wanted = sorted({_folded(ref, v) for v in names if v is not None}, key=str)
+    found: dict[object, int] = {}
+    for part in _chunks(wanted):
+        found.update(connection.execute(select(column, target.c.id).where(column.in_(part))).tuples().all())
+    return found
+
+
+def _named_as_ids(connection: Connection, spec: Spec, rows: Sequence[dict[str, Any]]) -> None:
+    """Each field naming a row by its id (Ref.as_id) made that id, in its column: none if no row is named so."""
+    for name, ref in _by_id(spec).items():
+        assert ref.as_id is not None
+        ids = _ids_of(connection, spec, ref, (r[name] for r in rows))
+        for r in rows:
+            v = r.pop(name)
+            r[ref.as_id] = None if v is None else ids.get(_folded(ref, v))
+
+
+def _key_column(spec: Spec) -> tuple[Any, Any]:
+    """What the spec's key is in SQL, and what it is read from (its table, or its table joined to the one it names)."""
+    assert spec.key is not None
+    ref = _by_id(spec).get(spec.key)
+    if ref is None:
+        return spec.t.c[spec.key], spec.t
+    target = _target(spec, ref)
+    return target.c[ref.column], spec.t.join(target, target.c.id == spec.t.c[cast("str", ref.as_id)])
+
+
 def _ids_by_key(connection: Connection, spec: Spec, keys: Sequence[object]) -> dict[object, int]:
     """The ids of the rows there already with these keys."""
-    assert spec.key is not None
-    column = spec.t.c[spec.key]
+    column, source = _key_column(spec)
     found: dict[object, int] = {}
     for part in _chunks(keys):
-        found.update(connection.execute(select(column, spec.t.c.id).where(column.in_(part))).tuples().all())
+        query = select(column, spec.t.c.id).select_from(source).where(column.in_(part))
+        found.update(connection.execute(query).tuples().all())
     return found
 
 
@@ -468,6 +531,10 @@ def _insert(connection: Connection, table: Table, rows: list[dict[str, Any]]) ->
     if not rows:
         return []
     first = (connection.execute(select(func.max(table.c.id))).scalar() or 0) + 1
+    if table.kwargs.get("sqlite_autoincrement"):  # (past the highest there has been: SQLite keeps it)
+        raw = cast("sqlite3.Connection", connection.connection.driver_connection)
+        kept = raw.execute("SELECT seq FROM sqlite_sequence WHERE name = ?", (table.name,)).fetchone()
+        first = max(first, (kept[0] if kept else 0) + 1)
     ids = list(range(first, first + len(rows)))
     for row, id_ in zip(rows, ids, strict=True):
         row["id"] = id_
@@ -479,19 +546,26 @@ def _put(connection: Connection, spec: Spec, rows: list[dict[str, Any]], fresh: 
     """The rows written: those with the key of one there already (unless fresh: none has) in its place, the same row
     changed, so that nothing naming it notices; the others made. Their ids, in order, and those of the changed."""
     key = spec.key
-    there = {} if fresh or key is None else _ids_by_key(connection, spec, [r[key] for r in rows])
-    new = [r for r in rows if r[key] not in there] if key is not None and there else rows
+    keys = [r[key] for r in rows] if key is not None else []
+    there = {} if fresh or key is None else _ids_by_key(connection, spec, keys)
+    by_id = _by_id(spec)
+    if by_id:
+        _named_as_ids(connection, spec, rows)
+    new = [r for r, k in zip(rows, keys, strict=True) if k not in there] if key is not None and there else rows
     made_ids = iter(_insert(connection, spec.t, new))
     if key is None or not there:
         return list(made_ids), []
-    columns = [c for c in rows[0] if c != key]
+    unchanged = {key, by_id[key].as_id} if key in by_id else {key}  # (the key, or the id it is kept as)
+    columns = [c for c in rows[0] if c not in unchanged]
     if columns:  # (a row of its key alone, a player's introductions, has nothing to change: only what it holds)
         changing = (
             update(spec.t).where(spec.t.c.id == bindparam("_id")).values({c: bindparam(f"_{c}") for c in columns})
         )
-        changes = [{"_id": there[r[key]], **{f"_{c}": r[c] for c in columns}} for r in rows if r[key] in there]
+        changes = [
+            {"_id": there[k], **{f"_{c}": r[c] for c in columns}} for r, k in zip(rows, keys, strict=True) if k in there
+        ]
         connection.execute(changing, changes)
-    ids = [there[r[key]] if r[key] in there else next(made_ids) for r in rows]
+    ids = [there[k] if k in there else next(made_ids) for k in keys]
     return ids, list(there.values())
 
 
@@ -574,13 +648,18 @@ def write(connection: Connection, spec: Spec, docs: Sequence[BaseModel]) -> None
 def remove(connection: Connection, spec: Spec, key: object) -> None:
     """The document with that key gone, with its children, and what named it told (as its Ref says)."""
     assert spec.key is not None
-    connection.execute(delete(spec.t).where(spec.t.c[spec.key] == key))
+    column, source = _key_column(spec)
+    if source is spec.t:
+        connection.execute(delete(spec.t).where(column == key))
+    else:
+        named = select(spec.t.c.id).select_from(source).where(column == key)
+        connection.execute(delete(spec.t).where(spec.t.c.id.in_(named)))
 
 
 def replace_range(connection: Connection, spec: Spec, low: int, high: int, docs: Sequence[BaseModel]) -> None:
     """The documents whose keys are from low to high made these: each written in place of the one with its key, and
     the others in the range deleted."""
-    assert spec.key is not None
+    assert spec.key is not None and spec.key not in _by_id(spec)
     keep = [getattr(doc, spec.key) for doc in docs]
     column = spec.t.c[spec.key]
     gone = connection.execute(select(spec.t.c.id).where(column.between(low, high), column.not_in(keep))).scalars()
@@ -603,6 +682,7 @@ def _leaf(spec: Spec) -> bool:
     """A child table holding nothing itself (a room's exits): each parent's rows read as one JSON array."""
     return (
         spec.parent is not None
+        and not _by_id(spec)
         and not spec.children
         and not spec.lists
         and spec.recursive is None
@@ -671,11 +751,12 @@ def _load(connection: Connection, spec: Spec, out: _Loaded, ids: Sequence[int] |
             texts[cast("int", owner)] = text
         out[spec.table] = texts  # pyright: ignore[reportArgumentType]  (a leaf's: each parent's JSON text)
         return
-    names = [c.name for c in t.columns]
+    as_ids = {cast("str", ref.as_id): (name, ref) for name, ref in _by_id(spec).items()}
+    names = [as_ids[c.name][0] if c.name in as_ids else c.name for c in t.columns]
     converters = [(i, conv) for i, c in enumerate(t.columns) if (conv := _converter(c)) is not None]
     order = "position, id" if spec.parent is not None else "id"
     owner = names.index(spec.owner) if spec.parent is not None else None
-    columns = ", ".join(f'"{n}"' for n in names)
+    columns = ", ".join(_read_as(t, c.name, as_ids.get(c.name)) for c in t.columns)
     mine: list[int] = []
     for found in raw.execute(f'SELECT {columns} FROM "{t.name}"{where} ORDER BY {order}'):
         values = list(cast("tuple[Any, ...]", found))
@@ -690,6 +771,15 @@ def _load(connection: Connection, spec: Spec, out: _Loaded, ids: Sequence[int] |
         _load(connection, child, out, below)
     for lst in spec.lists.values():
         _load(connection, lst, out, below)
+
+
+def _read_as(t: Table, column: str, named: tuple[str, Ref] | None) -> str:
+    """A column in a SELECT: itself, or (another row's id, Ref.as_id) what names that row, as the field it is."""
+    if named is None:
+        return f'"{column}"'
+    field_name, ref = named
+    shown = ref.shown or ref.column
+    return f'(SELECT "{shown}" FROM "{ref.table}" WHERE "id" = "{t.name}"."{column}") AS "{field_name}"'
 
 
 def _model_of(spec: Spec, row: Mapping[str, Any]) -> type[BaseModel]:
@@ -748,7 +838,7 @@ def _document(spec: Spec, row: Mapping[str, Any], rows: _Loaded, below: Mapping[
                 x = row[f"{name}_x"]
                 v = "null" if x is None else f"[{x},{row[f'{name}_y']},{row[f'{name}_z']}]"
             case "plain":
-                v = _json(spec.t.c[name], row[name])
+                v = _json(spec.t.c[name], row[name]) if name in spec.t.c else json.dumps(row[name])
         parts.append(f'"{name}":{v}')
     return f"{{{','.join(parts)}}}"
 

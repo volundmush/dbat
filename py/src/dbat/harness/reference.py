@@ -196,8 +196,9 @@ def _boot_and_save(world: Path, out: Path, mode: str, resets: int) -> list[str]:
             set_logfile(log)
             dg_run.stubbed = True  # tools/py_ref.sh patches the C++'s run_trigger() to return 1
             g = game_world_create()
-            g.accounts = FileAccounts()
-            g.world_store = SqlWorld(open_database(DATABASE_FILE))
+            engine = open_database(DATABASE_FILE)
+            g.accounts = FileAccounts(engine)
+            g.world_store = SqlWorld(engine)
             g.config_info.CONFFILE = CONFIG_FILE  # main(): the config, before the boot
             load_config(g)
             circle_srandom(g, 12345)  # as tools/py_ref.sh pins them, when boot_db() starts

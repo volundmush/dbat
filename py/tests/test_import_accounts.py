@@ -170,6 +170,31 @@ def test_checkpoints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     store.close()
 
 
+def test_checkpoints_of_forked_saves(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The harness's cases save in forked processes, each ending before it counts enough commits to bring them in: the
+    parent does, before forking the next, once the -wal file has grown (from wherever it was opened)."""
+    monkeypatch.setattr("dbat.database.engine._BEFORE_FORK_BYTES", 64 << 10)
+    monkeypatch.chdir(tmp_path)
+    store = SqlAccounts(open_database("dbat.sqlite3"))
+    a = store.create("Probe", "e", "hash")
+    assert a is not None
+    monkeypatch.chdir("/")
+    wal = tmp_path / "dbat.sqlite3-wal"
+    sizes: list[int] = []
+    for _ in range(40):
+        pid = os.fork()
+        if pid == 0:
+            for _ in range(20):
+                a.rpp += 1
+                store.save(a)
+            os._exit(0)
+        os.waitpid(pid, 0)
+        sizes.append(wal.stat().st_size)
+    assert sizes[-1] < 2 * sizes[0], sizes  # (without: a child's saves more each time)
+    assert not (Path("/") / "dbat.sqlite3").exists()
+    store.close()
+
+
 def test_what_goes_with_an_account(tmp_path: Path) -> None:
     engine = open_database(str(tmp_path / "dbat.sqlite3"))
     store = SqlAccounts(engine)

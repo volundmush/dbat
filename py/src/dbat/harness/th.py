@@ -154,6 +154,11 @@ def th_import_world() -> None:
     from that. Then written out again, as the drivers compare them after a save (help and the assemblies, written by
     the game, aren't quite as the fixture has them). Its players too, as dbat.import_state puts them in."""
     import_world(Path())
+    engine = open_database(DATABASE_FILE)
+    try:
+        FileAccounts(engine).keep_rows()  # (the players are their accounts')
+    finally:
+        engine.dispose()
     import_state(Path())
     th_files_here()
 
@@ -193,7 +198,10 @@ def th_reopen_world(g: GameWorld) -> None:
     """The game's database, in a forked case that has copied the world to a directory of its own: the one there, the
     parent's connections left to it."""
     g.world_store.close(forked=True)
-    g.world_store = SqlWorld(open_database(DATABASE_FILE))
+    engine = open_database(DATABASE_FILE)
+    if isinstance(g.accounts, FileAccounts):
+        g.accounts.keep_rows_in(engine)  # (the accounts' rows in this one too, for its players)
+    g.world_store = SqlWorld(engine)
 
 
 def th_boot_at(when: int) -> GameWorld:
@@ -231,8 +239,9 @@ def _boot_here(when: int, log_mode: str) -> GameWorld:
     _logfile = log
     set_logfile(log)
     g = game_world_create()
-    g.accounts = FileAccounts()
-    g.world_store = SqlWorld(open_database(DATABASE_FILE))
+    engine = open_database(DATABASE_FILE)
+    g.accounts = FileAccounts(engine)
+    g.world_store = SqlWorld(engine)
     g.pinned_time = when
     g.config_info.CONFFILE = CONFIG_FILE
     load_config(g)
@@ -280,12 +289,22 @@ def _new_test_descriptor(g: GameWorld) -> GameSession:
     return d
 
 
-def th_player(g: GameWorld, name: str, admlevel: AdminLevel) -> Character:
-    """Logs a new player in, the way character creation and the menus do."""
-    return th_player_as(g, name, admlevel, Race.HUMAN, Sensei.ROSHI)
+def th_player(
+    g: GameWorld, name: str, admlevel: AdminLevel, before_entering: Callable[[Character], None] | None = None
+) -> Character:
+    """Logs a new player in, the way character creation and the menus do; before_entering is run once they are saved,
+    before they enter the game (what is theirs in the database can be put there then)."""
+    return th_player_as(g, name, admlevel, Race.HUMAN, Sensei.ROSHI, before_entering)
 
 
-def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sensei: Sensei) -> Character:
+def th_player_as(
+    g: GameWorld,
+    name: str,
+    admlevel: AdminLevel,
+    race: Race,
+    sensei: Sensei,
+    before_entering: Callable[[Character], None] | None = None,
+) -> Character:
     d = _new_test_descriptor(g)
     ch = Character(g)
     clear_char(ch)
@@ -300,6 +319,8 @@ def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sens
     ch.time.birth = g.now() - birth_age(ch)  # what the first load would do anyway
     save_player(ch)
     save_index(g)
+    if before_entering is not None:
+        before_entering(ch)
 
     enter_player_game(d)
     d.state = ConnectionState.PLAYING

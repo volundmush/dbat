@@ -32,7 +32,7 @@ from dbat.net.passwords import Argon2Passwords
 from dbat.settings import SettingsError, load_settings
 from dbat.storage import files
 
-__all__ = ["ImportFailed", "ImportReport", "import_accounts", "main"]
+__all__ = ["ImportFailed", "ImportReport", "import_accounts", "main", "read_accounts"]
 
 
 class ImportFailed(Exception):
@@ -81,10 +81,9 @@ def _same(a: Account, b: Account) -> bool:
     return fields(a) == fields(b)
 
 
-def import_accounts(
-    data_dir: Path, database: Path | None = None, *, passwords: Callable[[str], str] | None = None
-) -> ImportReport:
-    """(passwords hashes one; a test may have a quicker one.)"""
+def read_accounts(data_dir: Path) -> list[Account]:
+    """The accounts of data_dir's user folder, as their files have them (passwords as the files keep them): ImportFailed
+    if there are none, or one can't be read."""
     if not (data_dir / "user").is_dir():
         raise ImportFailed(f"{data_dir} isn't a data folder: it has no user folder")
     found = [_read_account(path) for path in sorted(data_dir.glob("user/*/*.usr"))]
@@ -92,6 +91,14 @@ def import_accounts(
         raise ImportFailed(f"there are no account files in {data_dir / 'user'}")
     if len({a.user.lower() for a in found}) != len(found):
         raise ImportFailed("two files are the same account's")
+    return found
+
+
+def import_accounts(
+    data_dir: Path, database: Path | None = None, *, passwords: Callable[[str], str] | None = None
+) -> ImportReport:
+    """(passwords hashes one; a test may have a quicker one.)"""
+    found = read_accounts(data_dir)
 
     report = ImportReport()
     customs: dict[str, list[str]] = {}
