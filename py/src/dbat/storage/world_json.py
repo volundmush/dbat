@@ -18,7 +18,7 @@ from typing import Annotated, Any, ClassVar, Literal, cast
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 from pydantic_core import from_json
 
-from dbat.consts import Direction, ExitFlag, RoomFlag, Sector, WearSlot, ZoneFlag
+from dbat.consts import AdminLevel, Direction, ExitFlag, LogLevel, RoomFlag, Sector, WearSlot, ZoneFlag
 from dbat.entities import Room, Zone
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileOverride
 from dbat.entities.landing import LandingSite
@@ -45,6 +45,7 @@ from dbat.legacy.load_rules import extra_description_ends_a_line, gravity_by_fla
 from dbat.load_error import LoadError
 from dbat.skills import Skill
 from dbat.structs import ExtraDescription, GameWorld
+from dbat.util.log import mudlog
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, vnum, vnum_range, zone_vnum
 
 __all__ = [
@@ -281,8 +282,9 @@ class OverrideFile(FileModel):
     extra_descriptions: list[ExtraFile] | None = None
     exits: dict[str, ExitFile | None] = {}  # null: blocked; to "#A:x:y:z": that tile of the Grid it's in
     # an Area's: what the zone's reset puts back here; a prototype's: what is put here when one is made (no triggers
-    # or variables: a tile has none)
+    # or variables of the tile's own yet)
     resets: list[ResetFile] = []
+    triggers: list[int] = []  # the tile's, as a room's are
 
 
 class AreaFile(FileModel):
@@ -578,6 +580,7 @@ def _override(g: GameWorld, f: OverrideFile, here: GridKind | None = None) -> Ti
             for way, e in f.exits.items()
         },
         resets=_tile_resets(f.resets),
+        triggers=[trig_vnum(n) for n in f.triggers],
     )
 
 
@@ -632,9 +635,20 @@ def _fill_layout(
     layout.destination = _at(f.destination)
     layout.shapes = [_shape(s) for s in f.shapes]
     for o in f.overrides:
-        if _at(o.at) in layout.overrides:
-            raise BadDocument(f"the tile at {_at(o.at)} is overridden twice")
-        layout.overrides[_at(o.at)] = _override(g, o, here)
+        at = _at(o.at)
+        if at in layout.overrides:
+            raise BadDocument(f"the tile at {at} is overridden twice")
+        override = layout.overrides[at] = _override(g, o, here)
+        what = f"Area #{f.number}" if here in (None, GridKind.AREA) else f"{g.prototypes(here).label} #{f.number}"
+        for n in [n for n in override.triggers if g.trigger_prototypes.find(n) is None]:
+            override.triggers.remove(n)  # (as a room's is)
+            mudlog(
+                g,
+                LogLevel.BRIEF,
+                AdminLevel.BUILDER,
+                True,
+                f"SYSERR: dg_read_trigger: Trigger vnum #{n} asked for but non-existent! ({what}'s tile {at})",
+            )
 
 
 def prototype_file_model(kind: GridKind) -> type[StructurePrototypeFile]:
@@ -878,6 +892,7 @@ def _override_file(at: Coordinates, o: TileOverride) -> OverrideFile:
             name_of(way): None if (e := o.exits[way]) is None else _exit_file(e) for way in Direction if way in o.exits
         },
         resets=_reset_files(o.resets),
+        triggers=[t.value for t in o.triggers],
     )
 
 

@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from dbat.entities.resets import Reset
     from dbat.entities.room import Exit
     from dbat.structs import ExtraDescription, GameWorld
-    from dbat.vnum import room_vnum, zone_vnum
+    from dbat.vnum import room_vnum, trig_vnum, zone_vnum
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.entities.location import NOWHERE, GridKind
 lazy from dbat.entities.location import GridRef as Ref
@@ -129,7 +129,8 @@ class TileOverride:
     """One coordinate's own: whatever isn't set comes from the Shape under it (or the Area). An exit set to None is
     blocked; one to "#A:x:y:z" (no number) leads to that tile of the Grid it's in. An Area's tile also has resets, run
     by its zone's reset as a room's are; a prototype's tile, resets run once, when a Structure or Vehicle is made of
-    it."""
+    it. Its triggers are the tile's, as a room's proto_script is the room's: a prototype's, each Structure's or
+    Vehicle's own copy of the tile's."""
 
     sector: Sector | None = None
     name: str | None = None
@@ -140,6 +141,7 @@ class TileOverride:
     exits: dict[Direction, Exit | None] = field(default_factory=lambda: {})
     # an Area's: what its zone's reset puts back here; a prototype's: what is put here when one is made
     resets: list[Reset] = field(default_factory=lambda: [])
+    triggers: list[trig_vnum] = field(default_factory=lambda: [])
 
 
 @dataclass(frozen=True, slots=True)

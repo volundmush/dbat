@@ -8,9 +8,9 @@
   capsule, an object that isn't there;
 - a zone's levels above the level cap, or a new maximum below its minimum (zedit checks only that: a minimum may be
   set above a maximum of 0, as 5 zones have);
-- a mob's or object's trigger that isn't there (the script editor asks again); a shop's keeper, products or rooms, or
-  a guild's master, that aren't there (sedit and gedit ask again); a shop's or guild's message that would be an unsafe
-  format (npc_message() would refuse it, and the loader puts the default in its place);
+- a mob's, object's or tile's trigger that isn't there (the script editor asks again); a shop's keeper, products or
+  rooms, or a guild's master, that aren't there (sedit and gedit ask again); a shop's or guild's message that would be
+  an unsafe format (npc_message() would refuse it, and the loader puts the default in its place);
 - a help entry with no keywords, or the placeholder's (hedit asks again); its keywords starting with $, or a line of
   its text with # (in the help file, those end it, or the entry: it would be read back wrong, or not at all);
 - a social's command or sort that isn't one word, or a message more than one line (its file has a line for each);
@@ -155,6 +155,13 @@ def _resets(g: GameWorld, resets: list[object], where: str) -> Iterator[str]:
             yield from _resets(g, then, f"{here}.then.")
 
 
+def _triggers(g: GameWorld, triggers: list[int], where: str) -> Iterator[str]:
+    """A trigger that isn't there."""
+    for i, n in enumerate(triggers):
+        if g.trigger_prototypes.find(trig_vnum(n)) is None:
+            yield f"{where}{i}: there is no trigger {n}"
+
+
 def room_problems(g: GameWorld, document: RoomDocument) -> set[str]:
     return {
         *_limits(document),
@@ -189,9 +196,7 @@ def content_problems(g: GameWorld, document: ContentDocument) -> set[str]:
     problems = set(_limits(document))
     match document:
         case MobPrototypeFile() | ObjectPrototypeFile():
-            for i, n in enumerate(document.triggers):
-                if g.trigger_prototypes.find(trig_vnum(n)) is None:
-                    problems.add(f"triggers.{i}: there is no trigger {n}")
+            problems.update(_triggers(g, document.triggers, "triggers."))
         case ShopFile():
             problems.update(_mob_there(g, "keeper", document.keeper))
             for i, n in enumerate(document.products):
@@ -282,6 +287,7 @@ def area_problems(g: GameWorld, document: AreaFile | StructurePrototypeFile) -> 
     for i, o in enumerate(document.overrides):
         problems.update(_exits(g, o.exits, f"overrides.{i}.exits."))
         problems.update(_resets(g, list(o.resets), f"overrides.{i}.resets."))
+        problems.update(_triggers(g, o.triggers, f"overrides.{i}.triggers."))
     return problems
 
 

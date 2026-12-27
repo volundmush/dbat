@@ -110,6 +110,7 @@ def _layout(table: str, singular: str, model: type[BaseModel], refs: dict[str, R
                 override,
                 OverrideFile,
                 key=None,
+                refs=_TRIGGERS,
                 children={
                     "exits": _exits(f"{override[:-1]}_exits"),
                     "extra_descriptions": _extras(f"{override[:-1]}_extras"),
