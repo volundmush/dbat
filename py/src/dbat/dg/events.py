@@ -16,7 +16,7 @@ from dbat.entities.location import Location
 
 if TYPE_CHECKING:
     from dbat.consts import Consume
-    from dbat.entities import Room
+    from dbat.entities.place import Place
 
 __all__ = [
     "act",
@@ -54,7 +54,7 @@ def leave(actor: Character, direction: Direction | None, origin: Location) -> bo
     can stop them. Leaving stops too if a trigger has moved them out of it."""
     if not d.mob_leave(actor, direction) or actor.location != origin:
         return False
-    room = actor.location.room  # (a tile has no triggers of its own)
+    room = actor.location.place
     if room is not None and (not d.room_leave(room, actor, direction) or actor.location != origin):
         return False
     return d.object_leave(actor.location.place, actor, direction) and actor.location == origin
@@ -66,9 +66,9 @@ def entry(mob: Character) -> bool:
 
 
 def enter(where: Location, actor: Character, direction: Direction | None) -> bool:
-    """actor has come into a place (from that direction, None for none): a room's enter triggers, any of which can send
-    them back. A tile has none."""
-    room = where.room
+    """actor has come into a place (from that direction, None for none): the room's or tile's enter triggers, any of
+    which can send them back."""
+    room = where.place
     return room is None or d.room_enter(room, actor, direction)
 
 
@@ -208,6 +208,6 @@ def timer(obj: Object) -> None:
     d.object_timer(obj)
 
 
-def reset(room: Room) -> None:
-    """room's zone has reset."""
+def reset(room: Place) -> None:
+    """room's (or tile's) zone has reset, or the Structure or Vehicle the tile is part of has been made."""
     d.room_reset(room)

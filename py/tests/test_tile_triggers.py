@@ -1,5 +1,6 @@
 """Triggers on tiles: an override's triggers, saved in its Area's or prototype's file and in the database; a tile in
-play running them (its script, its UID, its waits), staff attaching and detaching them, and an edit changing them."""
+play running them (its script, its UID, its waits), staff attaching and detaching them, an edit changing them, and the
+world triggers' events firing on a tile."""
 
 from __future__ import annotations
 
@@ -11,9 +12,11 @@ from typing import Any, cast
 
 import pytest
 
-from dbat.consts import PASSES_PER_SEC, TRIG_NEW, AdminLevel, Direction, ScriptType, Sector
+from dbat.consts import PASSES_PER_SEC, TRIG_NEW, AdminLevel, Direction, ScriptType, Sector, WldTrig, cmd_door
 from dbat.database.engine import DATABASE_FILE, make_engine, open_database
+from dbat.dg import events
 from dbat.dg.interpreter import run
+from dbat.dg.language import check_hour_triggers, check_random_triggers
 from dbat.dg.program import lex
 from dbat.dg.triggers import TriggerPrototype
 from dbat.dg.uids import OwnerKind, OwnerRef, Uid, UidKind
@@ -29,7 +32,7 @@ from dbat.storage.world import save_area, save_prototype
 from dbat.structs import GameWorld
 from dbat.systems.structures import destroy_structure
 from dbat.util.asserts import nn
-from dbat.vnum import room_vnum, trig_vnum, zone_vnum
+from dbat.vnum import obj_vnum, room_vnum, trig_vnum, zone_vnum
 
 C = Coordinates
 
@@ -301,3 +304,131 @@ def test_a_reset_gives_a_tile_a_trigger_and_a_variable(played: GameWorld) -> Non
     nn(played.zone(zone_vnum(3))).reset()
     tile = _tile(played)
     assert [t.vnum().value for t in tile.scripts.triggers()] == [398, 396] and _global(tile, "mood") == "calm"
+
+
+# ---- the world triggers' events on a tile ----
+
+_FIRED = "set fired %actor.name%\nglobal fired"
+_YES = "set fired yes\nglobal fired"
+
+
+def _on_tile(g: GameWorld, types: WldTrig | tuple[WldTrig, ...], script: str, *, narg: int = 100, arglist: str = "",
+             at: Coordinates | None = None) -> Tile:  # fmt: skip
+    """Area 2's tile there (0:0:0 if not given), its triggers swapped for one test trigger 391 of those types."""
+    bits = 0
+    for t in types if isinstance(types, tuple) else (types,):
+        bits |= t.word(0)
+    proto = TriggerPrototype(vnum=trig_vnum(391), name="test 391", attach_type=ScriptType.ROOM, trigger_type=bits,
+                             narg=narg, arglist=arglist)  # fmt: skip
+    proto.program = lex(script, "")
+    g.trigger_prototypes.insert(trig_vnum(391), proto)
+    tile = nn(g.tile_at(2, at or C(0, 0, 0)).place)
+    assert isinstance(tile, Tile)
+    tile.scripts.extract()
+    tile.scripts.attach(proto.spawn())
+    return tile
+
+
+@pytest.fixture
+def mortal(played: GameWorld) -> Iterator[Character]:
+    """A player standing on Area 2's tile at 1:0:0, east of the one with triggers."""
+    ch = th.th_player(played, "Walker", AdminLevel.MORTAL)
+    ch.leave()
+    ch.put_at(played.tile_at(2, C(1, 0, 0)))
+    th.th_take_output(ch)
+    yield ch
+    ch.leave()
+    ch.extract()
+
+
+def test_coming_onto_a_tile_and_leaving_it_fire_its_triggers(mortal: Character) -> None:
+    g = mortal.world
+    tile = _on_tile(g, WldTrig.ENTER, _FIRED + "\nset way %direction%\nglobal way")
+    th.th_type(mortal, "west")
+    assert mortal.location == g.tile_at(2, C(0, 0, 0)) and _global(tile, "fired") == "Walker"
+    assert _global(tile, "way") == "east"  # (the way they came from)
+    tile = _on_tile(g, WldTrig.LEAVE, "return 0")
+    th.th_type(mortal, "east")
+    assert mortal.location == g.tile_at(2, C(0, 0, 0))  # (stopped)
+    _on_tile(g, WldTrig.ENTER, "return 0", at=C(1, 0, 0))
+    _on_tile(g, WldTrig.LEAVE, _FIRED)
+    th.th_type(mortal, "east")
+    assert mortal.location == g.tile_at(2, C(0, 0, 0))  # (sent back by the tile they came to)
+
+
+def test_a_command_said_or_dropped_on_a_tile_fires_its_triggers(mortal: Character) -> None:
+    g = mortal.world
+    mortal.leave()
+    mortal.put_at(g.tile_at(2, C(0, 0, 0)))
+    tile = _on_tile(g, WldTrig.COMMAND, _FIRED + "\nset said %arg%\nglobal said", arglist="pray")
+    th.th_take_output(mortal)
+    th.th_type(mortal, "pray for rain")
+    assert (_global(tile, "fired"), _global(tile, "said")) == ("Walker", "for rain")
+    tile = _on_tile(g, WldTrig.SPEECH, "set heard %speech%\nglobal heard", arglist="*")
+    th.th_type(mortal, "say hello there")
+    assert _global(tile, "heard") == "hello there"
+    tile = _on_tile(g, WldTrig.DROP, "set dropped %object.vnum%\nglobal dropped\nreturn 0")
+    thing = nn(g.read_object(obj_vnum(nn(next(iter(g.object_prototypes.vnums())).value))))
+    mortal.inventory.add(thing)
+    th.th_type(mortal, f"drop {thing.name.split()[0]}")
+    assert _global(tile, "dropped") == str(nn(thing.item_number).value) and thing.carried_by is mortal  # (stopped)
+
+
+def test_a_spell_or_a_door_on_a_tile_fires_its_triggers(mortal: Character) -> None:
+    g = mortal.world
+    tile = _on_tile(g, WldTrig.CAST, _FIRED + "\nreturn 0", at=C(1, 0, 0))
+    assert not events.cast(mortal, mortal, None, 1)
+    assert _global(tile, "fired") == "Walker"
+    tile = _on_tile(g, WldTrig.DOOR, "set what %cmd% %direction%\nglobal what\nreturn 0", at=C(1, 0, 0))
+    assert not events.door(mortal, 0, Direction.NORTH)
+    assert _global(tile, "what") == f"{cmd_door[0]} north"
+
+
+def test_a_tiles_random_triggers_fire_while_its_zone_has_a_player(played: GameWorld) -> None:
+    tile = _on_tile(played, WldTrig.RANDOM, _YES)
+    check_random_triggers(played)
+    assert _global(tile, "fired") is None  # (no one in zone 3)
+    tile = _on_tile(played, (WldTrig.RANDOM, WldTrig.GLOBAL), _YES)
+    check_random_triggers(played)
+    assert _global(tile, "fired") == "yes"
+
+
+def test_a_tiles_random_triggers_fire_with_a_player_in_its_zone(mortal: Character) -> None:
+    tile = _on_tile(mortal.world, WldTrig.RANDOM, _YES)
+    check_random_triggers(mortal.world)
+    assert _global(tile, "fired") == "yes"
+
+
+def test_a_tiles_time_triggers_fire_at_their_hour(mortal: Character) -> None:
+    g = mortal.world
+    tile = _on_tile(g, WldTrig.TIME, "set hour %time%\nglobal hour", narg=(g.time_info.hours + 1) % 24)
+    check_hour_triggers(g)
+    assert _global(tile, "hour") is None
+    g.time_info.hours = (g.time_info.hours + 1) % 24
+    check_hour_triggers(g)
+    assert _global(tile, "hour") == str(g.time_info.hours)
+
+
+def test_a_zone_reset_fires_its_tiles_reset_triggers_after_their_resets(played: GameWorld) -> None:
+    tile = _on_tile(played, WldTrig.RESET, "set mood %self.mood%\nglobal mood")
+    played.areas[2].overrides[C(0, 0, 0)].resets = [SetVariable("mood", "calm")]
+    nn(played.zone(zone_vnum(3))).reset()
+    assert _global(tile, "mood") == "calm"  # (set by the reset just before)
+
+
+def test_a_structures_reset_triggers_fire_once_as_it_is_made(played: GameWorld) -> None:
+    proto = TriggerPrototype(vnum=trig_vnum(391), name="test 391", attach_type=ScriptType.ROOM,
+                             trigger_type=WldTrig.RESET.word(0), narg=100)  # fmt: skip
+    proto.program = lex("set made %self.place%\nglobal made\neval times %times% + 1\nglobal times", "")
+    played.trigger_prototypes.insert(trig_vnum(391), proto)
+    raw = json.loads(json.dumps(HOUSE))
+    raw["overrides"][0]["triggers"] = [391]
+    world_json.prototype_loads(played, GridKind.STRUCTURE, "1.json", json.dumps(raw))
+    played.prototypes(GridKind.STRUCTURE).next = 2
+    house = make_structure(played, GridKind.STRUCTURE, 1, played.at(300))
+    assert house is not None and not isinstance(house, str)
+    kitchen = nn(house.tiles.get(C(1, 0, 0)))
+    assert (_global(kitchen, "made"), _global(kitchen, "times")) == (f"#S{house.number}:1:0:0", "1")
+    assert nn(house.zone).number == zone_vnum(3)
+    nn(played.zone(zone_vnum(3))).reset()
+    assert _global(kitchen, "times") == "1"  # (the reset of the zone it stands in isn't its)

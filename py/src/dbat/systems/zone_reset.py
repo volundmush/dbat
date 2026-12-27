@@ -173,7 +173,8 @@ def prereset_gauntlet_zone(g: GameWorld) -> int:
 
 
 def reset_zone(zone: Zone) -> None:
-    """Zone.reset(): unless the zone blocks it, its rooms' resets, then its rooms; its age back to 0 either way."""
+    """Zone.reset(): unless the zone blocks it, its rooms' resets and its Areas' tiles', then its rooms, then its tiles'
+    reset triggers; its age back to 0 either way."""
     g = zone.world
     if pre_reset(g, zone.number) != PERFORM_NORMAL_RESET:
         zone.age = 0  # even if reset is blocked, age should be reset
@@ -191,6 +192,8 @@ def reset_zone(zone: Zone) -> None:
     for room in zone.rooms():
         for step in _ROOM_RESETS:
             step(room)
+    for tile in _scripted_tiles(zone):
+        events.reset(tile)
     post_reset(zone.number)
 
 
@@ -207,8 +210,16 @@ def _tiles_to_reset(zone: Zone) -> Iterator[tuple[Tile, list[Reset]]]:
                 yield tile, resets
 
 
+def _scripted_tiles(zone: Zone) -> list[Tile]:
+    """The zone's Areas' tiles in play with scripts, for their reset triggers: by Area number, then coordinates."""
+    g = zone.world
+    areas = [g.areas[number] for number in sorted(g.areas) if g.areas[number].zone_number == zone.number]
+    return [area.tiles[at] for area in areas for at in sorted(area.tiles) if area.tiles[at].script is not None]
+
+
 def furnish(s: Structure) -> None:
-    """What its layout's tiles' resets put there, run once, as it is made: by coordinates."""
+    """What its layout's tiles' resets put there, then its tiles' reset triggers, run once, as it is made: by
+    coordinates."""
     layout = s.layout
     if layout is None:
         return
@@ -217,6 +228,8 @@ def furnish(s: Structure) -> None:
         if resets and (tile := s.tile(at)) is not None:
             for reset in resets:
                 _run_in_room(tile, reset)
+    for tile in [s.tiles[at] for at in sorted(s.tiles) if s.tiles[at].script is not None]:
+        events.reset(tile)
 
 
 def _run_in_room(room: Place, reset: Reset) -> None:

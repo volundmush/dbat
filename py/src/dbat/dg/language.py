@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from dbat.dg.interpreter import _Runner  # pyright: ignore[reportPrivateUsage]
     from dbat.dg.scripts import ScriptData
     from dbat.dg.triggers import owner_ptr
-    from dbat.entities import Character, Object, Room
+    from dbat.entities import Character, Object
 
 __all__ = [
     "CommandCall",
@@ -79,7 +79,7 @@ def _check(
     kind: str,
     run_mob: Callable[[Character], None],
     run_obj: Callable[[Object], None],
-    run_room: Callable[[Room], None],
+    run_room: Callable[[Place], None],
 ) -> None:
     """script_trigger_check() and check_time_triggers(), which are the same but for the type (random or time). A
     mob's script is asked for them by the room types' names, which are the same bits."""
@@ -108,10 +108,15 @@ def _check(
             if sc.types & wld_bits and (not is_empty(g, room.zone) or sc.types & global_bits):
                 run_room(room)
 
+    for tile in g.scripted_tiles():  # then the tiles in play with scripts, by Grid and coordinates, the same way
+        sc = tile.script
+        if sc is not None and sc.types & wld_bits and (not is_empty(g, tile.zone) or sc.types & global_bits):
+            run_room(tile)
+
 
 def check_random_triggers(g: GameWorld) -> None:
-    """Every PULSE_SCRIPT, the random triggers: a mob's or room's only while its zone has someone in it, or if it is
-    global."""
+    """Every PULSE_SCRIPT, the random triggers: a mob's, room's or tile's only while its zone has someone in it, or if
+    it is global."""
     from dbat.dg import dispatch as t
 
     _check(g, "random", t.mob_random, t.object_random, t.room_random)

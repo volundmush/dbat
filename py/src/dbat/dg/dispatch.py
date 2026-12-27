@@ -28,7 +28,7 @@ from dbat.consts import (
 from dbat.dg.interpreter import RunResult, run, trigger_ready
 from dbat.dg.scripts import ScriptData, ScriptMemory
 from dbat.dg.triggers import Trigger, owner_ptr
-from dbat.entities import Character, Object, Room
+from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
 from dbat.entities.place import Place
 from dbat.registry import IdList
@@ -922,17 +922,17 @@ def object_hour(obj: Object) -> None:
 # ---- world triggers --------------------------------------------------------------------------------------------
 
 
-def room_reset(room: Room) -> None:
+def room_reset(room: Place) -> None:
     g = room.world
     _fire(g, room, _bits(WldTrig.RESET), _ready_and_chance(g), _no_vars, _stop_at_first)
 
 
-def room_random(room: Room) -> None:
+def room_random(room: Place) -> None:
     g = room.world
     _fire(g, room, _bits(WldTrig.RANDOM), _ready_and_chance(g), _no_vars, _stop_at_first)
 
 
-def room_enter(room: Room, actor: Character, dir_: Direction | None) -> bool:
+def room_enter(room: Place, actor: Character, dir_: Direction | None) -> bool:
     g = room.world
 
     def vars_(t: Trigger) -> None:
@@ -943,11 +943,11 @@ def room_enter(room: Room, actor: Character, dir_: Direction | None) -> bool:
     return r is None or r.value != 0
 
 
-def _actor_room_with(g: GameWorld, actor: Character | None, type_: WldTrig) -> Room | None:
-    """The room the actor is in, if it has triggers of type and there is an actor."""
+def _actor_room_with(g: GameWorld, actor: Character | None, type_: WldTrig) -> Place | None:
+    """The place (room or tile) the actor is in, if it has triggers of type and there is an actor."""
     if actor is None:
         return None
-    room = actor.location.room
+    room = actor.location.place
     if room is None or not _has_type(room, _bits(type_)):
         return None
     return room
@@ -1024,7 +1024,7 @@ def room_cast(actor: Character, vict: Character | None, obj: Object | None, spel
     return r is None or r.value != 0
 
 
-def room_leave(room: Room, actor: Character, dir_: Direction | None) -> bool:
+def room_leave(room: Place, actor: Character, dir_: Direction | None) -> bool:
     g = room.world
     if not is_valid_target(actor, Gods.allow):
         return True
@@ -1052,6 +1052,6 @@ def room_door(actor: Character, subcmd: int, dir_: Direction | None) -> bool:
     return r is None or r.value != 0
 
 
-def room_hour(room: Room) -> None:
+def room_hour(room: Place) -> None:
     g = room.world
     _fire(g, room, _bits(WldTrig.TIME), _at_its_hour(g), _set_time(g), _stop_at_first)
