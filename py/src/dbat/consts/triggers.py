@@ -52,7 +52,7 @@ MAX_SCRIPT_DEPTH: Final = 10
 SCRIPT_ERROR_CODE: Final = -9999999
 
 
-UID_CHAR: Final = 125
+UID_CHAR: Final = 35  # '#': a UID is written as a place is (#R300), Python's own (the C++'s was '}')
 
 
 class MobTrig(GameFlag):

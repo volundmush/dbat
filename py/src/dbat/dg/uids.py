@@ -2,14 +2,16 @@
 a mob, an object or a room looks. (The C++ keeps these with the id tables, in dbat.dg.registry; they are here, a layer
 up, because they need the game's entities, and the id tables are needed below them.)
 
-A UID names a character, an object or a room, and says which: %actor% gives }C305 (character id 305), an object
-}O1300005, a room }R300 (its vnum). The old form, } and a bare number, is still read, by the number's range: a player
-or legacy mob below ROOM_ID_BASE, a room from it (its vnum added), an object from OBJ_ID_BASE and a mob from
-MOB_ID_BASE. %x.id% still gives that bare number, which remote, rdelete, attach, detach and makeuid read as well.
+A UID names a character, an object or a room, and says which: %actor% gives #C305 (character id 305), an object
+#O1300005, a room #R300 (its vnum), as a place is written. (The C++ wrote } and a bare number, read by the number's
+range; that isn't read any more.) %x.id% still gives the bare number, which remote, rdelete, attach, detach and makeuid
+read as well, by its range: a player or legacy mob below ROOM_ID_BASE, a room from it (its vnum added), an object from
+OBJ_ID_BASE and a mob from MOB_ID_BASE.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 
@@ -58,6 +60,7 @@ __all__ = [
     "players_in_room",
     "room_uid",
     "targetable_character",
+    "todays_uids",
     "uid_text",
     "wear_position",
 ]
@@ -106,17 +109,36 @@ class Uid:
 
     @staticmethod
     def parse(text: str, bare: bool = False) -> Uid | None:
-        """The UID text is, if it starts with }: }C305, }O1300005, }R300 (the letter in either case), or the old
-        }12345. If bare, a number above 0 is one too, by the old ranges. None if text isn't one."""
+        """The UID text is, if it starts with #: #C305, #O1300005, #R300 (the letter in either case). If bare, a
+        number above 0 is one too, by its range. None if text isn't one ("#12" is a number, not a UID)."""
         if text.startswith(_UID):
             rest = text[1:]
             if (letter := rest[:1].upper()) in ("C", "O", "R"):  # (a command's argument may come lowercased)
                 return Uid(UidKind(letter), parse_int(rest[1:]))
-            n = parse_int(rest)
-            return Uid.by_number(n) or Uid(UidKind.CHARACTER, n)  # (a negative one names no one)
+            return None
         if bare and (n := parse_int(text)) > 0:
             return Uid.by_number(n)
         return None
+
+
+_CPLUSPLUS_UID = re.compile(r"\}([CcOoRr]?)([0-9]+)")
+
+
+def todays_uids(text: str) -> tuple[str, list[str]]:
+    """text with each of the C++'s UIDs (} and a bare number, read by its range, or }C305 as the port wrote them before
+    2026-12-26) written as today's, and what was changed ("}305 is #C305"). For what the C++ or the port wrote before:
+    a C++ trigger file, the migration's triggers and saved variables."""
+    changes: list[str] = []
+
+    def today(m: re.Match[str]) -> str:
+        letter, n = m.group(1).upper(), int(m.group(2))
+        uid = Uid(UidKind(letter), n) if letter else Uid.by_number(n)
+        if uid is None:
+            return m.group(0)
+        changes.append(f"{m.group(0)} is {uid}")
+        return str(uid)
+
+    return _CPLUSPLUS_UID.sub(today, text), changes
 
 
 def uid_text(thing: Character | Object | Room) -> str:

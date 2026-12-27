@@ -15,7 +15,10 @@ deletes it.
 - **Anything naming a deleted room** stops the migration, listed by where it is (a trigger by its number and line), to
   be changed in the spec or the world first.
 
-A room's own triggers stay on it, when it is made a tile: a tile can't hold triggers yet. They're listed."""
+A room's own triggers stay on it, when it is made a tile: a tile can't hold triggers yet. They're listed.
+
+- **The C++'s UIDs** (} and a bare number, or }C305 as the port wrote them before 2026-12-26) in a trigger's script or a
+  player's saved variable become today's (#C305, #O1300005, #R300), each listed: } isn't read any more."""
 
 from __future__ import annotations
 
@@ -27,8 +30,10 @@ from typing import cast
 from pydantic import BaseModel
 
 from dbat.consts import ItemType
+from dbat.dg.uids import todays_uids
 from dbat.item_values import ITEM_VALUES, ValueKind
 from dbat.migrate.rules import PlaceSlot, place_slots, room_number
+from dbat.storage.character_json import VariablesDocument
 from dbat.storage.content_json import ObjectPrototypeFile, TriggerPrototypeFile
 from dbat.storage.kept_json import KeptObjectFile, KeptStructureDocument, RentDocument, SavedRoomDocument
 from dbat.storage.world_json import ZoneFile
@@ -166,6 +171,26 @@ def _scripts(triggers: Iterable[TriggerPrototypeFile], moved: Mapping[int, str],
     return changed
 
 
+def _uids(documents: Mapping[WorldKind, list[BaseModel]], done: Rewritten) -> dict[WorldKind, list[BaseModel]]:
+    """The C++'s UIDs in triggers' scripts and players' saved variables made today's, as the module says."""
+    changed: dict[WorldKind, list[BaseModel]] = {}
+    for trigger in cast("list[TriggerPrototypeFile]", documents.get("triggers", [])):
+        lines = trigger.script.split("\n")
+        for n, line in enumerate(lines):
+            lines[n], changes = todays_uids(line)
+            done.rewritten += [f"trigger {trigger.number} ({trigger.name}), line {n + 1}: {c}" for c in changes]
+        if (script := "\n".join(lines)) != trigger.script:
+            trigger.script = script
+            changed.setdefault("triggers", []).append(trigger)
+    for doc in cast("list[VariablesDocument]", documents.get("variables", [])):
+        for v in doc.variables:
+            v.value, changes = todays_uids(v.value)
+            done.rewritten += [f"{doc.key}'s variable {v.name}: {c}" for c in changes]
+            if changes:
+                changed.setdefault("variables", []).append(doc)  # (once: rewrite() drops the repeats)
+    return changed
+
+
 # ---- places and values -----------------------------------------------------------------------------------------
 
 
@@ -259,7 +284,7 @@ def rewrite(documents: Mapping[WorldKind, list[BaseModel]], moved: Mapping[int, 
     taken out of play, whose values aren't looked at (the old ships' and houses'). What was done, and the documents
     changed, by kind."""
     done = Rewritten()
-    changed: dict[WorldKind, list[BaseModel]] = {}
+    changed = _uids(documents, done)
     for kind, docs in documents.items():
         if kind in ("structures", "vehicles"):
             for doc, slot in _standing(kind, documents):
@@ -270,7 +295,7 @@ def rewrite(documents: Mapping[WorldKind, list[BaseModel]], moved: Mapping[int, 
             if _places(kind, place_slots({kind: [doc]}), moved, deleted, done_with, done):
                 changed.setdefault(kind, []).append(doc)
     if triggers := _scripts(cast("list[TriggerPrototypeFile]", documents.get("triggers", [])), moved, deleted, done):
-        changed["triggers"] = triggers
+        changed["triggers"] = changed.get("triggers", []) + triggers
     _values("object", cast("list[ObjectPrototypeFile]", documents.get("objects", [])), moved, deleted, gone, done)
     for what, objects in _kept_objects(documents):
         _values(what, objects, moved, deleted, gone, done)

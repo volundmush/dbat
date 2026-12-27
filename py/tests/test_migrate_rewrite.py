@@ -190,3 +190,20 @@ def test_what_the_pods_and_houses_left_behind_is_left() -> None:
         f"structure prototype 1, tile 0:0:0's exit down (to) is room 45001, now {TILE}: a prototype's can't lead to "
         "one tile"
     )
+
+
+def test_the_cplusplus_uids_become_todays() -> None:
+    """} and a bare number (by its range), or }C305 as the port once wrote it, in a script or a saved variable."""
+    from dbat.consts import OBJ_ID_BASE, ROOM_ID_BASE
+    from dbat.storage.character_json import variables_document
+
+    script = f"if %actor% == }}305 || %actor% == }}C306\nmecho }}{OBJ_ID_BASE + 5} }}{ROOM_ID_BASE + 300} }}R301\nend"
+    trigger = _trigger(script=script)
+    variables = variables_document("ann", [("friend", "}C42", 0), ("plain", "no uid here", 0)])
+    done, changed = rewrite({"triggers": [trigger], "variables": [variables]}, {}, set())
+    assert done and changed == {"triggers": [trigger], "variables": [variables]}
+    assert trigger.script == f"if %actor% == #C305 || %actor% == #C306\nmecho #O{OBJ_ID_BASE + 5} #R300 #R301\nend"
+    assert [v.value for v in variables.variables] == ["#C42", "no uid here"]
+    assert done.rewritten[0] == "trigger 7 (pod), line 1: }305 is #C305"
+    assert done.rewritten[-1] == "ann's variable friend: }C42 is #C42"
+    assert len(done.rewritten) == 6

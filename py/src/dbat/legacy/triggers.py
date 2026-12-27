@@ -18,6 +18,7 @@ from dbat.consts import STRING_TERMINATOR, AdminLevel, LogLevel, ScriptType
 from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.program import lex
 from dbat.dg.triggers import TriggerPrototype, owner_type
+from dbat.dg.uids import todays_uids
 from dbat.dg.wizard import type_family
 from dbat.entities import Character, ObjectTemplate, Room
 from dbat.game_enum import member_or
@@ -44,7 +45,7 @@ def _read_trigger(g: GameWorld, reader: TextReader, vnum: trig_vnum) -> None:
     attach_type, flags, narg = s
 
     arglist = reader.tilde_string(what)
-    script = reader.tilde_string(what)
+    script, _ = todays_uids(reader.tilde_string(what))  # (the C++'s UIDs, } and a number, as the game reads them now)
 
     if g.trigger_prototypes.find(vnum) is not None:
         mud_log(f"SYSERR: trigger #{vnum.value} is defined twice; ignoring the second one.")

@@ -406,6 +406,7 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 |---|---|
 | 2026-12-24 | The migration's rules stay empty for now: the engine first, the grid conversion later. Mobs whose sensei the game doesn't know come over as Commoners. |
 | 2026-12-24 | An object's place values may stay room numbers for now (portals between rooms are fine); they should take tiles later. |
+| 2026-12-26 | Script UIDs start with `#`, as a place is written: `#C305`, `#O1300005`, `#R300`. The C++'s `}` forms aren't read: the C++ trigger files' reader and the migration (triggers and saved variables) write them as today's. |
 | 2026-12-26 | A player belongs to their account, and their aliases, variables, introductions, sense memory and rent file to them, by foreign keys on ids. Places stay text like "#R300": a load that fails is handled already. The account comes from the account slots, not the file's User line (a linkless save wrote "NOUSER"); players no account has are defunct, left out of the migration. Accounts with no characters still come over. |
 | 2026-12-23 | Every ship lands by a site's name, by the same code; a small ship docking in a larger one is `pilot into`. |
 | 2026-12-23 | Tiles must be able to hold triggers and DG Scripts; it can wait. Prototypes may hold resets, run as one is made. |

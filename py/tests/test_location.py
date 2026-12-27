@@ -21,7 +21,7 @@ from dbat.vnum import mob_vnum, room_vnum, zone_vnum
 if TYPE_CHECKING:
     from dbat.net.session import GameSession
 
-_MISSING = ["999", "#R999", "9" * 5000, "٣٠٠", "³", "bob", "}R300"]
+_MISSING = ["999", "#R999", "9" * 5000, "٣٠٠", "³", "bob", "#R300x"]
 
 
 def _world() -> GameWorld:
