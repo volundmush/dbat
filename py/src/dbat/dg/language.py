@@ -12,6 +12,7 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 from dbat.consts import AdminLevel, LogLevel
+from dbat.entities.place import Place
 from dbat.structs import GameWorld
 from dbat.vnum import trig_vnum
 lazy from dbat.dg.triggers import Trigger
@@ -149,11 +150,9 @@ def _trig_wait_event(g: GameWorld, event_obj: object) -> int:
     trig.wait_event = None
     go = owner.resolve(g)
     if go is None:
+        kinds = {OwnerKind.mob: "Mob", OwnerKind.obj: "Obj", OwnerKind.room: "Room", OwnerKind.place: "Tile"}
         mud_log(f"Trigger restarted on unknown entity. Vnum: {trig.vnum()}")
-        mud_log(
-            f"Type: {'Mob' if owner.kind == OwnerKind.mob else 'Obj' if owner.kind == OwnerKind.obj else 'Room'} "
-            "trigger"
-        )
+        mud_log(f"Type: {kinds[owner.kind]} trigger")
         assert trig.prototype is not None
         mud_log(f"attached {trig.prototype.number} places")
         script_log(g, "Trigger restart attempt on unknown entity.")
@@ -262,7 +261,7 @@ def evaluate_command(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: T
 
 
 def _find_target(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger,
-                 id_text: str) -> Character | Object | Room | None:  # fmt: skip
+                 id_text: str) -> Character | Object | Place | None:  # fmt: skip
     """The thing an attach or detach id names (a UID, or the bare number %x.id% gives), worked out as an
     expression."""
     from dbat.dg.expressions import evaluate_text

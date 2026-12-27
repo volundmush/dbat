@@ -233,7 +233,6 @@ def _run_in_room(room: Place, reset: Reset) -> None:
             if gone is not None:
                 gone.extract()
         case AttachTrigger() | SetVariable():
-            assert isinstance(room, Room), "a tile has no triggers or variables (refused as its Area is read)"
             _script(room, reset)
         case GiveObject() | WearObject() | PutObject():
             raise AssertionError("an object to carry, wear or put in something, with nothing it follows from")
@@ -372,7 +371,7 @@ def _set_door(room: Place, reset: SetDoor) -> None:
         set_flag(door, ExitFlag.LOCKED, reset.state is DoorState.LOCKED)
 
 
-def _script(owner: Character | Object | Room, reset: AttachTrigger | SetVariable) -> None:
+def _script(owner: Character | Object | Place, reset: AttachTrigger | SetVariable) -> None:
     """A trigger (a new instance of it, last in owner's scripts), or a global variable, if owner has scripts."""
     if isinstance(reset, AttachTrigger):
         proto = owner.world.trigger_prototypes.find(reset.trigger)

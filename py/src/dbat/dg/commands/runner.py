@@ -24,6 +24,7 @@ from dbat.dg.uids import (
     get_obj_near_obj,
     uid_text,
 )
+from dbat.entities.areas import Tile
 from dbat.entities.flags import has_flag
 from dbat.entities.location import Location, means_place
 from dbat.util.args import take_arg
@@ -34,7 +35,8 @@ lazy from dbat.net.messages import To
 lazy from dbat.systems.search import SearchTarget, get_char_room_vis, get_char_vis, get_obj_vis
 
 if TYPE_CHECKING:
-    from dbat.entities import Character, Object, Room
+    from dbat.entities import Character, Object
+    from dbat.entities.place import Place
     from dbat.structs import GameWorld
 
 __all__ = [
@@ -53,7 +55,7 @@ _UID = chr(UID_CHAR)
 
 
 @dataclass(slots=True)
-class Runner[O: Character | Object | Room]:
+class Runner[O: Character | Object | Place]:
     """The owner of the script running a command, and its kind's ways."""
 
     owner: O
@@ -247,11 +249,15 @@ class ObjectRunner(Runner["Object"]):
 
 
 @dataclass(slots=True)
-class RoomRunner(Runner["Room"]):
+class RoomRunner(Runner["Place"]):
     letter: ClassVar[str] = "w"
 
     def log(self, text: str) -> None:
-        script_log(self.g, f"Room {self.owner.number} :: {text}")
+        script_log(self.g, f"{self._where()} :: {text}")
+
+    def _where(self) -> str:
+        owner = self.owner
+        return f"Tile {owner.location}" if isinstance(owner, Tile) else f"Room {owner.number}"
 
     def room(self) -> Location:
         return self.owner.location

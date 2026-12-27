@@ -17,7 +17,7 @@ from pydantic import BaseModel, ValidationError
 from dbat.consts import AdminLevel, ConnectionState, LogLevel
 from dbat.entities import Room, Zone
 from dbat.entities import areas as area_edits
-from dbat.entities.areas import Area
+from dbat.entities.areas import Area, refresh_tiles, tile_triggers
 from dbat.entities.location import GridKind
 from dbat.entities.structures import Prototype, Structure, delete_prototype, put_prototype
 from dbat.net import admin_rules, staff
@@ -447,11 +447,14 @@ def _write_prototype(g: GameWorld, kind: GridKind, document: StructurePrototypeF
         edited = prototype_from_document(g, kind, document)
     except BadDocument as e:
         raise _bad(e) from None
+    old = g.prototypes(kind).get(document.number)
+    before = tile_triggers(old) if old is not None else {}
     live = put_prototype(g, edited)
     save_prototype(g, live)
-    for made in g.instances(kind).values():  # (who stood on a tile it no longer has)
+    for made in g.instances(kind).values():  # (who stood on a tile it no longer has; tiles whose triggers changed)
         if made.layout is live:
             settle_tiles(g, made)
+            refresh_tiles(made, before)
 
 
 def _as_kind(kind: GridKind, document: StructurePrototypeFile) -> StructurePrototypeFile:
@@ -531,11 +534,13 @@ def _instance(g: GameWorld, kind: GridKind, number: int) -> Structure:
 
 
 def _write_instance(g: GameWorld, s: Structure, document: StructureDocument) -> None:
+    before = tile_triggers(s)
     try:
         fill_structure(g, s, document)
     except BadDocument as e:
         raise _bad(e) from None
     settle_tiles(g, s)
+    refresh_tiles(s, before)
     save_structure(g, s)
 
 

@@ -18,7 +18,8 @@ lazy from dbat.net.session import GameSession
 if TYPE_CHECKING:
     from dbat.dg.program import Line
     from dbat.dg.triggers import Trigger, TriggerTemplate
-    from dbat.entities import Character, Object, Room
+    from dbat.entities import Character, Object
+    from dbat.entities.place import Place
     from dbat.structs import GameWorld
 
 __all__ = ["at_line", "begin", "context_text", "obj_room", "report_compile_errors", "script_log"]
@@ -57,7 +58,7 @@ def _find_actor(g: GameWorld, trig: Trigger) -> None:
     ctx.actor_uid = uid.id
 
 
-def begin(go: Character | Object | Room, trig: Trigger) -> None:
+def begin(go: Character | Object | Place, trig: Trigger) -> None:
     """Starts g.dg_ctx describing trig's run on go."""
     g = go.world
     from dbat.dg.triggers import owner_type
@@ -73,7 +74,7 @@ def begin(go: Character | Object | Room, trig: Trigger) -> None:
     _find_actor(g, trig)
 
     ctx.owner_name, ctx.owner_vnum = go.script_label()
-    ctx.owner_uid = go.uid
+    ctx.owner_uid = go.owner_uid()
 
     if ctx.owner_type == ScriptType.ROOM:
         ctx.room_vnum = ctx.owner_vnum

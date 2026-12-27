@@ -14,11 +14,12 @@ lazy from dbat.util.log import mud_log
 
 if TYPE_CHECKING:
     from dbat.dg.scheduler import Event
-    from dbat.entities import Character, Object, ObjectTemplate, Room
+    from dbat.entities import Character, Object, ObjectTemplate
+    from dbat.entities.place import Place
 
 __all__ = ["Trigger", "TriggerPrototype", "TriggerTemplate", "owner_type"]
 
-type owner_ptr = Character | Object | Room
+type owner_ptr = Character | Object | Place
 
 
 @dataclass(slots=True, eq=False)

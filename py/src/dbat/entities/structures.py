@@ -31,7 +31,7 @@ from dbat.vnum import obj_vnum, room_vnum
 
 if TYPE_CHECKING:
     from dbat.entities import Zone
-    from dbat.entities.areas import TileLook
+    from dbat.entities.areas import TileLook, TileOverride
     from dbat.structs import GameWorld
 
 __all__ = [
@@ -273,6 +273,10 @@ class Structure:
 
     def tile(self, at: Coordinates) -> Tile | None:
         return tile_of(self, at)
+
+    def override(self, at: Coordinates) -> TileOverride | None:
+        layout = self.layout
+        return layout.overrides.get(at) if layout is not None else None
 
     def sweep(self) -> int:
         return sweep_grid(self)

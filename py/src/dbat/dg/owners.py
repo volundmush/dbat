@@ -22,9 +22,11 @@ if TYPE_CHECKING:
     from dbat.dg.triggers import TriggerPrototype
     from dbat.dg.uids import OwnerKind
     from dbat.entities import Character, Object, ObjectTemplate, Room
+    from dbat.entities.areas import Tile
+    from dbat.entities.place import Place
     from dbat.vnum import trig_vnum
 
-__all__ = ["CharacterOwner", "ObjectOwner", "RoomOwner", "ScriptOwner"]
+__all__ = ["CharacterOwner", "ObjectOwner", "PlaceOwner", "RoomOwner", "ScriptOwner", "TileOwner"]
 
 
 class ScriptOwner(Protocol):
@@ -34,10 +36,11 @@ class ScriptOwner(Protocol):
 
     def trigger_kind(self) -> ScriptType: ...
     def owner_kind(self) -> OwnerKind: ...
+    def owner_uid(self) -> int | str: ...
     def script_room(self) -> Location: ...
     def script_label(self) -> tuple[str, int]: ...
     def execute_command(self, line: str) -> None: ...
-    def find_for_script(self, name: str) -> Character | Object | Room | None: ...
+    def find_for_script(self, name: str) -> Character | Object | Place | None: ...
     def script_field(self, name: str, arg: str, reader: FieldReader) -> str: ...
 
 
@@ -56,8 +59,12 @@ class _HasScripts:
 
         return read_field(self, name, arg, reader)
 
+    def owner_uid(self: Character | Object | Room) -> int | str:
+        """Its UID, as a script's error context names it."""
+        return self.uid
+
     @property
-    def scripts(self: Character | Object | Room) -> Scripts:
+    def scripts(self: Character | Object | Place) -> Scripts:
         """Its triggers (a view: see dbat.dg.scripts.Scripts)."""
         from dbat.dg.scripts import Scripts
 
@@ -102,7 +109,7 @@ class CharacterOwner(_HasScripts):
 
         command_interpreter(self, line)
 
-    def find_for_script(self: Character, name: str) -> Character | Object | Room | None:
+    def find_for_script(self: Character, name: str) -> Character | Object | Place | None:
         """What a script of this mob finds by name: worn, carried, in the room, then anywhere."""
         from dbat.dg import uids as F
 
@@ -115,7 +122,7 @@ class CharacterOwner(_HasScripts):
             lambda: F.find_in_list(g, name, self.location.contents_ids),
             lambda: g.find_character(name),
             lambda: g.find_object(name),
-            lambda: g.find_room(name),
+            lambda: g.find_script_place(name),
         ):
             what = found()
             if what is not None:
@@ -210,11 +217,11 @@ class ObjectOwner(_HasScripts):
 
         obj_command_interpreter(self, line)
 
-    def find_for_script(self: Object, name: str) -> Character | Object | Room | None:
+    def find_for_script(self: Object, name: str) -> Character | Object | Place | None:
         from dbat.dg import uids as F
 
         g = self.world
-        return F.get_char_by_obj(self, name) or F.get_obj_by_obj(self, name) or g.find_room(name)
+        return F.get_char_by_obj(self, name) or F.get_obj_by_obj(self, name) or g.find_script_place(name)
 
     def makeuid_character(self: Object, name: str) -> Character | None:
         from dbat.dg import uids as F
@@ -258,7 +265,49 @@ class ObjectOwner(_HasScripts):
         return self.short_description
 
 
-class RoomOwner(_HasScripts):
+class PlaceOwner(_HasScripts):
+    """A room or a tile running a script: what they do alike (RoomOwner and TileOwner have the rest)."""
+
+    __slots__ = ()
+
+    def trigger_kind(self: Place) -> ScriptType:
+        return ScriptType.ROOM
+
+    def script_room(self: Place) -> Location:
+        return self.location
+
+    def execute_command(self: Place, line: str) -> None:
+        """Runs a line as the place's script command (wecho, wforce, ...)."""
+        from dbat.dg.commands.tables import wld_command_interpreter
+
+        wld_command_interpreter(self, line)
+
+    def find_for_script(self: Place, name: str) -> Character | Object | Place | None:
+        from dbat.dg import uids as F
+
+        g = self.world
+        return F.get_char_by_room(self, name) or F.get_obj_by_room(self, name) or g.find_script_place(name)
+
+    def makeuid_character(self: Place, name: str) -> Character | None:
+        from dbat.dg import uids as F
+
+        return F.get_char_in_room(self.world, self, name)
+
+    def makeuid_object(self: Place, name: str) -> Object | None:
+        from dbat.dg import uids as F
+
+        return F.get_obj_in_room(self, name)
+
+    def may_pick_randomly(self: Place, who: Character) -> bool:
+        from dbat.dg.dispatch import Gods, is_valid_target
+
+        return is_valid_target(who, Gods.allow)
+
+    def stand_in_caster_name(self: Place) -> str | None:
+        return "The gods"
+
+
+class RoomOwner(PlaceOwner):
     """A room running a script."""
 
     __slots__ = ()
@@ -267,16 +316,10 @@ class RoomOwner(_HasScripts):
         """A "T" line read: the trigger attaches now (a room is its own instance)."""
         self.scripts.attach(trigger.spawn())
 
-    def trigger_kind(self: Room) -> ScriptType:
-        return ScriptType.ROOM
-
     def owner_kind(self: Room) -> OwnerKind:
         from dbat.dg.uids import OwnerKind
 
         return OwnerKind.room
-
-    def script_room(self: Room) -> Location:
-        return self.location
 
     def script_label(self: Room) -> tuple[str, int]:
         return self.name, self.number.value
@@ -284,33 +327,6 @@ class RoomOwner(_HasScripts):
     def script_description(self: Room) -> str:
 
         return f"room '{self.name}' #{self.number}"
-
-    def execute_command(self: Room, line: str) -> None:
-        """Runs a line as the room's script command (wecho, wforce, ...)."""
-        from dbat.dg.commands.tables import wld_command_interpreter
-
-        wld_command_interpreter(self, line)
-
-    def find_for_script(self: Room, name: str) -> Character | Object | Room | None:
-        from dbat.dg import uids as F
-
-        g = self.world
-        return F.get_char_by_room(self, name) or F.get_obj_by_room(self, name) or g.find_room(name)
-
-    def makeuid_character(self: Room, name: str) -> Character | None:
-        from dbat.dg import uids as F
-
-        return F.get_char_in_room(self.world, self, name)
-
-    def makeuid_object(self: Room, name: str) -> Object | None:
-        from dbat.dg import uids as F
-
-        return F.get_obj_in_room(self, name)
-
-    def may_pick_randomly(self: Room, who: Character) -> bool:
-        from dbat.dg.dispatch import Gods, is_valid_target
-
-        return is_valid_target(who, Gods.allow)
 
     def log_missing_trigger(self: Room, vnum: trig_vnum) -> None:
         mudlog(
@@ -334,5 +350,36 @@ class RoomOwner(_HasScripts):
         """A stand-in caster, made here."""
         return None, self
 
-    def stand_in_caster_name(self: Room) -> str | None:
-        return "The gods"
+
+class TileOwner(PlaceOwner):
+    """A tile running a script (its triggers are its override's: see TileOverride)."""
+
+    __slots__ = ()
+
+    def owner_kind(self: Tile) -> OwnerKind:
+        from dbat.dg.uids import OwnerKind
+
+        return OwnerKind.place
+
+    def owner_uid(self: Tile) -> int | str:
+        return str(self.location)
+
+    def script_label(self: Tile) -> tuple[str, int]:
+        """(-1: the number of no room.)"""
+        return self.name, -1
+
+    def script_description(self: Tile) -> str:
+        return f"tile '{self.name}' {self.location}"
+
+    def log_missing_trigger(self: Tile, vnum: trig_vnum) -> None:
+        mudlog(
+            self.world,
+            LogLevel.BRIEF,
+            AdminLevel.BUILDER,
+            True,
+            f"SYSERR: trigger #{vnum} non-existent, for tile {self.location}",
+        )
+
+    def cast_origin(self: Tile) -> tuple[Character | None, Place | None]:
+        """A stand-in caster, made here."""
+        return None, self

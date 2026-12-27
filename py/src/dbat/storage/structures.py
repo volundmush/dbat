@@ -10,6 +10,7 @@ from typing import cast
 lazy from pydantic import ValidationError
 
 from dbat.consts import LIB_STRUCTURES, LIB_VEHICLES
+from dbat.entities.areas import wake_tiles
 from dbat.entities.location import GridKind, Location
 from dbat.entities.structures import Hatch, Structure
 from dbat.load_error import LoadError
@@ -108,6 +109,7 @@ def make_structure(
     s.hatch = Hatch.CLOSED
     shelf[s.number] = s
     shelf.next = max(shelf.next, n + 1)
+    wake_tiles(s)
     if number is None:
         furnish(s)
     save_structure(g, s)

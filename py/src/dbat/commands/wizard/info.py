@@ -79,7 +79,7 @@ from dbat.consts import (
 from dbat.dg import uids as dg_find
 from dbat.dg.wizard import name_of_uid, stat_character_scripts, stat_object_scripts, stat_room_scripts
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectPrototype, ObjectTemplate, Room, Zone
-from dbat.entities.areas import Area, Tile
+from dbat.entities.areas import Tile
 from dbat.entities.assemblies import assemblyListToChar
 from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, vnum_mobile
@@ -102,7 +102,6 @@ from dbat.entities.resets import (
     WearObject,
     each_reset,
 )
-from dbat.entities.structures import Structure
 from dbat.entities.world_audit import world_audit
 from dbat.legacy.reset_commands import ResetCommand, resets_as_commands, to_commands
 from dbat.name_table import type_name
@@ -393,11 +392,10 @@ def _do_stat_room(ch: Character) -> None:
     if room is not None:
         stat_room_scripts(ch, room)
         _list_zone_commands_room(ch, room.number)
-    else:  # a tile has no triggers yet; its override's resets (an Area's, or a Structure's layout's, run when made)
-        ch.send("Triggers:\r\n  None.\r\n")
-        grid = rm.grid if isinstance(rm, Tile) else None
-        layout = grid if isinstance(grid, Area) else grid.layout if isinstance(grid, Structure) else None
-        over = layout.overrides.get(rm.at) if layout is not None and isinstance(rm, Tile) else None
+    else:  # a tile's triggers; its override's resets (an Area's, or a Structure's layout's, run when made)
+        assert isinstance(rm, Tile)
+        stat_room_scripts(ch, rm)
+        over = rm.grid.override(rm.at)
         _list_zone_commands(ch, resets_as_commands(over.resets) if over is not None else [])
 
 

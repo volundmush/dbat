@@ -10,6 +10,7 @@ from dbat.dg.scripts import ScriptData
 from dbat.dg.triggers import Trigger
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
+from dbat.entities.place import Place
 from dbat.skills import Spell
 from dbat.structs import GameWorld
 from dbat.util.log import mudlog
@@ -50,7 +51,7 @@ def cast(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cmd:
     caster: Character | None = None
     tch: Character | None = None
     tobj: Object | None = None
-    caster_room: Room | None = None
+    caster_room: Place | None = None
     target = False
     victim: str | None = None  # the target's name, if anything follows the spell
 

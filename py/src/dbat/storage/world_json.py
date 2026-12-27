@@ -35,7 +35,6 @@ from dbat.entities.resets import (
     SetDoor,
     SetVariable,
     WearObject,
-    each_reset,
 )
 from dbat.entities.room import Exit
 from dbat.entities.structures import Prototype
@@ -281,8 +280,7 @@ class OverrideFile(FileModel):
     gravity: int | None = None
     extra_descriptions: list[ExtraFile] | None = None
     exits: dict[str, ExitFile | None] = {}  # null: blocked; to "#A:x:y:z": that tile of the Grid it's in
-    # an Area's: what the zone's reset puts back here; a prototype's: what is put here when one is made (no triggers
-    # or variables of the tile's own yet)
+    # an Area's: what the zone's reset puts back here; a prototype's: what is put here when one is made
     resets: list[ResetFile] = []
     triggers: list[int] = []  # the tile's, as a room's are
 
@@ -585,13 +583,8 @@ def _override(g: GameWorld, f: OverrideFile, here: GridKind | None = None) -> Ti
 
 
 def _tile_resets(files: list[ResetFile]) -> list[Reset]:
-    """An Area's or a prototype's tile's resets: those of a room, but a tile has no triggers or variables of its
-    own."""
-    resets = _resets(files)
-    for r, owner in each_reset(resets):
-        if owner is None and isinstance(r, AttachTrigger | SetVariable):
-            raise BadDocument("a tile has no triggers or variables of its own: only a mob or object it loads does")
-    return resets
+    """An Area's or a prototype's tile's resets: those of a room."""
+    return _resets(files)
 
 
 def area_loads(g: GameWorld, path: str, text: str) -> Area:

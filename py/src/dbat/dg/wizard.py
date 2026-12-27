@@ -6,7 +6,8 @@ from collections.abc import Iterator
 
 from dbat.consts import UID_CHAR, FindFlag, MobTrig, ObjTrig, ScriptType, WldTrig
 from dbat.dg.scripts import ScriptData
-from dbat.entities import Character, Object, Room
+from dbat.entities import Character, Object
+from dbat.entities.place import Place
 from dbat.structs import GameWorld
 from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
@@ -42,7 +43,7 @@ __all__ = [
 ]
 
 
-def _attach_new(ch: Character, go: Character | Object | Room, tn: trig_vnum, loc: int) -> Trigger | None:
+def _attach_new(ch: Character, go: Character | Object | Place, tn: trig_vnum, loc: int) -> Trigger | None:
     """Attaches a new instance of trigger tn to go's script, at place loc as Scripts.attach() takes it; None, having
     told ch, if there's no such trigger."""
     g = ch.world
@@ -55,7 +56,7 @@ def _attach_new(ch: Character, go: Character | Object | Room, tn: trig_vnum, loc
     return trig
 
 
-def _detach_from(ch: Character, go: Character | Object | Room, trigger: str | None, what: str) -> None:
+def _detach_from(ch: Character, go: Character | Object | Place, trigger: str | None, what: str) -> None:
     """Removes the trigger named (as Scripts.detach() takes it), or "all" of them, from go's script, telling ch; what
     is go as "All triggers removed from ..." names it. No trigger named finds none."""
 
@@ -162,17 +163,18 @@ def do_attach(ch: Character, argument: str) -> None:
         if not there:
             ch.send("You need to supply a room number or . for current room.\r\n")
             return
-        room = there.room
+        room = there.place
         if not ch.can_edit_zone(there.zone):
             ch.send("You can only attach triggers in your own zone\r\n")
             return
         if room is None:
-            ch.send("Triggers can only be attached to rooms, not to a tile of an Area.\r\n")
+            ch.send("You need to supply a room number or . for current room.\r\n")
             return
         trig = _attach_new(ch, room, tn, loc)
         if trig is None:
             return
-        ch.send(f"Trigger {tn} ({trig.name}) attached to room {there.shown}.\r\n")
+        what = "room" if there.grid is None else "tile"
+        ch.send(f"Trigger {tn} ({trig.name}) attached to {what} {there.shown}.\r\n")
 
     else:
         ch.send("Please specify 'mob', 'obj', or 'room'.\r\n")
@@ -195,14 +197,14 @@ def do_detach(ch: Character, argument: str) -> None:
     num_arg = parse_int(arg2)  # vnum of mob/obj, if given
 
     if arg1.lower() == "room" or arg1.lower() == "wtr":
-        room = ch.location.room
+        room = ch.location.place
         if not ch.can_edit_zone(ch.location.zone):
             ch.send("You can only detach triggers in your own zone\r\n")
             return
         if room is None or room.script is None:
             ch.send("This room does not have any triggers.\r\n")
         else:
-            _detach_from(ch, room, arg2, "room")
+            _detach_from(ch, room, arg2, "room" if ch.location.grid is None else "tile")
         return
 
     if is_abbrev(arg1, "mobile") or arg1.lower() == "mtr":
@@ -323,7 +325,7 @@ def _script_stat(ch: Character, sc: ScriptData) -> None:
                 ch.send(f"    {tv.name:>15}:  {shown}\r\n")
 
 
-def stat_room_scripts(ch: Character, rm: Room) -> None:
+def stat_room_scripts(ch: Character, rm: Place) -> None:
     ch.send("Triggers:\r\n")
     if rm.script is None:
         ch.send("  None.\r\n")
@@ -379,12 +381,12 @@ def _do_stat_trigger(ch: Character, trig: TriggerTemplate | None) -> None:
     ch.send(sb)
 
 
-def _owner_text(go: Character | Object | Room) -> str:
+def _owner_text(go: Character | Object | Place) -> str:
     """What a script is on, for builders, as the error context names it."""
     return go.script_description()
 
 
-def _each_script(g: GameWorld) -> Iterator[tuple[Character | Object | Room, ScriptData]]:
+def _each_script(g: GameWorld) -> Iterator[tuple[Character | Object | Place, ScriptData]]:
     """Each thing in the game with a script, and the script."""
     for mob in g.each_character():
         if mob.script is not None:
@@ -395,6 +397,9 @@ def _each_script(g: GameWorld) -> Iterator[tuple[Character | Object | Room, Scri
     for _, room in g.rooms.visit():
         if room.script is not None:
             yield room, room.script
+    for tile in g.scripted_tiles():
+        if tile.script is not None:
+            yield tile, tile.script
 
 
 def _run_text(g: GameWorld, t: Trigger) -> str:

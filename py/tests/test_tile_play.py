@@ -9,7 +9,6 @@ from collections.abc import Iterator
 import pytest
 
 from dbat.consts import AdminLevel, Direction, ExitFlag, PrefFlag, RoomFlag, Sector
-from dbat.dg import events
 from dbat.entities import Character
 from dbat.entities.areas import Area, Coordinates, Shape, TileOverride
 from dbat.entities.flags import set_flag
@@ -117,11 +116,6 @@ def test_staff_are_shown_the_tiles_place(imm: Character) -> None:
 def test_building_rooms_isnt_done_from_a_tile(imm: Character) -> None:
     assert "only tunnel from a room" in _typed(imm, "tunnel north 399")
     assert imm.location.exit(N) is not None and nn(imm.location.exit(N)).to_room == imm.world.tile_at(2, C(0, 1, 0))
-
-
-def test_a_tile_has_no_room_triggers(imm: Character) -> None:
-    assert events.enter(imm.location, imm, None)
-    assert "only be attached to rooms" in _typed(imm, "attach wtr 1 .")
 
 
 def test_an_empty_tile_is_forgotten(imm: Character) -> None:

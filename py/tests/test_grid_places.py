@@ -157,6 +157,9 @@ class _Structure:
     def tile(self, at: Coordinates) -> Tile | None:
         return tile_of(self, at)
 
+    def override(self, at: Coordinates) -> TileOverride | None:
+        return self.layout.override(at)
+
     def note_contents_changed(self) -> None:
         pass
 

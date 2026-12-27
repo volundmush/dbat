@@ -13,6 +13,7 @@ from dbat.consts import (
     Sun,
     auto_pwipe,
 )
+from dbat.entities.areas import wake_tiles
 from dbat.entities.location import NOWHERE, GridKind
 from dbat.entities.objects import init_obj_unique_hash
 from dbat.entities.resets import missing_from
@@ -132,6 +133,8 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
     except LoadError as e:
         mud_log(f"SYSERR: {e.text()}")
         raise SystemExit(1) from None
+    for grid in (*g.areas.values(), *g.structures.values(), *g.vehicles.values()):
+        wake_tiles(grid)  # (their tiles with triggers, as a room's are there from the start)
 
     if stop_at_first_reset:
         return

@@ -13,7 +13,8 @@ from dbat.dg.commands.messages import asound, echo, recho, send, zoneecho
 from dbat.dg.commands.moving import at, ogoto, teleport
 from dbat.dg.commands.runner import ObjectRunner, RoomRunner
 from dbat.dg.commands.world import door, osetval, otimer, weffect
-from dbat.entities import Object, Room
+from dbat.entities import Object
+from dbat.entities.place import Place
 from dbat.util.args import skip_spaces, take_word
 
 __all__ = ["OBJECT_COMMANDS", "ROOM_COMMANDS", "obj_command_interpreter", "wld_command_interpreter"]
@@ -87,8 +88,8 @@ def obj_command_interpreter(obj: Object, argument: str) -> None:
         fn(runner, line)
 
 
-def wld_command_interpreter(room: Room, argument: str) -> None:
-    """Runs a line of a room's script."""
+def wld_command_interpreter(room: Place, argument: str) -> None:
+    """Runs a line of a room's (or a tile's) script."""
     argument = skip_spaces(argument)
     if not argument:  # just drop to next line for hitting CR
         return

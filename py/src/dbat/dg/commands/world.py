@@ -65,9 +65,7 @@ def weffect(r: RoomRunner, argument: str) -> None:
         if num < 0 or num > 10000:
             r.log("weffect setting out of bounds, 0 - 10000 only.")
             return
-        here = g.room(room.number)
-        if here is not None:
-            here.gravity = num
+        room.gravity = num  # (a tile's own, changed in play)
     elif arg.lower() == "light":
         if g.room(target) is None:
             r.log("weffect target is NOWHERE.")

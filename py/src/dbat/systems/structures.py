@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import AdminFlag
+from dbat.entities.areas import take_out_tile
 from dbat.entities.flags import has_flag
 from dbat.entities.location import Location, read_tile
 from dbat.entities.structures import Hatch, Structure, copy_prototype, standing_at
@@ -213,7 +214,7 @@ def destroy_structure(g: GameWorld, s: Structure, *, told: bool = True) -> None:
             look_at_room(out, ch, 0)
         for obj in list(tile.inventory):
             obj.extract()
-    s.tiles.clear()
+        take_out_tile(tile)
     if told:
         out.send(f"{s.short_description.capitalize()} vanishes.\r\n")
     del g.instances(s.kind)[s.number]
@@ -237,7 +238,7 @@ def settle_tiles(g: GameWorld, s: Structure) -> None:
             ch.put_at(to)
             ch.send("The world shifts around you!\r\n")
             look_at_room(to, ch, 0)
-        s.tiles.pop(at, None)
+        take_out_tile(tile)
 
 
 def make_special(g: GameWorld, s: Structure) -> bool:

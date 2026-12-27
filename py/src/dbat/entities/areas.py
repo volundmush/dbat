@@ -23,10 +23,12 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
 from dbat.consts import Direction, RoomFlag, Sector
+from dbat.dg.owners import TileOwner
 from dbat.entities.place import PlaceBehaviour
 from dbat.registry import IdList
 
 if TYPE_CHECKING:
+    from dbat.dg.scripts import ScriptData
     from dbat.entities import Room, Zone
     from dbat.entities.location import GridRef, Location
     from dbat.entities.resets import Reset
@@ -54,7 +56,11 @@ __all__ = [
     "copy_area",
     "delete_area",
     "put_area",
+    "refresh_tiles",
+    "take_out_tile",
+    "tile_triggers",
     "unbound",
+    "wake_tiles",
 ]
 
 
@@ -182,6 +188,9 @@ class Layout:
     def has_tile(self, at: Coordinates) -> bool:
         return self.sector is not None or at in self.overrides or self.shape_at(at) is not None
 
+    def override(self, at: Coordinates) -> TileOverride | None:
+        return self.overrides.get(at)
+
     def look(self, at: Coordinates) -> TileLook | None:
         """What the tile there is like; None if there's no tile there."""
         over = self.overrides.get(at)
@@ -238,15 +247,61 @@ class Grid(Protocol):
     def look(self, at: Coordinates) -> TileLook | None: ...
     def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None: ...
     def tile(self, at: Coordinates) -> Tile | None: ...
+    def override(self, at: Coordinates) -> TileOverride | None: ...
     def note_contents_changed(self) -> None: ...
 
 
 def tile_of(grid: Grid, at: Coordinates) -> Tile | None:
-    """The Grid's tile there in play, made if it isn't yet; None if there's no tile there."""
+    """The Grid's tile there in play, made if it isn't yet, with its override's triggers; None if there's no tile
+    there."""
     made = grid.tiles.get(at)
     if made is None and grid.has_tile(at):
         made = grid.tiles[at] = Tile(grid, at)
+        if made.proto_script:
+            made.scripts.assign_from_prototype()
     return made
+
+
+def wake_tiles(grid: Grid) -> None:
+    """The Grid's tiles with triggers put in play, as it comes into play (an Area at boot, a Structure or Vehicle as it
+    is made or loaded), so that their random, time and reset triggers run with nobody there, as a room's do."""
+    for at, over in sorted(_overrides(grid).items()):
+        if over.triggers:
+            grid.tile(at)
+
+
+def _overrides(grid: Grid | Layout) -> dict[Coordinates, TileOverride]:
+    """An Area's overrides, or a Structure's or Vehicle's layout's."""
+    from dbat.entities.structures import Structure
+
+    if isinstance(grid, Layout):
+        return grid.overrides
+    layout = grid.layout if isinstance(grid, Structure) else None
+    return layout.overrides if layout is not None else {}
+
+
+def tile_triggers(grid: Grid | Layout) -> dict[Coordinates, list[trig_vnum]]:
+    """The triggers a Grid's (or a prototype's) tiles are given, by coordinates (to tell, after an edit, which
+    changed)."""
+    return {at: list(o.triggers) for at, o in _overrides(grid).items() if o.triggers}
+
+
+def refresh_tiles(grid: Grid, before: dict[Coordinates, list[trig_vnum]]) -> None:
+    """After an edit of the Grid's layout (before: tile_triggers() of it then): each tile in play whose triggers
+    changed made again from them (its script's variables and waits gone, as redit does to a room), and the tiles with
+    triggers now put in play."""
+    for at, tile in list(grid.tiles.items()):
+        if before.get(at, []) != tile.proto_script:
+            tile.scripts.extract()
+            if tile.proto_script:
+                tile.scripts.assign_from_prototype()
+    wake_tiles(grid)
+
+
+def take_out_tile(tile: Tile) -> None:
+    """A tile taken out of play (its Grid edited or gone): its triggers with it."""
+    tile.scripts.extract()
+    tile.grid.tiles.pop(tile.at, None)
 
 
 def sweep_grid(grid: Grid) -> int:
@@ -335,9 +390,10 @@ _NO_TILE = TileLook(Sector.INSIDE, "", "", RoomFlag(0), 0)
 
 
 @dataclass(slots=True, eq=False)
-class Tile(PlaceBehaviour):
+class Tile(PlaceBehaviour, TileOwner):
     """A tile in play: a place in a Grid, answering what a Room does (entities/place.py). What it is like comes from
-    its Grid, unless changed here; who and what is there, its light and its damage are its own."""
+    its Grid, unless changed here; who and what is there, its light and its damage are its own, and its script (its
+    triggers, from its override, with their variables and waits)."""
 
     grid: Grid
     at: Coordinates
@@ -350,7 +406,14 @@ class Tile(PlaceBehaviour):
     changed_sector: Sector | None = None  # these three: changed here, in play; None: as its Area has it
     changed_flags: RoomFlag | None = None
     changed_gravity: int | None = None
+    script: ScriptData | None = None
     _exits: dict[Direction, Exit] = field(default_factory=lambda: {}, repr=False)  # the worked-out ones, made once
+
+    @property
+    def proto_script(self) -> list[trig_vnum]:
+        """The triggers its override gives it (a copy: they're changed in its Area or prototype)."""
+        over = self.grid.override(self.at)
+        return list(over.triggers) if over is not None else []
 
     @property
     def world(self) -> GameWorld:
@@ -366,9 +429,10 @@ class Tile(PlaceBehaviour):
         return self.grid.look(self.at) or _NO_TILE
 
     def matters(self) -> bool:
-        """Whether it is to stay in play: someone or something is there, or it has been changed."""
+        """Whether it is to stay in play: someone or something is there, it has been changed, or it has a script."""
         return bool(
-            len(self.people)
+            self.script is not None
+            or len(self.people)
             or len(self.contents)
             or self.light
             or self.dmg
@@ -443,6 +507,7 @@ def put_area(g: GameWorld, edited: Area) -> Area:
     """The edited copy put into the world, keeping the tiles in play of the Area it replaces. Whoever and whatever is on
     a tile it no longer has goes to its destination (or the Void)."""
     live = g.areas.get(edited.number)
+    before = tile_triggers(live) if live is not None else {}
     if live is None:
         live = g.areas[edited.number] = copy_area(edited)
     else:
@@ -456,7 +521,8 @@ def put_area(g: GameWorld, edited: Area) -> Area:
             there = g.at(0)
         for at in gone:
             _move_off(live.tiles[at], there)
-            live.tiles.pop(at, None)
+            take_out_tile(live.tiles[at])
+    refresh_tiles(live, before)
     return live
 
 
@@ -482,7 +548,7 @@ def delete_area(g: GameWorld, number: int) -> tuple[list[Room], list[Area]] | No
     void = g.at(0)
     for at in list(area.tiles):
         _move_off(area.tiles[at], void)
-        area.tiles.pop(at, None)
+        take_out_tile(area.tiles[at])
     del g.areas[number]
 
     def leads_there(e: Exit | None) -> bool:

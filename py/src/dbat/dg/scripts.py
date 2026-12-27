@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from dbat.dg.triggers import Trigger
 from dbat.dg.variables import Variables
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room
+from dbat.entities.areas import Tile
+from dbat.entities.place import Place
 from dbat.structs import GameWorld
 from dbat.vnum import trig_vnum
 
@@ -34,10 +36,10 @@ class ScriptMemory:
 
 @dataclass(slots=True, eq=False)
 class Scripts:
-    """owner.scripts: a mob's, object's or room's triggers. A view over owner.script (made when first needed) and
-    owner.proto_script, the trigger vnums each new copy of a prototype gets."""
+    """owner.scripts: a mob's, object's, room's or tile's triggers. A view over owner.script (made when first needed)
+    and owner.proto_script, the trigger vnums each new copy of a prototype gets (a tile's, its override's)."""
 
-    owner: Character | Object | Room
+    owner: Character | Object | Place
 
     def triggers(self) -> list[Trigger]:
         """The owner's triggers, first to last (none if it has no script)."""
@@ -132,6 +134,7 @@ class Scripts:
 
         owner = self.owner
         if proto is not None:
+            assert not isinstance(owner, Tile), "a tile's triggers are its override's"
             owner.proto_script = list(proto.proto_script)
         g = owner.world
         for vnum in owner.proto_script:

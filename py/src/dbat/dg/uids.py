@@ -2,11 +2,12 @@
 a mob, an object or a room looks. (The C++ keeps these with the id tables, in dbat.dg.registry; they are here, a layer
 up, because they need the game's entities, and the id tables are needed below them.)
 
-A UID names a character, an object or a room, and says which: %actor% gives #C305 (character id 305), an object
-#O1300005, a room #R300 (its vnum), as a place is written. (The C++ wrote } and a bare number, read by the number's
-range; that isn't read any more.) %x.id% still gives the bare number, which remote, rdelete, attach, detach and makeuid
-read as well, by its range: a player or legacy mob below ROOM_ID_BASE, a room from it (its vnum added), an object from
-OBJ_ID_BASE and a mob from MOB_ID_BASE.
+A UID names a character, an object or a place, and says which: %actor% gives #C305 (character id 305), an object
+#O1300005, a room #R300 (its vnum), a tile #A2:59:399:2 (or #S5:0:1:0, #V7:0:0:0), as a place is written. (The C++
+wrote } and a bare number, read by the number's range; that isn't read any more.) %x.id% still gives the bare number,
+which remote, rdelete, attach, detach and makeuid read as well, by its range: a player or legacy mob below
+ROOM_ID_BASE, a room from it (its vnum added), an object from OBJ_ID_BASE and a mob from MOB_ID_BASE. A tile has no
+number: its %x.id% is its UID.
 """
 
 from __future__ import annotations
@@ -26,7 +27,9 @@ from dbat.consts import (
 )
 from dbat.dg.diagnostics import context_text, obj_room
 from dbat.dg.dispatch import Gods, is_valid_target
-from dbat.entities import Character, Object, Room
+from dbat.entities import Character, Object
+from dbat.entities.areas import Coordinates, Tile
+from dbat.entities.location import GridRef, Location, read_tile
 from dbat.entities.place import Place
 from dbat.registry import IdList
 from dbat.structs import GameWorld
@@ -65,7 +68,7 @@ __all__ = [
     "wear_position",
 ]
 
-type owner_ptr = Character | Object | Room
+type owner_ptr = Character | Object | Place
 
 _UID = chr(UID_CHAR)
 
@@ -74,24 +77,32 @@ class UidKind(StrEnum):
     CHARACTER = "C"
     OBJECT = "O"
     ROOM = "R"
+    TILE = "tile"  # (written as its place is: #A2:59:399:2)
 
 
 @dataclass(frozen=True, slots=True)
 class Uid:
-    """What a script's UID names: a character or object by its id, or a room by its vnum."""
+    """What a script's UID names: a character or object by its id, a room by its vnum, or a tile by its Grid and
+    coordinates."""
 
     kind: UidKind
-    id: int
+    id: int = 0
+    grid: GridRef | None = None  # a tile's
+    at: Coordinates | None = None
 
     def __str__(self) -> str:
+        if self.kind is UidKind.TILE:
+            return f"{self.grid}:{self.at}"
         return _UID + self.kind + str(self.id)
 
     @staticmethod
-    def of(thing: Character | Object | Room) -> Uid:
+    def of(thing: Character | Object | Place) -> Uid:
         if isinstance(thing, Character):
             return Uid(UidKind.CHARACTER, thing.id)
         if isinstance(thing, Object):
             return Uid(UidKind.OBJECT, thing.id)
+        if isinstance(thing, Tile):
+            return Uid(UidKind.TILE, grid=thing.grid.ref, at=thing.at)
         return Uid(UidKind.ROOM, thing.number.value)
 
     @staticmethod
@@ -109,12 +120,16 @@ class Uid:
 
     @staticmethod
     def parse(text: str, bare: bool = False) -> Uid | None:
-        """The UID text is, if it starts with #: #C305, #O1300005, #R300 (the letter in either case). If bare, a
-        number above 0 is one too, by its range. None if text isn't one ("#12" is a number, not a UID)."""
+        """The UID text is, if it starts with #: #C305, #O1300005, #R300, a tile #A2:59:399:2 (the letter in either
+        case). If bare, a number above 0 is one too, by its range. None if text isn't one ("#12" is a number, not a
+        UID; "#A2", a Grid, isn't one either)."""
         if text.startswith(_UID):
             rest = text[1:]
             if (letter := rest[:1].upper()) in ("C", "O", "R"):  # (a command's argument may come lowercased)
                 return Uid(UidKind(letter), parse_int(rest[1:]))
+            tile = read_tile(text)
+            if tile is not None and tile[0].number is not None and tile[1] is not None:
+                return Uid(UidKind.TILE, grid=tile[0], at=Coordinates(*tile[1]))
             return None
         if bare and (n := parse_int(text)) > 0:
             return Uid.by_number(n)
@@ -141,7 +156,7 @@ def todays_uids(text: str) -> tuple[str, list[str]]:
     return _CPLUSPLUS_UID.sub(today, text), changes
 
 
-def uid_text(thing: Character | Object | Room) -> str:
+def uid_text(thing: Character | Object | Place) -> str:
     """thing's UID as a script sees it, as in %actor%."""
     return str(Uid.of(thing))
 
@@ -163,17 +178,22 @@ class OwnerKind(IntEnum):
     mob = 0
     obj = 1
     room = 2
+    place = 3  # a tile
 
 
 @dataclass(slots=True)
 class OwnerRef:
-    """(owner.cpp) What a waiting script runs on, by kind and UID, to find again when the wait is over."""
+    """(owner.cpp) What a waiting script runs on, by kind and UID (a tile, by its place), to find again when the wait
+    is over."""
 
     kind: OwnerKind = OwnerKind.mob
     id: int = 0
+    place: Location | None = None  # a tile's
 
     @staticmethod
     def of(go: owner_ptr) -> OwnerRef:
+        if isinstance(go, Tile):
+            return OwnerRef(OwnerKind.place, place=go.location)
         return OwnerRef(go.owner_kind(), go.uid)
 
     def resolve(self, g: GameWorld) -> owner_ptr | None:
@@ -181,6 +201,8 @@ class OwnerRef:
             return g.characters.find(self.id)
         if self.kind == OwnerKind.obj:
             return g.objects.find(self.id)
+        if self.kind == OwnerKind.place:
+            return self.place.place if self.place is not None and self.place.exists() else None
         return g.room(room_vnum(self.id - ROOM_ID_BASE))
 
 
@@ -407,7 +429,7 @@ def get_char_by_obj(obj: Object, name: str) -> Character | None:
     return character_named(g, name, everyone(g))
 
 
-def get_char_by_room(room: Room, name: str) -> Character | None:
+def get_char_by_room(room: Place, name: str) -> Character | None:
     """The first character by name, in the room and then the world."""
     g = room.world
     if (uid := Uid.parse(name)) is not None:
@@ -444,7 +466,7 @@ def get_obj_in_room(room: Place, name: str) -> Object | None:
     return next((o for o in _objs(g, room.contents) if isname(name, o.name)), None)
 
 
-def get_obj_by_room(room: Room, name: str) -> Object | None:
+def get_obj_by_room(room: Place, name: str) -> Object | None:
     """An object by name, in the room and then the world."""
     g = room.world
     if (uid := Uid.parse(name)) is not None:

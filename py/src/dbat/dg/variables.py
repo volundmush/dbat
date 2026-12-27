@@ -95,7 +95,8 @@ if TYPE_CHECKING:
     from dbat.dg.expressions import Template, VariableRef
     from dbat.dg.scripts import ScriptData
     from dbat.dg.triggers import Trigger, owner_ptr
-    from dbat.entities import Character, Object, Room
+    from dbat.entities import Character, Object
+    from dbat.entities.place import Place
     from dbat.structs import GameWorld
 
 
@@ -275,7 +276,7 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
     return None
 
 
-def _find_by_name(g: GameWorld, go: owner_ptr, name: str) -> Character | Object | Room | None:
+def _find_by_name(g: GameWorld, go: owner_ptr, name: str) -> Character | Object | Place | None:
     """What a script owned by go finds by name: as a mob would, as an object would, or as a room would."""
     return go.find_for_script(name)
 
@@ -289,7 +290,7 @@ def replacement(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigge
         return plain_value(g, go, sc, trig, type_, var)
 
     vd = _find_variable(sc, trig, var)
-    what: Character | Object | Room | None = None
+    what: Character | Object | Place | None = None
     if vd is not None:
         for name, get in _TEXT_FIELDS:  # the text's own fields, as strlen, whatever it names
             if field.lower() == name.lower():

@@ -33,7 +33,7 @@ from dbat.consts import (
     Sky,
     Sun,
 )
-from dbat.entities.areas import Area, Coordinates, Grid
+from dbat.entities.areas import Area, Coordinates, Grid, Tile
 from dbat.entities.landing import LandingSite
 from dbat.entities.location import NOWHERE, GridKind, GridRef, Location, means_place, read_place, read_tile
 from dbat.entities.structures import Instances, Prototypes
@@ -61,6 +61,7 @@ lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.iterate import chars_in_room_list, each_member_of, objs_in_content_list, walk
 lazy from dbat.entities.object_utils import money_desc
 lazy from dbat.entities.objects import clear_object
+lazy from dbat.entities.place import Place
 lazy from dbat.net.accounts import AccountStore
 lazy from dbat.net.link import Link
 lazy from dbat.net.session import GameSession
@@ -410,7 +411,7 @@ class RunContext:
     owner_type: ScriptType = ScriptType.MOB
     owner_name: str = ""
     owner_vnum: int = 0
-    owner_uid: int = 0
+    owner_uid: int | str = 0  # (a tile's is its place: #A2:59:399:2)
     room_vnum: int = 0
     instance_id: int = 0
     line_number: int = 0
@@ -730,6 +731,17 @@ class GameWorld(WorldEdits):
             for s in self.instances(kind).values():
                 s.sweep()
 
+    def grids(self) -> list[Grid]:
+        """Every Area, then every Structure and Vehicle, by number."""
+        return [*(self.areas[n] for n in sorted(self.areas)),
+                *(s for kind in (GridKind.STRUCTURE, GridKind.VEHICLE)
+                  for s in (self.instances(kind)[n] for n in sorted(self.instances(kind))))]  # fmt: skip
+
+    def scripted_tiles(self) -> list[Tile]:
+        """The tiles in play with a script (a list, as scripts may change what's in play): by Grid, then
+        coordinates."""
+        return [grid.tiles[at] for grid in self.grids() for at in sorted(grid.tiles) if grid.tiles[at].script]
+
     def place_named(self, word: str) -> Location | None:
         """The place a whole word names, as str() writes it, "#R300" (or "300"), "#A2:59:399:2" or "#A2" (or "#S5:..."
         and "#V7:..." for a Structure's and a Vehicle's), whether or not there is one, for files; None if it names none
@@ -814,12 +826,21 @@ class GameWorld(WorldEdits):
         """The room uid names."""
         return self.room(room_vnum(uid.id)) if uid.kind is UidKind.ROOM and uid.id >= 0 else None
 
-    def by_uid(self, uid: Uid) -> Character | Object | Room | None:
+    def tile_by_uid(self, uid: Uid) -> Tile | None:
+        """The tile in play uid names (made if it isn't yet), if there is one."""
+        if uid.kind is not UidKind.TILE or uid.grid is None or uid.at is None:
+            return None
+        grid = self.grid(uid.grid)
+        return grid.tile(uid.at) if grid is not None else None
+
+    def by_uid(self, uid: Uid) -> Character | Object | Place | None:
         """Whatever uid names."""
         if uid.kind is UidKind.CHARACTER:
             return self.character_by_uid(uid)
         if uid.kind is UidKind.OBJECT:
             return self.object_by_uid(uid)
+        if uid.kind is UidKind.TILE:
+            return self.tile_by_uid(uid)
         return self.room_by_uid(uid)
 
     def object_by_id(self, id_: int) -> Object | None:
@@ -837,6 +858,14 @@ class GameWorld(WorldEdits):
         if (uid := Uid.parse(name)) is not None:
             return self.object_by_uid(uid)
         return next((o for _, o in list(self.objects.visit()) if isname(name, o.name)), None)
+
+    def find_script_place(self, name: str) -> Place | None:
+        """A room or a tile, as find_room() reads one."""
+        if (uid := Uid.parse(name)) is not None and uid.kind is UidKind.TILE:
+            return self.tile_by_uid(uid)
+        if uid is None and (there := self.find_location(name)) is not None and there.grid is not None:
+            return there.place
+        return self.find_room(name)
 
     def find_room(self, name: str) -> Room | None:
         """A room by UID, or as find_location() reads it."""

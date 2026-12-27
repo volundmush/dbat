@@ -14,7 +14,6 @@ from dbat.consts import AdminLevel, Direction, ExitFlag
 from dbat.entities.areas import Coordinates
 from dbat.entities.flags import has_flag
 from dbat.harness import th
-from dbat.load_error import LoadError
 from dbat.net.admin_rules import area_problems
 from dbat.storage import world_json
 from dbat.storage.world import save_area
@@ -85,11 +84,11 @@ def test_the_zone_resets_its_tiles(world: GameWorld) -> None:
     assert len(list(tile.occupants)) == 1 and len(list(tile.inventory)) == 1
 
 
-def test_a_tile_has_no_triggers_of_its_own(world: GameWorld) -> None:
+def test_a_tile_or_what_it_loads_may_be_given_triggers(world: GameWorld) -> None:
     g = world
     trigger = next(t for t, _ in g.trigger_prototypes.visit()).value
-    with pytest.raises(LoadError, match="no triggers or variables of its own"):
-        _loaded(g, resets=[{"do": "trigger", "trigger": trigger}])
+    assert _loaded(g, resets=[{"do": "trigger", "trigger": trigger}])  # (the tile's: tests/test_tile_triggers.py)
+    del g.areas[5]
     on_the_mob = [{"do": "load_mob", "mob": MOB, "limit": 5, "then": [{"do": "trigger", "trigger": trigger}]}]
     assert _loaded(g, resets=on_the_mob)  # (the mob's)
 
