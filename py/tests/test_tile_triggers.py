@@ -288,6 +288,9 @@ def test_staff_attach_and_detach_a_tiles_triggers(imm: Character) -> None:
     imm.put_at(g.at(300))
     g.sweep_tiles()
     assert C(1, 0, 0) not in g.areas[2].tiles
+    assert _typed(imm, "attach room 396 #A2:-1:0:0") == "Trigger 396 (test 396) attached to tile #A2:-1:0:0.\r\n"
+    assert [t.vnum().value for t in _tile(g, C(-1, 0, 0)).scripts.triggers()] == [396]  # (from anywhere)
+    assert _typed(imm, "attach room 396 #A2:9:0:0").startswith("No room exists with that number.\r\n")
 
 
 def test_a_structures_tiles_run_their_prototypes_triggers(played: GameWorld) -> None:

@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from dbat.consts import UID_CHAR, FindFlag, MobTrig, ObjTrig, ScriptType, WldTrig
 from dbat.dg.scripts import ScriptData
 from dbat.entities import Character, Object
+from dbat.entities.location import means_place
 from dbat.entities.place import Place
 from dbat.structs import GameWorld
 from dbat.util.args import take_arg, take_word
@@ -27,7 +28,6 @@ lazy from dbat.systems.search import (
     get_obj_in_list_vis,
     get_obj_vis,
 )
-lazy from dbat.util.ctype import is_digit
 
 __all__ = [
     "do_attach",
@@ -156,7 +156,7 @@ def do_attach(ch: Character, argument: str) -> None:
     elif is_abbrev(arg, "room") or is_abbrev(arg, "wtr"):
         if "." in targ_name:
             there = ch.location
-        elif is_digit(targ_name[0]):
+        elif means_place(targ_name):  # (a room's number, or any place: #R300, #A2:1:0:0)
             there = find_target_room(ch, targ_name)
         else:
             there = None

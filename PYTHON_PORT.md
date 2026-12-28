@@ -202,9 +202,14 @@ Under `py/src/dbat`:
   are worked out from the tiles next door. A Tile is made when someone or something comes, and forgotten when nothing
   there matters. Areas are `world/areas/<number>.json`, belong to a zone, and are edited with `areaedit` or the admin
   panel. An override's exit to `#A:1:0:0` leads to that tile of the Area it's in, and its resets are run by the zone's
-  reset after its rooms' (a tile has no triggers or variables of its own yet).
-- **`.place` is the Room or the Tile, `.room` only a Room.** Most code asks `.place`. What only a room has (its
-  triggers, redit, Save Rooms, portals, tracking) asks `.room`, and refuses a tile. Staff are shown
+  reset after its rooms'.
+- **A tile runs triggers as a room does** (`dg/owners.py` `TileOwner`): its override's, a Structure's or Vehicle's
+  from its prototype's, each one on its own copy. A tile with triggers is kept in play from when its Grid is (an Area
+  at boot, a Structure as it's made), so random and time triggers fire with nobody there; an Area's reset triggers
+  fire after its zone's reset, a Structure's once as it's made. Its UID is its Location, `#A2:59:399:2`; `%self.vnum%`
+  is -1 and `%self.place%` the UID. `wdoor` changes a tile's exit for its own Grid alone, unsaved (`changed_exits`).
+- **`.place` is the Room or the Tile, `.room` only a Room.** Most code asks `.place`. What only a room has (redit,
+  Save Rooms, portals, tracking) asks `.room`, and refuses a tile. Staff are shown
   `location.shown`: a room's number, or `#A2:59:399:2`.
 - **`g.find_location(word)` reads every place someone types,** in a command, an editor or a script: `300` or `#R300`,
   `#A2` (an Area's destination) or `#A2:59:399:2`. It gives `None` if there's no such place. `str(location)` writes one
@@ -344,8 +349,8 @@ player needn't notice whether they are in a room or a Grid.
 3. **Grids and Areas:** done (see "Data"). Space is still rooms. `dbat.convert_space` makes a test Area from them,
    checked tile by tile; nothing uses it yet.
    - **Still wanted, to move space to its Area for real** (with the grid conversion): the move itself, as a rule in
-     `migrate/spec.py`, whose rewriting then points the scripts naming space rooms at their tiles; and triggers and
-     DG Scripts on tiles, which Andrew wants in any case. Then `g.mapnums` and `update_space()` go.
+     `migrate/spec.py`, whose rewriting then points the scripts naming space rooms at their tiles (a room's triggers
+     already go to its tile). Then `g.mapnums` and `update_space()` go.
    - **An object's place values** (a portal's destination, a hatch's ship) hold only a room's number, not a tile. A
      portal leading only to rooms is fine for now, but they should take tiles later. The migration lists those it
      can't rewrite.
@@ -354,7 +359,7 @@ player needn't notice whether they are in a room or a Grid.
    Vehicles and Structures where they stood (`dbat.convert_property` still makes a test copy beside the rooms).
    `deploy` makes one of the prototype that names the capsule, where its
    player stands and theirs; `pack` sells one deploy makes, for its prototype's price. A prototype's tiles may have
-   resets, run once as one is made (the capsule houses' sink); a load trigger waits for triggers on tiles.
+   resets and triggers, the resets and reset triggers run once as one is made (the capsule houses' sink).
    - **Still wanted:** driving into one of today's ship objects; help entries for `property`, `authorize`,
      `structure` and `vehicle`; the panel showing what lies inside one; the world's own ships (the Shooting Star, the
      Falcon, and the hatches and controls resets load in 15 zones), still rooms until the grid conversion.
@@ -406,6 +411,7 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 |---|---|
 | 2026-12-24 | The migration's rules stay empty for now: the engine first, the grid conversion later. Mobs whose sensei the game doesn't know come over as Commoners. |
 | 2026-12-24 | An object's place values may stay room numbers for now (portals between rooms are fine); they should take tiles later. |
+| 2026-12-26 | Triggers go on one specific tile, saved on its override; what a tile's script asks of its place, and the commands and checks that take a place, go through its Location (override, Shape, Area). |
 | 2026-12-26 | Script UIDs start with `#`, as a place is written: `#C305`, `#O1300005`, `#R300`. The C++'s `}` forms aren't read: the C++ trigger files' reader and the migration (triggers and saved variables) write them as today's. |
 | 2026-12-26 | A player belongs to their account, and their aliases, variables, introductions, sense memory and rent file to them, by foreign keys on ids. Places stay text like "#R300": a load that fails is handled already. The account comes from the account slots, not the file's User line (a linkless save wrote "NOUSER"); players no account has are defunct, left out of the migration. Accounts with no characters still come over. |
 | 2026-12-23 | Every ship lands by a site's name, by the same code; a small ship docking in a larger one is `pilot into`. |
