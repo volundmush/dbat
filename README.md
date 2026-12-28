@@ -175,19 +175,18 @@ isn't there is left out.
 - **What the old files lost on a reboot is kept now:** a mob's experience and personality, and an object's timer, as
   medit and oedit set them.
 
-### A Space Area, as a test (optional)
+### What Space would be as an Area (optional)
 
-Space can be made into an Area, "Space (test)", beside its 40,000 rooms, to try Areas out on real data. Nothing in the
-game uses it yet: space stays rooms, with `surface.map`. On a converted world, with the game shut down:
+The migration (above) will make space's 40,000 rooms into one Area, "Space". On its own, `convert_space` only reports
+what that Area would be, and writes nothing. On a converted world:
 
 ```sh
 py/.venv/bin/python -m dbat.convert_space data
 ```
 
-It takes a few seconds, saves the Area in the database, and checks every tile against its room first. It goes in the
-zone with the most space rooms, or the one `--zone` names. What a tile can't have yet (the rooms' resets) is left out
-and listed. To make it again, delete the Area in the admin panel. Builders can look at it with `arealist` and
-`goto #A<number>`.
+It takes a few seconds and checks every tile against its room. It counts the Area's Shapes, its overrides, the exits
+out of space and the resets. It also lists what the Shapes reshaped: planets, stars and nebulae become plain Rounds,
+close to the rooms but not always the same. It goes in the zone with the most space rooms, or the one `--zone` names.
 
 ### Ships and houses as Structures and Vehicles, as a test (optional)
 

@@ -346,8 +346,8 @@ player needn't notice whether they are in a room or a Grid.
 
 1. **Zones and resets:** done.
 2. **Location** in place of `in_room`: done.
-3. **Grids and Areas:** done (see "Data"). Space is still rooms. `dbat.convert_space` makes a test Area from them,
-   checked tile by tile; nothing uses it yet.
+3. **Grids and Areas:** done (see "Data"). Space is still rooms. `dbat.convert_space` reports the Area they would be
+   (a Box, plain Rounds for planets, stars and nebulae, overrides), checked tile by tile; nothing is written.
    - **Still wanted, to move space to its Area for real** (with the grid conversion): the move itself, as a rule in
      `migrate/spec.py`, whose rewriting then points the scripts naming space rooms at their tiles (a room's triggers
      already go to its tile). Then `g.mapnums` and `update_space()` go.
