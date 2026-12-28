@@ -14,6 +14,7 @@ import pytest
 
 from dbat.consts import BootMode, Direction, ExitFlag, RoomFlag, Sector
 from dbat.convert_space import NAME, ConvertFailed, check, convert_space, read_map
+from dbat.dg.program import lex
 from dbat.entities import Room
 from dbat.entities.areas import STEPS, Coordinates
 from dbat.entities.game_world import game_world_create
@@ -21,7 +22,7 @@ from dbat.entities.resets import AttachTrigger, LoadMob
 from dbat.entities.room import Exit
 from dbat.harness import th
 from dbat.storage import files
-from dbat.storage.world import boot_index, load_areas, load_zones, save_zone
+from dbat.storage.world import boot_index, load_areas, load_zones, save_triggers, save_zone
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import mob_vnum, room_vnum, zone_vnum
@@ -109,7 +110,7 @@ def test_the_map_is_read_with_north_up() -> None:
 
 def test_the_area_is_made_beside_the_rooms_and_each_tile_is_its_room(data: Path) -> None:
     report = convert_space(data, size=_SIZE)
-    assert (report.tiles, report.overrides, report.exits_out, report.zone, report.left_out) == (12, 6, 1, 4, [])
+    assert (report.tiles, report.overrides, report.exits_out, report.zone, report.triggers) == (12, 6, 1, 4, 0)
     g = _reload(data)
     area = g.areas[report.number]
     assert area.name == NAME and area.zone_number == zone_vnum(4) and area.sector is None
@@ -137,19 +138,26 @@ def test_the_area_is_made_beside_the_rooms_and_each_tile_is_its_room(data: Path)
     assert str(nn(nn(area.tile(C(2, 2, 0))).exit(Direction.EAST)).to_room) == f"#A{area.number}:3:2:0"
 
 
-def test_what_a_tile_cant_have_is_listed_and_a_second_run_refused(data: Path) -> None:
+def test_a_rooms_triggers_go_to_its_tile_and_a_second_run_is_refused(data: Path) -> None:
     g = _reload(data)
     trigger = next(t for t, _ in g.trigger_prototypes.visit())
     load = LoadMob(mob=mob_vnum(300), limit=1, room_limit=1, then=[AttachTrigger(trigger)])
-    nn(g.room(room_vnum(90100))).resets = [load, AttachTrigger(trigger)]
+    room = nn(g.room(room_vnum(90100)))
+    room.resets = [load, AttachTrigger(trigger)]
+    room.proto_script = [trigger]
+    proto = nn(g.trigger_prototypes.find(trigger))
+    proto.program = lex("if %self.vnum% == 90100\n  wecho here\nend\nif %self.vnum% == 300\nend", "")
     with contextlib.chdir(data):
         assert save_zone(g, g.zone(zone_vnum(4)))
+        assert save_triggers(nn(g.zone_holding(trigger.value)))
     report = convert_space(data, size=_SIZE)
-    assert report.left_out == ["1 trigger or variable reset in 1 room (90100)"]  # (the mob's is kept, with the mob)
+    assert (report.triggers, report.own_numbers) == (1, 1)  # (300 isn't a space room)
     made = _reload(data).areas[report.number]
     assert check(made, g, _map()) == []
     at = next(at for at, n in _map().items() if n == room_vnum(90100))
-    assert made.overrides[at].resets == [load]
+    assert made.overrides[at].resets == [load, AttachTrigger(trigger)] and made.overrides[at].triggers == [trigger]
+    room.proto_script = []
+    assert check(made, g, _map()) == [f"{at} (room 90100): its triggers differ"]
     with pytest.raises(ConvertFailed, match=r"there is a Space \(test\) Area already"):
         convert_space(data, size=_SIZE)
 

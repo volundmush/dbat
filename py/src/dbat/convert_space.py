@@ -8,11 +8,12 @@ The map's column is x, and its row from the bottom is y (north is up, as the roo
 tile most of space is; each room that differs from it becomes an override at its coordinates, with only what differs,
 and the exits that lead out of space. Every tile's old room number is kept in the Area's file, for when space is
 converted for real. Before anything is written, the Area is read back from its file and every tile is checked against
-its room: name, description, sector, flags, gravity, extra descriptions, and where each exit leads.
+its room: name, description, sector, flags, gravity, extra descriptions, triggers, and where each exit leads.
 
-A room's resets go to its tile; what a tile can't have yet, triggers and variables of its own, is left out and
-listed. The world must be in JSON (dbat.convert_world) first. Shut
-the game down first, too: it writes world/areas/<number>.json and the index of Areas."""
+A room's resets and triggers go to its tile. The scripts aren't changed, as the rooms still run them: one comparing its
+room's own number (%self.vnum% == N) is counted, since a tile's is -1 (the migration makes it %self.place%). The world
+must be in JSON (dbat.convert_world) first. Shut the game down first, too: it writes world/areas/<number>.json and the
+index of Areas."""
 
 from __future__ import annotations
 
@@ -24,8 +25,7 @@ import io
 import os
 import sys
 from collections import Counter
-from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from dbat.consts import AREA_FILES, MAP_COLS, MAP_ROWS, Direction
@@ -33,7 +33,6 @@ from dbat.entities import Room
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileLook, TileOverride
 from dbat.entities.game_world import game_world_create
 from dbat.entities.location import GridKind, GridRef
-from dbat.entities.resets import AttachTrigger, Reset, SetVariable
 from dbat.entities.room import Exit
 from dbat.load_error import LoadError
 from dbat.storage import files
@@ -43,6 +42,7 @@ from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum, zone_vnum
 lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database  # lazy: SQLAlchemy
 lazy from dbat.database.world import SqlWorld
+lazy from dbat.migrate.rewrite import SELF_COMPARED, script_rooms  # lazy: pydantic
 lazy from dbat.storage import world_json  # lazy: pydantic
 
 __all__ = [
@@ -73,7 +73,8 @@ class SpaceReport:
     tiles: int = 0
     overrides: int = 0
     exits_out: int = 0  # exits that lead out of space
-    left_out: list[str] = field(default_factory=list[str])  # what the rooms had that a tile can't have yet
+    triggers: int = 0  # the rooms' triggers, on their tiles
+    own_numbers: int = 0  # those triggers' lines comparing their room's own number with a space room's
 
 
 def read_map(text: str, rows: int = MAP_ROWS + 1, cols: int = MAP_COLS + 1) -> dict[Coordinates, room_vnum]:
@@ -188,7 +189,8 @@ def make_area(g: GameWorld, rooms: dict[Coordinates, room_vnum], number: int, zo
                 if to is not None and to in where:  # to another tile, with a door, say: by its coordinates alone
                     e = dataclasses.replace(e, to_room=g.grid_tile(GridRef(GridKind.AREA, None), where[to]))
                 o.exits[way] = dataclasses.replace(e)
-        o.resets = [copy.deepcopy(r) for r in room.resets if not isinstance(r, AttachTrigger | SetVariable)]
+        o.resets = [copy.deepcopy(r) for r in room.resets]
+        o.triggers = list(room.proto_script)
         if any(getattr(o, f.name) != getattr(_NOTHING, f.name) for f in dataclasses.fields(o)):
             area.overrides[at] = o
     return area
@@ -218,6 +220,9 @@ def check(area: Area, g: GameWorld, rooms: dict[Coordinates, room_vnum]) -> list
         }
         if got != _expected_ways(room, at, where):
             wrong.append(f"{at} (room {n}): its exits differ")
+        over = area.override(at)
+        if (over.triggers if over is not None else []) != room.proto_script:
+            wrong.append(f"{at} (room {n}): its triggers differ")
         if area.old_rooms.get(at) != n:
             wrong.append(f"{at} (room {n}): its old room number is {area.old_rooms.get(at)}")
     top = max(rooms, default=Coordinates())
@@ -241,25 +246,21 @@ def _room_exit(e: Exit, area: Area, rooms: dict[Coordinates, room_vnum]) -> Exit
     return e
 
 
-def _left_out(g: GameWorld, rooms: dict[Coordinates, room_vnum]) -> Iterator[str]:
-    kept = [r for n in sorted(rooms.values()) if (r := g.room(n)) is not None]
-
-    def own(r: Room) -> list[Reset]:  # (what follows from a mob or object is the mob's or object's, and is kept)
-        return [x for x in r.resets if isinstance(x, AttachTrigger | SetVariable)]
-
-    if reset := [r for r in kept if own(r)]:
-        count = sum(len(own(r)) for r in reset)
-        yield f"{_count(count, 'trigger or variable reset')} in {_count(len(reset), 'room')} ({_numbers(reset)})"
-    if triggered := [r for r in kept if r.proto_script]:
-        yield f"triggers in {_count(len(triggered), 'room')} ({_numbers(triggered)})"
-
-
 def _count(n: int, what: str) -> str:
     return f"{n} {what}{'s' if n != 1 else ''}"
 
 
-def _numbers(rooms: list[Room]) -> str:
-    return ", ".join(str(r.number.value) for r in rooms)
+def _own_numbers(g: GameWorld, rooms: dict[Coordinates, room_vnum]) -> int:
+    """The lines of the space rooms' triggers comparing their room's own number with a space room's."""
+    space = {n.value for n in rooms.values()}
+    triggers = {t for n in rooms.values() if (r := g.room(n)) is not None for t in r.proto_script}
+    return sum(
+        1
+        for t in triggers
+        if (proto := g.trigger_prototypes.find(t)) is not None
+        for r in script_rooms(proto.program.script() if proto.program else "", "room")
+        if r.number in space and r.what == SELF_COMPARED
+    )
 
 
 def _convert(zone: int | None, size: tuple[int, int], report: SpaceReport) -> None:
@@ -293,7 +294,9 @@ def _make(g: GameWorld, size: tuple[int, int], zone: int | None, report: SpaceRe
         raise ConvertFailed(f"there is no zone {zone}")
     area = make_area(g, rooms, g.next_area, None if zone is None else zone_vnum(zone))
     written = world_json.area_dumps(area)
-    again = world_json.area_loads(game_world_create(), f"{AREA_FILES}{area.number}.json", written)
+    apart = game_world_create()
+    apart.trigger_prototypes = g.trigger_prototypes  # (its tiles' triggers are read as there)
+    again = world_json.area_loads(apart, f"{AREA_FILES}{area.number}.json", written)
     again.world = g  # (its exits' places are compared as written)
     wrong = check(again, g, rooms)
     if wrong:
@@ -307,7 +310,8 @@ def _make(g: GameWorld, size: tuple[int, int], zone: int | None, report: SpaceRe
     report.exits_out = sum(
         1 for o in area.overrides.values() for e in o.exits.values() if e is not None and e.to_room.grid is None
     )
-    report.left_out = list(_left_out(g, rooms))
+    report.triggers = sum(len(o.triggers) for o in area.overrides.values())
+    report.own_numbers = _own_numbers(g, rooms)
 
 
 def convert_space(
@@ -339,8 +343,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(f"Area {report.number}, {NAME}, made in zone {report.zone}: {report.tiles} tiles, every one as its room is,")
     print(f"with {report.overrides} overrides and {report.exits_out} exits out of space.")
-    for what in report.left_out:
-        print(f"Not carried over, as a tile can't have them yet: {what}.")
+    print(f"Its tiles have the rooms' {_count(report.triggers, 'trigger')}: {report.own_numbers} lines of theirs")
+    print("compare their room's own number (%self.vnum%), a tile's -1; the migration makes them %self.place%.")
     print(f"It is in {args.data_dir / AREA_FILES / f'{report.number}.json'}.")
     print("The space rooms are as they were, and the game still uses them: nothing uses the Area yet.")
     return 0

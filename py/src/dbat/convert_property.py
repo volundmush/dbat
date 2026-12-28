@@ -11,7 +11,7 @@ What it makes:
   and for each model of the ships it converts (from the model's first ship: "Saiyan Pod No. 1" for the Saiyan Pods).
   Each room is a tile at the coordinates its compass exits give (one that can't be placed so goes beyond the others),
   and what each room joins is joined the same: an exit to a room of the set leads to its tile ("#S:x:y:z"), any other
-  to the room it leads to.
+  to the room it leads to. A room's triggers are its tile's.
 - A Vehicle for each player ship in play: each ship whose hatch lies in a house room, as the game puts it back where
   it stands at boot. Its hatch is the hatch's state, its fuel its controls', its controls tile where they lie.
 - A Structure for each other house of etc/hcontrol: the rooms its records name, joined by their exits. It is entered
@@ -26,9 +26,9 @@ rooms, as the auction's), the capsule houses (no house deployed in play; deploy 
 prototypes), the ships' rooms with a record and no ship in play.
 
 Before anything is written, every tile is checked against its room (name, description, sector, flags, gravity, extra
-descriptions, exits) and the objects on it against its room's, object by object, as read back from the files. It prints
-counts only. The world and the players must be in the database (dbat.import_world, dbat.import_state) first; shut the
-game down first: it writes the prototypes, Structures and Vehicles there."""
+descriptions, exits, triggers) and the objects on it against its room's, object by object, as read back from the
+files. It prints counts only. The world and the players must be in the database (dbat.import_world,
+dbat.import_state) first; shut the game down first: it writes the prototypes, Structures and Vehicles there."""
 
 from __future__ import annotations
 
@@ -112,6 +112,7 @@ class PropertyReport:
     owned: int = 0
     authorized: int = 0  # players authorized, counted once for each one they may use
     exits_out: int = 0  # exits from a tile to a room (as the rooms had them)
+    triggers: int = 0  # the rooms' triggers, on their tiles
     left_out: list[str] = field(default_factory=list[str])
 
 
@@ -205,7 +206,8 @@ def _layout(g: GameWorld, kind: GridKind, s: RoomSet) -> Prototype:
                 to = e.to_room.vnum
                 there = _self(g, kind, where[to]) if to is not None and to in where else e.to_room
                 o.exits[way] = dataclasses.replace(e, to_room=there)
-        if o.exits or o.extra_descriptions:
+        o.triggers = list(room.proto_script)  # (the room's own, as a tile can have them)
+        if o.exits or o.extra_descriptions or o.triggers:
             p.overrides[at] = o
     return p
 
@@ -259,6 +261,9 @@ def _check(layout: Prototype, g: GameWorld, s: RoomSet) -> list[str]:
                 got[way] = exit_fields(out)
         if got != _expected_ways(room, at, where, s.dropped):
             wrong.append(f"room {n.value}'s tile's exits differ")
+        over = layout.overrides.get(at)
+        if (over.triggers if over is not None else []) != room.proto_script:
+            wrong.append(f"room {n.value}'s tile's triggers differ")
     return wrong
 
 
@@ -270,7 +275,7 @@ def _comparable(p: Prototype) -> dict[str, object]:
     overrides = [
         {k: v for k, v in o.items() if k != "resets"} for o in cast("list[dict[str, object]]", out["overrides"])
     ]
-    out["overrides"] = [o for o in overrides if any(v not in (None, {}) for k, v in o.items() if k != "at")]
+    out["overrides"] = [o for o in overrides if any(v not in (None, {}, []) for k, v in o.items() if k != "at")]
     return out
 
 
@@ -497,7 +502,9 @@ def model_prototype(g: GameWorld, m: Made, report: PropertyReport) -> Prototype:
 
 def _write_prototype(g: GameWorld, p: Prototype, s: RoomSet, report: PropertyReport) -> None:
     text = world_json.prototype_dumps(p)
-    again = world_json.prototype_loads(game_world_create(), p.kind, f"{prototype_folder(p.kind)}{p.number}.json", text)
+    apart = game_world_create()
+    apart.trigger_prototypes = g.trigger_prototypes  # (its tiles' triggers are read as there)
+    again = world_json.prototype_loads(apart, p.kind, f"{prototype_folder(p.kind)}{p.number}.json", text)
     again.world = g
     if wrong := _check(again, g, s):
         raise ConvertFailed(f"{p.key}: {len(wrong)} tiles didn't come back as their rooms are: {'; '.join(wrong[:5])}")
@@ -593,6 +600,7 @@ def make_from_rooms(
     else:
         report.structures += 1
     report.tiles += len(m.rooms.rooms)
+    report.triggers += sum(len(nn_room(g, n).proto_script) for n in m.rooms.rooms.values())
     report.owned += again.owner is not None
     report.authorized += len(again.authorized)
     report.exits_out += sum(
@@ -657,8 +665,6 @@ def _left_out(g: GameWorld, records: dict[room_vnum, House], made: list[Made]) -
     if reset := [r for r in rooms if r.resets]:
         count = sum(1 for r in reset for _ in each_reset(r.resets))
         yield f"{_count(count, 'reset')} in {_count(len(reset), 'room')}, as a tile can't have them yet"
-    if triggered := [r for r in rooms if r.proto_script]:
-        yield f"triggers in {_count(len(triggered), 'room')}, as a tile can't have them yet"
 
 
 def capsule_prototypes(g: GameWorld, report: PropertyReport) -> dict[int, Prototype]:
@@ -762,8 +768,9 @@ def main(argv: list[str] | None = None) -> int:
         f"{_count(r.tiles, 'tile')}, every one as its room is, with {_count(r.objects, 'object')}, each as in its room;"
     )
     print(
-        f"{r.owned} owned, {_count(r.authorized, 'player')} authorized in all; {_count(r.exits_out, 'exit')} to rooms."
+        f"{r.owned} owned, {_count(r.authorized, 'player')} authorized in all; {_count(r.exits_out, 'exit')} to rooms;"
     )
+    print(f"{_count(r.triggers, 'trigger')} of the rooms' on their tiles.")
     for what in r.left_out:
         print(f"Left out: {what}.")
     print(

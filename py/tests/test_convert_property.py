@@ -27,13 +27,15 @@ from dbat.consts import (
     Sector,
 )
 from dbat.consts.rents import Rent
-from dbat.convert_property import convert_property
+from dbat.convert_property import _comparable, convert_property  # pyright: ignore[reportPrivateUsage]
 from dbat.convert_space import ConvertFailed
 from dbat.database.engine import DATABASE_FILE
 from dbat.entities import Object, Room
-from dbat.entities.areas import Coordinates
+from dbat.entities.areas import Coordinates, TileOverride
 from dbat.entities.location import GridKind, GridRef
+from dbat.entities.resets import LoadObject
 from dbat.entities.room import Exit
+from dbat.entities.structures import Prototype
 from dbat.export import export_world
 from dbat.harness import th
 from dbat.legacy import hcontrol
@@ -48,7 +50,7 @@ from dbat.storage.save_rooms import save_room
 from dbat.storage.world import save_objects, save_zone
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.vnum import obj_vnum, room_vnum, zone_vnum
+from dbat.vnum import obj_vnum, room_vnum, trig_vnum, zone_vnum
 
 C = Coordinates
 WHEN = 1_800_000_000
@@ -252,3 +254,31 @@ def test_a_pod_with_nothing_stored_inside_is_deleted(migrating: GameWorld) -> No
     assert not g.vehicles and KEY not in _held(g, "Later")
     assert g.world_store.get("saved_rooms", 384) is None and g.world_store.get("saved_rooms", 385) is None
     assert str(nn(th.th_existing_player(g, "Keyholder")).load_room) == "#R385"  # (as it was: a room)
+
+
+def test_a_rooms_triggers_are_its_tiles() -> None:
+    g = th.th_boot_at(WHEN)
+    try:
+        _saved_world(g)
+        nn(g.room(room_vnum(386))).proto_script = [trig_vnum(300)]
+        assert save_zone(g, nn(g.zone(zone_vnum(3))))
+        th.th_stop(g)
+        report = convert_property(Path.cwd())
+        assert (report.triggers, report.specials) == (1, 0)
+        export_world(Path(DATABASE_FILE), Path.cwd())
+        overrides = cast("list[dict[str, object]]", _file("world/structure_prototypes/1.json")["overrides"])
+        assert [(o["at"], o.get("triggers")) for o in overrides if o.get("triggers")] == [([-1, 0, 0], [300])]
+    finally:
+        th.th_shutdown(g)
+
+
+def test_a_reset_alone_doesnt_make_a_layout_its_own() -> None:
+    g = th.th_boot_at(WHEN)
+    try:
+        p, own = Prototype(g, kind=GridKind.STRUCTURE), Prototype(g, kind=GridKind.STRUCTURE)
+        p.overrides[C(1, 0, 0)] = TileOverride(resets=[LoadObject(obj_vnum(CHAIR))])  # (as a capsule's sink)
+        assert _comparable(p) == _comparable(own)
+        p.overrides[C(1, 0, 0)].triggers = [trig_vnum(300)]
+        assert _comparable(p) != _comparable(own)
+    finally:
+        th.th_shutdown(g)

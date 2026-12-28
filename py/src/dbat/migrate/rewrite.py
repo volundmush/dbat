@@ -11,11 +11,13 @@ deletes it.
   forms), or a `%findmob.N(...)%` or `%findobj.N(...)%`, becomes the tile; a comparison of where someone or something
   is with a room, `%actor.room.vnum% == N`, becomes one of the place, `%actor.place% == #V1:0:1:0`. A room computed
   (`%room.vnum% + 1`) isn't seen: it may break (as the spec's rules accept). A room trigger comparing its own number
-  (`%self.vnum% == N`) with a moved room is left, and listed.
+  with a moved room, `%self.vnum% == N`, becomes `%self.place% == #V1:0:1:0`: true on that tile, as it was in the room,
+  and false anywhere else, as it was.
 - **Anything naming a deleted room** stops the migration, listed by where it is (a trigger by its number and line), to
   be changed in the spec or the world first.
 
-A room's own triggers stay on it, when it is made a tile: a tile can't hold triggers yet. They're listed.
+A room's own triggers are its tile's when it is made one (dbat.convert_property puts them on its override): they're
+counted.
 
 - **The C++'s UIDs** (} and a bare number, or }C305 as the port wrote them before 2026-12-26) in a trigger's script or a
   player's saved variable become today's (#C305, #O1300005, #R300), each listed: } isn't read any more."""
@@ -39,7 +41,9 @@ from dbat.storage.kept_json import KeptObjectFile, KeptStructureDocument, RentDo
 from dbat.storage.world_json import ZoneFile
 from dbat.storage.world_store import WorldKind
 
-__all__ = ["Rewritten", "rewrite", "script_rooms"]
+__all__ = ["SELF_COMPARED", "Rewritten", "rewrite", "script_rooms"]
+
+SELF_COMPARED = "a comparison of the room's own number"
 
 
 @dataclass
@@ -48,6 +52,7 @@ class Rewritten:
 
     rewritten: list[str] = field(default_factory=list[str])  # each place or script line changed
     left: list[str] = field(default_factory=list[str])  # naming a moved room, and left: what holds it can't name a tile
+    triggers_moved: int = 0  # the moved rooms' own triggers, on their tiles now
     blocked: list[str] = field(default_factory=list[str])  # naming a deleted room
 
     def __bool__(self) -> bool:
@@ -57,6 +62,7 @@ class Rewritten:
         self.rewritten += other.rewritten
         self.left += other.left
         self.blocked += other.blocked
+        self.triggers_moved += other.triggers_moved
 
 
 # ---- scripts ---------------------------------------------------------------------------------------------------
@@ -133,7 +139,11 @@ def _compared(n: int, line: str, room_trigger: bool) -> Iterator[ScriptRoom]:
 
             yield ScriptRoom(n, m.start(), m.end(), int(number), f"a comparison of where {who} is", as_tile)
         elif path == "self" and room_trigger:
-            yield ScriptRoom(n, m.start(), m.end(), int(number), "a comparison of the room's own number", None)
+
+            def as_place(tile: str, between: str = between, first: bool = m[1] is not None) -> str:
+                return f"%self.place%{between}{tile}" if first else f"{tile}{between}%self.place%"
+
+            yield ScriptRoom(n, m.start(), m.end(), int(number), SELF_COMPARED, as_place)
 
 
 def script_rooms(script: str, attach: str) -> Iterator[ScriptRoom]:
@@ -271,9 +281,7 @@ def _room_triggers(documents: Mapping[WorldKind, list[BaseModel]], moved: Mappin
     for zone in cast("list[ZoneFile]", documents.get("zones", [])):
         for room in zone.rooms:
             if room.number in moved and room.triggers:
-                shown = ", ".join(str(t) for t in room.triggers)
-                done.left.append(f"room {room.number}'s triggers ({shown}) stay on it: its tile {moved[room.number]} "
-                                 "can't hold triggers yet")  # fmt: skip
+                done.triggers_moved += len(room.triggers)
 
 
 def rewrite(documents: Mapping[WorldKind, list[BaseModel]], moved: Mapping[int, str], deleted: Set[int], *,

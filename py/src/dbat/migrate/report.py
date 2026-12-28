@@ -85,6 +85,7 @@ def report_text(done: Migrated) -> str:
         lines += _listed("Naming a deleted room (each stops the migration)", r.blocked)
         lines += _listed("Naming a room now a tile, rewritten", r.rewritten)
         lines += _listed("Naming a room now a tile, left as it was (it can't name a tile)", r.left)
+        lines += [f"Rooms' triggers now their tiles' too: {r.triggers_moved or 'none'}", ""]
     if done.counts:
         lines += ["The world: " + ", ".join(f"{n} {kind.replace('_', ' ')}" for kind, n in done.counts.items()), ""]
     if done.state:

@@ -50,7 +50,7 @@ def test_every_room_a_script_names() -> None:
         (9, 45001, "a find's room", True),
         (9, 45001, "a comparison of where actor is", True),
         (10, 45001, "a comparison of where self is", True),
-        (11, 45001, "a comparison of the room's own number", False),
+        (11, 45001, "a comparison of the room's own number", True),
         (13, 45002, "wteleport's room", True),
     ]
     assert [r.what for r in script_rooms("if %self.vnum% == 45001", "mob")] == []  # (a mob's own number)
@@ -71,17 +71,18 @@ def test_a_script_naming_a_moved_room_names_its_tile() -> None:
         "oload obj 45001",
         f"if %findobj.{TILE}(18988)% == 1 && %actor.place% == {TILE}",
         f"elseif {TILE} != %self.place%",
-        "elseif %self.vnum% == 45001",
+        f"elseif %self.place% == {TILE}",
         "end",
         "wteleport %actor% 45002",
         "wteleport %actor% %room%",
     ]
-    assert len(done.rewritten) == 10
+    assert len(done.rewritten) == 11
     assert done.rewritten[0] == f"trigger 7 (pod), line 1: wteleport's room, room 45001, is {TILE}"
-    assert done.left == [
-        f"trigger 7 (pod), line 5: wdoor's room is room 45001, now {TILE}",
-        f"trigger 7 (pod), line 11: a comparison of the room's own number is room 45001, now {TILE}",
-    ]
+    assert done.left == [f"trigger 7 (pod), line 5: wdoor's room is room 45001, now {TILE}"]
+    assert f"trigger 7 (pod), line 11: a comparison of the room's own number, room 45001, is {TILE}" in done.rewritten
+    backwards = _trigger(script="if 45001 != %self.vnum%")
+    rewrite({"triggers": [backwards]}, MOVED, set())
+    assert backwards.script == f"if {TILE} != %self.place%"
 
 
 def test_a_script_naming_a_deleted_room_blocks() -> None:
@@ -136,7 +137,7 @@ def test_places_naming_a_moved_room_name_its_tile() -> None:
         f"zone 3's orbit, room 45001, is {TILE}",
         f"room 300's exit north (to), room 45001, is {TILE}",
     ]
-    assert done.left == [f"room 45001's triggers (7) stay on it: its tile {TILE} can't hold triggers yet"]
+    assert done.left == [] and done.triggers_moved == 1  # (its tile has them)
 
 
 def test_what_holds_a_rooms_number_only_is_left_or_blocks() -> None:
