@@ -14,7 +14,7 @@ from dbat.consts import (
 from dbat.dg.diagnostics import obj_room, script_log
 from dbat.dg.fields import FieldQuery, FieldTable
 from dbat.dg.fields import number as _number
-from dbat.dg.uids import count_items, object_uid, room_uid, uid_text
+from dbat.dg.uids import count_items, object_uid, place_uid, uid_text
 from dbat.entities import Object
 from dbat.entities.flags import set_flag
 from dbat.flags import GameFlag
@@ -157,14 +157,14 @@ fields("extra", lambda q, o: _has_flag(q, ExtraFlag, o.extra_flags))
 fields("has_in", lambda q, o: "1" if o.type_flag == ItemType.CONTAINER and _count_in(q, o) else "0")
 fields("health", _health)
 fields.path("id", "id")
-fields("is_inroom", lambda q, o: room_uid(o.location.vnum) if o.location else "")
+fields("is_inroom", lambda q, o: place_uid(o.location) if o.location else "")
 fields("is_pc", lambda q, o: "-1")
 fields("itemflag", _itemflag)
 fields.path("level", "level")
 fields("name", _name_obj)
 fields("next_in_list", _next_in_list)
 fields("place", lambda q, o: str(obj_room(o)))  # where it is, or whoever has it: "#R300", a tile
-fields("room", lambda q, o: room_uid(here.vnum) if (here := obj_room(o)) else "")
+fields("room", lambda q, o: place_uid(here) if (here := obj_room(o)) else "")
 fields("setaffects", lambda q, o: _toggle_flag(q, AffFlag, o, "bitvector"))
 fields("setextra", lambda q, o: _toggle_flag(q, ExtraFlag, o, "extra_flags"))
 fields("shortdesc", _shortdesc)

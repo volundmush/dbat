@@ -132,6 +132,7 @@ class _Structure:
     layout: Layout
     number: int = 5
     tiles: dict[Coordinates, Tile] = field(default_factory=lambda: {})
+    changed_exits: dict[tuple[Coordinates, Direction], Exit | None] = field(default_factory=lambda: {})
 
     @property
     def ref(self) -> GridRef:

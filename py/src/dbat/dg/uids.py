@@ -60,6 +60,7 @@ __all__ = [
     "get_object_in_equip",
     "log_lookup_miss",
     "object_uid",
+    "place_uid",
     "players_in_room",
     "room_uid",
     "targetable_character",
@@ -172,6 +173,11 @@ def object_uid(id_: int) -> str:
 def room_uid(vnum: room_vnum | None) -> str:
     """The room's UID (for none, the void's)."""
     return str(Uid(UidKind.ROOM, vnum.value if vnum is not None else 0))
+
+
+def place_uid(where: Location) -> str:
+    """A place's UID: a room's (for nowhere, the void's), or a tile's, its Location ("#A2:59:399:2")."""
+    return str(where) if where.grid is not None else room_uid(where.vnum)
 
 
 class OwnerKind(IntEnum):

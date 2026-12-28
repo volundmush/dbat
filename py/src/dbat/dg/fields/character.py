@@ -23,7 +23,7 @@ from dbat.dg.uids import (
     count_items,
     get_object_in_equip,
     object_uid,
-    room_uid,
+    place_uid,
     uid_text,
     wear_position,
 )
@@ -319,7 +319,7 @@ fields("pos", _pos)
 fields("prac", _prac)
 fields("pref", lambda q, c: _named_flag(q, PrefFlag, lambda f: has_flag(c, f)))
 fields("race", lambda q, c: c.race.pc_name)
-fields("room", lambda q, c: room_uid(c.location.vnum))
+fields("room", lambda q, c: place_uid(c.location))
 fields("rpp", _rpp)
 fields("sex", lambda q, c: c.sex.label)
 fields("size", _size)

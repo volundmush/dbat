@@ -87,7 +87,11 @@ def zoneecho(r: AnyRunner, argument: str) -> None:
         r.log(f"{r.letter}zoneecho called with too few args")
         return
     number = read_place(room_number)  # (any in a zone's range will do, whether or not there is such a room)
-    zone = r.g.zone_for_room(number) if number is not None else None
+    if number is not None:
+        zone = r.g.zone_for_room(number)
+    else:  # or any place, a tile as "#A2:59:399:2": its zone
+        there = r.g.find_location(room_number)
+        zone = there.zone if there is not None else None
     if zone is None:
         r.log(f"{r.letter}zoneecho called for nonexistent zone")
     else:

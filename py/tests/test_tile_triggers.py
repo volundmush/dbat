@@ -1,6 +1,6 @@
 """Triggers on tiles: an override's triggers, saved in its Area's or prototype's file and in the database; a tile in
 play running them (its script, its UID, its waits), staff attaching and detaching them, an edit changing them, and the
-world triggers' events firing on a tile."""
+world triggers' events firing on a tile, and the world commands it runs."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from dbat.entities import Character
 from dbat.entities.areas import Area, Coordinates, Shape, Tile, TileOverride, copy_area, put_area, wake_tiles
 from dbat.entities.location import GridKind, GridRef
 from dbat.entities.resets import AttachTrigger, SetVariable
+from dbat.entities.structures import Structure
 from dbat.harness import th
 from dbat.net import admin_rules
 from dbat.storage import world_json
@@ -432,3 +433,88 @@ def test_a_structures_reset_triggers_fire_once_as_it_is_made(played: GameWorld) 
     assert nn(house.zone).number == zone_vnum(3)
     nn(played.zone(zone_vnum(3))).reset()
     assert _global(kitchen, "times") == "1"  # (the reset of the zone it stands in isn't its)
+
+
+# ---- the world commands run by a tile ----
+
+
+def _runs(g: GameWorld, script: str, at: Coordinates | None = None, grid: Area | Structure | None = None) -> Tile:
+    """The script run once by the tile there (Area 2's at 0:0:0 if not given), as trigger 391."""
+    proto = TriggerPrototype(vnum=trig_vnum(391), name="test 391", attach_type=ScriptType.ROOM,
+                             trigger_type=WldTrig.RANDOM.word(0), narg=100)  # fmt: skip
+    proto.program = lex(script, "")
+    g.trigger_prototypes.insert(trig_vnum(391), proto)
+    tile = nn((grid or g.areas[2]).tile(at or C(0, 0, 0)))
+    tile.scripts.attach(proto.spawn())
+    run(g, tile, tile.scripts.triggers()[-1], TRIG_NEW)
+    return tile
+
+
+def test_a_tile_speaks_to_whoever_is_there_and_around(mortal: Character) -> None:
+    g = mortal.world
+    _runs(g, "wasound A bell rings nearby.")
+    assert th.th_output(mortal) == "A bell rings nearby.\r\n"  # (from the tile next door)
+    th.th_take_output(mortal)
+    _runs(g, "wecho The grass sways.\nwsend walker Psst.\nwzoneecho #A2:0:0:0 Thunder.", at=C(1, 0, 0))
+    heard = th.th_output(mortal)
+    assert "The grass sways." in heard and "Psst." in heard and "Thunder." in heard
+    th.th_take_output(mortal)
+    _runs(g, "wat #A2:1:0:0 wecho Over here.")
+    assert th.th_output(mortal) == "Over here.\r\n"
+
+
+def test_a_tile_loads_purges_forces_hurts_and_sends_away(mortal: Character) -> None:
+    g = mortal.world
+    vnum = nn(next(iter(g.object_prototypes.vnums())).value)
+    tile = _runs(g, f"wload obj {vnum}", at=C(1, 0, 0))
+    assert [nn(o.item_number).value for o in tile.inventory] == [vnum]
+    _runs(g, "wpurge", at=C(1, 0, 0))
+    assert not tile.contents
+    health = mortal.health
+    _runs(g, "wdamage walker 1\nwforce walker say ouch", at=C(1, 0, 0))
+    assert mortal.health < health and "ouch" in th.th_output(mortal)
+    _runs(g, "wteleport walker 300", at=C(1, 0, 0))
+    assert mortal.location == g.at(300)
+
+
+def test_a_tiles_door_changes_for_its_own_grid_alone(played: GameWorld) -> None:
+    world_json.prototype_loads(played, GridKind.STRUCTURE, "1.json", json.dumps(HOUSE))
+    played.prototypes(GridKind.STRUCTURE).next = 2
+    one, two = (nn(make_structure(played, GridKind.STRUCTURE, 1, played.at(300))) for _ in range(2))
+    assert not isinstance(one, str) and not isinstance(two, str)
+    west, east = Direction.WEST.value, Direction.EAST.value
+    _runs(played, f"wdoor #S{one.number}:1:0:0 {west} name gate\nwdoor #S{one.number}:0:0:0 {east} purge",
+          at=C(1, 0, 0), grid=one)  # fmt: skip
+    played.sweep_tiles()  # (the hall's change kept by the Structure, not its tile)
+    assert nn(nn(one.tile(C(1, 0, 0))).exit(Direction.WEST)).keyword == "gate"
+    assert nn(one.tile(C(0, 0, 0))).exit(Direction.EAST) is None
+    assert nn(nn(two.tile(C(1, 0, 0))).exit(Direction.WEST)).keyword == ""
+    assert nn(two.tile(C(0, 0, 0))).exit(Direction.EAST) is not None
+
+
+def test_a_tiles_light_and_lava_change_any_place(played: GameWorld) -> None:
+    from dbat.consts import RoomFlag
+    from dbat.entities.flags import has_flag
+
+    other = nn(played.areas[2].tile(C(1, 0, 0)))
+    other.geffect = 1
+    _runs(played, "weffect light #A2:1:0:0\nweffect lava #A2:1:0:0\nweffect gravity 50")
+    assert has_flag(other, RoomFlag.INDOORS) and other.geffect == 5 and _tile(played).gravity == 50
+
+
+def test_whoever_and_whatever_is_on_a_tile_is_in_its_place(mortal: Character) -> None:
+    g = mortal.world
+    vnum = nn(next(iter(g.object_prototypes.vnums())).value)
+    tile = _runs(g, f"wload obj {vnum}\nmakeuid here room x\nglobal here\nset where %findobj.#A2:1:0:0({vnum})%\n"
+                    "global where", at=C(1, 0, 0))  # fmt: skip
+    assert (_global(tile, "here"), _global(tile, "where")) == ("#A2:1:0:0", "1")
+    proto = TriggerPrototype(vnum=trig_vnum(392), name="test 392", attach_type=ScriptType.OBJECT)
+    proto.program = lex("set held %self.room% %self.is_inroom%\nglobal held", "")
+    thing = nn(next(iter(tile.inventory)))
+    thing.scripts.attach(proto.spawn())
+    run(g, thing, thing.scripts.triggers()[-1], TRIG_NEW)
+    vd = nn(thing.script).global_vars.find("held")
+    assert vd is not None and vd.value == "#A2:1:0:0 #A2:1:0:0"
+    tile = _on_tile(g, WldTrig.COMMAND, "set hers %actor.room%\nglobal hers", arglist="pray", at=C(1, 0, 0))
+    th.th_type(mortal, "pray")
+    assert _global(tile, "hers") == "#A2:1:0:0"

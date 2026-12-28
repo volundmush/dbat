@@ -253,7 +253,7 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
         if not subfield:
             script_log(g, "findmob.vnum(mvnum) - illegal syntax" if mob else "findobj.vnum(ovnum) - illegal syntax")
             return "0"
-        room = there.room if (there := g.find_location(field)) is not None else None
+        room = there.place if (there := g.find_location(field)) is not None else None
         if room is None:
             script_log(g, f"{'findmob' if mob else 'findobj'}.vnum(ovnum): No room with vnum {field}")
             return "0"

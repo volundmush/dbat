@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from dbat.consts import AffFlag, Apply, CastType, Direction, LogLevel, Position
 from dbat.dg.scripts import ScriptData
 from dbat.dg.triggers import Trigger
-from dbat.entities import Character, Object, Room
+from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
 from dbat.entities.place import Place
 from dbat.skills import Spell
@@ -224,15 +224,18 @@ def damage(vict: Character, dam: int) -> None:
         die(vict, None)
 
 
-def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
-    """Sets field (an index into dg_door_fields) of exit dir_ of room rm to value, creating the exit first if needed;
-    "purge" removes the exit. False if field is "room" and value names no room, so the caller can log it."""
+def change_door(rm: Place, dir_: Direction, field: int, value: str) -> bool:
+    """Sets field (an index into dg_door_fields) of exit dir_ of room (or tile) rm to value, creating the exit first if
+    needed; "purge" removes the exit. A tile's is changed for its Grid alone (one Structure's, not another's made from
+    the same prototype). False if field is "room" and value names no room, so the caller can log it."""
+    from dbat.entities.areas import Tile
+
     g = rm.world
     from dbat.util.cscan import ascii_flags
     from dbat.util.stringutils import parse_int
     from dbat.vnum import obj_vnum, vnum_or_none
 
-    newexit = rm.exit(dir_)
+    newexit = rm.own_exit(dir_) if isinstance(rm, Tile) else rm.exit(dir_)
     if field == 0:  # purge exit
         if newexit is not None:
             rm.set_exit(dir_, None)

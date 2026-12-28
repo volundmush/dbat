@@ -172,7 +172,7 @@ class CharacterOwner(_HasScripts):
             f"{raw_or_none(self.nr)})",
         )
 
-    def cast_origin(self: Character) -> tuple[Character | None, Room | None]:
+    def cast_origin(self: Character) -> tuple[Character | None, Place | None]:
         """dg_cast's caster, or the room a stand-in caster is made in: the mob itself."""
         return self, None
 
@@ -254,11 +254,11 @@ class ObjectOwner(_HasScripts):
             f"{raw_or_none(self.item_number)})",
         )
 
-    def cast_origin(self: Object) -> tuple[Character | None, Room | None]:
-        """A stand-in caster, made in the object's room."""
+    def cast_origin(self: Object) -> tuple[Character | None, Place | None]:
+        """A stand-in caster, made in the object's room (or on its tile)."""
         from dbat.dg.diagnostics import obj_room
 
-        return None, obj_room(self).room
+        return None, obj_room(self).place
 
     def stand_in_caster_name(self: Object) -> str | None:
         """The stand-in caster takes the object's name."""
@@ -346,7 +346,7 @@ class RoomOwner(PlaceOwner):
             f"SYSERR: dg_read_trigger: Trigger vnum #{vnum} asked for but non-existent! (room:{self.number})",
         )
 
-    def cast_origin(self: Room) -> tuple[Character | None, Room | None]:
+    def cast_origin(self: Room) -> tuple[Character | None, Place | None]:
         """A stand-in caster, made here."""
         return None, self
 

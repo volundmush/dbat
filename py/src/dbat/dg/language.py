@@ -370,8 +370,8 @@ def _makeuid_var(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigg
                 uid = F.uid_text(o)
         elif is_abbrev(arg, "room"):
             here = go.script_room()
-            if here.room is not None:
-                uid = F.room_uid(here.vnum)
+            if here.place is not None:
+                uid = F.place_uid(here)
         else:
             _log_arg(g, trig, f"makeuid syntax error: '{cmd}'")
             return

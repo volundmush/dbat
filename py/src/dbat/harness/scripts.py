@@ -16,11 +16,13 @@ What a case does is the C++ driver's, line for line: the trigger goes on a stand
 trigger taken off, where players called Actor and Witness stand; each of its types is fired through the game's own
 dispatcher, with Actor doing it; the script queue runs after each; and the record has what each dispatcher returned,
 what the players saw and saved, the owner's state, the stage room, how many characters and objects there are, and what
-the game logged.
+the game logged. The synthetic set's own reference also plays each room trigger on a tile ("trigger N on a tile"), with
+Actor and Witness there: the C++ has no tiles, so these are Python's cases alone.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import re
@@ -47,6 +49,7 @@ from dbat.consts import (
     ObjTrig,
     OcmdWhere,
     ScriptType,
+    Sector,
     WearSlot,
     WldTrig,
 )
@@ -54,6 +57,8 @@ from dbat.dg import dispatch as T
 from dbat.dg import interpreter as dg_run
 from dbat.dg.language import check_hour_triggers, check_random_triggers
 from dbat.entities import Character, Object
+from dbat.entities.areas import Area, Coordinates, Shape
+from dbat.entities.location import NOWHERE, Location
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.harness.legacy_api import char_to_room, obj_to_room, player_path
@@ -62,7 +67,7 @@ from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.cscan import ascii_flags
 from dbat.util.rng import circle_srandom
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum, zone_vnum
 
 __all__ = ["main", "run"]
 
@@ -84,6 +89,7 @@ class trigger:
     types: int = 0
     narg: int = 0
     arglist: str = ""
+    on_tile: bool = False  # a room trigger played on a tile instead (the synthetic set's own cases, not the C++'s)
 
 
 def _lines_of(text: str) -> list[str]:
@@ -217,7 +223,7 @@ def _remove_player_files(g: GameWorld, name: str) -> None:
     delete_aliases(name, g)
 
 
-def _player_in(g: GameWorld, name: str, admlevel: AdminLevel, room: room_vnum) -> Character:
+def _player_in(g: GameWorld, name: str, admlevel: AdminLevel, where: Location) -> Character:
     from dbat.legacy import script_vars
     from dbat.legacy.text import TextReader
     from dbat.storage.character_json import variables_document
@@ -229,7 +235,7 @@ def _player_in(g: GameWorld, name: str, admlevel: AdminLevel, room: room_vnum) -
     _remove_player_files(g, name)
     ch = th.th_player(g, name, admlevel, saved if saved_variables and name == "Actor" else None)
     ch.leave()
-    char_to_room(ch, room)
+    ch.put_at(where)
     th.th_take_output(ch)
     return ch
 
@@ -268,6 +274,7 @@ def _run_queue(g: GameWorld, out: list[str]) -> None:
 class stage:
     t: trigger
     room: room_vnum = field(default_factory=lambda: room_vnum(0))
+    where: Location = NOWHERE  # the stage: that room, or a tile for a case on_tile
     actor: Character | None = None
     witness: Character | None = None
     owner_id: int = 0  # a mob's or object's id
@@ -287,7 +294,7 @@ def _owner_here(g: GameWorld, s: stage) -> bool:
         return _owner_mob(g, s) is not None
     if s.t.attach == ScriptType.OBJECT:
         return _owner_obj(g, s) is not None
-    return g.room(s.room) is not None
+    return s.where.place is not None
 
 
 def _words_for(t: trigger) -> str:
@@ -402,7 +409,7 @@ def _fire_obj(g: GameWorld, s: stage, type_: int) -> str:
 
 
 def _fire_room(g: GameWorld, s: stage, type_: int) -> str:
-    room = g.room(s.room)
+    room = s.where.place
     assert room is not None and s.actor is not None and s.witness is not None
     words = _words_for(s.t)
     text = _c_string(words)
@@ -437,6 +444,19 @@ def _fire_room(g: GameWorld, s: stage, type_: int) -> str:
 # ---- A case -------------------------------------------------------------------------------------------------------
 
 
+TILE_STAGE = 1  # the Area a case on a tile plays in, at its 0:0:0
+
+
+def _tile_stage(g: GameWorld) -> Location:
+    """A field of an Area of the synthetic zone's, made for the case (in its own process): its tile at 0:0:0, with
+    tiles all around it."""
+    field_ = Shape(reach={d: 1 for d in Direction}, sector=Sector.FIELD, name="A test field")
+    g.areas[TILE_STAGE] = Area(
+        g, number=TILE_STAGE, name="Test", zone_number=zone_vnum(synthetic_zone), shapes=[field_]
+    )
+    return g.tile_at(TILE_STAGE, Coordinates(0, 0, 0))
+
+
 def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     """Puts the owner on the stage with only this trigger, and Actor, Witness and their prop beside it."""
     t = s.t
@@ -444,11 +464,12 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     if found < 0:
         return False
     s.room = room_vnum(found)
+    s.where = _tile_stage(g) if t.on_tile else g.at(s.room)
     away = room_vnum(_first_room_from(g, 0, 999999))
     if away == s.room:
         away = room_vnum(_first_room_from(g, s.room.value + 1, 999999))
 
-    builder = _player_in(g, "Builder", AdminLevel.IMPLEMENTOR, s.room)
+    builder = _player_in(g, "Builder", AdminLevel.IMPLEMENTOR, s.where)
     if t.attach == ScriptType.MOB:
         v = _in_zone_or_world(g, t.vnum, _first_mob_from)
         if v == -1:
@@ -478,8 +499,8 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     builder.leave()
     char_to_room(builder, away)
 
-    s.actor = _player_in(g, "Actor", AdminLevel.MORTAL, s.room)
-    s.witness = _player_in(g, "Witness", AdminLevel.MORTAL, s.room)
+    s.actor = _player_in(g, "Actor", AdminLevel.MORTAL, s.where)
+    s.witness = _player_in(g, "Witness", AdminLevel.MORTAL, s.where)
     prop = _first_obj_from(g, 0, 999999)
     if prop != -1:
         s.prop = g.read_object(obj_vnum(prop))
@@ -508,13 +529,33 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     return True
 
 
+def _tiles_record(g: GameWorld) -> str:
+    """For a case on a tile: who (as the case record has the rooms' people) and what is on each tile in play."""
+    out: list[str] = []
+    for grid in g.grids():
+        for at in sorted(grid.tiles):
+            tile = grid.tiles[at]
+            line = ""
+            for id_ in tile.people.ids():
+                if (who := g.characters.find(id_)) is not None:
+                    line += (f" {who.display_name()}({who.current_power_level()}/{who.current_ki()}/"
+                             f"{who.current_stamina()} pos {who.position.id})")  # fmt: skip
+            for id_ in tile.contents.ids():
+                if (o := g.objects.find(id_)) is not None:
+                    line += f" #{o.item_number.value if o.item_number is not None else -1}"
+            if line:
+                out.append(f"== tile {tile.location}:{line}\n")
+    return "".join(out)
+
+
 def play(g: GameWorld, t: trigger) -> str:
     """One case's record."""
     out: list[str] = []
     circle_srandom(g, 5381 * 33 + t.vnum)
     s = stage(t)
+    on = " on a tile" if t.on_tile else ""
     out.append(
-        f"== trigger {t.vnum}: attach {t.attach.id}, types {t.types}, narg {t.narg}, args '{t.arglist}'\n"
+        f"== trigger {t.vnum}{on}: attach {t.attach.id}, types {t.types}, narg {t.narg}, args '{t.arglist}'\n"
     )  # fmt: skip
     if not _set_stage(g, s, out):
         out.append("(no stage for it)\n")
@@ -543,6 +584,8 @@ def play(g: GameWorld, t: trigger) -> str:
 
     assert s.actor is not None and s.witness is not None
     out.append(th.th_write_case_record(g, [s.actor, s.witness], False))
+    if t.on_tile:
+        out.append(_tiles_record(g))
     save_variables(s.actor)
     th.th_state_files(g)
     path = player_path(SCRIPT_VARS_FILE, "Actor")
@@ -550,7 +593,7 @@ def play(g: GameWorld, t: trigger) -> str:
         out.append(f"== Actor's variables:\n{th.th_file_text(path)}")
     out.append(f"== owner: {'here' if _owner_here(g, s) else 'gone'}\n")
     line = ""
-    room = g.room(s.room)
+    room = s.where.place
     assert room is not None
     for id_ in room.people.ids():
         who = g.characters.find(id_)
@@ -560,7 +603,7 @@ def play(g: GameWorld, t: trigger) -> str:
         o = g.objects.find(id_)
         if o is not None:
             line += f" #{o.item_number.value if o.item_number is not None else -1}"
-    out.append(f"== stage room {s.room}:{line}\n")
+    out.append(f"== stage {'tile ' + str(s.where) if t.on_tile else f'room {s.room}'}:{line}\n")
     out.append(f"== world: {len(g.characters)} characters, {len(g.objects)} objects\n")
     th.th_flush_log()
     log = th.th_file_text("test.log")
@@ -662,6 +705,10 @@ def run(
             status, ours = _case(g, t)
             what = f"trigger {t.vnum:d}"
             tally.add(what, Outcome(status, 0, ours), theirs.pop(what, None))
+            if synthetic and own_reference and t.attach == ScriptType.ROOM:  # and on a tile: Python's own cases
+                status, ours = _case(g, dataclasses.replace(t, on_tile=True))
+                what = f"trigger {t.vnum:d} on a tile"
+                tally.add(what, Outcome(status, 0, ours), theirs.pop(what, None))
         if not only:
             tally.note_gone(theirs)
     finally:

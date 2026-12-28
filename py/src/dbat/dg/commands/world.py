@@ -10,7 +10,6 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.ctype import is_digit
 from dbat.util.stringutils import is_number, parse_int, search_block
-from dbat.vnum import room_vnum
 
 __all__ = ["do_mdoor", "door", "osetval", "otimer", "weffect"]
 
@@ -26,7 +25,7 @@ def door(r: AnyRunner, argument: str) -> None:
     if not target or not direction or not field:
         r.log(f"{r.letter}door called with too few args")
         return
-    rm = r.g.find_room(target)
+    rm = r.g.find_script_place(target)  # (a room, or a tile: changed for its Grid alone)
     if rm is None:
         r.log(f"{r.letter}door: invalid target")
         return
@@ -59,7 +58,8 @@ def weffect(r: RoomRunner, argument: str) -> None:
         r.log("weffect called without setting argument")
         return
     num = parse_int(arg2)
-    target = room_vnum(num)
+    found = g.find_location(arg2)  # light's and lava's target: a room, as "300", or a tile, as "#A2:59:399:2"
+    target = found.place if found is not None else None
 
     if arg.lower() == "gravity":  # Set gravity
         if num < 0 or num > 10000:
@@ -67,12 +67,12 @@ def weffect(r: RoomRunner, argument: str) -> None:
             return
         room.gravity = num  # (a tile's own, changed in play)
     elif arg.lower() == "light":
-        if g.room(target) is None:
+        if target is None:
             r.log("weffect target is NOWHERE.")
             return
-        set_flag(g.room(target), RoomFlag.INDOORS, not has_flag(g.room(target), RoomFlag.INDOORS))
+        set_flag(target, RoomFlag.INDOORS, not has_flag(target, RoomFlag.INDOORS))
     elif arg.lower() == "lava":
-        there = g.room(target)
+        there = target
         if there is None:
             r.log("weffect target is NOWHERE.")
             return

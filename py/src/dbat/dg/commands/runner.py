@@ -305,11 +305,10 @@ class RoomRunner(Runner["Place"]):
         return self.g.find_location(word)
 
     def run_at(self, where: Location, command: str) -> None:
-        """wat: the room there runs the command."""
-
-        at = where.room
-        if at is None:  # a tile has no scripts to run a command
-            mud_log(f"SYSERR: wat {where}: only a room runs commands")
+        """wat: the room (or tile) there runs the command."""
+        at = where.place
+        if at is None:
+            mud_log(f"SYSERR: wat {where}: there's no place there")
             return
         at.execute_command(command)
 

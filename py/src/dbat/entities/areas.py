@@ -249,6 +249,8 @@ class Grid(Protocol):
     def tile(self, at: Coordinates) -> Tile | None: ...
     def override(self, at: Coordinates) -> TileOverride | None: ...
     def note_contents_changed(self) -> None: ...
+    @property
+    def changed_exits(self) -> dict[tuple[Coordinates, Direction], Exit | None]: ...
 
 
 def tile_of(grid: Grid, at: Coordinates) -> Tile | None:
@@ -358,13 +360,20 @@ class Area(Layout):
     _bound: dict[tuple[Coordinates, Direction], tuple[Exit, Exit]] = field(
         default_factory=lambda: {}, repr=False, compare=False
     )  # its exits by coordinates alone, bound to it (bound_exit())
+    # its tiles' exits a script made or took away (wdoor), in play, not saved: None, taken away
+    changed_exits: dict[tuple[Coordinates, Direction], Exit | None] = field(
+        default_factory=lambda: {}, repr=False, compare=False
+    )
 
     @property
     def ref(self) -> GridRef:
         return Ref(GridKind.AREA, self.number)
 
     def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None:
-        """As its Layout's, an exit to "#A:x:y:z" leading to that tile of it (its own exit otherwise, door and all)."""
+        """As its Layout's, an exit to "#A:x:y:z" leading to that tile of it (its own exit otherwise, door and all); one
+        a script made or took away first."""
+        if (at, way) in self.changed_exits:
+            return self.changed_exits[(at, way)]
         out = Layout.way(self, at, way)
         if isinstance(out, Exit) and unbound(out):
             return bound_exit(self._bound, at, way, out, self.ref)
@@ -493,6 +502,25 @@ class Tile(PlaceBehaviour, TileOwner):
         made = self._exits.get(d)
         if made is None or made.to_room.at != way:
             made = self._exits[d] = Exit(to_room=self.grid.world.grid_tile(self.grid.ref, way))
+        return made
+
+    def set_exit(self, d: Direction, exit_: Exit | None) -> None:
+        """Its exit that way made (or, None, taken away) by a script, for its Grid alone: kept by the Grid, in play."""
+        self.grid.changed_exits[(self.at, d)] = exit_
+        self._exits.pop(d, None)
+
+    def make_exit(self, d: Direction, to: Location) -> Exit:
+        made = Exit(to_room=to)
+        self.set_exit(d, made)
+        return made
+
+    def own_exit(self, d: Direction) -> Exit | None:
+        """Its exit that way, for a script to change in place (wdoor): its Grid's own (an override's, or its Structure's
+        copy of its prototype's), one worked out to the tile next door kept by the Grid first, so the change outlives
+        the tile in play."""
+        made = self.exit(d)
+        if made is not None and self._exits.get(d) is made:
+            self.set_exit(d, made)
         return made
 
 

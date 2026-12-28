@@ -150,6 +150,8 @@ class Structure:
         default_factory=lambda: Exit(keyword="hatch", key=None, exit_info=_HATCH_FLAGS[Hatch.CLOSED])
     )
     _exits: dict[tuple[Coordinates, Direction], tuple[Exit, Exit]] = field(default_factory=lambda: {}, repr=False)
+    # its tiles' exits a script made or took away (wdoor), in play, not saved: None, taken away
+    changed_exits: dict[tuple[Coordinates, Direction], Exit | None] = field(default_factory=lambda: {}, repr=False)
 
     def __post_init__(self) -> None:
         self.hatch_exit.to_room = self.standing
@@ -262,7 +264,9 @@ class Structure:
 
     def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None:
         """As its Layout's, but its own copy of an exit (its own door), leading into it where the prototype's leads to
-        "#S:x:y:z"; and its hatch, out of the tile it's entered at."""
+        "#S:x:y:z"; and its hatch, out of the tile it's entered at; one a script made or took away first."""
+        if (at, way) in self.changed_exits:
+            return self.changed_exits[(at, way)]
         if way is Direction.OUTSIDE and at == self.destination:
             return self.hatch_exit
         layout = self.layout
