@@ -285,6 +285,7 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "description": _As(Shape, "description"),
         "flags": _As(Shape, "flags", flags=RoomFlag),
         "gravity": _As(Shape, "gravity"),
+        "display": _As(Shape, "display"),
     },
     "OverrideFile": {
         "at": _As(title="At"),
@@ -295,6 +296,7 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "gravity": _As(TileOverride, "gravity"),
         "extra_descriptions": _As(TileOverride, "extra_descriptions"),
         "exits": _As(TileOverride, "exits", by_way=True),
+        "display": _As(TileOverride, "display"),
     },
     "MobFile": {
         "mob": _As(title="Mob"),

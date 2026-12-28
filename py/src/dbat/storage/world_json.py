@@ -20,7 +20,7 @@ from pydantic_core import from_json
 
 from dbat.consts import AdminLevel, Direction, ExitFlag, LogLevel, RoomFlag, Sector, WearSlot, ZoneFlag
 from dbat.entities import Room, Zone
-from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileOverride
+from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileOverride, is_map_mark
 from dbat.entities.landing import LandingSite
 from dbat.entities.location import GridKind, Location
 from dbat.entities.resets import (
@@ -269,6 +269,7 @@ class ShapeFile(FileModel):
     description: str = ""
     flags: list[str] | None = None
     gravity: int | None = None
+    display: str | None = None  # its tiles' mark on a map: one character, with its colour ("@GE")
 
 
 class OverrideFile(FileModel):
@@ -283,6 +284,7 @@ class OverrideFile(FileModel):
     # an Area's: what the zone's reset puts back here; a prototype's: what is put here when one is made
     resets: list[ResetFile] = []
     triggers: list[int] = []  # the tile's, as a room's are
+    display: str | None = None  # its mark on a map, as a Shape's
 
 
 class AreaFile(FileModel):
@@ -548,6 +550,13 @@ def _old_at(text: str) -> Coordinates:
     return Coordinates(*map(int, words))
 
 
+def map_mark(text: str) -> str:
+    """A tile's mark on a map, as its file has it; BadDocument if it isn't one character (with its colour)."""
+    if not is_map_mark(text):
+        raise BadDocument(f"{text!r} isn't a mark on a map: one character, with its colour (@GE)")
+    return text
+
+
 def _shape(f: ShapeFile) -> Shape:
     return Shape(
         kind=ShapeKind(f.kind),
@@ -559,6 +568,7 @@ def _shape(f: ShapeFile) -> Shape:
         description=game_text(f.description),
         flags=None if f.flags is None else flags_named(RoomFlag, f.flags, "room flag"),
         gravity=f.gravity,
+        display=None if f.display is None else map_mark(f.display),
     )
 
 
@@ -579,6 +589,7 @@ def _override(g: GameWorld, f: OverrideFile, here: GridKind | None = None) -> Ti
         },
         resets=_tile_resets(f.resets),
         triggers=[trig_vnum(n) for n in f.triggers],
+        display=None if f.display is None else map_mark(f.display),
     )
 
 
@@ -864,6 +875,7 @@ def _shape_file(s: Shape) -> ShapeFile:
         description=file_text(s.description),
         flags=None if s.flags is None else flag_names(s.flags),
         gravity=s.gravity,
+        display=s.display,
     )
 
 
@@ -886,6 +898,7 @@ def _override_file(at: Coordinates, o: TileOverride) -> OverrideFile:
         },
         resets=_reset_files(o.resets),
         triggers=[t.value for t in o.triggers],
+        display=o.display,
     )
 
 

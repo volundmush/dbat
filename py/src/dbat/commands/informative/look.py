@@ -29,6 +29,7 @@ from dbat.consts import (
     Sector,
     SkinColor,
     WeaponType,
+    ZoneFlag,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
@@ -312,8 +313,12 @@ def _do_auto_exits(where: Location, ch: Character, exit_mode: ExitDisplay) -> No
 
     if exit_mode == ExitDisplay.OFF:
         ch.send("@D------------------------------------------------------------------------@n\r\n")
-    # (space's rooms are numbered from 20000; a tile of space, converted to an Area, has the radar too)
-    space = where.sector_type == Sector.SPACE and (raw_or_none(where.vnum) >= 20000 or where.area is not None)
+    # (a place in a zone flagged SPACE_MAP shows the radar; so do space's old rooms, numbered from 20000, and a tile of
+    # space, until space is an Area for good)
+    zone = where.zone
+    space = (zone is not None and zone.flagged(ZoneFlag.SPACE_MAP)) or (
+        where.sector_type == Sector.SPACE and (raw_or_none(where.vnum) >= 20000 or where.area is not None)
+    )
     if exit_mode == ExitDisplay.NORMAL and not space and ch.location == where:
         # Compass and Auto-map - Iovan 9-11-10
         ch.send("@D------------------------------------------------------------------------@n\r\n")

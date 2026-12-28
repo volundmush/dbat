@@ -46,3 +46,4 @@ class ZoneFlag(GameFlag):
     SPARE31 = 33, "SPARE31", ""
     SPARE32 = 34, "SPARE32", ""
     SPARE33 = 35, "SPARE33", ""
+    SPACE_MAP = 36, "SPACE_MAP", "Where look shows the radar in place of the map (the Python's own)"

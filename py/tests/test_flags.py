@@ -44,7 +44,10 @@ def family(name: str) -> type[GameFlag]:
 
 
 FLAG_TABLES = {"room_bits": "RoomFlag", "equipment_types": "BodyPart"}  # the C++'s tables, now a family's labels()
-ADDED = {"RoomFlag": ("SAVE",)}  # flags the Python added at the end of a family (the migration's): the C++ had none
+ADDED = {
+    "RoomFlag": ("SAVE",),
+    "ZoneFlag": ("SPACE_MAP",),
+}  # flags the Python added at the end of a family: the C++ had none
 
 
 ENUM_TABLES = {

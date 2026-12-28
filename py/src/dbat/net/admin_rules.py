@@ -32,6 +32,7 @@ from typing import cast
 
 from pydantic import BaseModel
 
+from dbat.entities.areas import is_map_mark
 from dbat.entities.location import GridKind
 from dbat.net import admin_schema, staff
 from dbat.net.account_service import Refused
@@ -288,6 +289,11 @@ def area_problems(g: GameWorld, document: AreaFile | StructurePrototypeFile) -> 
         problems.update(_exits(g, o.exits, f"overrides.{i}.exits."))
         problems.update(_resets(g, list(o.resets), f"overrides.{i}.resets."))
         problems.update(_triggers(g, o.triggers, f"overrides.{i}.triggers."))
+    marks = [(f"shapes.{i}", s.display) for i, s in enumerate(document.shapes)]
+    marks += [(f"overrides.{i}", o.display) for i, o in enumerate(document.overrides)]
+    problems.update(
+        f"{at}.display: one character, with its colour (@GE)" for at, m in marks if m is not None and not is_map_mark(m)
+    )
     return problems
 
 

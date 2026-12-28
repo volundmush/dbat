@@ -24,7 +24,17 @@ from dbat.consts import (
     ScriptType,
     Sector,
 )
-from dbat.entities.areas import REACHES, Area, Coordinates, Shape, ShapeKind, TileOverride, copy_area, put_area
+from dbat.entities.areas import (
+    REACHES,
+    Area,
+    Coordinates,
+    Shape,
+    ShapeKind,
+    TileOverride,
+    copy_area,
+    is_map_mark,
+    put_area,
+)
 from dbat.entities.room import Exit
 from dbat.olc.editor import Editor, clear_screen, yes_or_no
 from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
@@ -70,6 +80,7 @@ fields(
     Field("description", FieldKind.TEXT_BLOCK, "Description", limit=MAX_ROOM_DESC),
     Field("flags", FieldKind.FLAGS, "Room flags", choices=RoomFlag),
     Field("gravity", FieldKind.NUMBER, "Gravity", low=0),
+    Field("display", FieldKind.TEXT, "Map mark"),
 )
 fields(
     TileOverride,
@@ -81,9 +92,11 @@ fields(
     Field("extra_descriptions", FieldKind.LIST, "Extra descriptions"),
     Field("exits", FieldKind.LIST, "Exits"),
     Field("triggers", FieldKind.LIST, "Triggers", ContextHelp.SCRIPT_MAIN_MENU),
+    Field("display", FieldKind.TEXT, "Map mark"),
 )
 
 _KINDS = tuple(ShapeKind)
+_MARK_PROMPT = "Enter its mark on a map, one character with its colour (@@GE; nothing for none) : "
 
 
 def _sector_name(sector: Sector | None, none: str) -> str:
@@ -104,6 +117,11 @@ def _read_coordinates(word: str) -> Coordinates | None:
 
 def _reach_text(shape: Shape) -> str:
     return " ".join(f"{d.label[:1]}{shape.reach.get(d, 0)}" for d in REACHES)
+
+
+def _mark_text(mark: str | None, none: str) -> str:
+    """A map mark as a menu shows it: the mark, then how it is typed ("@GE@n (@@GE)")."""
+    return none if mark is None else f"{mark}@n ({mark.replace('@', '@@')})"
 
 
 def _exit_text(e: Exit | None) -> str:
@@ -375,6 +393,7 @@ class AreaEditor(Editor):
             f"@g7@n) Description :\r\n@y{s.description or "(the Area's)\r\n"}"
             f"@g8@n) Room flags  : @c{_flags_name(s.flags, "(the Area's)")}@n\r\n"
             f"@g9@n) Gravity     : @c{s.gravity if s.gravity is not None else "(the Area's)"}@n\r\n"
+            f"@gM@n) Map mark    : {_mark_text(s.display, '(none)')}\r\n"
             "@gQ@n) Back\r\nEnter choice : "
         )
         self.ask(self.shape_choice)
@@ -407,6 +426,8 @@ class AreaEditor(Editor):
                 self.ask(self.shape_flags_answer, "Its own room flags, or the Area's? (O/A) : ")
             case "9":
                 self.ask(self.set_gravity(s, self.shape_menu), "Enter its gravity (nothing for the Area's) : ")
+            case "m":
+                self.ask(self.set_display(s, self.shape_menu), _MARK_PROMPT)
             case _:
                 self.send("Invalid choice!\r\n")
                 self.shape_menu()
@@ -462,6 +483,22 @@ class AreaEditor(Editor):
                 owner.gravity = int(line)
             else:
                 self.send("That isn't a number.\r\n")
+                then()
+                return
+            self.changed = True
+            then()
+
+        return answer
+
+    def set_display(self, owner: Shape | TileOverride, then: Callable0) -> Answer1:
+        def answer(line: str) -> None:
+            mark = line.strip()
+            if not mark:
+                owner.display = None
+            elif is_map_mark(mark):
+                owner.display = mark
+            else:
+                self.send("A map mark is one character, with its colour (@@GE).\r\n")
                 then()
                 return
             self.changed = True
@@ -552,7 +589,10 @@ class AreaEditor(Editor):
         for d in Direction:
             if d in o.exits:
                 self.send(f"   {d.label:<9}: {_exit_text(o.exits[d])}\r\n")
-        self.send(f"@g7@n) Exits\r\n@g8@n) Triggers    : @c{len(o.triggers)}@n\r\n@gQ@n) Back\r\nEnter choice : ")
+        self.send(
+            f"@g7@n) Exits\r\n@g8@n) Triggers    : @c{len(o.triggers)}@n\r\n"
+            f"@g9@n) Map mark    : {_mark_text(o.display, under)}\r\n@gQ@n) Back\r\nEnter choice : "
+        )
         self.ask(self.override_choice)
 
     def override_choice(self, line: str) -> None:
@@ -581,6 +621,8 @@ class AreaEditor(Editor):
             case "8":
                 self.script.triggers = list(o.triggers)
                 self.script.open(then=self.triggers_done)
+            case "9":
+                self.ask(self.set_display(o, self.override_menu), _MARK_PROMPT.replace("none", "the Shape's"))
             case _:
                 self.send("Invalid choice!\r\n")
                 self.override_menu()

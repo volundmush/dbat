@@ -26,6 +26,7 @@ from dbat.consts import Direction, RoomFlag, Sector
 from dbat.dg.owners import TileOwner
 from dbat.entities.place import PlaceBehaviour
 from dbat.registry import IdList
+from dbat.util.stringutils import count_color_chars
 
 if TYPE_CHECKING:
     from dbat.dg.scripts import ScriptData
@@ -55,6 +56,7 @@ __all__ = [
     "bound_place",
     "copy_area",
     "delete_area",
+    "is_map_mark",
     "put_area",
     "refresh_tiles",
     "take_out_tile",
@@ -97,6 +99,11 @@ STEPS: dict[Direction, tuple[int, int, int]] = {
 REACHES = (Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP, Direction.DOWN)
 
 
+def is_map_mark(text: str) -> bool:
+    """Whether text is a tile's mark on a map: one character shown, with any colour codes ("@GE", "@b*", "@@")."""
+    return "\n" not in text and "\r" not in text and len(text) - count_color_chars(text) == 1
+
+
 class ShapeKind(enum.Enum):
     BOX = "box"
     ROUND = "round"
@@ -117,6 +124,7 @@ class Shape:
     description: str = ""
     flags: RoomFlag | None = None
     gravity: int | None = None
+    display: str | None = None  # its tiles' mark on a map: one character, with its colour ("@GE"); None: none
 
     def holds(self, at: Coordinates) -> bool:
         dx, dy, dz = at.x - self.centre.x, at.y - self.centre.y, at.z - self.centre.z
@@ -148,6 +156,7 @@ class TileOverride:
     # an Area's: what its zone's reset puts back here; a prototype's: what is put here when one is made
     resets: list[Reset] = field(default_factory=lambda: [])
     triggers: list[trig_vnum] = field(default_factory=lambda: [])
+    display: str | None = None  # its mark on a map, as a Shape's
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +169,7 @@ class TileLook:
     flags: RoomFlag
     gravity: int
     extra_descriptions: tuple[ExtraDescription, ...] = ()
+    display: str | None = None  # its mark on a map: its override's, else its Shape's; None: none
 
 
 @dataclass(slots=True, eq=False)
@@ -199,12 +209,14 @@ class Layout:
             return None
         sector = self.sector if self.sector is not None else Sector.INSIDE
         name, description, flags, gravity = self.tile_name, self.description, self.flags, 0
+        display: str | None = None
         if shape is not None:
             sector = shape.sector
             name = shape.name or name
             description = shape.description or description
             flags = shape.flags if shape.flags is not None else flags
             gravity = shape.gravity if shape.gravity is not None else gravity
+            display = shape.display
         extras: tuple[ExtraDescription, ...] = ()
         if over is not None:
             sector = over.sector if over.sector is not None else sector
@@ -213,7 +225,8 @@ class Layout:
             flags = over.flags if over.flags is not None else flags
             gravity = over.gravity if over.gravity is not None else gravity
             extras = tuple(over.extra_descriptions or ())
-        return TileLook(sector, name, description, flags, gravity, extras)
+            display = over.display if over.display is not None else display
+        return TileLook(sector, name, description, flags, gravity, extras, display)
 
     def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None:
         """Its way out in one direction: an override's exit, or the coordinates of the tile next door; None if blocked
