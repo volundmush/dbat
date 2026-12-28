@@ -8,13 +8,18 @@ deletes it.
   and an object's values (a portal's destination, a hatch's outside...) hold a room's number only: a moved room's are
   left, and listed, but for objects taken out of play (the old ships and houses).
 - **Scripts:** a room a command names (at, teleport, goto, zoneecho, door, and load's for a mob, each in its m, o and w
-  forms), or a `%findmob.N(...)%` or `%findobj.N(...)%`, becomes the tile; a comparison of where someone or something
-  is with a room, `%actor.room.vnum% == N`, becomes one of the place, `%actor.place% == #V1:0:1:0`. A room computed
-  (`%room.vnum% + 1`) isn't seen: it may break (as the spec's rules accept). A room trigger comparing its own number
-  with a moved room, `%self.vnum% == N`, becomes `%self.place% == #V1:0:1:0`: true on that tile, as it was in the room,
-  and false anywhere else, as it was.
+  forms, and all but goto as the owner's own, %teleport%), or a `%findmob.N(...)%` or `%findobj.N(...)%`, becomes the
+  tile; a comparison of where someone or something is with a room, `%actor.room.vnum% == N`, becomes one of the place,
+  `%actor.place% == #V1:0:1:0`. A variable set to a room (`set route1s1 35780`) is set to the tile when all the script
+  uses it as is a place (a command's room, or a find's) and it isn't global or remote; else it's listed, as is one
+  the script never uses. A room computed (`%room.vnum% + 1`) isn't seen: it may break (as the spec's rules accept). A
+  room trigger comparing its own number with a moved room, `%self.vnum% == N`, becomes `%self.place% == #V1:0:1:0`:
+  true on that tile, as it was in the room, and false anywhere else, as it was. A place's number compared by order
+  with a room's is listed; when the rooms moved are space's, the old test of being in space,
+  `%actor.room.vnum% >= 20000` (or `< 20000`), becomes the SPACE flag's, `%actor.room.roomflag(SPACE)%` (or
+  `!%actor.room.roomflag(SPACE)%`).
 - **Anything naming a deleted room** stops the migration, listed by where it is (a trigger by its number and line), to
-  be changed in the spec or the world first.
+  be changed in the spec or the world first; but a comparison by order, which names a number more than a room: listed.
 
 A room's own triggers are its tile's when it is made one (dbat.convert_property puts them on its override): they're
 counted.
@@ -41,7 +46,7 @@ from dbat.storage.kept_json import KeptObjectFile, KeptStructureDocument, RentDo
 from dbat.storage.world_json import ZoneFile
 from dbat.storage.world_store import WorldKind
 
-__all__ = ["SELF_COMPARED", "Rewritten", "rewrite", "script_rooms"]
+__all__ = ["IN_SPACE", "SELF_COMPARED", "Rewritten", "rewrite", "script_rooms"]
 
 SELF_COMPARED = "a comparison of the room's own number"
 
@@ -79,21 +84,34 @@ class ScriptRoom:
     number: int
     what: str  # "wteleport's room", "a comparison of where actor is"...
     as_tile: Callable[[str], str] | None
+    in_space: bool = False  # the old test of being in space by number: rewritten whether or not the room is moved
+    blocks: bool = True  # (a comparison by order with a deleted room is listed: it names a number, not that room)
 
 
 _ROOM_WORD = re.compile(r"(?:#R)?(\d+)")
+_VARIABLE_WORD = re.compile(r"%(\w+)%")
 _WORD = re.compile(r"\S+")
 _DOOR_FIELDS = ("description", "flags", "key", "name", "room", "purge")  # (dg_door_fields: a field is its prefix)
-# the commands naming a room, by what follows the m, o or w: which of their words it is
+# the commands naming a room, by what follows the m, o or w (or what's between the %s): which of their words it is
 _ROOM_AT = {"at": 0, "teleport": 1, "goto": 0, "zoneecho": 0, "door": 0, "load": 2}
 _FIND = re.compile(r"%find(?:mob|obj)\.(?:#R)?(\d+)\(")
+_FIND_VARIABLE = re.compile(r"%find(?:mob|obj)\.%(\w+)%\(")
 _PATH = r"%([A-Za-z_][\w.]*)\.vnum%"
 _COMPARED = re.compile(rf"{_PATH}(\s*(?:==|!=)\s*)(?:#R)?(\d+)\b|(?<![\w#])(\d+)(\s*(?:==|!=)\s*){_PATH}")
+_ORDERED = re.compile(rf"{_PATH}\s*(<=|>=|<|>)\s*(?:#R)?(\d+)\b|(?<![\w#])(\d+)\s*(<=|>=|<|>)\s*{_PATH}")
+_REVERSED = {"<": ">", ">": "<", "<=": ">=", ">=": "<="}
+_SET = re.compile(r"\s*(?:set|eval)\s+(\w+)\s+((?:#R)?(\d+))\s*$", re.IGNORECASE)
+_USE = re.compile(r"%(\w+)[%.]")
+_SHARED = re.compile(r"\s*(?:global|remote)\s+(.*)$", re.IGNORECASE)
+IN_SPACE = "the old test of being in space"
 
 
 def _command(word: str) -> str | None:
-    """What a script command naming a room does ("teleport"), from its name ("wteleport")."""
+    """What a script command naming a room does ("teleport"), from its name ("wteleport", or "%teleport%" for the
+    owner's own)."""
     w = word.lower()
+    if (m := _VARIABLE_WORD.fullmatch(w)) is not None:
+        return m[1] if m[1] in _ROOM_AT and m[1] != "goto" else None  # (there is no %goto%)
     if w[:1] in ("m", "o", "w") and w[1:] in _ROOM_AT and w != "wgoto":
         return w[1:]
     return None
@@ -104,7 +122,9 @@ def _door_field(word: str) -> str | None:
     return next((f for f in _DOOR_FIELDS if w and f.startswith(w)), None)
 
 
-def _commanded(n: int, line: str) -> Iterator[ScriptRoom]:
+def _room_words(line: str) -> Iterator[tuple[int, str, str, bool]]:
+    """The words of a command's line naming a room: where each starts, the word, what it is, and whether a tile can be
+    named there (a tile has no doors of a room's)."""
     stripped = line.lstrip()
     words = [(m.start() + len(line) - len(stripped), m.group()) for m in _WORD.finditer(stripped)]
     if not words or (does := _command(words[0][1])) is None:
@@ -116,16 +136,15 @@ def _commanded(n: int, line: str) -> Iterator[ScriptRoom]:
     if does == "door" and len(args) > 3 and _door_field(args[2][1]) == "room":
         at.append(3)
     for i in at:
-        if i < len(args) and (m := _ROOM_WORD.fullmatch(args[i][1])) is not None:
-            start = args[i][0]
-            yield ScriptRoom(
-                n,
-                start,
-                start + len(args[i][1]),
-                int(m[1]),
-                f"{words[0][1]}'s room" if i == at[0] else f"{words[0][1]}'s room to lead to",
-                (lambda tile: tile) if not (does == "door" and i == 0) else None,  # (a tile has no doors of a room's)
-            )
+        if i < len(args):
+            what = f"{words[0][1]}'s room" if i == at[0] else f"{words[0][1]}'s room to lead to"
+            yield args[i][0], args[i][1], what, not (does == "door" and i == 0)
+
+
+def _commanded(n: int, line: str) -> Iterator[ScriptRoom]:
+    for start, word, what, can in _room_words(line):
+        if (m := _ROOM_WORD.fullmatch(word)) is not None:
+            yield ScriptRoom(n, start, start + len(word), int(m[1]), what, (lambda tile: tile) if can else None)
 
 
 def _compared(n: int, line: str, room_trigger: bool) -> Iterator[ScriptRoom]:
@@ -146,27 +165,89 @@ def _compared(n: int, line: str, room_trigger: bool) -> Iterator[ScriptRoom]:
             yield ScriptRoom(n, m.start(), m.end(), int(number), SELF_COMPARED, as_place)
 
 
-def script_rooms(script: str, attach: str) -> Iterator[ScriptRoom]:
+def _ordered(n: int, line: str, room_trigger: bool, space_from: int | None) -> Iterator[ScriptRoom]:
+    """A place's number compared by order with a room's: the old test of being in space (>= space's first room, or
+    < it) becomes the SPACE flag's; any other is listed."""
+    for m in _ORDERED.finditer(line):
+        path, op, number = (m[1], m[2], m[3]) if m[1] is not None else (m[6], _REVERSED[m[5]], m[4])
+        room = path if path.endswith(".room") else "self" if path == "self" and room_trigger else None
+        if room is None:
+            continue  # (a mob's or an object's own number)
+        if space_from is not None and int(number) == space_from and op in (">=", "<"):
+            flag = f"%{room}.roomflag(SPACE)%" if op == ">=" else f"!%{room}.roomflag(SPACE)%"
+            yield ScriptRoom(n, m.start(), m.end(), int(number), IN_SPACE, lambda _, f=flag: f, in_space=True)
+        else:
+            who = f"where {room.removesuffix('.room')} is" if room != "self" else "the room's own number"
+            yield ScriptRoom(n, m.start(), m.end(), int(number), f"a comparison by order of {who}", None, blocks=False)
+
+
+def _variables(lines: list[str]) -> dict[str, bool | None]:
+    """The variables a script uses as a place (a command's room, or a find's), each with whether that is all it's
+    used as (else it isn't set to a tile); and those it never uses, and doesn't share, as None."""
+    places: dict[str, int] = {}
+    uses: dict[str, int] = {}
+    shared: set[str] = set()
+    for line in lines:
+        for _, word, _, _ in _room_words(line):
+            if (m := _VARIABLE_WORD.fullmatch(word)) is not None:
+                places[m[1]] = places.get(m[1], 0) + 1
+        for m in _FIND_VARIABLE.finditer(line):
+            places[m[1]] = places.get(m[1], 0) + 1
+        for m in _USE.finditer(line):
+            uses[m[1]] = uses.get(m[1], 0) + 1
+        if (m := _SHARED.match(line)) is not None:
+            shared.update(_WORD.findall(m[1]))  # (another trigger may use it as anything)
+    found: dict[str, bool | None] = {n: c == uses.get(n, 0) and n not in shared for n, c in places.items()}
+    for line in lines:
+        if (m := _SET.match(line)) is not None and m[1] not in uses and m[1] not in shared:
+            found[m[1]] = None
+    return found
+
+
+def _set(n: int, line: str, variables: Mapping[str, bool | None]) -> Iterator[ScriptRoom]:
+    if (m := _SET.match(line)) is None or m[1] not in variables:
+        return
+    if (can := variables[m[1]]) is None:  # (a number, or a room: either way nothing reads it; listed, not blocking)
+        what = f"the variable {m[1]}, never used,"
+        yield ScriptRoom(n, m.start(2), m.end(2), int(m[3]), what, None, blocks=False)
+    else:
+        what = f"the variable {m[1]}'s room" + ("" if can else " (used as more than a place)")
+        yield ScriptRoom(n, m.start(2), m.end(2), int(m[3]), what, (lambda tile: tile) if can else None)
+
+
+def script_rooms(script: str, attach: str, *, space_from: int | None = None) -> Iterator[ScriptRoom]:
     """Every room a trigger's script names, as the module says, line by line; attach: what the trigger is attached
-    to ("room": its self is a room)."""
-    for n, line in enumerate(script.split("\n"), 1):
+    to ("room": its self is a room); space_from, space's first room, when the rooms moved are space's: a place's number
+    compared by order with it is the old test of being in space."""
+    lines = script.split("\n")
+    variables = _variables(lines)
+    for n, line in enumerate(lines, 1):
         yield from _commanded(n, line)
+        yield from _set(n, line, variables)
         for m in _FIND.finditer(line):
             start = m.start(1) - (2 if line[m.start(1) - 2 : m.start(1)] == "#R" else 0)
             yield ScriptRoom(n, start, m.end(1), int(m[1]), "a find's room", lambda tile: tile)
         yield from _compared(n, line, attach == "room")
+        yield from _ordered(n, line, attach == "room", space_from)
 
 
 def _scripts(triggers: Iterable[TriggerPrototypeFile], moved: Mapping[int, str], deleted: Set[int],
-             done: Rewritten) -> list[BaseModel]:  # fmt: skip
+             space_from: int | None, done: Rewritten) -> list[BaseModel]:  # fmt: skip
     changed: list[BaseModel] = []
     for trigger in triggers:
         lines = trigger.script.split("\n")
-        found = sorted(script_rooms(trigger.script, trigger.attach), key=lambda r: (r.line, -r.start))
+        found = script_rooms(trigger.script, trigger.attach, space_from=space_from)
         where = f"trigger {trigger.number} ({trigger.name}), line"
-        for r in found:
-            if r.number in deleted:
+        for r in sorted(found, key=lambda r: (r.line, -r.start)):
+            if r.in_space and r.as_tile is not None:
+                line = lines[r.line - 1]
+                new = r.as_tile("")
+                lines[r.line - 1] = line[: r.start] + new + line[r.end :]
+                done.rewritten.append(f"{where} {r.line}: {r.what}, by room {r.number}, is {new}")
+            elif r.number in deleted and r.blocks:
                 done.blocked.append(f"{where} {r.line}: {r.what} is room {r.number}, which is deleted")
+            elif r.number in deleted:
+                done.left.append(f"{where} {r.line}: {r.what} is room {r.number}, which is deleted")
             elif r.number in moved and r.as_tile is None:
                 done.left.append(f"{where} {r.line}: {r.what} is room {r.number}, now {moved[r.number]}")
             elif r.number in moved and r.as_tile is not None:
@@ -285,11 +366,12 @@ def _room_triggers(documents: Mapping[WorldKind, list[BaseModel]], moved: Mappin
 
 
 def rewrite(documents: Mapping[WorldKind, list[BaseModel]], moved: Mapping[int, str], deleted: Set[int], *,
-            done_with: Set[int] = frozenset(), gone: Set[int] = frozenset()
+            done_with: Set[int] = frozenset(), gone: Set[int] = frozenset(), space_from: int | None = None
             ) -> tuple[Rewritten, dict[WorldKind, list[BaseModel]]]:  # fmt: skip
     """The documents changed in place, as the module says: moved, each moved room's tile (as "#V1:0:1:0"); deleted,
     the rooms deleted; done_with, rooms whose exits are left as they are (a deleted pod's, deploy's); gone, objects
-    taken out of play, whose values aren't looked at (the old ships' and houses'). What was done, and the documents
+    taken out of play, whose values aren't looked at (the old ships' and houses'); space_from, space's first room when
+    the rooms moved are space's (the old test of being in space compares with it). What was done, and the documents
     changed, by kind."""
     done = Rewritten()
     changed = _uids(documents, done)
@@ -302,7 +384,9 @@ def rewrite(documents: Mapping[WorldKind, list[BaseModel]], moved: Mapping[int, 
         for doc in docs:
             if _places(kind, place_slots({kind: [doc]}), moved, deleted, done_with, done):
                 changed.setdefault(kind, []).append(doc)
-    if triggers := _scripts(cast("list[TriggerPrototypeFile]", documents.get("triggers", [])), moved, deleted, done):
+    if triggers := _scripts(
+        cast("list[TriggerPrototypeFile]", documents.get("triggers", [])), moved, deleted, space_from, done
+    ):
         changed["triggers"] = changed.get("triggers", []) + triggers
     _values("object", cast("list[ObjectPrototypeFile]", documents.get("objects", [])), moved, deleted, gone, done)
     for what, objects in _kept_objects(documents):

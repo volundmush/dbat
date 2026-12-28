@@ -208,3 +208,91 @@ def test_the_cplusplus_uids_become_todays() -> None:
     assert done.rewritten[0] == "trigger 7 (pod), line 1: }305 is #C305"
     assert done.rewritten[-1] == "ann's variable friend: }C42 is #C42"
     assert len(done.rewritten) == 6
+
+
+def test_the_owners_own_commands_name_rooms() -> None:
+    """%teleport%, %at%, %door%, %load% and %zoneecho% are the m, o or w command of whoever runs them."""
+    script = (
+        "%teleport% all 45001\n%at% 45001 %echo% hi\n%door% 300 north room 45001\n%load% mob 100 45001\n"
+        "%zoneecho% 45001 Hello.\n%load% obj 45001\n%goto% 45001"
+    )
+    found = [(r.line, r.what) for r in script_rooms(script, "object")]
+    assert found == [
+        (1, "%teleport%'s room"),
+        (2, "%at%'s room"),
+        (3, "%door%'s room"),
+        (3, "%door%'s room to lead to"),
+        (4, "%load%'s room"),
+        (5, "%zoneecho%'s room"),
+    ]  # (%load% obj's is an object's number; there is no %goto%)
+    trigger = _trigger("object", script)
+    rewrite({"triggers": [trigger]}, MOVED, set())
+    assert trigger.script.split("\n")[:2] == [f"%teleport% all {TILE}", f"%at% {TILE} %echo% hi"]
+
+
+ROUTE = """\
+set route1s1 45001
+set route1s2 45002
+set count 45001
+set shared 45001
+global shared
+eval odd 45001
+ogoto %route1s1%
+ogoto %route1s2%
+%teleport% %actor% %route1s2%
+wait 1
+ogoto %shared%
+ogoto %odd%
+%echo% %odd% is my room."""
+
+
+def test_a_variable_set_to_a_room_used_only_as_a_place_is_set_to_its_tile() -> None:
+    moved = {45001: TILE, 45002: "#V1:0:2:0"}
+    trigger = _trigger("object", ROUTE)
+    done, _ = rewrite({"triggers": [trigger]}, moved, set())
+    assert trigger.script.split("\n")[:6] == [
+        f"set route1s1 {TILE}",
+        "set route1s2 #V1:0:2:0",
+        "set count 45001",  # (never used: a number, or a room nothing reads; listed)
+        "set shared 45001",  # (global: another trigger may use it as anything)
+        "global shared",
+        "eval odd 45001",  # (used as more than a place)
+    ]
+    assert done.left == [
+        f"trigger 7 (pod), line 3: the variable count, never used, is room 45001, now {TILE}",
+        f"trigger 7 (pod), line 4: the variable shared's room (used as more than a place) is room 45001, now {TILE}",
+        f"trigger 7 (pod), line 6: the variable odd's room (used as more than a place) is room 45001, now {TILE}",
+    ]
+    assert f"trigger 7 (pod), line 1: the variable route1s1's room, room 45001, is {TILE}" in done.rewritten
+
+
+SPACE_TEST = """\
+if (%self.room.vnum% >= 20000)
+elseif %actor.room.vnum% < 20000 && 20000 <= %self.room.vnum%
+elseif %self.room.vnum% > 20000
+elseif %self.vnum% >= 20000
+end"""
+
+
+def test_the_old_test_of_being_in_space_is_the_flags() -> None:
+    """Only when the rooms moved are space's; any other comparison by order is listed, and a deleted room's doesn't
+    block."""
+    trigger = _trigger("object", SPACE_TEST)
+    done, _ = rewrite({"triggers": [trigger]}, {20000: TILE}, set(), space_from=20000)
+    assert trigger.script.split("\n") == [
+        "if (%self.room.roomflag(SPACE)%)",
+        "elseif !%actor.room.roomflag(SPACE)% && %self.room.roomflag(SPACE)%",
+        "elseif %self.room.vnum% > 20000",
+        "elseif %self.vnum% >= 20000",  # (an object's own number)
+        "end",
+    ]
+    assert done.left == [f"trigger 7 (pod), line 3: a comparison by order of where self is is room 20000, now {TILE}"]
+    assert done.rewritten[0] == (
+        "trigger 7 (pod), line 1: the old test of being in space, by room 20000, is %self.room.roomflag(SPACE)%"
+    )
+    untouched = _trigger("object", SPACE_TEST)
+    done, _ = rewrite({"triggers": [untouched]}, {}, {20000})  # (not space's rooms)
+    assert done and untouched.script == SPACE_TEST and len(done.left) == 4
+    room = _trigger("room", "if %self.vnum% >= 20000")
+    rewrite({"triggers": [room]}, {20000: TILE}, set(), space_from=20000)
+    assert room.script == "if %self.roomflag(SPACE)%"
