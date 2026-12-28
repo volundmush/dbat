@@ -1,6 +1,7 @@
 """Triggers on tiles: an override's triggers, saved in its Area's or prototype's file and in the database; a tile in
 play running them (its script, its UID, its waits), staff attaching and detaching them, an edit changing them, and the
-world triggers' events firing on a tile, and the world commands it runs."""
+world triggers' events firing on a tile, and the world commands it runs; areaedit and the panel editing them, and the
+panel refusing to delete what a tile uses."""
 
 from __future__ import annotations
 
@@ -23,17 +24,22 @@ from dbat.dg.uids import OwnerKind, OwnerRef, Uid, UidKind
 from dbat.entities import Character
 from dbat.entities.areas import Area, Coordinates, Shape, Tile, TileOverride, copy_area, put_area, wake_tiles
 from dbat.entities.location import GridKind, GridRef
-from dbat.entities.resets import AttachTrigger, SetVariable
+from dbat.entities.resets import AttachTrigger, LoadMob, LoadObject, SetVariable
 from dbat.entities.structures import Structure
 from dbat.harness import th
-from dbat.net import admin_rules
+from dbat.net import admin_kinds, admin_rules, admin_schema
+from dbat.net.account_service import Refused
+from dbat.net.accounts import Account
+from dbat.net.admin_kinds import kinds
 from dbat.storage import world_json
+from dbat.storage.content_json import mob_document
+from dbat.storage.history import Thing
 from dbat.storage.structures import make_structure
 from dbat.storage.world import save_area, save_prototype
 from dbat.structs import GameWorld
 from dbat.systems.structures import destroy_structure
 from dbat.util.asserts import nn
-from dbat.vnum import obj_vnum, room_vnum, trig_vnum, zone_vnum
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
 
 C = Coordinates
 
@@ -518,3 +524,58 @@ def test_whoever_and_whatever_is_on_a_tile_is_in_its_place(mortal: Character) ->
     tile = _on_tile(g, WldTrig.COMMAND, "set hers %actor.room%\nglobal hers", arglist="pray", at=C(1, 0, 0))
     th.th_type(mortal, "pray")
     assert _global(tile, "hers") == "#A2:1:0:0"
+
+
+def _builder(g: GameWorld) -> Character:
+    ch = th.th_player(g, "Mason", AdminLevel.IMPLEMENTOR)
+    ch.leave()
+    ch.put_at(g.at(300))
+    return ch
+
+
+def test_areaedit_gives_an_override_its_triggers(played: GameWorld) -> None:
+    ch = _builder(played)
+    _typed(ch, "areaedit 2")
+    for line in ("o", "n", "1:0:0", "8", "n", "396", "n", "1, 398", "x"):
+        th.th_type(ch, line)
+    assert "Triggers    : 2" in th.th_output(ch)
+    assert C(1, 0, 0) not in played.areas[2].overrides  # (until it is saved)
+    for line in ("q", "q", "q", "y"):
+        th.th_type(ch, line)
+    assert played.areas[2].overrides[C(1, 0, 0)].triggers == [trig_vnum(398), trig_vnum(396)]
+    assert [t.vnum().value for t in _tile(played, C(1, 0, 0)).scripts.triggers()] == [398, 396]
+    for line in ("areaedit 2", "o", "n", "1:0:0", "8", "d", "1", "d", "1", "x", "q", "q", "q", "y"):
+        th.th_type(ch, line)
+    assert played.areas[2].overrides[C(1, 0, 0)].triggers == []
+    played.sweep_tiles()
+    assert C(1, 0, 0) not in played.areas[2].tiles
+
+
+def test_the_panels_override_form_has_the_triggers(world: GameWorld) -> None:
+    for kind in ("areas", "structure_prototypes", "vehicle_prototypes"):
+        triggers = admin_schema.schema(world, kind)["definitions"]["OverrideFile"]["properties"]["triggers"]
+        assert triggers["title"] == "Triggers" and triggers["items"] == {"type": "integer"}, kind
+
+
+def test_the_panel_wont_delete_what_a_tile_uses(world: GameWorld) -> None:
+    boss = Account("Boss", superuser_level=AdminLevel.IMPLEMENTOR)
+    world_json.area_loads(world, "2.json", json.dumps(AREA))
+    world_json.prototype_loads(world, GridKind.STRUCTURE, "1.json", json.dumps(HOUSE))
+    mob = mob_document(nn(world.mob_proto(mob_vnum(300)))).model_copy(
+        update={"number": 340, "triggers": [], "armor": 10}
+    )
+    admin_kinds.create(world, boss, kinds()["mob"], mob)
+    area = world.areas[2]
+    area.overrides[C(2, 0, 0)] = TileOverride(resets=[LoadMob(mob_vnum(340)), LoadObject(obj_vnum(1))])
+    area.overrides[C(3, 0, 0)] = TileOverride(resets=[AttachTrigger(trig_vnum(310))])
+
+    def refused(kind: Thing, number: int) -> str:
+        with pytest.raises(Refused) as e:
+            admin_kinds.delete(world, boss, kinds()[kind], number, "*")
+        assert e.value.code == "in_use", e.value.text
+        return e.value.text
+
+    assert "tile #A2:0:0:0" in refused("trigger", 301) and "tile 1:0:0 of #SP1" in refused("trigger", 300)
+    assert "a reset on tile #A2:3:0:0" in refused("trigger", 310)
+    assert "a reset on tile #A2:2:0:0" in refused("mob", 340)
+    assert "a reset on tile #A2:2:0:0" in refused("object", 1)

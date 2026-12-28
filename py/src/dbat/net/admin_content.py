@@ -20,7 +20,7 @@ The objects in the game are here too, by their ids, as iedit edits one (an Imple
 from __future__ import annotations
 
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import cast
 
 from pydantic import BaseModel
@@ -30,6 +30,7 @@ from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.olc import TriggerEditor
 from dbat.dg.triggers import TriggerPrototype
 from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Shop, Zone
+from dbat.entities.areas import TileOverride
 from dbat.entities.objects import obj_assign
 from dbat.entities.resets import (
     AttachTrigger,
@@ -38,6 +39,7 @@ from dbat.entities.resets import (
     LoadObject,
     PutObject,
     RemoveObject,
+    Reset,
     WearObject,
     each_reset,
 )
@@ -176,6 +178,24 @@ def _bad(e: BadDocument) -> Refused:
     return Refused("bad_document", str(e)[:1].upper() + str(e)[1:] + ".")
 
 
+def _overrides(g: GameWorld) -> Iterator[tuple[str, TileOverride]]:
+    """Every tile override, an Area's and a Structure or Vehicle prototype's, with how a refusal names its tile."""
+    for number in sorted(g.areas):
+        for at, o in sorted(g.areas[number].overrides.items()):
+            yield f"tile #A{number}:{at}", o
+    for shelf in (g.structure_prototypes, g.vehicle_prototypes):
+        for number in sorted(shelf):
+            p = shelf[number]
+            for at, o in sorted(p.overrides.items()):
+                yield f"tile {at} of {p.key}", o
+
+
+def _resets_using(g: GameWorld, uses: Callable[[Reset], bool]) -> list[str]:
+    """The rooms and tiles with a reset that uses it."""
+    found = [f"a reset in room {room.number}" for room in g.rooms.all() for r, _ in each_reset(room.resets) if uses(r)]
+    return found + [f"a reset on {tile}" for tile, o in _overrides(g) for r, _ in each_reset(o.resets) if uses(r)]
+
+
 def _in_use(uses: list[str], singular: str, number: int) -> None:
     if uses:
         shown = ", ".join(uses[:10]) + (f" and {len(uses) - 10} more" if len(uses) > 10 else "")
@@ -259,8 +279,7 @@ class Mobs(_InZone):
 
     def remove(self, g: GameWorld, account: Account, number: int) -> None:
         vnum = mob_vnum(number)
-        uses = [f"a reset in room {room.number}" for room in g.rooms.all() for r, _ in each_reset(room.resets)
-                if isinstance(r, LoadMob) and r.mob == vnum]  # fmt: skip
+        uses = _resets_using(g, lambda r: isinstance(r, LoadMob) and r.mob == vnum)
         uses += [f"shop {s.vnum} (its keeper)" for s in g.shops.all() if s.keeper == vnum]
         uses += [f"guild {gd.vnum} (its master)" for gd in g.guilds.all() if gd.gm == vnum]
         _in_use(uses, self.singular, number)
@@ -322,9 +341,8 @@ class Objects(_InZone):
 
     def remove(self, g: GameWorld, account: Account, number: int) -> None:
         vnum = obj_vnum(number)
-        uses = [f"a reset in room {room.number}" for room in g.rooms.all() for r, _ in each_reset(room.resets)
-                if isinstance(r, LoadObject | GiveObject | WearObject | PutObject | RemoveObject)
-                and r.obj == vnum]  # fmt: skip
+        uses = _resets_using(g, lambda r: isinstance(r, LoadObject | GiveObject | WearObject | PutObject | RemoveObject)
+                             and r.obj == vnum)  # fmt: skip
         uses += [f"shop {s.vnum} (it makes it)" for s in g.shops.all() if vnum in s.producing]
         _in_use(uses, self.singular, number)
         if g.delete_object_prototype(vnum) is None:
@@ -504,8 +522,8 @@ class Triggers(_InZone):
         uses = [f"mob {v}" for v, m in g.mob_prototypes.visit() if vnum in m.proto_script]
         uses += [f"object {v}" for v, o in g.object_prototypes.visit() if vnum in o.proto_script]
         uses += [f"room {r.number}" for r in g.rooms.all() if vnum in r.proto_script]
-        uses += [f"a reset in room {room.number}" for room in g.rooms.all() for r, _ in each_reset(room.resets)
-                 if isinstance(r, AttachTrigger) and r.trigger == vnum]  # fmt: skip
+        uses += [tile for tile, o in _overrides(g) if vnum in o.triggers]
+        uses += _resets_using(g, lambda r: isinstance(r, AttachTrigger) and r.trigger == vnum)
         uses += ["a copy in the game" for _, live in g.triggers.visit() if live.prototype is index][:1]
         _in_use(uses, self.singular, number)
         g.trigger_prototypes.take(vnum)

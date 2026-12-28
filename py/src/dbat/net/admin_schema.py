@@ -499,7 +499,7 @@ def _option(o: cedit.ConfigOption) -> _As:
 
 
 _PROPERTIES["OverrideFile"]["resets"] = _As(Room, "resets")
-_PROPERTIES["OverrideFile"]["triggers"] = _As(Room, "proto_script")
+_PROPERTIES["OverrideFile"]["triggers"] = _As(TileOverride, "triggers")
 _PROPERTIES["ConfigDocument"] = {o.key: _option(o) for o in cedit.CEDIT_OPTIONS}
 _PROPERTIES["TextDocument"] = {"text": _As(title="Text", block=True)}
 _PROPERTIES["LiveObjectDocument"] = {

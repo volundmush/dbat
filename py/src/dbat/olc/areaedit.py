@@ -16,10 +16,12 @@ from typing import TYPE_CHECKING
 from dbat.consts import (
     AdminLevel,
     ConnectionState,
+    ContextHelp,
     Direction,
     ExitFlag,
     LogLevel,
     RoomFlag,
+    ScriptType,
     Sector,
 )
 from dbat.entities.areas import REACHES, Area, Coordinates, Shape, ShapeKind, TileOverride, copy_area, put_area
@@ -29,6 +31,7 @@ from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_EXIT_DESC, MAX_ROOM_DESC, MAX_ROOM_NAME
+from dbat.olc.script_editor import ScriptList
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import ChoiceMenu, FlagMenu
 from dbat.structs import ExtraDescription
@@ -77,6 +80,7 @@ fields(
     Field("gravity", FieldKind.NUMBER, "Gravity", low=0),
     Field("extra_descriptions", FieldKind.LIST, "Extra descriptions"),
     Field("exits", FieldKind.LIST, "Exits"),
+    Field("triggers", FieldKind.LIST, "Triggers", ContextHelp.SCRIPT_MAIN_MENU),
 )
 
 _KINDS = tuple(ShapeKind)
@@ -139,6 +143,7 @@ class AreaEditor(Editor):
         self.at: Coordinates | None = None  # the override being edited
         self.way: Direction | None = None  # and the exit of it
         self.extras = ExtraDescs(self, _EXTRA_DESCS)
+        self.script = ScriptList(self, ScriptType.ROOM)  # an override's triggers, as redit's are a room's
         self.flags = FlagMenu(
             self, RoomFlag.labels(), RoomFlag.count(), 2,
             footer=lambda: f"\r\nRoom flags: @c{_flags_name(self._flags_target()[0], 'None')}@n\r\nEnter room flags, 0 "
@@ -547,7 +552,7 @@ class AreaEditor(Editor):
         for d in Direction:
             if d in o.exits:
                 self.send(f"   {d.label:<9}: {_exit_text(o.exits[d])}\r\n")
-        self.send("@g7@n) Exits\r\n@gQ@n) Back\r\nEnter choice : ")
+        self.send(f"@g7@n) Exits\r\n@g8@n) Triggers    : @c{len(o.triggers)}@n\r\n@gQ@n) Back\r\nEnter choice : ")
         self.ask(self.override_choice)
 
     def override_choice(self, line: str) -> None:
@@ -573,9 +578,20 @@ class AreaEditor(Editor):
                 self.extras.open(o.extra_descriptions, self.override_menu)
             case "7":
                 self.ask(self.choose_exit, "Which way? (a direction) : ")
+            case "8":
+                self.script.triggers = list(o.triggers)
+                self.script.open(then=self.triggers_done)
             case _:
                 self.send("Invalid choice!\r\n")
                 self.override_menu()
+
+    def triggers_done(self) -> None:
+        """The script editor left: the override takes its list (the tile in play takes it as the Area is saved)."""
+        o = self.override()
+        if self.script.triggers != o.triggers:
+            o.triggers = list(self.script.triggers)
+            self.changed = True
+        self.override_menu()
 
     def set_override_sector(self, line: str) -> None:
         o = self.override()
