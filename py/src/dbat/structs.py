@@ -632,7 +632,6 @@ class GameWorld(WorldEdits):
     obj_selling_uid: int | None = None
     aucstat: AuctionState = AuctionState.NULL_STATE
     curbid: int = 0
-    mapnums: list[list[room_vnum | None]] = field(default_factory=lambda: [[None] * 200 for _ in range(200)])
     save_list: list[SaveListEntry] = field(default_factory=lambda: [])
     extractions_pending: int = 0
     zone_update_timer: int = 0

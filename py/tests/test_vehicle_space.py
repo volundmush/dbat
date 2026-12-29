@@ -1,7 +1,7 @@
 """Vehicles in space (the migration's M6a, systems/vehicles.py and systems/graph.py): piloted from their controls tile
 they land on a planet's pads, or at a site by its name, as every ship does; launch to the planet's orbit;
-launch and deactivate marker buoys; warp (iwarp), if their prototype has the accelerator; and see the radar, in a
-room on surface.map or among a space Area's tiles, other ships pinged."""
+launch and deactivate marker buoys; warp (iwarp), if their prototype has the accelerator; and see the radar among a
+space Area's tiles, other ships pinged (a room with no way out to one isn't on a map)."""
 
 from __future__ import annotations
 
@@ -139,13 +139,13 @@ def test_it_marks_buoys_and_warps_to_them(world: GameWorld) -> None:
     assert "not outfitted with an Instant Travel Warp Accelerator" in _typed(pilot, "iwarp earth")
 
 
-def test_its_radar_in_a_room_and_in_a_space_area(world: GameWorld) -> None:
+def test_its_radar_in_a_room_off_the_map_and_in_a_space_area(world: GameWorld) -> None:
     g = world
     orbit = nn(_earth(g).room)  # (the fixture has no space: its orbit made some)
     orbit.sector_type, orbit.room_flags = Sector.SPACE, orbit.room_flags | RoomFlag.SPACE
     pod, pilot = _pod(g, _earth(g))
     seen = _typed(pilot, "radar")
-    assert "R. Key" in seen and "Earth" in seen  # (its X is where surface.map has it: the fixture's hasn't)
+    assert "can't find this place on a map" in seen  # (no way out of it to a tile)
     assert "You should be in space to use the radar." in _typed(pilot, "radar earth")  # (no way there by exits)
     assert "You need to wait a few more seconds" in _typed(pilot, "radar earth")
 

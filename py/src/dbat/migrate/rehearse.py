@@ -1,8 +1,8 @@
 """The migration's rehearsal (python -m dbat.migrate --rehearse): the new database played, as dbat.harness.live plays
 the fixture. Its world and state are written out as their files (dbat.export's), into a folder of their own beside
-the database, with the old folder's accounts (user/) and surface map; dbat.harness.live puts those in a database of its
-own, as the import does, and runs the real server and Portal on it, logging in, playing, through a copyover, a reboot
-and a crash. The database and the old folder are only read; the folder is removed afterwards, unless TH_KEEP is set
+the database, with the old folder's accounts (user/); dbat.harness.live puts those in a database of its own, as the
+import does, and runs the real server and Portal on it, logging in, playing, through a copyover, a reboot and a
+crash. The database and the old folder are only read; the folder is removed afterwards, unless TH_KEEP is set
 (as dbat.harness.live keeps its own then)."""
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from dbat.storage.world_files import write_world_files
 
 __all__ = ["Rehearsed", "rehearse"]
 
-_KEPT = ("user", "surface.map")  # what the old folder has that the database doesn't: the accounts' files, the map
+_KEPT = ("user",)  # what the old folder has that the database doesn't: the accounts' files
 _TIMEOUT = 3600  # seconds: the real data's world is booted five times
 
 
@@ -34,8 +34,6 @@ class Rehearsed:
 
 def rehearse(old: Path, database: Path, web_port: int = 4567) -> Rehearsed:
     """The database at database (migrated from the old data folder old) played, as the module says."""
-    if not (old / "surface.map").is_file():
-        return Rehearsed(False, f"{old} has no surface.map, without which the server doesn't start")
     top = Path(tempfile.mkdtemp(prefix="dbat-rehearse.", dir=database.parent))
     try:
         data = top / "data"

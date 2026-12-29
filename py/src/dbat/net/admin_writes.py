@@ -47,7 +47,6 @@ from dbat.storage.world_json import (
     zone_document,
 )
 from dbat.structs import GameWorld
-from dbat.systems.maputils import update_space
 from dbat.systems.structures import destroy_structure, settle_tiles
 from dbat.util.log import mudlog
 from dbat.vnum import room_vnum, zone_vnum
@@ -200,7 +199,6 @@ def _write_room(g: GameWorld, edited: Room, document: RoomDocument, zone: Zone, 
     save_zone(g, zone)
     if was_in is not None and was_in is not zone:
         save_zone(g, was_in)
-    update_space(g)
     return room
 
 
@@ -261,7 +259,6 @@ def _remove_room(g: GameWorld, account: Account, number: int) -> None:
     for z in {zone, *others}:
         if z is not None:
             save_zone(g, z)
-    update_space(g)
 
 
 def delete_room(g: GameWorld, account: Account, number: int, if_match: str | None) -> Change | None:

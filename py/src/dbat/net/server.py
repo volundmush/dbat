@@ -20,8 +20,6 @@ from dbat.boot import boot_db, boot_world
 from dbat.consts import (
     CONFIG_FILE,
     KILLSCRIPT_FILE,
-    MAP_COLS,
-    MAP_ROWS,
 )
 from dbat.entities.game_world import game_world_create
 from dbat.entities.world_audit import world_audit
@@ -33,10 +31,9 @@ from dbat.net.connection import close_all, get_max_players
 from dbat.net.resume import start_resume_clock
 from dbat.net.web_port import WebOptions, WebPort, WebPortError
 from dbat.storage.etc import load_config, load_toplist, save_time
-from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
 from dbat.storage.structures import save_changed_structures
-from dbat.structs import GameWorld, room_vnum
+from dbat.structs import GameWorld
 from dbat.systems.config import load_default_config
 from dbat.systems.rent import save_changed_players
 from dbat.util.log import add_json_log, mud_log, route_standard_logging, setup_log
@@ -72,28 +69,6 @@ class _Checkpoint:
             mud_log("SYSERR: CHECKPOINT shutdown: tics not updated. (Infinite loop suspected)")
             os.abort()
         self.passes = self.loop.passes
-
-
-def _load_surface_map(g: GameWorld) -> None:
-    """The map's room vnums, row by row: from the first that isn't a number on (or the end of the file), NOWHERE."""
-    try:
-        # in the world directory, whatever it is called (the C++ opens ../data/surface.map: changed on purpose)
-        words = read_text("surface.map").split()
-    except OSError as e:
-        mud_log(f"SYSERR: Unable to open surface.map: {e.strerror or ''}")
-        sys.exit(1)
-    at = 0
-    for row in range(MAP_ROWS + 1):
-        for col in range(MAP_COLS + 1):
-            v: room_vnum | None = None
-            if at < len(words) and words[at].lstrip("+-").isdigit():
-                n = int(words[at])
-                at += 1
-                if g.room(room_vnum(n)) is not None:
-                    v = room_vnum(n)
-            else:
-                at = len(words)  # from the first that isn't a number on, none
-            g.mapnums[row][col] = v
 
 
 def _cant_load(why: LoadError | DatabaseError) -> NoReturn:
@@ -155,8 +130,6 @@ class GameServer:
             mud_log("A debugger is attached: no deadlock timer.")
         else:
             platform.start_deadlock_timer(180, _Checkpoint(loop).check)
-        mud_log("Loading Space Map. ")
-        _load_surface_map(g)
         load_toplist(g)  # Load the toplist
         # If we made it this far, we will be able to restart without problem.
         remove_file(KILLSCRIPT_FILE)

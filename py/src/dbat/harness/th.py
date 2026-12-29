@@ -115,28 +115,11 @@ def th_before_boot(hook: Callable[[], None]) -> None:
 
 
 def th_write_surface_map() -> None:
-    """The real one is 240KB of real rooms, so write one that's all the same room."""
+    """The space map the C++ needs to start (the game here doesn't read it: space is an Area): the real one is 240KB of
+    real rooms, so write one that's all the same room."""
     with open("surface.map", "w", encoding="utf-8") as fl:
         for _ in range(MAP_ROWS + 1):
             fl.write("".join(f"{MAP_ROOM} " for _ in range(MAP_COLS + 1)) + "\n")
-
-
-def _read_surface_map(g: GameWorld) -> None:
-    """As GameServer.boot() does."""
-    try:
-        words = read_text("surface.map").split()
-    except OSError:
-        words = []
-    at = 0
-    for row in range(MAP_ROWS + 1):
-        for col in range(MAP_COLS + 1):
-            v = None
-            if at < len(words):
-                n = int(words[at])
-                at += 1
-                if g.room(room_vnum(n)) is not None:
-                    v = room_vnum(n)
-            g.mapnums[row][col] = v
 
 
 def th_convert_world() -> None:
@@ -208,7 +191,7 @@ def th_boot_at(when: int) -> GameWorld:
     """Copies the world to a temp directory, enters it, and boots a game there, with the clock pinned to when."""
     global _temp_dir, _before_boot, _logfile
     _temp_dir = tempfile.mkdtemp(prefix="dbat-test.")
-    # in a directory called data, as the C++ needs it to be (it opens ../data/surface.map; Python opens surface.map)
+    # in a directory called data, as the C++ needs it to be (it opens ../data/surface.map)
     data_dir = os.path.join(_temp_dir, "data")
     os.mkdir(data_dir)
     if _world_source is not None:
@@ -249,7 +232,6 @@ def _boot_here(when: int, log_mode: str) -> GameWorld:
     g.scheduler.clear()
     boot_db(g)
     load_toplist(g)
-    _read_surface_map(g)
     th_state_files(g)  # (what the boot saved, the house control file and the mail, as their files once wrote it)
     return g
 

@@ -4,7 +4,6 @@ accounts, migrated into a new database, the old folder only read, the same each 
 
 from __future__ import annotations
 
-import contextlib
 import copy
 import hashlib
 import shutil
@@ -18,7 +17,6 @@ from pydantic import BaseModel
 from dbat.convert_content import convert_content
 from dbat.convert_world import convert_world
 from dbat.export import export_world
-from dbat.harness import th
 from dbat.harness.th import FIXTURE
 from dbat.import_world import read_world
 from dbat.migrate.__main__ import main
@@ -271,12 +269,8 @@ def test_a_player_in_a_deleted_room_goes_where_mortals_start(tmp_path: Path) -> 
 @pytest.mark.slow
 @pytest.mark.usefixtures("fixture_spec")
 def test_the_rehearsal_plays_the_new_database(old: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """--rehearse: dbat.harness.live on what was migrated (about a minute); the old folder needs its surface map, as the
-    server does (the fixture has none: the harness writes one)."""
+    """--rehearse: dbat.harness.live on what was migrated (about a minute), without a space map (the fixture has none:
+    the game doesn't read one)."""
     new = tmp_path / "new.sqlite3"
-    assert main([str(old), str(new), "--rehearse"]) == 1
-    assert "has no surface.map" in capsys.readouterr().out
-    with contextlib.chdir(old):
-        th.th_write_surface_map()
-    assert main([str(old), str(new), "--replace", "--rehearse"]) == 0, capsys.readouterr().out
+    assert main([str(old), str(new), "--rehearse"]) == 0, capsys.readouterr().out
     assert "The rehearsal (dbat.harness.live on it): passed" in (tmp_path / "new.sqlite3.report.txt").read_text()

@@ -38,7 +38,6 @@ from dbat.storage.text import reload_help, save_help, save_socials
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_zone
 from dbat.structs import GameWorld, guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 from dbat.systems.guild import list_guilds
-from dbat.systems.maputils import update_space
 from dbat.systems.search import SearchTarget, get_obj_in_equip_vis, get_obj_in_list_vis, get_obj_vis
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -1090,7 +1089,6 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
             nn(g.room(vnum)).make_exit(dir_.reverse(), ch.location)
             # Report room creation to user
             ch.send(f"@yRoom #{vnum} created by BuildWalk.@n\r\n")
-            update_space(g)
             return True
     return False
 
@@ -1163,7 +1161,6 @@ def do_dig(ch: Character, argument: str) -> None:
         room.description = "You are in an unfinished room.\r\n"
         redit_save_internally(room, nn(rvnum), zone, [])  # a number was given
         ch.send(f"New room ({rvnum}) created.\r\n")
-        update_space(g)
 
     # Now dig.
     nn(here.room).make_exit(dir_, there)

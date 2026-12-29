@@ -35,7 +35,6 @@ from dbat.skills import Skill
 from dbat.storage import history
 from dbat.storage.world import save_zone
 from dbat.structs import ExtraDescription, obj_vnum, room_vnum, trig_vnum
-from dbat.systems.maputils import update_space
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
@@ -324,7 +323,6 @@ class RoomEditor(Editor):
             save_zone(g, self.zone)
             if was_in is not None and was_in is not self.zone:  # gone from the other's file once it's in this one's
                 save_zone(g, was_in)
-            update_space(g)
             if self.mortal():
                 self.send("@GThe remodeling droid quickly launches about with remodeling the room to your "
                           "specifications. It seems to finish in no time at all...@n\r\n")  # fmt: skip
