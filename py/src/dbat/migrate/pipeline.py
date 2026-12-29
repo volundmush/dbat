@@ -47,8 +47,9 @@ from dbat.import_state import store_state
 from dbat.import_world import Imported, ImportFailed, read_world, store_world
 from dbat.load_error import LoadError
 from dbat.migrate.property import Property, convert_pods_and_houses
-from dbat.migrate.rewrite import Rewritten, rewrite
+from dbat.migrate.rewrite import NAMING, Rewritten, rewrite
 from dbat.migrate.rules import Applied, Settled, Spec, apply_spec, room_number, settle_state
+from dbat.migrate.space import SpaceFailed, SpaceMoved, move_space
 from dbat.storage import kept_json
 from dbat.storage.content_json import CONTENT_KINDS
 from dbat.storage.etc import load_config
@@ -123,6 +124,7 @@ class Migrated:
     players: PlayersChecked | None = None
     pods_and_houses: Property | None = None  # what became of the pods and capsule houses
     rewritten: Rewritten | None = None  # what named a deleted room, or one now a tile, and what was done
+    space: SpaceMoved | None = None  # what became of space (the spec's SpaceArea)
     stopped: str = ""  # why it was stopped, if it was
 
     def __bool__(self) -> bool:
@@ -272,11 +274,7 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
         return
     done.applied = apply_spec(spec, documents)
     done.settled = settle_state(done.applied, state, _mortal_start(documents))
-    done.zones = [
-        ZoneShown(z.number, z.name, z.parent, z.planet, len(z.rooms))
-        for z in documents.get("zones", [])
-        if isinstance(z, ZoneFile)
-    ]
+    done.zones = _shown(documents)
     done.counts = {kind: len(docs) for kind, docs in documents.items()}
     done.rewritten, _ = rewrite(documents | state, {}, done.applied.deleted)
     if not done.applied or done.settled.blocked or not done.rewritten:
@@ -309,15 +307,15 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
     except DatabaseError as e:
         done.stopped = f"what names the rooms made into tiles couldn't be rewritten: {e}"
         return
+    if spec.space is not None:
+        try:
+            done.space = move_space(work, database, spec.space)
+        except (SpaceFailed, LoadError, DatabaseError) as e:
+            done.stopped = f"space couldn't be made an Area: {e.text() if isinstance(e, LoadError) else e}"
+            return
+        _recount(database, done)
     done.check, done.players = _check(work, database)
     _move(database, new)
-
-
-# what can name a room (dbat/migrate/rewrite.py)
-_NAMING: tuple[WorldKind, ...] = (
-    "zones", "areas", "structure_prototypes", "vehicle_prototypes", "landing_sites", "shops", "config", "triggers",
-    "objects", "rents", "saved_rooms", "structures", "vehicles",
-)  # fmt: skip
 
 
 def rewrite_tiles(database: Path, made: Property) -> Rewritten:
@@ -326,13 +324,32 @@ def rewrite_tiles(database: Path, made: Property) -> Rewritten:
         return Rewritten()
     store = SqlWorld(open_database(str(database)))
     try:
-        documents: dict[WorldKind, list[BaseModel]] = {kind: store.all(kind) for kind in _NAMING}
+        documents: dict[WorldKind, list[BaseModel]] = {kind: store.all(kind) for kind in NAMING}
         done, changed = rewrite(documents, made.tiles, set(), done_with=made.done_with, gone=made.gone)
         for kind, docs in changed.items():
             store.save(kind, docs)
     finally:
         store.close()
     return done
+
+
+def _shown(documents: dict[WorldKind, list[BaseModel]]) -> list[ZoneShown]:
+    return [
+        ZoneShown(z.number, z.name, z.parent, z.planet, len(z.rooms))
+        for z in documents.get("zones", [])
+        if isinstance(z, ZoneFile)
+    ]
+
+
+def _recount(database: Path, done: Migrated) -> None:
+    """The zones and Areas, as a step after the spec (space's) left them."""
+    store = SqlWorld(open_database(str(database)))
+    try:
+        documents: dict[WorldKind, list[BaseModel]] = {kind: store.all(kind) for kind in ("zones", "areas")}
+    finally:
+        store.close()
+    done.zones = _shown(documents)
+    done.counts |= {kind: len(docs) for kind, docs in documents.items()}
 
 
 def _mortal_start(documents: dict[WorldKind, list[BaseModel]]) -> int:

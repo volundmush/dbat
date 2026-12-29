@@ -46,9 +46,15 @@ from dbat.storage.kept_json import KeptObjectFile, KeptStructureDocument, RentDo
 from dbat.storage.world_json import ZoneFile
 from dbat.storage.world_store import WorldKind
 
-__all__ = ["IN_SPACE", "SELF_COMPARED", "Rewritten", "rewrite", "script_rooms"]
+__all__ = ["IN_SPACE", "NAMING", "SELF_COMPARED", "Rewritten", "rewrite", "script_rooms"]
 
 SELF_COMPARED = "a comparison of the room's own number"
+
+# what can name a room, of the world's documents and the state's (but the players', dbat/migrate/rules.py's)
+NAMING: tuple[WorldKind, ...] = (
+    "zones", "areas", "structure_prototypes", "vehicle_prototypes", "landing_sites", "shops", "config", "triggers",
+    "objects", "rents", "saved_rooms", "structures", "vehicles",
+)  # fmt: skip
 
 
 @dataclass

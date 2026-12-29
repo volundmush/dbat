@@ -7,6 +7,7 @@ from collections.abc import Iterable
 
 from dbat.migrate.pipeline import Migrated
 from dbat.migrate.property import Property
+from dbat.migrate.space import SpaceMoved
 
 __all__ = ["report_text", "summary"]
 
@@ -61,6 +62,25 @@ def _pods_and_houses(h: Property) -> list[str]:
     return lines
 
 
+def _space(m: SpaceMoved) -> list[str]:
+    lines = [
+        f"Space: Area #{m.area}, {m.tiles} tiles ({m.shapes} Shapes, {m.overrides} overrides), every one checked "
+        f"against its room; {m.rooms_deleted} rooms deleted",
+        "",
+    ]
+    lines += _listed("What the Rounds reshaped (names, descriptions and NEBULA follow them)", m.reshaped)
+    lines += _listed("Exits out of space, on its tiles", m.exits_out)
+    lines += _listed("Resets, on its tiles", m.resets)
+    lines += _listed("Zones that held space's rooms, deleted (left with nothing)", [f"#{n}" for n in m.zones_deleted])
+    lines += _listed("Zones that held space's rooms, kept", m.zones_kept)
+    lines += _listed("Naming a room of space, rewritten (exits in, places, scripts)", m.rewritten.rewritten)
+    lines += _listed("Naming a room of space, left as it was (it can't name a tile)", m.rewritten.left)
+    lines += _listed("Players' places and buoys, and the shadow dragons', now a tile", m.players_moved)
+    lines += _listed("A script's random room that can be one of space's (gone)", m.random_rooms)
+    lines += _listed("What the game logged as wrong meanwhile", m.log)
+    return lines
+
+
 def report_text(done: Migrated) -> str:
     lines = [f"dbat.migrate {done.old} {done.new}", "", summary(done), ""]
     lines += _listed("What the old files had that the game can't use", done.converted)
@@ -77,6 +97,7 @@ def report_text(done: Migrated) -> str:
             f"{a.rooms_moved} rooms moved, {a.rooms_deleted} deleted",
             "",
         ]
+        lines += _listed("Rooms moved", a.moved)
         lines += _listed("Wrong in the spec", a.problems)
     if done.settled is not None:
         lines += _listed("In a deleted room, now where mortals start", done.settled.to_start)
@@ -105,6 +126,8 @@ def report_text(done: Migrated) -> str:
         lines += _listed("Left out of the accounts", done.accounts.left_out)
     if (h := done.pods_and_houses) is not None:
         lines += _pods_and_houses(h)
+    if (m := done.space) is not None:
+        lines += _space(m)
     if not done.stopped:
         lines += _listed("What the game's boot found wrong", done.check)
     if (p := done.players) is not None:

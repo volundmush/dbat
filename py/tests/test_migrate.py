@@ -104,6 +104,13 @@ def test_stopped_by_the_spec_writes_nothing_but_the_report(old: Path, tmp_path: 
     assert "Naming a deleted room (each stops the migration):" in report_text(done)
 
 
+@pytest.fixture
+def fixture_spec(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The command's spec one the fixture can have (the real one is the game's: its space, its zones)."""
+    monkeypatch.setattr("dbat.migrate.__main__.SPEC", Spec())
+
+
+@pytest.mark.usefixtures("fixture_spec")
 def test_the_command(old: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     new = tmp_path / "new.sqlite3"
     assert main([str(old), str(new)]) == 0
@@ -262,6 +269,7 @@ def test_a_player_in_a_deleted_room_goes_where_mortals_start(tmp_path: Path) -> 
 
 
 @pytest.mark.slow
+@pytest.mark.usefixtures("fixture_spec")
 def test_the_rehearsal_plays_the_new_database(old: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """--rehearse: dbat.harness.live on what was migrated (about a minute); the old folder needs its surface map, as the
     server does (the fixture has none: the harness writes one)."""

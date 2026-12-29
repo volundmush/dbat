@@ -5,9 +5,10 @@ A zone is named by its number, or a planet's zone by its key (Planet("earth")): 
 the old zones. A room is named by its number, or a run of them by Rooms(first, last), both kept.
 
 The spec is applied in this order: the new zones made, the parents set, the zones' settings set, the rooms moved, the
-rooms deleted. A spec that names what isn't there, or a zone in itself, is wrong, and nothing is migrated; and so is a
-world in which something still names a deleted room (an exit, a zone's orbit, a landing site, a shop, a start room, a
-script: dbat/migrate/rewrite.py finds them): each is listed, to be changed in the spec or the world first."""
+rooms deleted; space is made an Area last of all, in the new database (dbat/migrate/space.py). A spec that names
+what isn't there, or a zone in itself, is wrong, and nothing is migrated; and so is a world in which something still
+names a deleted room (an exit, a zone's orbit, a landing site, a shop, a start room, a script:
+dbat/migrate/rewrite.py finds them): each is listed, to be changed in the spec or the world first."""
 
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from typing import cast
 
 from pydantic import BaseModel, ValidationError
 
+from dbat.consts import MAP_COLS, MAP_ROWS
 from dbat.olc.cedit import CEDIT_OPTIONS, OptionType
 from dbat.storage.character_json import PlayerIndexDocument
 from dbat.storage.content_json import ShopFile
@@ -40,6 +42,7 @@ __all__ = [
     "Planet",
     "Rooms",
     "Settled",
+    "SpaceArea",
     "Spec",
     "apply_spec",
     "place_slots",
@@ -85,6 +88,17 @@ class NewZone:
 
 
 @dataclass(frozen=True)
+class SpaceArea:
+    """Space's rooms, as the old map places them (surface.map), made one Area of zone, its tiles taking their places
+    wherever they're named (dbat/migrate/space.py). first: space's first room, which the old test of being in space
+    compared with (%actor.room.vnum% >= 20000); size: the map's rows and columns."""
+
+    zone: int
+    first: int
+    size: tuple[int, int] = (MAP_ROWS + 1, MAP_COLS + 1)
+
+
+@dataclass(frozen=True)
 class Spec:
     zones: Sequence[NewZone] = ()  # the zones to make
     parents: Mapping[ZoneRef, ZoneRef | None] = field(default_factory=dict[ZoneRef, ZoneRef | None])  # zone: its parent
@@ -93,6 +107,7 @@ class Spec:
     )  # zone: its settings to change, by name (world_json.ZoneSettings)
     moved: Mapping[RoomRef, ZoneRef] = field(default_factory=dict[RoomRef, ZoneRef])  # rooms: the zone they go to
     deleted: Sequence[RoomRef] = ()  # the rooms to delete
+    space: SpaceArea | None = None  # space made an Area, after the rest
 
 
 @dataclass
@@ -104,6 +119,7 @@ class Applied:
     settings_set: int = 0
     rooms_moved: int = 0
     rooms_deleted: int = 0
+    moved: list[str] = field(default_factory=list[str])  # each room moved, and where to
     problems: list[str] = field(default_factory=list[str])  # where the spec is wrong
     deleted: set[int] = field(default_factory=set[int])  # the rooms deleted
 
@@ -336,6 +352,8 @@ def apply_spec(spec: Spec, documents: dict[WorldKind, list[BaseModel]]) -> Appli
         if (zone := world.zone(ref, what)) is not None and world.settings(zone, settings, what):
             applied.settings_set += 1
     applied.problems += [f"zone #{n} is in itself, through its parents" for n in world.loops()]
+    if spec.space is not None:
+        world.zone(spec.space.zone, "space's Area")
     deleted = {r.number for ref in spec.deleted for _, r in world.rooms(ref, f"deleting {_show(ref)}")}
     applied.deleted = deleted
     for ref, to in spec.moved.items():
@@ -348,6 +366,7 @@ def apply_spec(spec: Spec, documents: dict[WorldKind, list[BaseModel]]) -> Appli
                 zone.rooms.remove(room)
                 target.rooms.append(room)
                 applied.rooms_moved += 1
+                applied.moved.append(f"room {room.number}, from zone #{zone.number} to #{target.number}")
         if target is not None:
             target.rooms.sort(key=lambda r: r.number)
     for zone in world.zones:
