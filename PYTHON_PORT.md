@@ -29,8 +29,8 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
   SAVE keeps what lies in it.
 - **The switch is ready to rehearse:** `dbat.migrate` makes the whole database of the live game's old files in one
   step, re-runnable, with a report and a rehearsal; the players' pods and capsule houses become Vehicles and
-  Structures. README.md has the nightly run and switch day. Its rules (`migrate/spec.py`) are empty: the world comes
-  over as it is, and the grid conversion comes later.
+  Structures. README.md has the nightly run and switch day. Its rules (`migrate/spec.py`) make space one Area of zone
+  200, "Space", and move the wormholes and Low Orbits to zones of their own; the rest of the world comes over as it is.
 - **Not started:** GMCP and other structured data, the new character creation, permanent ids, and a world that
   persists.
 
@@ -202,7 +202,9 @@ Under `py/src/dbat`:
   are worked out from the tiles next door. A Tile is made when someone or something comes, and forgotten when nothing
   there matters. Areas are `world/areas/<number>.json`, belong to a zone, and are edited with `areaedit` or the admin
   panel. An override's exit to `#A:1:0:0` leads to that tile of the Area it's in, and its resets are run by the zone's
-  reset after its rooms'.
+  reset after its rooms'. A Shape or override may have a map mark (`display`: one character with its colour, `@GE`),
+  which the radar draws (`systems/maputils.py`), one character a tile, with fixed stars on plain ones. A place in a zone
+  flagged SPACE_MAP, or a zone in one, shows the radar where `look` would show the map.
 - **A tile runs triggers as a room does** (`dg/owners.py` `TileOwner`): its override's, a Structure's or Vehicle's
   from its prototype's, each one on its own copy. A tile with triggers is kept in play from when its Grid is (an Area
   at boot, a Structure as it's made), so random and time triggers fire with nobody there; an Area's reset triggers
@@ -340,17 +342,17 @@ In no fixed order. Each becomes a plan of its own when its turn comes.
 
 ### Places: zones, Locations and Grids
 
-*The five phases are done, and the migration moves the players' houses and ships over; moving space waits for the
-grid conversion.* Space becomes one Grid instead of 40,000 rooms, and player houses and ships places of their own. A
-player needn't notice whether they are in a room or a Grid.
+*The five phases are done, and the migration moves space and the players' houses and ships over.* Space becomes one
+Area instead of 40,000 rooms, and player houses and ships places of their own. A player needn't notice whether they
+are in a room or a Grid.
 
 1. **Zones and resets:** done.
 2. **Location** in place of `in_room`: done.
-3. **Grids and Areas:** done (see "Data"). Space is still rooms. `dbat.convert_space` reports the Area they would be
-   (a Box, plain Rounds for planets, stars and nebulae, overrides), checked tile by tile; nothing is written.
-   - **Still wanted, to move space to its Area for real** (with the grid conversion): the move itself, as a rule in
-     `migrate/spec.py`, whose rewriting then points the scripts naming space rooms at their tiles (a room's triggers
-     already go to its tile). Then `g.mapnums` and `update_space()` go.
+3. **Grids and Areas:** done (see "Data"). The migration makes space Area 1 of zone 200 (`migrate/space.py`, the
+   spec's `space`): a Box, plain Rounds with map marks for planets, stars and nebulae, overrides for what must match
+   its room (exits out, resets, NOMOB), each tile checked against its room. Its rooms are deleted, and what named one
+   (exits in, warp points, scripts, players' places and buoys) names its tile; the space zones left owning nothing are
+   deleted. On its own, `dbat.convert_space` only reports.
    - **An object's place values** (a portal's destination, a hatch's ship) hold only a room's number, not a tile. A
      portal leading only to rooms is fine for now, but they should take tiles later. The migration lists those it
      can't rewrite.
@@ -362,7 +364,8 @@ player needn't notice whether they are in a room or a Grid.
    resets and triggers, the resets and reset triggers run once as one is made (the capsule houses' sink).
    - **Still wanted:** driving into one of today's ship objects; help entries for `property`, `authorize`,
      `structure` and `vehicle`; the panel showing what lies inside one; the world's own ships (the Shooting Star, the
-     Falcon, and the hatches and controls resets load in 15 zones), still rooms until the grid conversion.
+     Falcon, and the hatches and controls resets load in 15 zones), still ship objects with rooms inside. The public
+     transports' scripts fly them over space's tiles.
 
 ### Ids, and a world that persists
 
@@ -409,6 +412,10 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 
 | Date | Decision |
 |---|---|
+| 2026-12-28 | Space becomes one Area, "Space", of zone 200, at the migration: its rooms are deleted and whatever named one names its tile; every reset, exit in and out, and player's place and buoy is carried over. The wormholes become zones in Space, each Low Orbit room goes to its planet's zone, the space zones left empty are deleted, and those still owning objects are nested in Space. |
+| 2026-12-28 | Planets, stars and nebulae are plain Rounds with a map mark of their own, close to the old rooms, not exact; no room flag marks them for the radar. The radar draws one character a tile (no stretching sideways), and its stars are fixed, as many as before. |
+| 2026-12-28 | Being in space is a flag or sector check, never a room number: the scripts' `%self.room.vnum% >= 20000` becomes `%self.room.roomflag(SPACE)%`, and look's radar goes by the zone flag SPACE_MAP. |
+| 2026-12-28 | The public transports stay ship objects, flown by their scripts' `ogoto`, to tiles now: a Vehicle can't run scripts. |
 | 2026-12-24 | The migration's rules stay empty for now: the engine first, the grid conversion later. Mobs whose sensei the game doesn't know come over as Commoners. |
 | 2026-12-24 | An object's place values may stay room numbers for now (portals between rooms are fine); they should take tiles later. |
 | 2026-12-26 | Triggers go on one specific tile, saved on its override; what a tile's script asks of its place, and the commands and checks that take a place, go through its Location (override, Shape, Area). |

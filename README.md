@@ -61,29 +61,29 @@ rm -rf /tmp/dbat-copy
 - **The report** goes beside it either way (`/tmp/dbat-new.sqlite3.report.txt`, or where `--report` says). Read it each
   time: what the game's boot found wrong; every player loaded as the login loads them, with what they carry; each pod
   and capsule house and what became of it; the keys, hatches and controls taken out; players whose place is now a
-  pod's tile, or gone (they enter where mortals start); and script lines rewritten, or left as they were. It holds
-  players' names, so keep it private.
+  pod's tile, or gone (they enter where mortals start); space made an Area (its tiles, each checked against its room,
+  the exits and resets carried over, the zones deleted or kept, the players' places and buoys moved); and script lines
+  rewritten, or left as they were. It holds players' names, so keep it private.
 - **`--rehearse` then plays it:** the real server and Portal on what was migrated, logging in and playing, through a
-  copyover, a reboot and a crash, as the tests' `dbat.harness.live` does. It needs the copy's `surface.map`. It says
-  whether it passed, and the report gets what it printed.
+  copyover, a reboot and a crash, as the tests' `dbat.harness.live` does. It says whether it passed, and the report
+  gets what it printed.
 - **The rules for the switch** (new zones and what holds them, rooms moved to other zones or deleted, planets, landing
-  sites) go in `py/src/dbat/migrate/spec.py`. It is empty for now, so the world comes over as it is.
-- **To look around the result yourself,** make a folder holding it as `dbat.sqlite3` and a copy of `surface.map`, and
-  start a server on it (`py/.venv/bin/python -m dbat -q -d that/folder`) with ports the live game isn't using.
+  sites, space) go in `py/src/dbat/migrate/spec.py`. Today they make space one Area of zone 200, "Space" (from the old
+  `surface.map`), with the wormholes as its zones, and put each Low Orbit room in its planet's zone; the rest of the
+  world comes over as it is.
+- **To look around the result yourself,** make a folder holding it as `dbat.sqlite3`, and start a server on it (`py/.venv/bin/python -m dbat -q -d that/folder`) with ports the live game isn't using.
 
 **Switch day:**
 
 1. A day or so before, stop building, so the last nightly report is what you'll get.
 2. Shut the C++ server down (`shutdown die` in the game), so everything is saved and nothing changes.
 3. Migrate its data folder once more, as above, and read the report.
-4. Put the old folder aside and make the new one. The database and the surface map are all the Python server needs;
-   it makes the rest:
+4. Put the old folder aside and make the new one. The database is all the Python server needs; it makes the rest:
 
    ```sh
    mv data data-cpp
    mkdir data
    cp /tmp/dbat-new.sqlite3 data/dbat.sqlite3
-   cp data-cpp/surface.map data/
    ```
 
 5. Start the Python server and the Portal (see [below](#running-it-for-real-autorunsh-and-portalsh)). If players
@@ -177,7 +177,7 @@ isn't there is left out.
 
 ### What Space would be as an Area (optional)
 
-The migration (above) will make space's 40,000 rooms into one Area, "Space". On its own, `convert_space` only reports
+The migration (above) makes space's 40,000 rooms into one Area, "Space". On its own, `convert_space` only reports
 what that Area would be, and writes nothing. On a converted world:
 
 ```sh
