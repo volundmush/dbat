@@ -65,6 +65,7 @@ __all__ = [
     "read_back",
     "read_map",
     "reshaped",
+    "room_exit",
 ]
 
 NAME = "Space"
@@ -411,7 +412,7 @@ def check(area: Area, g: GameWorld, rooms: dict[Coordinates, room_vnum]) -> list
         if extras != [(x.keyword, x.description) for x in want.extra_descriptions]:
             wrong.append(f"{at} (room {n}): its extra descriptions differ")
         got = {
-            way: out if isinstance(out, Coordinates) else exit_fields(_room_exit(out, area, rooms))
+            way: out if isinstance(out, Coordinates) else exit_fields(room_exit(out, area, rooms))
             for way, out in area.ways(at).items()
         }
         if got != _expected_ways(room, at, where):
@@ -467,7 +468,7 @@ def reshaped(area: Area, g: GameWorld, rooms: dict[Coordinates, room_vnum]) -> l
     return out
 
 
-def _room_exit(e: Exit, area: Area, rooms: dict[Coordinates, room_vnum]) -> Exit:
+def room_exit(e: Exit, area: Area, rooms: dict[Coordinates, room_vnum]) -> Exit:
     """An override's exit as the room's was: one to a tile of this Area leads to the tile's room."""
     to = e.to_room
     if to.area == area.number and to.at is not None and to.at in rooms:
