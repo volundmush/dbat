@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from dbat.consts import ContextHelp
+from dbat.consts import RUNTIME_ROOM_FLAGS, ContextHelp, RoomFlag
 from dbat.olc.editor import Editor
 from dbat.util.stringutils import parse_int
 
@@ -23,6 +23,12 @@ def list_columns(e: Editor, names: Sequence[str | None], count: int, first: int,
             continue
         shown += 1
         e.send(f"@g{i + first:>2}@n) {name:<20.20}{gap}{'\r\n' if not shown % columns else ''}")
+
+
+def room_flag_names() -> list[str | None]:
+    """The room flags a FlagMenu offers: all but those only the game sets in play (RUNTIME_ROOM_FLAGS), by number."""
+    return [None if (f := RoomFlag.from_bit(i)) is not None and f in RUNTIME_ROOM_FLAGS else name
+            for i, name in enumerate(RoomFlag.labels())]  # fmt: skip
 
 
 @dataclass(slots=True)

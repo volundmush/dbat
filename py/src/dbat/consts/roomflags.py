@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dbat.flags import GameFlag
 
-__all__ = ["RoomFlag"]
+__all__ = ["RUNTIME_ROOM_FLAGS", "RoomFlag"]
 
 
 class RoomFlag(GameFlag):
@@ -25,7 +25,7 @@ class RoomFlag(GameFlag):
     HOUSE_CRASH = 12, "HCRSH", "(R) Save Room needs saving"
     ATRIUM = 13, "ATRIUM", "(R) Unused (was a house's door)"
     OLC = 14, "OLC", "(R) Modifyable/!compress"
-    BFS_MARK = 15, "*", "(R) breath-first srch mrk"
+    BFS_MARK = 15, "*", "(R) breath-first srch mrk"  # the C++'s search mark: never set now (RUNTIME_ROOM_FLAGS)
     VEHICLE = 16, "VEHICLE", "Requires a vehicle to pass"
     UNDERGROUND = 17, "UNDERGROUND", "Room is below ground"
     CURRENT = 18, "CURRENT", "Room move with random currents"
@@ -77,3 +77,9 @@ class RoomFlag(GameFlag):
     FISHFRESH = 64, "FRESHWATFISH", ""
     CANREMODEL = 65, "CANREMODEL", ""
     SAVE = 66, "SAVE", "Its objects are kept"
+
+
+# Flags the game's own machinery set in play, never a builder: dropped as a room or tile is read (from its file, the
+# database or the old .wld), and not offered by the editors. BFS_MARK was the C++'s search's mark, left on and then
+# saved by OLC; the search keeps where it has been itself now (systems/graph.py).
+RUNTIME_ROOM_FLAGS = RoomFlag.BFS_MARK

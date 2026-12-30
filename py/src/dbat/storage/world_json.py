@@ -18,7 +18,17 @@ from typing import Annotated, Any, ClassVar, Literal, cast
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 from pydantic_core import from_json
 
-from dbat.consts import AdminLevel, Direction, ExitFlag, LogLevel, RoomFlag, Sector, WearSlot, ZoneFlag
+from dbat.consts import (
+    RUNTIME_ROOM_FLAGS,
+    AdminLevel,
+    Direction,
+    ExitFlag,
+    LogLevel,
+    RoomFlag,
+    Sector,
+    WearSlot,
+    ZoneFlag,
+)
 from dbat.entities import Room, Zone
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileOverride, is_map_mark
 from dbat.entities.landing import LandingSite
@@ -437,7 +447,7 @@ def fill_room(g: GameWorld, room: Room, f: RoomFile) -> list[trig_vnum]:
     room.name = f.name
     room.description = game_text(f.description)
     room.sector_type = member_named(Sector, f.sector, "sector")
-    room.room_flags = flags_named(RoomFlag, f.flags, "room flag")
+    room.room_flags = _room_flags(f.flags)
     room.exits = {member_named(Direction, way, "direction"): _exit(g, e) for way, e in f.exits.items()}
     room.ex_description = []
     for x in f.extra_descriptions:
@@ -566,7 +576,7 @@ def _shape(f: ShapeFile) -> Shape:
         sector=member_named(Sector, f.sector, "sector"),
         name=f.name,
         description=game_text(f.description),
-        flags=None if f.flags is None else flags_named(RoomFlag, f.flags, "room flag"),
+        flags=None if f.flags is None else _room_flags(f.flags),
         gravity=f.gravity,
         display=None if f.display is None else map_mark(f.display),
     )
@@ -580,7 +590,7 @@ def _override(g: GameWorld, f: OverrideFile, here: GridKind | None = None) -> Ti
         sector=None if f.sector is None else member_named(Sector, f.sector, "sector"),
         name=f.name,
         description=None if f.description is None else game_text(f.description),
-        flags=None if f.flags is None else flags_named(RoomFlag, f.flags, "room flag"),
+        flags=None if f.flags is None else _room_flags(f.flags),
         gravity=f.gravity,
         extra_descriptions=extras,
         exits={
@@ -635,7 +645,7 @@ def _fill_layout(
     layout.description = game_text(f.description)
     layout.tile_name = f.tile_name
     layout.sector = None if f.sector is None else member_named(Sector, f.sector, "sector")
-    layout.flags = flags_named(RoomFlag, f.flags, "room flag")
+    layout.flags = _room_flags(f.flags)
     layout.destination = _at(f.destination)
     layout.shapes = [_shape(s) for s in f.shapes]
     for o in f.overrides:
@@ -712,6 +722,11 @@ def index_loads(path: str, text: str) -> int:
 
 def name_of(member: GameEnum) -> str:
     return member.name.lower()
+
+
+def _room_flags(names: Iterable[str]) -> RoomFlag:
+    """A room's, Shape's or override's flags, as named; those only the game sets in play dropped (a stale BFS_MARK)."""
+    return flags_named(RoomFlag, names, "room flag") & ~RUNTIME_ROOM_FLAGS
 
 
 def flag_names(flags: GameFlag) -> list[str]:

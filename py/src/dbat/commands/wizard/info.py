@@ -1697,12 +1697,12 @@ def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> list[str]:
                 problems.append(f"- Exit {j.label} cannot connect to {ex.to_room.shown} (zone off limits).\r\n")
     rm = nn(g.room(i))
     if any(
-        has_flag(rm, f) for f in (RoomFlag.ATRIUM, RoomFlag.HOUSE_CRASH, RoomFlag.OLC, RoomFlag.BFS_MARK)
-    ):  # (HOUSE is a builder's now: see consts/roomflags.py)
+        has_flag(rm, f) for f in (RoomFlag.ATRIUM, RoomFlag.HOUSE_CRASH, RoomFlag.OLC)
+    ):  # (HOUSE is a builder's now: see consts/roomflags.py; BFS_MARK is never set now)
         problems.append(
             f"- Has illegal affection bits set ({'ATRIUM' if has_flag(rm, RoomFlag.ATRIUM) else ''} "
             f"{'HCRSH' if has_flag(rm, RoomFlag.HOUSE_CRASH) else ''} {'OLC' if has_flag(rm, RoomFlag.OLC) else ''} "
-            f"{'*' if has_flag(rm, RoomFlag.BFS_MARK) else ''})\r\n"
+            ")\r\n"  # (where BFS_MARK's * was)
         )
     description = rm.description
     if len(description) < _MIN_ROOM_DESC_LENGTH:

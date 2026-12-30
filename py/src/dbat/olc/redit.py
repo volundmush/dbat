@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
+    RUNTIME_ROOM_FLAGS,
     AdminLevel,
     ConnectionState,
     ContextHelp,
@@ -30,7 +31,7 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_EXIT_DESC, MAX_ROOM_DESC, MAX_ROOM_NAME
 from dbat.olc.script_editor import ScriptList
 from dbat.olc.text_editor import TextSlot, smash_tilde
-from dbat.olc.widgets import ChoiceMenu, FlagMenu
+from dbat.olc.widgets import ChoiceMenu, FlagMenu, room_flag_names
 from dbat.skills import Skill
 from dbat.storage import history
 from dbat.storage.world import save_zone
@@ -181,7 +182,7 @@ class RoomEditor(Editor):
         self.extra_descs = ExtraDescs(self, _EXTRA_DESCS)
         self.script = ScriptList(self, ScriptType.ROOM)
         self.flags = FlagMenu(
-            self, RoomFlag.labels(), RoomFlag.count(), 2,
+            self, room_flag_names(), RoomFlag.count(), 2,
             footer=lambda: f"\r\nRoom flags: @c{self.room.room_flags.label_list() or "None "}@n\r\nEnter room flags, 0 "
             "to quit : ",
             toggle=self.toggle_room_flag, then=self.done, invalid="That is not a valid choice!\r\n",
@@ -279,7 +280,7 @@ class RoomEditor(Editor):
 
     def toggle_room_flag(self, n: int) -> None:
         flag = RoomFlag.from_bit(n - 1)
-        if flag is not None:
+        if flag is not None and flag not in RUNTIME_ROOM_FLAGS:
             toggle_flag(self.room, flag)
 
     def set_sector(self, n: int) -> bool:

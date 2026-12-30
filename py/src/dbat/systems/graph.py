@@ -21,12 +21,13 @@ from dbat.consts import (
     SearchResult,
     Sector,
 )
-from dbat.entities import Character, Object, Room
+from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
     planet_check,
 )
-from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.flags import has_flag
 from dbat.entities.location import Location
+from dbat.entities.room import Exit
 from dbat.entities.structures import Structure
 from dbat.net.messages import To, act
 from dbat.races import Race
@@ -45,16 +46,54 @@ lazy from dbat.systems.vehicles import find_control, vehicle_at_controls
 __all__ = ["do_radar", "do_sradar", "do_track", "find_first_step"]
 
 
-def _ways(room: Room) -> Iterator[tuple[Direction, Room]]:
-    """The exits a search can take from room, and where each leads: past no closed door (unless the game's settings say
-    so), nor into a room that can't be tracked through, nor one it has been to already (its BFS_MARK)."""
-    g = room.world
+def _flags(where: Location) -> RoomFlag:
+    """A place's flags, without making its tile: the tile's in play (a script may have changed them), else its Grid's
+    look."""
+    if where.grid is None or where.at is None:
+        room = where.room
+        return room.room_flags if room is not None else RoomFlag(0)
+    grid = where.world.grid(where.grid)
+    if grid is None:
+        return RoomFlag(0)
+    tile = grid.tiles.get(where.at)
+    if tile is not None:
+        return tile.room_flags
+    look = grid.look(where.at)
+    return look.flags if look is not None else RoomFlag(0)
+
+
+def _exits(where: Location) -> Iterator[tuple[Direction, Exit | None, Location]]:
+    """A place's ways out, in Direction order: each exit (None for a tile's worked-out step to the one next door) and
+    where it leads; without making tiles."""
+    if where.grid is None or where.at is None:
+        room = where.room
+        if room is None:
+            return
+        for d in Direction:
+            ex = room.exit(d)
+            if ex is not None:
+                yield d, ex, ex.to_room
+        return
+    grid = where.world.grid(where.grid)
+    if grid is None:
+        return
     for d in Direction:
-        ex = room.exit(d)
-        to = ex.to_room.room if ex is not None else None
-        if ex is None or to is None or RoomFlag.NOTRACK in to.room_flags or RoomFlag.BFS_MARK in to.room_flags:
+        out = grid.way(where.at, d)
+        if isinstance(out, Exit):
+            yield d, out, out.to_room
+        elif out is not None:
+            yield d, None, where.world.grid_tile(where.grid, out)
+
+
+def _ways(where: Location, seen: set[Location]) -> Iterator[tuple[Direction, Location]]:
+    """The ways a search can take from a room or tile, and where each leads: past no closed door (unless the game's
+    settings say so), nor into a place that isn't there or can't be tracked through, nor one it has been to already
+    (in seen)."""
+    through_doors = where.world.config_info.play.track_through_doors
+    for d, ex, to in _exits(where):
+        if to in seen or not to.exists() or RoomFlag.NOTRACK in _flags(to):
             continue
-        if g.config_info.play.track_through_doors or ExitFlag.CLOSED not in ex.exit_info:
+        if ex is None or through_doors or ExitFlag.CLOSED not in ex.exit_info:
             yield d, to
 
 
@@ -62,32 +101,27 @@ def find_first_step(src: Location, target: Location) -> Direction | SearchResult
     """given a source room and a target room, find the first step on the shortest path from the source to the target.
 
     Intended usage: in mobile_activity, give a mob a dir to go if they're tracking another mob or a PC.  Or, a 'track'
-    skill for PCs. (The rooms it passes through keep their bfs_mark, as the C++'s do.)"""
-    start, goal = src.room, target.room
-    if start is None or goal is None:
-        if src.exists() and target.exists():  # a tile: not searched through yet
-            return SearchResult.NO_PATH
+    skill for PCs. Rooms and tiles alike, by their ways (into and out of Areas, Structures and Vehicles, and around a
+    wrap); the places it has been to are kept by the search, not marked (the C++'s BFS_MARK, which OLC then saved)."""
+    if not src.exists() or not target.exists():
         mud_log(f"SYSERR: Illegal value {src.shown} or {target.shown} passed to find_first_step. ({'graph.cpp'})")
         return SearchResult.ERROR
-    if start is goal:
+    if src == target:
         return SearchResult.ALREADY_THERE
 
-    # clear marks first, some OLC systems will save the mark.
-    for _, room in src.world.rooms.visit():
-        set_flag(room, RoomFlag.BFS_MARK, False)
-    set_flag(start, RoomFlag.BFS_MARK, True)
+    seen: set[Location] = {src}
     # first, enqueue the first steps, saving which direction we're going.
-    queue: deque[tuple[Room, Direction]] = deque()
-    for way, to in _ways(start):
-        set_flag(to, RoomFlag.BFS_MARK, True)
+    queue: deque[tuple[Location, Direction]] = deque()
+    for way, to in _ways(src, seen):
+        seen.add(to)
         queue.append((to, way))
     # now, do the classic BFS.
     while queue:
-        room, first = queue.popleft()
-        if room is goal:
+        where, first = queue.popleft()
+        if where == target:
             return first
-        for _, to in _ways(room):
-            set_flag(to, RoomFlag.BFS_MARK, True)
+        for _, to in _ways(where, seen):
+            seen.add(to)
             queue.append((to, first))
     return SearchResult.NO_PATH
 

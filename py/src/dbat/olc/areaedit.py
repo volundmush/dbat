@@ -14,6 +14,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from dbat.consts import (
+    RUNTIME_ROOM_FLAGS,
     AdminLevel,
     ConnectionState,
     ContextHelp,
@@ -43,7 +44,7 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_EXIT_DESC, MAX_ROOM_DESC, MAX_ROOM_NAME
 from dbat.olc.script_editor import ScriptList
 from dbat.olc.text_editor import TextSlot, smash_tilde
-from dbat.olc.widgets import ChoiceMenu, FlagMenu
+from dbat.olc.widgets import ChoiceMenu, FlagMenu, room_flag_names
 from dbat.structs import ExtraDescription
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
@@ -163,7 +164,7 @@ class AreaEditor(Editor):
         self.extras = ExtraDescs(self, _EXTRA_DESCS)
         self.script = ScriptList(self, ScriptType.ROOM)  # an override's triggers, as redit's are a room's
         self.flags = FlagMenu(
-            self, RoomFlag.labels(), RoomFlag.count(), 2,
+            self, room_flag_names(), RoomFlag.count(), 2,
             footer=lambda: f"\r\nRoom flags: @c{_flags_name(self._flags_target()[0], 'None')}@n\r\nEnter room flags, 0 "
             "to quit : ",
             toggle=self._toggle_flag, then=self._after_flags, invalid="That is not a valid choice!\r\n",
@@ -329,6 +330,8 @@ class AreaEditor(Editor):
         return self.override().flags, self.override()
 
     def _toggle_flag(self, n: int) -> None:
+        if (flag := RoomFlag.from_bit(n - 1)) is not None and flag in RUNTIME_ROOM_FLAGS:
+            return
         flags, owner = self._flags_target()
         setattr(owner, "flags", (flags if flags is not None else RoomFlag(0)).toggled_bit(n - 1))  # noqa: B010
         self.changed = True

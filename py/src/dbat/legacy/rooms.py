@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from pathlib import PurePath
 
-from dbat.consts import STRING_TERMINATOR, Direction, ExitFlag, RoomFlag, Sector
+from dbat.consts import RUNTIME_ROOM_FLAGS, STRING_TERMINATOR, Direction, ExitFlag, RoomFlag, Sector
 from dbat.entities import Room, Zone
 from dbat.entities.location import NOWHERE
 from dbat.game_enum import member_or
@@ -102,7 +102,9 @@ def _read_room(g: GameWorld, reader: TextReader, vnum: room_vnum, file_zone: Zon
     if s.read != 6:
         raise reader.fail(f"room #{vnum.value:d}: expected its zone, 4 flags and its sector, got '{line}'")
     sector = s[5]
-    room.room_flags = reader.flags(RoomFlag, [ascii_flags(word, 0, "asciiflag_conv") for word in s[1:5]], what)
+    room.room_flags = ~RUNTIME_ROOM_FLAGS & reader.flags(
+        RoomFlag, [ascii_flags(word, 0, "asciiflag_conv") for word in s[1:5]], what
+    )
     room.sector_type = member_or(Sector, sector, Sector.INSIDE, f"room #{vnum.value:d}")
 
     room.func = None

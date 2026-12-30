@@ -16,6 +16,7 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel
 
 from dbat.consts import (
+    RUNTIME_ROOM_FLAGS,
     AffFlag,
     Apply,
     AssemblyType,
@@ -624,7 +625,10 @@ def _choose(prop: Json, names: list[str], titles: list[str]) -> None:
 
 
 def _choose_flags(prop: Json, family: type[Enum]) -> None:
-    shown = [m for m in family if m not in PLANET_FLAGS]  # (a planet is a zone's: dbat/legacy/planets.py)
+    runtime = {m for m in RoomFlag if m in RUNTIME_ROOM_FLAGS}  # (the game's own, in play)
+    shown = [
+        m for m in family if m not in PLANET_FLAGS and m not in runtime
+    ]  # (a planet is a zone's: legacy/planets.py)
     names = [m.name.lower() for m in shown]
     titles = [str(getattr(m, "label", None) or m.name.lower()) for m in shown]
     for branch in _branches(prop):
