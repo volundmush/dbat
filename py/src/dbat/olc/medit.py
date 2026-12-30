@@ -20,7 +20,7 @@ from dbat.consts import (
     Size,
     npc_personality,
 )
-from dbat.entities import Character, MobPrototype, Zone
+from dbat.entities import Character, MobPrototype
 from dbat.entities.characters import clear_char
 from dbat.entities.field_paths import set_path
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
@@ -41,7 +41,6 @@ from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int
-from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 lazy from dbat.net.session import GameSession
 
@@ -210,7 +209,6 @@ class MobEditor(Editor):
     def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.vnum = mob_vnum(0)
-        self.zone: Zone | None = None
         self.mob = Character(d.world)
         self.has_mob = False  # whether there's a mob to free
         self.changed = False
@@ -225,7 +223,7 @@ class MobEditor(Editor):
             self.has_mob = False
 
     def log_leave(self) -> None:
-        self.log_stops_editing(nn(self.zone).number)
+        self.log_stops_editing_prototype(f"mob {self.vnum}")
 
     def ask(self, answer: Answer, prompt: str = "", help: ContextHelp | None = None) -> None:
         super().ask(answer, prompt, help)
@@ -402,7 +400,7 @@ class MobEditor(Editor):
                 f"OLC: {ch.display_name()} edits mob {self.vnum}",
             )
             if g.config_info.operation.auto_save_olc:
-                save_mobiles(g, g.zone(nn(g.zone_holding(self.vnum.value)).number))
+                save_mobiles(g)
                 self.send("Mobile saved to disk.\r\n")
             else:
                 self.send("Mobile saved to memory.\r\n")
@@ -512,7 +510,6 @@ class MobEditor(Editor):
 def start_mob_editor(d: GameSession, editor: MobEditor, number: int) -> None:
     """The end of do_oasis_medit(): the prototype (or a new mobile) copied into the editor, and its menu."""
     g = d.world
-    ch = editor.ch
     editor.vnum = mob_vnum(number)
     proto = g.mob_proto(editor.vnum)
     if proto is not None:
@@ -521,11 +518,4 @@ def start_mob_editor(d: GameSession, editor: MobEditor, number: int) -> None:
         editor.edit_new()
     editor.menu()
     editor.open(ConnectionState.MEDIT)
-    mudlog(
-        g,
-        LogLevel.BRIEF,
-        AdminLevel.IMMORTAL,
-        True,
-        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
-        f"{raw_or_none(ch.olc_zone)}",
-    )
+    editor.log_starts_editing(f"mob {editor.vnum}")

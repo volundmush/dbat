@@ -833,7 +833,12 @@ def records_in(g: GameWorld, kind: ContentKind, low: int, high: int) -> list[Bas
                 guild_document(x) for v in guilds.vnums_in(guild_vnum(low), guild_vnum(high)) if (x := guilds.find(v))
             ]
         case "triggers":
-            return [trigger_document(t) for n in range(low, high + 1) if (t := g.trigger_prototypes.find(trig_vnum(n)))]
+            triggers = g.trigger_prototypes
+            return [
+                trigger_document(t)
+                for v in triggers.vnums_in(trig_vnum(low), trig_vnum(high))
+                if (t := triggers.find(v))
+            ]
 
 
 def empty_dumps(kind: ContentKind, zone: int) -> str:

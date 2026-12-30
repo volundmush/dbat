@@ -462,10 +462,12 @@ class MailLetter:
 
 @dataclass(slots=True, eq=False)
 class SaveListEntry:
-    """dbat/game_world.hpp"""
+    """What waits to be saved: a zone's files of a kind (its rooms, or the zone), or (number) one mob, object, shop or
+    guild, which belongs to no zone."""
 
-    zone: zone_vnum = zone_vnum(0)
+    zone: zone_vnum | None = zone_vnum(0)
     type: SaveKind = SaveKind.MOB
+    number: int | None = None
 
 
 @dataclass(slots=True, eq=False)

@@ -25,7 +25,7 @@ from dbat.net.admin_writes import etag
 from dbat.storage import content_json, history
 from dbat.storage.content_json import TriggerPrototypeFile, trigger_document
 from dbat.storage.history import document_of
-from dbat.storage.world import save_triggers
+from dbat.storage.world import save_trigger
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import mob_vnum, trig_vnum
@@ -66,11 +66,11 @@ class _TestTriggers(PanelKind[int]):
         )
         content_json.read_trigger(trig, document)
         g.trigger_prototypes.insert(trig.vnum, trig)
-        save_triggers(nn(g.zone_holding(document.number)))
+        save_trigger(g, document.number)
 
     def remove(self, g: GameWorld, account: Account, number: int) -> None:
         g.trigger_prototypes.take(trig_vnum(number))
-        save_triggers(nn(g.zone_holding(number)))
+        save_trigger(g, number)
 
     def listing(self, g: GameWorld, account: Account, q: str | None, zone: int | None, limit: int) -> list[BaseModel]:
         listed: list[BaseModel] = [TriggerListed(number=v.value, name=t.name) for v, t in g.trigger_prototypes.visit()]

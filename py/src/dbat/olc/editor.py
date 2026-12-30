@@ -183,6 +183,16 @@ class Editor:
         )
         mudlog(self.world, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, text)
 
+    def log_starts_editing(self, what: str, level: LogLevel = LogLevel.BRIEF) -> None:
+        """The "OLC: ... starts editing mob 305." line a prototype's editor logs: it belongs to no zone."""
+        mudlog(self.world, level, AdminLevel.IMMORTAL, True,
+               f"OLC: {self.ch.display_name()} starts editing {what}.")  # fmt: skip
+
+    def log_stops_editing_prototype(self, what: str) -> None:
+        """The "OLC: ... stops editing mob 305." line a prototype's editor logs when the builder leaves it."""
+        mudlog(self.world, LogLevel.BRIEF, AdminLevel.IMMORTAL, True,
+               f"OLC: {self.ch.display_name()} stops editing {what}.")  # fmt: skip
+
     def release(self) -> None:
         """The editor is going: what it holds is freed."""
 

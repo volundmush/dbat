@@ -166,22 +166,22 @@ def test_what_the_editors_refuse(world: GameWorld) -> None:
     assert "has no value 'nonsense'" in text
     _refused("bad_document", admin_kinds.put, g, BOSS, OBJECTS, 301, obj.model_copy(update={"weight": -1}), "*")
     assert _mob(g, 300) == mob and _obj(g, 301) == obj  # (nothing changed)
-    assert "No zone holds 150000" in _refused(
-        "bad_document", admin_kinds.create, g, BOSS, MOBS, mob.model_copy(update={"number": 150000})
-    )
 
 
 def test_who_may(world: GameWorld) -> None:
     g = world
     mob = _mob(g, 300).model_copy(update={"alignment": 1})
-    assert _refused("not_allowed", admin_kinds.put, g, STRANGER, MOBS, 300, mob, "*") == "You may not edit zone 3."
-    assert admin_kinds.put(g, FIXTURE, MOBS, 300, mob, "*") is not None
+    assert admin_kinds.put(g, STRANGER, MOBS, 300, mob, "*") is not None  # (any Builder: a mob is no zone's)
+    assert admin_kinds.put(g, FIXTURE, MOBS, 300, mob.model_copy(update={"alignment": 2}), "*") is not None
+    below = Account("Watcher", slots=["Builder", "Empty", "Empty"], superuser_level=AdminLevel.IMMORTAL)
+    assert (
+        _refused("not_staff", admin_kinds.put, g, below, MOBS, 300, mob, "*") == "Only staff may use the admin panel."
+    )
 
     def editable(account: Account) -> list[bool]:
         return [MobListed.model_validate(m.model_dump()).editable for m in Mobs().listing(g, account, None, 3, 1000)]
 
-    assert editable(STRANGER) and not any(editable(STRANGER))
-    assert all(editable(FIXTURE))
+    assert editable(STRANGER) and all(editable(STRANGER)) and all(editable(FIXTURE))
 
 
 def test_open_in_an_editor(world: GameWorld) -> None:
@@ -224,6 +224,14 @@ def test_make_delete_and_undo(world: GameWorld) -> None:
     admin_writes.undo(g, BOSS, gone.id)
     admin_writes.undo(g, BOSS, changed.id)
     assert nn(g.obj_proto(obj_vnum(301))).cost != 77
+
+
+def test_a_number_too_big(world: GameWorld) -> None:
+    g = world
+    mob = _mob(g, 300).model_copy(update={"number": 2**31, "triggers": []})
+    assert (
+        _refused("bad_document", admin_kinds.create, g, BOSS, MOBS, mob) == "A mob's number can't be above 2147483647."
+    )
 
 
 def test_a_board(world: GameWorld) -> None:

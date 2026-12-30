@@ -18,19 +18,17 @@ from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.program import lex
 from dbat.dg.triggers import Trigger, TriggerPrototype
 from dbat.dg.wizard import type_family, type_names
-from dbat.entities import Zone
 from dbat.olc.editor import Editor, text_or_undefined, wiznet_text
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.olc.widgets import FlagMenu
 from dbat.storage import history
-from dbat.storage.world import save_triggers
+from dbat.storage.world import save_trigger
 from dbat.structs import trig_vnum
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
-from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 lazy from dbat.net.session import GameSession
 
@@ -64,7 +62,6 @@ class TriggerEditor(Editor):
     def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.vnum = trig_vnum(0)
-        self.zone: Zone | None = None
         self.trig = Trigger()
         self.script = ""  # its commands, as the text editor edits them
         self.changed = False
@@ -76,7 +73,7 @@ class TriggerEditor(Editor):
         )  # fmt: skip
 
     def log_leave(self) -> None:
-        self.log_stops_editing(nn(self.zone).number)
+        self.log_stops_editing_prototype(f"trigger {self.vnum}")
 
     def edit_new(self) -> None:
         self.trig.name = "new trigger"
@@ -205,7 +202,7 @@ class TriggerEditor(Editor):
 
     def save(self) -> None:
         """Puts the trigger into the index, or the prototype there, and every live copy of it, takes the edited
-        trigger. The zone's triggers are written to disk at once, not left for the builder to save: a trigger lost
+        trigger. It is written to disk at once, not left for the builder to save: a trigger lost
         after being given to a mobile or object makes SYSERRs at the next boot."""
         g = self.world
         trig = self.trig
@@ -233,7 +230,7 @@ class TriggerEditor(Editor):
             added.copy_from(trig)
         history.record(g, self.who(), "trigger", self.vnum.value, before)
         report_compile_errors(nn(g.trigger_prototypes.find(self.vnum)), self.d)
-        saved = save_triggers(nn(self.zone))
+        saved = save_trigger(g, self.vnum.value)
         self.send(
             "Trigger saved to disk.\r\n" if saved else "Could not write the trigger file; nothing was changed.\r\n"
         )
@@ -247,7 +244,6 @@ def _begins(line: str, word: str) -> bool:
 def start_trigger_editor(d: GameSession, editor: TriggerEditor, number: trig_vnum) -> None:
     """The end of do_oasis_trigedit(): the trigger (or a new one) copied into the editor, and its menu."""
     g = d.world
-    ch = editor.ch
     editor.vnum = number
     index = g.trigger_prototypes.find(number)
     if index is not None:
@@ -256,14 +252,7 @@ def start_trigger_editor(d: GameSession, editor: TriggerEditor, number: trig_vnu
         editor.edit_new()
     editor.menu()
     editor.open(ConnectionState.TRIGEDIT)
-    mudlog(
-        g,
-        LogLevel.COMPLETE,
-        AdminLevel.IMMORTAL,
-        True,
-        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} [trigger](allowed zone "
-        f"{raw_or_none(ch.olc_zone)})",
-    )
+    editor.log_starts_editing(f"trigger {editor.vnum}", LogLevel.COMPLETE)
 
 
 def format_script(ed: TextEditor) -> bool:

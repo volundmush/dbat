@@ -66,7 +66,7 @@ from dbat.storage.players import (
 from dbat.storage.rent import load_rent
 from dbat.storage.save_rooms import save_rooms
 from dbat.storage.text import save_help, save_socials
-from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_triggers, save_zone
+from dbat.storage.world import save_every_prototype, save_zone
 from dbat.structs import GameWorld
 from dbat.systems.rent import save_belongings
 from dbat.util.log import set_logfile
@@ -140,12 +140,8 @@ def roundtrip(g: GameWorld) -> None:
                 a = g.accounts.find(name.removesuffix(".usr"))
                 assert a is not None
                 g.accounts.save(a)
+    save_every_prototype(g)
     for z in g.zones.all():
-        save_mobiles(g, z)
-        save_objects(g, z)
-        save_shops(g, z)
-        save_guilds(g, z)
-        save_triggers(z)
         save_zone(g, z)
     save_config(g, None)
     save_time(g, g.time_info)

@@ -1055,16 +1055,9 @@ def _zone_summary(zone: Zone, listall: bool) -> str:
             f"{zone.lifespan:>3} ({zone.reset_mode:>1}); Range: {shown}\r\n"
         )
 
-        j = len(zone.room_vnums)
-        k = l = m = n = o = 0  # noqa: E741 - the C++'s names
-        if span is not None:
-            k = len(g.object_prototypes.vnums_in(obj_vnum(span.bot), obj_vnum(span.top)))
-            l = len(g.mob_prototypes.vnums_in(mob_vnum(span.bot), mob_vnum(span.top)))  # noqa: E741
-            m = g.shop_count(span)
-            n = len(g.trigger_prototypes.vnums_in(trig_vnum(span.bot), trig_vnum(span.top)))
-            o = g.guild_count(span)
-
-        counts = (("Rooms:", j), ("Objects:", k), ("Mobiles:", l), ("Shops:", m), ("Triggers:", n), ("Guilds:", o))
+        rooms = len(zone.room_vnums)
+        areas = sum(1 for a in g.areas.values() if a.zone_number == zone.number)  # (mobs and the rest are no zone's)
+        counts = (("Rooms:", rooms), ("Areas:", areas))
         text += "       Zone stats:\r\n       ---------------\r\n"
         text += "".join(f"         {label:<10}{count:>2}\r\n" for label, count in counts)
         return text

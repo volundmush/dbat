@@ -35,7 +35,7 @@ from dbat.entities.resets import AttachTrigger, LoadMob
 from dbat.entities.room import Exit
 from dbat.harness import th
 from dbat.storage import files
-from dbat.storage.world import boot_index, load_areas, load_zones, save_triggers, save_zone
+from dbat.storage.world import boot_index, load_areas, load_zones, save_trigger, save_zone
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import mob_vnum, room_vnum, zone_vnum
@@ -251,7 +251,7 @@ def test_a_rooms_triggers_go_to_its_tile(data: Path) -> None:
     proto.program = lex("if %self.vnum% == 90001\n  wecho here\nend\nif %self.vnum% == 300\nend", "")
     with contextlib.chdir(data):
         assert save_zone(g, g.zone(zone_vnum(4)))
-        assert save_triggers(nn(g.zone_holding(trigger.value)))
+        assert save_trigger(g, trigger.value)
     report = convert_space(data, size=_SIZE)
     assert (report.triggers, report.own_numbers, report.resets) == (1, 1, 3)  # (300 isn't a space room)
     rooms = _map()

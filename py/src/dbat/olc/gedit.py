@@ -17,7 +17,7 @@ from dbat.consts import (
     guild_default_no_gold,
     guild_default_no_skill,
 )
-from dbat.entities import Guild, Zone
+from dbat.entities import Guild
 from dbat.olc.editor import Answer, Editor, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import smash_tilde
@@ -30,7 +30,6 @@ from dbat.util.asserts import nn
 from dbat.util.cscan import scan_float
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
-from dbat.vnum import raw_or_none
 lazy from dbat.net.session import GameSession
 
 __all__ = ["GuildEditor", "start_guild_editor"]
@@ -80,13 +79,12 @@ class GuildEditor(Editor):
 
     def __init__(self, d: GameSession) -> None:
         super().__init__(d)
-        self.zone: Zone | None = None
         self.number = guild_vnum(0)  # set before the editor is shown
         self.guild = Guild(d.world)
         self.changed = False
 
     def log_leave(self) -> None:
-        self.log_stops_editing(nn(self.zone).number)
+        self.log_stops_editing_prototype(f"guild {self.number}")
 
     def edit_new(self) -> None:
         guild = self.guild = Guild(self.world)
@@ -175,7 +173,7 @@ class GuildEditor(Editor):
                 f"OLC: {ch.display_name()} edits guild {self.number}",
             )
             if g.config_info.operation.auto_save_olc:
-                save_guilds(g, g.zone_holding(self.number.value))
+                save_guilds(g)
                 self.send(f"Guild {self.number} saved to disk.\r\n")
             else:
                 self.send(f"Guild {self.number} saved to memory.\r\n")
@@ -286,7 +284,6 @@ class GuildEditor(Editor):
 def start_guild_editor(d: GameSession, editor: GuildEditor, number: int) -> None:
     """The end of do_oasis_gedit(): the guild (or a new one) copied into the editor, and its menu."""
     g = d.world
-    ch = editor.ch
     editor.number = guild_vnum(number)
     existing = g.guild(editor.number)
     if existing is not None:
@@ -295,11 +292,4 @@ def start_guild_editor(d: GameSession, editor: GuildEditor, number: int) -> None
         editor.edit_new()
     editor.menu()
     editor.open(ConnectionState.GEDIT)
-    mudlog(
-        g,
-        LogLevel.BRIEF,
-        AdminLevel.IMMORTAL,
-        True,
-        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
-        f"{raw_or_none(ch.olc_zone)}",
-    )
+    editor.log_starts_editing(f"guild {editor.number}")

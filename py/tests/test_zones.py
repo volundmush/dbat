@@ -122,7 +122,7 @@ def test_a_new_zone_has_its_first_room(tmp_path: Path, monkeypatch: pytest.Monke
     load_zones(again)
     assert _numbers(_zone(again, 5)) == [500]
     th.th_world_files(g)
-    assert (tmp_path / "world/mobs/5.json").read_text() == '{\n  "format": 1,\n  "zone": 5\n}\n'  # and the rest
+    assert not (tmp_path / "world/mobs/5.json").exists()  # (no files of its own: mobs and the rest are no zone's)
     load_content(again, "mobs")
     # its first number may be a room's already, which stays where it is
     taken = _add(g, 700, 1)

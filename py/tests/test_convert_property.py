@@ -47,7 +47,7 @@ from dbat.storage.character_json import PlayerIndexDocument
 from dbat.storage.content_json import TriggerPrototypeFile
 from dbat.storage.rent import write_rent
 from dbat.storage.save_rooms import save_room
-from dbat.storage.world import save_objects, save_zone
+from dbat.storage.world import save_every_prototype, save_zone
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import obj_vnum, room_vnum, trig_vnum, zone_vnum
@@ -116,7 +116,7 @@ def _saved_world(g: GameWorld) -> None:
         save_room(g, nn(g.room(room_vnum(n))))
     Path(HCONTROL_FILE).write_text(hcontrol.dumps(g, records), encoding="utf-8")  # (the old file, as it was)
     zone = nn(g.zone(zone_vnum(3)))
-    assert save_zone(g, zone) and save_objects(g, zone)
+    assert save_zone(g, zone) and save_every_prototype(g)
 
 
 @pytest.fixture

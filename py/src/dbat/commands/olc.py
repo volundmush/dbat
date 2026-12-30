@@ -41,6 +41,7 @@ from dbat.systems.guild import list_guilds
 from dbat.systems.search import SearchTarget, get_obj_in_equip_vis, get_obj_in_list_vis, get_obj_vis
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
+from dbat.util.cint import INT32_MAX
 from dbat.util.log import mudlog
 from dbat.util.stringutils import (
     is_abbrev,
@@ -101,12 +102,6 @@ def zone_to_save(ch: Character, named: str, lowest_own: zone_vnum | None = None)
     return number
 
 
-def zone_to_edit(ch: Character, number: int, by_zone_number: bool) -> Zone | None:
-    """The zone numbered, or the one whose range holds the number, if ch may edit it; told why not."""
-    g = ch.world
-    return _if_editable(ch, g.zone(zone_vnum(number)) if by_zone_number else g.zone_holding(number))
-
-
 def _if_editable(ch: Character, zone: Zone | None) -> Zone | None:
     if zone is None:
         ch.send("Sorry, there is no zone for that number!\r\n")
@@ -131,15 +126,43 @@ def save_zone_files(ch: Character, zone: Zone, things: str, info: str,
     save(g, zone)
 
 
-def _number_or_save(ch: Character, buf1: str, buf2: str) -> tuple[bool, int | None, bool]:
-    """A number typed, or "save" and a zone: (going on, the number from "save" if any, whether it was "save")."""
+def _number_or_save(ch: Character, buf1: str) -> tuple[bool, bool]:
+    """A number typed, or "save" (every unsaved one of the kind: they belong to no zone): (going on, whether it was
+    "save")."""
     if not buf1[0].isdigit():
         if buf1.lower() != "save":
             ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
-            return False, None, False
-        chosen = zone_to_save(ch, buf2)
-        return chosen is not None, chosen, True
-    return True, None, False
+            return False, False
+        return True, True
+    return True, False
+
+
+def may_edit_prototypes(ch: Character) -> bool:
+    """Whether ch may edit mobs, objects, triggers, shops and guilds (a Builder or higher may edit any); told if not."""
+    if ch.can_edit_prototype():
+        return True
+    ch.send("You do not have permission to edit mobs, objects, triggers, shops or guilds.\r\n")
+    return False
+
+
+def _prototype_number(ch: Character, text: str) -> int | None:
+    """The prototype number typed, if it is one a prototype may have (none above 2147483647); told if not."""
+    number = parse_int(text)
+    if number > INT32_MAX:
+        ch.send(f"That number is too big: the highest is {INT32_MAX}.\r\n")
+        return None
+    return number
+
+
+def save_prototype_kind(ch: Character, things: str, save: Callable[[GameWorld], bool]) -> None:
+    """A prototype editor's "save": every one of its kind waiting to be saved, written."""
+    g = ch.world
+    if not may_edit_prototypes(ch):
+        return
+    ch.send(f"Saving all unsaved {things}.\r\n")
+    mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True,
+           f"OLC: {ch.display_name()} saves the unsaved {things}.")  # fmt: skip
+    save(g)
 
 
 def do_oasis_redit(ch: Character, argument: str) -> None:
@@ -222,16 +245,22 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
 
 def do_oasis_oedit(ch: Character, argument: str) -> None:
     g = ch.world
-    buf1, rest = take_arg(argument)
-    buf2, rest = take_arg(rest)
+    buf1, _ = take_arg(argument)
 
     if not buf1:
         ch.send("Specify an object VNUM to edit.\r\n")
         return
-    going, chosen, save = _number_or_save(ch, buf1, buf2)
+    going, save = _number_or_save(ch, buf1)
     if not going:
         return
-    number = chosen if chosen is not None else parse_int(buf1)
+    if save:
+        save_prototype_kind(ch, "objects", save_objects)
+        return
+    if not may_edit_prototypes(ch):
+        return
+    number = _prototype_number(ch, buf1)
+    if number is None:
+        return
 
     for dd in g.each_connection():
         session = dd.olc
@@ -242,14 +271,6 @@ def do_oasis_oedit(ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = ObjectEditor(d)
     editor.attach("do_oasis")
-    editor.zone = zone_to_edit(ch, number, save)
-    if editor.zone is None:
-        d.olc = None
-        return
-    if save:
-        save_zone_files(ch, editor.zone, "objects", "object info", save_objects)
-        d.olc = None
-        return
     start_object_editor(d, editor, number)
 
 
@@ -276,16 +297,22 @@ def do_iedit(ch: Character, argument: str) -> None:
 
 def do_oasis_medit(ch: Character, argument: str) -> None:
     g = ch.world
-    buf1, rest = take_arg(argument)
-    buf2, rest = take_arg(rest)
+    buf1, _ = take_arg(argument)
 
     if not buf1:
         ch.send("Specify a mobile VNUM to edit.\r\n")
         return
-    going, chosen, save = _number_or_save(ch, buf1, buf2)
+    going, save = _number_or_save(ch, buf1)
     if not going:
         return
-    number = chosen if chosen is not None else parse_int(buf1)
+    if save:
+        save_prototype_kind(ch, "mobiles", save_mobiles)
+        return
+    if not may_edit_prototypes(ch):
+        return
+    number = _prototype_number(ch, buf1)
+    if number is None:
+        return
 
     for dd in g.each_connection():
         session = dd.olc
@@ -296,14 +323,6 @@ def do_oasis_medit(ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = MobEditor(d)
     editor.attach("do_oasis_medit")
-    editor.zone = zone_to_edit(ch, number, save)
-    if editor.zone is None:
-        d.olc = None
-        return
-    if save:
-        save_zone_files(ch, editor.zone, "mobiles", "mobile info", save_mobiles)
-        d.olc = None
-        return
     start_mob_editor(d, editor, number)
 
 
@@ -383,16 +402,22 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
 
 def do_oasis_sedit(ch: Character, argument: str) -> None:
     g = ch.world
-    buf1, rest = take_arg(argument)
-    buf2, rest = take_arg(rest)
+    buf1, _ = take_arg(argument)
 
     if not buf1:
         ch.send("Specify a shop VNUM to edit.\r\n")
         return
-    going, chosen, save = _number_or_save(ch, buf1, buf2)
+    going, save = _number_or_save(ch, buf1)
     if not going:
         return
-    number = chosen if chosen is not None else parse_int(buf1)
+    if save:
+        save_prototype_kind(ch, "shops", save_shops)
+        return
+    if not may_edit_prototypes(ch):
+        return
+    number = _prototype_number(ch, buf1)
+    if number is None:
+        return
 
     for dd in g.each_connection():
         session = dd.olc
@@ -407,29 +432,27 @@ def do_oasis_sedit(ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = ShopEditor(nn(ch.desc))
     editor.attach("do_oasis_sedit")
-    zone = editor.zone = zone_to_edit(ch, number, save)
-    if zone is None:
-        d.olc = None
-        return
-    if save:
-        save_zone_files(ch, zone, "shops", "shop info", save_shops)
-        d.olc = None
-        return
     start_shop_editor(d, editor, number)
 
 
 def do_oasis_gedit(ch: Character, argument: str) -> None:
     g = ch.world
-    buf1, rest = take_arg(argument)
-    buf2, rest = take_arg(rest)
+    buf1, _ = take_arg(argument)
 
     if not buf1:
         ch.send("Specify a guild VNUM to edit.\r\n")
         return
-    going, chosen, save = _number_or_save(ch, buf1, buf2)
+    going, save = _number_or_save(ch, buf1)
     if not going:
         return
-    number = chosen if chosen is not None else parse_int(buf1)
+    if save:
+        save_prototype_kind(ch, "guilds", save_guilds)
+        return
+    if not may_edit_prototypes(ch):
+        return
+    number = _prototype_number(ch, buf1)
+    if number is None:
+        return
 
     for dd in g.each_connection():
         session = dd.olc
@@ -444,14 +467,6 @@ def do_oasis_gedit(ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = GuildEditor(d)
     editor.attach("do_oasis_gedit")
-    zone = editor.zone = zone_to_edit(ch, number, save)
-    if zone is None:
-        d.olc = None
-        return
-    if save:
-        save_zone_files(ch, zone, "guilds", "guild info", save_guilds)
-        d.olc = None
-        return
     start_guild_editor(d, editor, number)
 
 
@@ -636,7 +651,11 @@ def do_oasis_trigedit(ch: Character, argument: str) -> None:
     if not argument or not argument[0].isdigit():
         ch.send("Specify a trigger VNUM to edit.\r\n")
         return
-    number = trig_vnum(parse_int(argument))
+    if not may_edit_prototypes(ch):
+        return
+    if (typed := _prototype_number(ch, argument)) is None:
+        return
+    number = trig_vnum(typed)
 
     for dd in g.each_connection():
         session = dd.olc
@@ -647,10 +666,6 @@ def do_oasis_trigedit(ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = TriggerEditor(nn(ch.desc))
     editor.attach("do_oasis_trigedit")
-    editor.zone = zone_to_edit(ch, number.value, False)
-    if editor.zone is None:
-        d.olc = None
-        return
     start_trigger_editor(d, editor, number)
 
 
@@ -807,11 +822,7 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
 
     in_zone = zone.numbers
     rooms = len(zone.room_vnums)
-    mobiles = sum(1 for v in g.mob_prototypes.vnums() if v in in_zone) if in_zone else 0
-    objects = sum(1 for v in g.object_prototypes.vnums() if v in in_zone) if in_zone else 0
-    triggers = sum(1 for trig in g.trigger_prototypes.all() if trig.vnum in in_zone) if in_zone else 0
-    shops = g.shop_count(in_zone) if in_zone else 0
-    guilds = g.guild_count(in_zone) if in_zone else 0
+    areas = sum(1 for a in g.areas.values() if a.zone_number == zone.number)  # (mobs and the rest are no zone's)
 
     ch.send(
         f"@gVirtual Number = @c{zone.number}\r\n"
@@ -828,11 +839,7 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
         f"@gZone Flags     = @c{zone.zone_flags.label_list() or 'None '}\r\n"
         "@gSize\r\n"
         f"@g   Rooms       = @c{rooms}\r\n"
-        f"@g   Objects     = @c{objects}\r\n"
-        f"@g   Mobiles     = @c{mobiles}\r\n"
-        f"@g   Shops       = @c{shops}\r\n"
-        f"@g   Triggers    = @c{triggers}\r\n"
-        f"@g   Guilds      = @c{guilds}@n\r\n"
+        f"@g   Areas       = @c{areas}@n\r\n"
     )
 
 

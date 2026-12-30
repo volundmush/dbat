@@ -10,7 +10,7 @@ here."""
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import TYPE_CHECKING
 
 from dbat.consts import AEDIT_PERMISSION, HEDIT_PERMISSION, SaveKind
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from dbat.entities import Character, Guild, MobTemplate, ObjectPrototype, Shop, Zone
     from dbat.entities.resets import Reset
     from dbat.structs import GameWorld
-lazy from dbat.consts import AdminLevel, Direction, LogLevel, ZoneFlag
+lazy from dbat.consts import AdminLevel, Direction, ZoneFlag
 lazy from dbat.entities import Object, Room
 lazy from dbat.entities.extract import free_extracted_objects
 lazy from dbat.entities.objects import obj_assign
@@ -41,32 +41,32 @@ lazy from dbat.storage.world import (
     create_zone_files,
     delete_landing_site,
     save_area,
-    save_guilds,
-    save_mobiles,
-    save_objects,
     save_prototype,
-    save_shops,
+    save_prototypes,
     save_zone,
 )
 lazy from dbat.structs import SaveListEntry
 lazy from dbat.util.asserts import nn
-lazy from dbat.util.log import mudlog
 
 __all__ = ["WorldEdits"]
 
 type _Saver = Callable[[GameWorld, Zone | None], bool]
 
+# What is saved one by one, by its number: it belongs to no zone
+PROTOTYPE_SAVES = frozenset({SaveKind.MOB, SaveKind.OBJ, SaveKind.SHP, SaveKind.GLD})
+
 
 def _save_kinds() -> dict[SaveKind, tuple[_Saver | None, str]]:
-    """Each kind of save: what writes it, if anything can from here, and what it's called."""
+    """Each kind of save: what writes a zone's, if anything can from here (a prototype's: save_prototypes()), and
+    what it's called."""
     return {
-        SaveKind.MOB: (save_mobiles, "mobile"),
-        SaveKind.OBJ: (save_objects, "object"),
-        SaveKind.SHP: (save_shops, "shop"),
+        SaveKind.MOB: (None, "mobile"),
+        SaveKind.OBJ: (None, "object"),
+        SaveKind.SHP: (None, "shop"),
         SaveKind.WLD: (save_zone, "room"),
         SaveKind.ZON: (save_zone, "zone"),
         SaveKind.CFG: (save_config, "config"),
-        SaveKind.GLD: (save_guilds, "guild"),
+        SaveKind.GLD: (None, "guild"),
         SaveKind.ACT: (None, "social"),
         SaveKind.HLP: (None, "help"),
     }
@@ -75,16 +75,19 @@ def _save_kinds() -> dict[SaveKind, tuple[_Saver | None, str]]:
 class WorldEdits:
     __slots__ = ()
 
-    # ---- the unsaved files: (zone, kind) pairs in g.save_list, oldest first ----
+    # ---- what is unsaved, in g.save_list, oldest first: a zone's files of a kind, or one prototype of a kind ----
 
     def _unsaved_entry(self: GameWorld, zone: zone_vnum | None, kind: SaveKind) -> SaveListEntry | None:
-        return next((item for item in self.save_list if item.zone == zone and item.type == kind), None)
+        return next(
+            (item for item in self.save_list if item.zone == zone and item.type == kind and item.number is None), None
+        )
 
     def is_unsaved(self: GameWorld, zone: zone_vnum | None, kind: SaveKind) -> bool:
         return self._unsaved_entry(zone, kind) is not None
 
     def mark_unsaved(self: GameWorld, zone: zone_vnum | None, kind: SaveKind) -> bool:
         """zone's files of kind listed as needing a save; False if they couldn't be (or already were)."""
+        assert kind not in PROTOTYPE_SAVES, "a prototype is listed by its number (mark_prototype_unsaved)"
         if kind == SaveKind.CFG:
             return False
         if (zone is None or self.zone(zone) is None) and zone != AEDIT_PERMISSION and zone != HEDIT_PERMISSION:
@@ -104,10 +107,26 @@ class WorldEdits:
         self.save_list.remove(item)
         return True
 
+    def unsaved_numbers(self: GameWorld, kind: SaveKind) -> list[int]:
+        """The mobs, objects, shops or guilds (by kind) waiting to be saved, oldest first."""
+        return [item.number for item in self.save_list if item.type is kind and item.number is not None]
+
+    def mark_prototype_unsaved(self: GameWorld, kind: SaveKind, number: int) -> bool:
+        """One mob, object, shop or guild listed as needing a save; False if it already was."""
+        assert kind in PROTOTYPE_SAVES
+        if number in self.unsaved_numbers(kind):
+            return False
+        self.save_list.append(SaveListEntry(zone=None, type=kind, number=number))
+        return True
+
+    def mark_prototypes_saved(self: GameWorld, kind: SaveKind, numbers: Collection[int]) -> None:
+        """Those of a kind taken off the list."""
+        self.save_list[:] = [i for i in self.save_list if not (i.type is kind and i.number in numbers)]
+
     def save_all(self: GameWorld) -> bool:
         """Writes out everything listed as unsaved. Original use: to be called at shutdown time."""
         kinds = _save_kinds()
-        # each save takes its zone and kind off the list, newest first
+        # each save takes its zone and kind (or every one of a prototype's kind) off the list, newest first
         while self.save_list:
             item = self.save_list[-1]
             if item.type is SaveKind.ACT:
@@ -116,7 +135,10 @@ class WorldEdits:
             elif item.type is SaveKind.HLP:
                 mud_log("Help not saved - can not autosave. Use 'hedit save'.")
                 self.save_list.pop()
-            elif not nn(kinds[item.type][0])(self, self.zone(item.zone)):
+            elif item.number is not None:
+                if not save_prototypes(self, item.type):
+                    self.save_list.pop()  # Fatal error, skip this one.
+            elif not nn(kinds[item.type][0])(self, self.zone(nn(item.zone))):
                 self.save_list.pop()  # Fatal error, skip this one.
         return True
 
@@ -128,7 +150,9 @@ class WorldEdits:
         ch.send("The following files need saving:\r\n")
         kinds = _save_kinds()
         for item in reversed(self.save_list):
-            if item.type != SaveKind.CFG:
+            if item.number is not None:
+                ch.send(f" - {kinds[item.type][1]} {item.number}.\r\n")
+            elif item.type != SaveKind.CFG:
                 ch.send(f" - {kinds[item.type][1]} data for zone {item.zone}.\r\n")
             else:
                 ch.send(" - Game configuration data.\r\n")
@@ -252,14 +276,13 @@ class WorldEdits:
 
     def put_object_prototype(self: GameWorld, newobj: Object, ovnum: obj_vnum) -> obj_vnum | None:
         """The edited object as prototype ovnum: over the one there (and every copy of it in the game), or new."""
-        rznum = nn(self.zone_holding(ovnum.value))
         newobj.item_number = ovnum if self.obj_proto(ovnum) is not None else None
         if newobj.item_number is not None:
             free_extracted_objects(self, ovnum)  # they share the trigger list copy_template() replaces
             proto = nn(self.obj_proto(newobj.item_number))
             proto.copy_template(newobj)
             self._update_objects(proto)
-            self.mark_unsaved(rznum.number, SaveKind.OBJ)
+            self.mark_prototype_unsaved(SaveKind.OBJ, ovnum.value)
             return newobj.item_number
 
         proto = self.object_prototypes.emplace(ovnum)
@@ -267,7 +290,7 @@ class WorldEdits:
         proto.number = 0
         proto.func = None
         proto.copy_template(newobj)  # a prototype is nowhere, having no place at all
-        self.mark_unsaved(rznum.number, SaveKind.OBJ)
+        self.mark_prototype_unsaved(SaveKind.OBJ, ovnum.value)
         return ovnum
 
     def _update_objects(self: GameWorld, refobj: ObjectPrototype) -> None:
@@ -303,8 +326,7 @@ class WorldEdits:
         if vnum is None or obj is None:
             return None
         rnum = vnum
-        zrnum = nn(self.zone_holding(obj.item_number))
-        self.mark_unsaved(zrnum.number, SaveKind.OBJ)
+        self.mark_prototype_unsaved(SaveKind.OBJ, vnum.value)
         # This is something you might want to read about in the logs.
         mud_log(f"GenOLC: delete_object: Deleting object #{raw_or_none(obj.item_number)} ({obj.short_description}).")
 
@@ -337,9 +359,7 @@ class WorldEdits:
             before = len(products)
             products[:] = [p for p in products if p != rnum]
             if len(products) != before:
-                zone = self.zone_holding(shop.vnum.value)
-                if zone is not None:
-                    self.mark_unsaved(zone.number, SaveKind.SHP)
+                self.mark_prototype_unsaved(SaveKind.SHP, shop.vnum.value)
 
         # No reset loads it any more.
         self._drop_resets(
@@ -368,7 +388,7 @@ class WorldEdits:
             for live_mob in self.each_character():
                 if vnum == live_mob.nr:
                     _update_mobile_strings(live_mob, proto)
-            self.mark_unsaved(nn(self.zone_holding(vnum.value)).number, SaveKind.MOB)
+            self.mark_prototype_unsaved(SaveKind.MOB, vnum.value)
             mud_log(f"GenOLC: add_mobile: Updated existing mobile #{vnum}.")
             return vnum
 
@@ -378,7 +398,7 @@ class WorldEdits:
         proto.number = 0
         proto.func = None
         mud_log(f"GenOLC: add_mobile: Added mobile {vnum} at index #{vnum}.")
-        self.mark_unsaved(nn(self.zone_holding(vnum.value)).number, SaveKind.MOB)
+        self.mark_prototype_unsaved(SaveKind.MOB, vnum.value)
         return vnum
 
     def delete_mob_prototype(self: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
@@ -389,30 +409,22 @@ class WorldEdits:
         for ch in list(self.each_character()):
             if ch.mob_vnum() == vnum:
                 ch.extract()
-        self.mark_unsaved(nn(self.zone_holding(vnum.value)).number, SaveKind.MOB)
+        self.mark_prototype_unsaved(SaveKind.MOB, vnum.value)
 
         # No reset loads it any more.
         self._drop_resets(lambda r: isinstance(r, LoadMob) and r.mob == vnum)
 
-        last_saved_zone: zone_vnum | None = None
         # Shops keep their shop, to be given another keeper.
         for shop in self.shops.all():
-            zvnum = nn(self.zone_holding(shop.vnum.value)).number
             if shop.keeper == vnum:
                 shop.keeper = None
-                if zvnum != last_saved_zone:
-                    self.mark_unsaved(zvnum, SaveKind.SHP)
-                    last_saved_zone = zvnum
+                self.mark_prototype_unsaved(SaveKind.SHP, shop.vnum.value)
 
-        last_saved_zone = None
         # Update guild masters
         for guild in self.guilds.all():
             if guild.gm == vnum:
                 guild.gm = None
-                zvnum = nn(self.zone_holding(guild.vnum.value)).number
-                if zvnum != last_saved_zone:
-                    self.mark_unsaved(zvnum, SaveKind.GLD)
-                    last_saved_zone = zvnum
+                self.mark_prototype_unsaved(SaveKind.GLD, guild.vnum.value)
 
         # Copies still being extracted own everything they hold, so the prototype can go now.
         self.mob_prototypes.take(vnum)
@@ -422,28 +434,20 @@ class WorldEdits:
 
     def put_shop(self: GameWorld, edited: Shop) -> Shop:
         """The edited shop put into the world, over the one with its number or as a new one."""
-        zone = self.zone_holding(edited.vnum.value)
         shop = self.shop(edited.vnum)
         if shop is None:  # Otherwise the shop already exists: just update it.
             shop = self.shops.emplace(edited.vnum)
         shop.copy_from(edited)
-        if zone is not None:
-            self.mark_unsaved(zone.number, SaveKind.SHP)
-        else:
-            mudlog(self, LogLevel.BRIEF, AdminLevel.BUILDER, True, "SYSERR: GenOLC: Cannot determine shop zone.")
+        self.mark_prototype_unsaved(SaveKind.SHP, edited.vnum.value)
         return shop
 
     def put_guild(self: GameWorld, edited: Guild) -> Guild:
         """The edited guild put into the world, over the one with its number or as a new one."""
-        zone = self.zone_holding(edited.vnum.value)
         guild = self.guild(edited.vnum)
         if guild is None:  # otherwise it exists, and is updated
             guild = self.guilds.emplace(edited.vnum)
         guild.copy_from(edited)
-        if zone is not None:
-            self.mark_unsaved(zone.number, SaveKind.GLD)
-        else:
-            mudlog(self, LogLevel.BRIEF, AdminLevel.BUILDER, True, "SYSERR: GenOLC: Cannot determine guild zone.")
+        self.mark_prototype_unsaved(SaveKind.GLD, edited.vnum.value)
         return guild
 
     def create_zone(self: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> Zone | str:

@@ -59,6 +59,11 @@ class Status:
         # always access if you're assigned to this zone
         return self.world.zones.find(own) is zone
 
+    def can_edit_prototype(self: Character) -> bool:
+        """Whether this builder may edit mobs, objects, triggers, shops and guilds: any of them, being a Builder or
+        higher (they belong to no zone)."""
+        return self.desc is not None and not self.is_npc() and self.admlevel >= AdminLevel.BUILDER
+
     def send(self: Character, text: str) -> int:
         """Sends ch the text: nothing for a character with no session."""
         if self.desc is not None and text:

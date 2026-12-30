@@ -43,7 +43,7 @@ from dbat.consts import (
     armor_type,
     crit_type,
 )
-from dbat.entities import Object, ObjectPrototype, Zone
+from dbat.entities import Object, ObjectPrototype
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag
 from dbat.entities.location import read_place
@@ -442,7 +442,6 @@ class ObjectEditor(Editor):
     def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.vnum = obj_vnum(0)
-        self.zone: Zone | None = None
         self.obj = Object(d.world)
         self.changed = False
         self.individual = False  # iedit: the object is one in the game
@@ -466,7 +465,7 @@ class ObjectEditor(Editor):
         )  # fmt: skip
 
     def log_leave(self) -> None:
-        self.log_stops_editing(self.zone.number if self.zone is not None else None)
+        self.log_stops_editing_prototype(f"object {self.vnum}")
 
     def edit_new(self) -> None:
         obj = self.obj
@@ -698,7 +697,7 @@ class ObjectEditor(Editor):
                     f"OLC: {ch.display_name()} edits obj {self.vnum}",
                 )
                 if g.config_info.operation.auto_save_olc:
-                    save_objects(g, g.zone_holding(self.vnum.value))
+                    save_objects(g)
                     self.send("Object saved to disk.\r\n")
                 else:
                     self.send("Object saved to memory.\r\n")
@@ -953,7 +952,6 @@ class ObjectEditor(Editor):
 def start_object_editor(d: GameSession, editor: ObjectEditor, number: int) -> None:
     """The end of do_oasis_oedit(): the prototype (or a new object) copied into the editor, and its menu."""
     g = d.world
-    ch = editor.ch
     editor.vnum = obj_vnum(number)
     proto = g.obj_proto(editor.vnum)
     if proto is not None:
@@ -962,14 +960,7 @@ def start_object_editor(d: GameSession, editor: ObjectEditor, number: int) -> No
         editor.edit_new()
     editor.menu()
     editor.open(ConnectionState.OEDIT)
-    mudlog(
-        g,
-        LogLevel.BRIEF,
-        AdminLevel.IMMORTAL,
-        True,
-        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
-        f"{raw_or_none(ch.olc_zone)}",
-    )
+    editor.log_starts_editing(f"object {editor.vnum}")
 
 
 def commit_individual(live: Object, edited: Object) -> None:

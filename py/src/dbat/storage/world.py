@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
@@ -88,13 +88,16 @@ __all__ = [
     "prototype_kind",
     "read_index",
     "save_area",
+    "save_content",
+    "save_every_prototype",
     "save_guilds",
     "save_landing_site",
     "save_mobiles",
     "save_objects",
     "save_prototype",
+    "save_prototypes",
     "save_shops",
-    "save_triggers",
+    "save_trigger",
     "save_zone",
     "stored",
 ]
@@ -489,24 +492,85 @@ def _zone_path(zone: zone_vnum) -> str:
 # ---- saving ------------------------------------------------------------------------------------------------------
 
 
-def _after_olc_save(g: GameWorld, zone: Zone, kind: SaveKind, verb: str, path: str) -> None:
-    """A zone's file saved: if OLC had it to save, it is off the list."""
-    if g.is_unsaved(zone.number, kind):
-        g.mark_saved(zone.number, kind)
-        mud_log(f"GenOLC: save_{verb}: Saving {verb} '{path}'")
-
-
-def _save_content(g: GameWorld, zone: Zone, kind: ContentKind) -> str | None:
-    """Writes the zone's records of a kind; what its file was (the name the log gives it), or None if they couldn't
-    be written (logged)."""
-    span = zone.numbers
+def save_content(g: GameWorld, kind: ContentKind, numbers: Iterable[int]) -> bool:
+    """Writes those records of a kind, each by itself (one that is gone, taken away): they belong to no zone. False,
+    having logged why, if they couldn't be."""
     try:
-        if span is not None:  # (a zone of no numbers has none)
-            g.world_store.save_range(kind, span.bot, span.top, content_json.records_in(g, kind, span.bot, span.top))
+        for n in sorted(set(numbers)):
+            g.world_store.save_range(kind, n, n, content_json.records_in(g, kind, n, n))
     except SQLAlchemyError as e:
-        mud_log(f"SYSERR: the zone {zone.number}'s {kind} couldn't be written: {e}")
-        return None
-    return f"{content_folder(kind)}{zone.number.value:d}.json"
+        mud_log(f"SYSERR: the {kind} couldn't be written: {e}")
+        return False
+    return True
+
+
+# What each kind of prototype's save is: its records, how the log names them, and the error staff are told
+_PROTOTYPE_SAVES: dict[SaveKind, tuple[ContentKind, str, AdminLevel, str]] = {
+    SaveKind.MOB: ("mobs", "mobiles", AdminLevel.GOD, "SYSERR: GenOLC: Cannot write mobiles."),
+    SaveKind.OBJ: ("objects", "objects", AdminLevel.IMMORTAL, "SYSERR: OLC: Cannot write objects!"),
+    SaveKind.SHP: ("shops", "shops", AdminLevel.GOD, "SYSERR: OLC: Cannot write shops!"),
+    SaveKind.GLD: ("guilds", "guilds", AdminLevel.GOD, "SYSERR: OLC: Cannot write guilds!"),
+}
+
+
+def save_prototypes(g: GameWorld, kind: SaveKind) -> bool:
+    """Writes every mob, object, shop or guild (by kind) waiting to be saved, and takes them off the list; False,
+    having logged why, if they couldn't be (they stay listed)."""
+    numbers = g.unsaved_numbers(kind)
+    if not numbers:
+        return True
+    content, verb, level, error = _PROTOTYPE_SAVES[kind]
+    if not save_content(g, content, numbers):
+        mudlog(g, LogLevel.BRIEF, level, True, error)
+        return False
+    g.mark_prototypes_saved(kind, numbers)
+    mud_log(f"GenOLC: save_{verb}: Saving {verb} {', '.join(map(str, sorted(numbers)))}")
+    return True
+
+
+def save_mobiles(g: GameWorld) -> bool:
+    """Writes every mob prototype waiting to be saved; False, having logged why, if they couldn't be."""
+    return save_prototypes(g, SaveKind.MOB)
+
+
+def save_objects(g: GameWorld) -> bool:
+    """Writes every object prototype waiting to be saved; False, having logged why, if they couldn't be."""
+    return save_prototypes(g, SaveKind.OBJ)
+
+
+def save_shops(g: GameWorld) -> bool:
+    """Writes every shop waiting to be saved; False, having logged why, if they couldn't be."""
+    return save_prototypes(g, SaveKind.SHP)
+
+
+def save_guilds(g: GameWorld) -> bool:
+    """Writes every guild waiting to be saved; False, having logged why, if they couldn't be."""
+    return save_prototypes(g, SaveKind.GLD)
+
+
+def save_every_prototype(g: GameWorld) -> bool:
+    """Writes every mob, object, shop, guild and trigger, and takes them off the list (the harness's save of
+    everything, as the game's save_zones() was); False, having logged why, if they couldn't be."""
+    try:
+        for kind in content_json.CONTENT_KINDS:
+            g.world_store.save_range(kind, 0, _HIGHEST, content_json.records_in(g, kind, 0, _HIGHEST))
+    except SQLAlchemyError as e:
+        mud_log(f"SYSERR: the prototypes couldn't be written: {e}")
+        return False
+    for kind in _PROTOTYPE_SAVES:
+        g.mark_prototypes_saved(kind, g.unsaved_numbers(kind))
+    return True
+
+
+_HIGHEST = 2**31 - 1  # (above any number)
+
+
+def save_trigger(g: GameWorld, number: int) -> bool:
+    """Writes the trigger (taken away, if it's gone); False, having logged why, if it couldn't be."""
+    if not save_content(g, "triggers", [number]):
+        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, f"SYSERR: OLC: Can't write trigger {number}.")
+        return False
+    return True
 
 
 def save_zone(g: GameWorld, zone: Zone | None) -> bool:
@@ -531,70 +595,6 @@ def save_zone(g: GameWorld, zone: Zone | None) -> bool:
         g.mark_saved(zone.number, kind)
     if unsaved:
         mud_log(f"GenOLC: save_zone: Saving zone '{path}'")
-    return True
-
-
-def save_mobiles(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every mob prototype of the zone to its file; False, having logged why, if it couldn't."""
-    if zone is None:
-        mud_log("SYSERR: no zone given.")
-        return False
-    path = _save_content(g, zone, "mobs")
-    if path is None:
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: GenOLC: Cannot open mob file for writing.")
-        return False
-    _after_olc_save(g, zone, SaveKind.MOB, "mobiles", path)
-    return True
-
-
-def save_objects(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every object prototype of the zone to its file; False, having logged why, if it couldn't."""
-    if zone is None:
-        mud_log("SYSERR: no zone given.")
-        return False
-    path = _save_content(g, zone, "objects")
-    if path is None:
-        where = f"{OBJECT_FILES}{zone.number.value:d}.json"
-        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, f"SYSERR: OLC: Cannot open objects file {where}!")
-        return False
-    _after_olc_save(g, zone, SaveKind.OBJ, "objects", path)
-    return True
-
-
-def save_shops(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every shop of the zone to its file; False, having logged why, if it couldn't."""
-    if zone is None:
-        mud_log("SYSERR: no zone given.")
-        return False
-    path = _save_content(g, zone, "shops")
-    if path is None:
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot open shop file!")
-        return False
-    _after_olc_save(g, zone, SaveKind.SHP, "shops", path)
-    return True
-
-
-def save_guilds(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every guild of the zone to its file; False, having logged why, if it couldn't."""
-    if zone is None:
-        mud_log("SYSERR: no zone given.")
-        return False
-    path = _save_content(g, zone, "guilds")
-    if path is None:
-        where = f"{GUILD_FILES}{zone.number.value:d}.json"
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, f"SYSERR: OLC: Cannot write guild file {where}!")
-        return False
-    _after_olc_save(g, zone, SaveKind.GLD, "guilds", path)
-    return True
-
-
-def save_triggers(zone: Zone) -> bool:
-    """Writes every trigger of the zone to its file; False, having logged why, if it couldn't."""
-    g = zone.world
-    if _save_content(g, zone, "triggers") is None:
-        where = f"{TRIGGER_FILES}{zone.number.value:d}.json"
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, f'SYSERR: OLC: Can\'t write trig file "{where}"')
-        return False
     return True
 
 

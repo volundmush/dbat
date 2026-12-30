@@ -2,8 +2,8 @@
 and everything that named one naming its tile.
 
 The tests' space is 6 by 5 rooms: a planet (its High Orbit, with a way down to room 300, in a ring of Space Near
-it), a reset, and room 300's way up into it. Most of it is zone 4's; a column is a zone's that owns nothing else (it
-goes), and one a zone's that has mobs numbered in it (it stays)."""
+it), a reset, and room 300's way up into it. Most of it is zone 4's; a column is a zone's that has mobs numbered in
+it but nothing else (it goes: mobs belong to no zone), and one a zone's that has an Area in it (it stays)."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from dbat.storage import files
 from dbat.storage.content_json import TriggerPrototypeFile
 from dbat.storage.kept_json import SavedRoomDocument
 from dbat.storage.world import save_zone
-from dbat.storage.world_json import ZoneFile
+from dbat.storage.world_json import AreaFile, ZoneFile
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.vnum import mob_vnum, room_vnum, zone_vnum
@@ -73,7 +73,7 @@ def _split(g: GameWorld) -> None:
     """The columns x=4 and x=5 put in zones of their own."""
     store = g.world_store
     four = cast("ZoneFile", store.get("zones", 4))
-    for number, x, lowest in ((OWNING, 4, 300), (EMPTY, 5, None)):
+    for number, x, lowest in ((OWNING, 4, None), (EMPTY, 5, 300)):
         column = [r for r in four.rooms if r.number >= FIRST and (r.number - FIRST) % _COLS == x]
         four.rooms = [r for r in four.rooms if r not in column]
         fields = {"lowest": lowest, "highest": lowest + 99} if lowest is not None else {}
@@ -81,6 +81,7 @@ def _split(g: GameWorld) -> None:
                                                      "builders": "", "lifespan": 30, "reset_mode": 0,
                                                      "rooms": column, **fields})])  # fmt: skip
     store.save("zones", [four])
+    store.save("areas", [AreaFile(format=1, number=50, name="Kept", zone=OWNING)])
 
 
 @pytest.fixture
@@ -113,7 +114,7 @@ def test_space_is_one_area_and_what_named_its_rooms_names_its_tiles(migrating: G
     assert (done.tiles, done.rooms_deleted, done.shapes) == (30, 30, 2)  # (the Box, and the planet's Round)
     assert done.exits_out == [f"tile 2:2:0 (room {_number(EARTH)}) down to #R300"]
     assert done.resets == [f"tile 0:0:0 (room {FIRST}): 1"]
-    assert done.zones_deleted == [EMPTY] and done.zones_kept == [f"#{OWNING} Zone {OWNING}: mobs are numbered in it"]
+    assert done.zones_deleted == [EMPTY] and done.zones_kept == [f"#{OWNING} Zone {OWNING}: an Area is in it"]
     assert f"room 300's exit up (to), room {_number(C(5, 4))}, is #A{a}:5:4:0" in done.rewritten.rewritten
     assert done.players_moved == [
         f"player spacer's load room, room {FIRST + 1}, is #A{a}:1:0:0",

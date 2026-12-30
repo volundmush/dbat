@@ -43,7 +43,7 @@ from dbat.entities.resets import (
     WearObject,
     each_reset,
 )
-from dbat.net import admin_rules, admin_writes, staff
+from dbat.net import admin_rules, staff
 from dbat.net.account_service import Refused
 from dbat.net.accounts import Account
 from dbat.net.admin_kinds import PanelKind, register
@@ -66,7 +66,7 @@ from dbat.storage.content_json import (
     read_shop,
     read_trigger,
 )
-from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_triggers
+from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_shops, save_trigger
 from dbat.storage.world_json import BadDocument
 from dbat.structs import GameWorld
 from dbat.systems.spec_procs import guild as guild_proc
@@ -143,13 +143,6 @@ class TriggerListed(BaseModel):
     editable: bool
 
 
-def _zone_of(g: GameWorld, singular: str, number: int) -> Zone:
-    zone = g.zone_holding(number)
-    if zone is None:
-        raise Refused("bad_document", f"No zone holds {number}: {singular}s are numbered in their zone's range.")
-    return zone
-
-
 def _listed_zone(g: GameWorld, zone: int | None) -> Zone | None:
     if zone is None:
         return None
@@ -203,11 +196,11 @@ def _in_use(uses: list[str], singular: str, number: int) -> None:
 
 
 class _InZone(PanelKind[int]):
-    """A kind numbered in its zone's range, whom the zone rule lets edit, listed by zone and by a search."""
+    """A kind that belongs to no zone, which any Builder or higher may edit, listed by a zone's range of numbers (as
+    mlist lists them) and by a search."""
 
     def may_edit(self, g: GameWorld, account: Account, number: int) -> None:
-        zone = _zone_of(g, self.singular, number)
-        admin_writes.must_edit(account, zone, zone.number.value)
+        staff.must_be_staff(account)
 
     def editor_number(self, session: object) -> int | None:
         """The number of the one a telnet editor's session has open, if it's an editor of this kind."""
@@ -232,8 +225,8 @@ class _InZone(PanelKind[int]):
                 continue
             if not _matches(q, n, *texts):
                 continue
-            holder = g.zone_holding(n)
-            out.append(row(holder.number.value if holder else None, _editable(account, holder)))
+            holder = g.zone_holding(n)  # (the zone whose range its number is in, for the list)
+            out.append(row(holder.number.value if holder else None, _editable(account)))
             if len(out) >= limit:
                 break
         return out
@@ -275,7 +268,7 @@ class Mobs(_InZone):
         while mob.affected:  # (medit's release of the mob it edited)
             mob.remove_affect(mob.affected[0])
         mob.scripts.extract()
-        save_mobiles(g, g.zone_holding(document.number))
+        save_mobiles(g)
 
     def remove(self, g: GameWorld, account: Account, number: int) -> None:
         vnum = mob_vnum(number)
@@ -285,7 +278,7 @@ class Mobs(_InZone):
         _in_use(uses, self.singular, number)
         if g.delete_mob_prototype(vnum) is None:
             raise Refused("cannot_delete", f"Mob {number} couldn't be deleted.")
-        save_mobiles(g, g.zone_holding(number))
+        save_mobiles(g)
 
     def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
         def row(mob: MobPrototype) -> Callable[[int | None, bool], BaseModel]:
@@ -331,7 +324,7 @@ class Objects(_InZone):
             if live.item_number == vnum:
                 live.scripts.extract()
                 live.scripts.assign_from_prototype(proto)
-        save_objects(g, g.zone_holding(document.number))
+        save_objects(g)
         if proto.type_flag == ItemType.BOARD:
             board = g.board(vnum)
             if board is not None:
@@ -347,7 +340,7 @@ class Objects(_InZone):
         _in_use(uses, self.singular, number)
         if g.delete_object_prototype(vnum) is None:
             raise Refused("cannot_delete", f"Object {number} couldn't be deleted.")
-        save_objects(g, g.zone_holding(number))
+        save_objects(g)
 
     def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
         def row(obj: ObjectPrototype) -> Callable[[int | None, bool], BaseModel]:
@@ -416,13 +409,13 @@ class Shops(_InZone):
             edited.bankAccount, edited.lastsort, edited.func = now.bankAccount, now.lastsort, now.func
         _take_on(g, edited, now.keeper if now is not None else None, edited.keeper, shop_keeper)
         g.put_shop(edited)
-        save_shops(g, g.zone_holding(document.number))
+        save_shops(g)
 
     def remove(self, g: GameWorld, account: Account, number: int) -> None:
         shop = nn(g.shop(shop_vnum(number)))
         g.shops.take(shop.vnum)
         _give_back(g, shop, shop_keeper)
-        save_shops(g, g.zone_holding(number))
+        save_shops(g)
 
     def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
         def row(shop: Shop, name: str) -> Callable[[int | None, bool], BaseModel]:
@@ -460,13 +453,13 @@ class Guilds(_InZone):
             edited.func = now.func
         _take_on(g, edited, now.gm if now is not None else None, edited.gm, guild_proc)
         g.put_guild(edited)
-        save_guilds(g, g.zone_holding(document.number))
+        save_guilds(g)
 
     def remove(self, g: GameWorld, account: Account, number: int) -> None:
         guild = nn(g.guild(guild_vnum(number)))
         g.guilds.take(guild.vnum)
         _give_back(g, guild, guild_proc)
-        save_guilds(g, g.zone_holding(number))
+        save_guilds(g)
 
     def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
         def row(guild: Guild, name: str) -> Callable[[int | None, bool], BaseModel]:
@@ -514,7 +507,7 @@ class Triggers(_InZone):
         else:
             g.trigger_prototypes.insert(vnum, edited)
         report_compile_errors(nn(g.trigger_prototypes.find(vnum)))
-        save_triggers(nn(g.zone_holding(document.number)))
+        save_trigger(g, document.number)
 
     def remove(self, g: GameWorld, account: Account, number: int) -> None:
         vnum = trig_vnum(number)
@@ -527,7 +520,7 @@ class Triggers(_InZone):
         uses += ["a copy in the game" for _, live in g.triggers.visit() if live.prototype is index][:1]
         _in_use(uses, self.singular, number)
         g.trigger_prototypes.take(vnum)
-        save_triggers(nn(g.zone_holding(number)))
+        save_trigger(g, number)
 
     def rows(self, g: GameWorld) -> list[tuple[int, tuple[str, ...], Callable[[int | None, bool], BaseModel]]]:
         def row(trig: TriggerPrototype) -> Callable[[int | None, bool], BaseModel]:
@@ -538,12 +531,8 @@ class Triggers(_InZone):
         return [(v.value, (t.name,), row(t)) for v, t in g.trigger_prototypes.visit()]
 
 
-def _editable(account: Account, zone: Zone | None) -> bool:
-    try:
-        admin_writes.must_edit(account, zone, zone.number.value if zone else None)
-    except Refused:
-        return False
-    return True
+def _editable(account: Account) -> bool:
+    return staff.level_of(account) >= staff.STAFF
 
 
 class LiveObjectListed(BaseModel):

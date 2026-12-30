@@ -181,7 +181,6 @@ def do_attach(ch: Character, argument: str) -> None:
 
 
 def do_detach(ch: Character, argument: str) -> None:
-    g = ch.world
 
     victim: Character | None = None
     obj: Object | None = None
@@ -248,15 +247,15 @@ def do_detach(ch: Character, argument: str) -> None:
             ch.send("Players don't have triggers.\r\n")
         elif victim.script is None:
             ch.send("That mob doesn't have any triggers.\r\n")
-        elif not ch.can_edit_zone(g.zone_holding(victim.mob_vnum())):
-            ch.send("You can only detach triggers in your own zone\r\n")
+        elif not ch.can_edit_prototype():
+            ch.send("Only a builder may detach a mob's or an object's triggers.\r\n")
         else:
             _detach_from(ch, victim, trigger, victim.short_descr)
     elif obj is not None:
         if obj.script is None:
             ch.send("That object doesn't have any triggers.\r\n")
-        elif not ch.can_edit_zone(g.zone_holding(obj.item_number)):
-            ch.send("You can only detach triggers in your own zone\r\n")
+        elif not ch.can_edit_prototype():
+            ch.send("Only a builder may detach a mob's or an object's triggers.\r\n")
         else:
             _detach_from(ch, obj, trigger, obj.short_description or obj.name)
 

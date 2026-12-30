@@ -120,21 +120,13 @@ def _make(g: GameWorld, rule: SpaceArea, rooms: dict[Coordinates, room_vnum], do
     return area
 
 
-_OWNING: tuple[WorldKind, ...] = ("mobs", "objects", "triggers", "shops", "guilds")
-
-
 def _owns(store: WorldStore, zone: ZoneFile, zones: list[ZoneFile]) -> str | None:
-    """What a zone with no rooms still owns, if anything."""
+    """What a zone with no rooms still holds, if anything: a zone in it, or an Area. (Mobs, objects and the rest
+    belong to no zone: a zone's range numbering them doesn't keep it.)"""
     if any(z.parent == zone.number for z in zones):
         return "a zone is in it"
     if any(a.zone == zone.number for a in cast("list[AreaFile]", store.all("areas"))):
         return "an Area is in it"
-    if zone.lowest is None or zone.highest is None:
-        return None
-    lowest, highest = zone.lowest, zone.highest
-    for kind in _OWNING:
-        if any(lowest <= cast("int", getattr(d, "number")) <= highest for d in store.all(kind)):  # noqa: B009
-            return f"{kind} are numbered in it"
     return None
 
 

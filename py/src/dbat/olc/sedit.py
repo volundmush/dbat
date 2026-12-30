@@ -18,7 +18,7 @@ from dbat.consts import (
     TradeFlag,
     shop_default_msgs,
 )
-from dbat.entities import Shop, Zone
+from dbat.entities import Shop
 from dbat.entities.shop import ShopBuyType
 from dbat.olc.editor import Editor, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
@@ -31,7 +31,7 @@ from dbat.util.asserts import nn
 from dbat.util.cscan import scan_float
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
-from dbat.vnum import raw_or_none, vnum_or_none
+from dbat.vnum import vnum_or_none
 lazy from dbat.net.session import GameSession
 
 __all__ = ["ShopEditor", "start_shop_editor"]
@@ -99,14 +99,13 @@ class ShopEditor(Editor):
 
     def __init__(self, d: GameSession) -> None:
         super().__init__(d)
-        self.zone: Zone | None = None
         self.number = shop_vnum(0)  # set before the editor is shown
         self.shop = Shop(d.world)
         self.new_type = ItemType.UNDEFINED  # the item type of the namelist being added
         self.changed = False
 
     def log_leave(self) -> None:
-        self.log_stops_editing(nn(self.zone).number)
+        self.log_stops_editing_prototype(f"shop {self.number}")
 
     def edit_new(self) -> None:
         """A new shop sells nothing, nowhere, and buys nothing, until the builder says otherwise"""
@@ -210,7 +209,7 @@ class ShopEditor(Editor):
                 f"OLC: {ch.display_name()} edits shop {self.number}",
             )
             if g.config_info.operation.auto_save_olc:
-                save_shops(g, g.zone_holding(self.number.value))
+                save_shops(g)
                 self.send("Shop saved to disk.\r\n")
             else:
                 self.send("Shop saved to memory.\r\n")
@@ -407,7 +406,6 @@ class ShopEditor(Editor):
 def start_shop_editor(d: GameSession, editor: ShopEditor, number: int) -> None:
     """The end of do_oasis_sedit(): the shop (or a new one) copied into the editor, and its menu."""
     g = d.world
-    ch = editor.ch
     editor.number = shop_vnum(number)
     existing = g.shop(editor.number)
     if existing is not None:
@@ -416,11 +414,4 @@ def start_shop_editor(d: GameSession, editor: ShopEditor, number: int) -> None:
         editor.edit_new()
     editor.menu()
     editor.open(ConnectionState.SEDIT)
-    mudlog(
-        g,
-        LogLevel.BRIEF,
-        AdminLevel.IMMORTAL,
-        True,
-        f"OLC: {ch.display_name()} starts editing zone {nn(editor.zone).number} allowed zone "
-        f"{raw_or_none(ch.olc_zone)}",
-    )
+    editor.log_starts_editing(f"shop {editor.number}")

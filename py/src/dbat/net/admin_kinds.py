@@ -23,6 +23,7 @@ from dbat.storage import history
 from dbat.storage.changes import Change
 from dbat.storage.history import Thing
 from dbat.structs import GameWorld
+from dbat.util.cint import INT32_MAX
 
 __all__ = ["KINDS", "PanelKind", "create", "delete", "find", "kinds", "put", "register", "undo_to"]
 
@@ -131,6 +132,8 @@ def create[K: (int, str)](g: GameWorld, account: Account, kind: PanelKind[K], do
     number = kind.number_of(document)
     if isinstance(number, int) and number < 0:
         raise Refused("bad_document", f"{_a(kind.singular).capitalize()}'s number can't be below 0.")
+    if isinstance(number, int) and number > INT32_MAX:
+        raise Refused("bad_document", f"{_a(kind.singular).capitalize()}'s number can't be above {INT32_MAX}.")
     if history.document_of(g, kind.thing, number) is not None:
         raise Refused("exists", f"There is {_a(kind.singular)} {number} already.")
     kind.may_edit(g, account, number)

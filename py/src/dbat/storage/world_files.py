@@ -3,11 +3,12 @@ the converters and the game before M1 wrote it, for dbat.import_world to put in 
 writes the database's world back out as the same files, for review, for git, and for the harness, which compares the
 world as files.
 
-The files are as they were: a zone and its rooms a file (world/zones/<number>.json), each kind of content a file a
-zone (world/mobs/<zone>.json and the rest: the records in the zone's range, in number order), an Area or a prototype a
-file, with index.json for the next number. The game's tables (M1b) are their old files: text/help/help.hlp (read from
-every file text/help/index lists), misc/socials.new (read from the old form if the configuration says), etc/assemblies,
-etc/config and the text pages (text/motd and the rest); and (M2c) etc/levels, text/contexthelp and misc/xnames."""
+The files are as they were: a zone and its rooms a file (world/zones/<number>.json); each kind of content, which
+belongs to no zone, a file a hundred numbers (world/mobs/<number // 100>.json and the rest, in number order: as a zone
+of a hundred had them; any file is read); an Area or a prototype a file, with index.json for the next number. The
+game's tables (M1b) are their old files: text/help/help.hlp (read from every file text/help/index lists),
+misc/socials.new (read from the old form if the configuration says), etc/assemblies, etc/config and the text pages
+(text/motd and the rest); and (M2c) etc/levels, text/contexthelp and misc/xnames."""
 
 from __future__ import annotations
 
@@ -138,6 +139,9 @@ def _write(path: Path, text: str, written: set[Path]) -> None:
     written.add(path)
 
 
+BLOCK = 100  # the numbers a content file holds
+
+
 def write_world_files(store: WorldStore, data: Path) -> None:
     """The database's world written to a data folder as its JSON files, each kind's folder holding those alone (a
     file of a zone or record that's gone is removed); OSError if one can't be written."""
@@ -145,16 +149,13 @@ def write_world_files(store: WorldStore, data: Path) -> None:
     zones = cast("list[world_json.ZoneFile]", store.all("zones"))
     for f in zones:
         _write(data / ZONE_FILES / f"{f.number}.json", world_json.document_text(f), written)
-    for kind in CONTENT_KINDS:
-        records = store.all(kind)
-        for zone in zones:
-            held = (
-                _in_range(records, zone.lowest, zone.highest)
-                if zone.lowest is not None and zone.highest is not None
-                else []
-            )
-            text = world_json.document_text(content_json.content_file(kind, zone.number, held))
-            _write(data / content_folder(kind) / f"{zone.number}.json", text, written)
+    for kind in CONTENT_KINDS:  # (they belong to no zone: a file a hundred numbers, as a zone of a hundred had)
+        blocks: dict[int, list[BaseModel]] = {}
+        for record in store.all(kind):
+            blocks.setdefault(cast("int", getattr(record, "number")) // BLOCK, []).append(record)  # noqa: B009
+        for block, held in sorted(blocks.items()):
+            text = world_json.document_text(content_json.content_file(kind, block, held))
+            _write(data / content_folder(kind) / f"{block}.json", text, written)
     for kind, (folder, _) in _LAYOUTS.items():
         for doc in store.all(kind):
             number = cast("int", getattr(doc, "number"))  # noqa: B009
@@ -167,10 +168,6 @@ def write_world_files(store: WorldStore, data: Path) -> None:
             if path not in written:
                 os.remove(path)
     write_game_files(store, data)
-
-
-def _in_range(records: Sequence[BaseModel], low: int, high: int) -> list[BaseModel]:
-    return [r for r in records if low <= cast("int", getattr(r, "number")) <= high]  # noqa: B009
 
 
 # ---- the game's tables (help, socials, assemblies, the configuration, the text pages): their old files ----
