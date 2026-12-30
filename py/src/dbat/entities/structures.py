@@ -254,6 +254,15 @@ class Structure:
         layout = self.layout
         return layout.destination if layout is not None else Coordinates()
 
+    @property
+    def wrap(self) -> tuple[int, int]:
+        layout = self.layout
+        return layout.wrap if layout is not None else (0, 0)
+
+    def normal(self, at: Coordinates) -> Coordinates:
+        layout = self.layout
+        return layout.normal(at) if layout is not None else at
+
     def has_tile(self, at: Coordinates) -> bool:
         layout = self.layout
         return layout is not None and layout.has_tile(at)
@@ -265,6 +274,7 @@ class Structure:
     def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None:
         """As its Layout's, but its own copy of an exit (its own door), leading into it where the prototype's leads to
         "#S:x:y:z"; and its hatch, out of the tile it's entered at; one a script made or took away first."""
+        at = self.normal(at)
         if (at, way) in self.changed_exits:
             return self.changed_exits[(at, way)]
         if way is Direction.OUTSIDE and at == self.destination:
@@ -280,7 +290,7 @@ class Structure:
 
     def override(self, at: Coordinates) -> TileOverride | None:
         layout = self.layout
-        return layout.overrides.get(at) if layout is not None else None
+        return layout.override(at) if layout is not None else None
 
     def sweep(self) -> int:
         return sweep_grid(self)

@@ -180,8 +180,8 @@ def _tile_radar(centre: Location, start: Location, ch: Character, type_: int, ow
     for row, y in enumerate(range(at.y + sight, at.y - sight - 1, -1)):
         buf += _row_prefix(row, type_, lambda door: start.exit(door) is not None)
         for x in range(at.x - sight, at.x + sight + 1):
-            here = Coordinates(x, y, at.z)
-            buf += _tile_mark(g, grid, g.grid_tile(ref, here), here == at, buoys, own)
+            cell = g.grid_tile(ref, Coordinates(x, y, at.z))  # across the seam where it wraps
+            buf += _tile_mark(g, grid, cell, cell == centre, buoys, own)
         buf += "\n"
     ch.send(buf)
     if type_ == 0:

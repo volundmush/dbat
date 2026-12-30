@@ -146,6 +146,13 @@ class _Structure:
     def destination(self) -> Coordinates:
         return self.layout.destination
 
+    @property
+    def wrap(self) -> tuple[int, int]:
+        return self.layout.wrap
+
+    def normal(self, at: Coordinates) -> Coordinates:
+        return self.layout.normal(at)
+
     def has_tile(self, at: Coordinates) -> bool:
         return self.layout.has_tile(at)
 

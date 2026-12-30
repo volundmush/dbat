@@ -186,23 +186,48 @@ class Layout:
     destination: Coordinates = Coordinates()  # where "#A<number>" leads
     shapes: list[Shape] = field(default_factory=lambda: [])  # in order: between equal priorities, the later wins
     overrides: dict[Coordinates, TileOverride] = field(default_factory=lambda: {})
+    # how wide it is east to west and north to south where it wraps (a step off one edge comes in at the other, its
+    # tiles from 0:0); 0: it doesn't wrap that way
+    wrap: tuple[int, int] = (0, 0)
+
+    def normal(self, at: Coordinates) -> Coordinates:
+        """The coordinates where it wraps, taken back within it: those of the tile that is there."""
+        width, height = self.wrap
+        x = at.x % width if width else at.x
+        y = at.y % height if height else at.y
+        return at if (x, y) == (at.x, at.y) else Coordinates(x, y, at.z)
+
+    def _seen_from(self, at: Coordinates) -> list[Coordinates]:
+        """Where it wraps, the tile there as a Shape near an edge sees it: across the seam too."""
+        width, height = self.wrap
+        xs = [at.x] + ([at.x - width, at.x + width] if width else [])
+        ys = [at.y] + ([at.y - height, at.y + height] if height else [])
+        return [Coordinates(x, y, at.z) for x in xs for y in ys]
 
     def shape_at(self, at: Coordinates) -> Shape | None:
         """The Shape that decides the tile there: the highest priority, and the later of equals."""
         best: Shape | None = None
+        if self.wrap == (0, 0):
+            for s in self.shapes:
+                if (best is None or s.priority >= best.priority) and s.holds(at):
+                    best = s
+            return best
+        seen = self._seen_from(self.normal(at))
         for s in self.shapes:
-            if (best is None or s.priority >= best.priority) and s.holds(at):
+            if (best is None or s.priority >= best.priority) and any(s.holds(p) for p in seen):
                 best = s
         return best
 
     def has_tile(self, at: Coordinates) -> bool:
+        at = self.normal(at)
         return self.sector is not None or at in self.overrides or self.shape_at(at) is not None
 
     def override(self, at: Coordinates) -> TileOverride | None:
-        return self.overrides.get(at)
+        return self.overrides.get(self.normal(at))
 
     def look(self, at: Coordinates) -> TileLook | None:
         """What the tile there is like; None if there's no tile there."""
+        at = self.normal(at)
         over = self.overrides.get(at)
         shape = self.shape_at(at)
         if over is None and shape is None and self.sector is None:
@@ -231,11 +256,15 @@ class Layout:
     def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None:
         """Its way out in one direction: an override's exit, or the coordinates of the tile next door; None if blocked
         or there's none."""
+        at = self.normal(at)
         over = self.overrides.get(at)
         if over is not None and way in over.exits:
             return over.exits[way]
         there = at.step(way)
-        return there if there is not None and self.has_tile(there) else None
+        if there is None:
+            return None
+        there = self.normal(there)
+        return there if self.has_tile(there) else None
 
     def ways(self, at: Coordinates) -> dict[Direction, Exit | Coordinates]:
         """Its ways out, as way() gives them; a blocked one is left out."""
@@ -256,6 +285,9 @@ class Grid(Protocol):
     def tiles(self) -> dict[Coordinates, Tile]: ...
     @property
     def destination(self) -> Coordinates: ...
+    @property
+    def wrap(self) -> tuple[int, int]: ...
+    def normal(self, at: Coordinates) -> Coordinates: ...
     def has_tile(self, at: Coordinates) -> bool: ...
     def look(self, at: Coordinates) -> TileLook | None: ...
     def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None: ...
@@ -269,6 +301,7 @@ class Grid(Protocol):
 def tile_of(grid: Grid, at: Coordinates) -> Tile | None:
     """The Grid's tile there in play, made if it isn't yet, with its override's triggers; None if there's no tile
     there."""
+    at = grid.normal(at)
     made = grid.tiles.get(at)
     if made is None and grid.has_tile(at):
         made = grid.tiles[at] = Tile(grid, at)
@@ -385,6 +418,7 @@ class Area(Layout):
     def way(self, at: Coordinates, way: Direction) -> Exit | Coordinates | None:
         """As its Layout's, an exit to "#A:x:y:z" leading to that tile of it (its own exit otherwise, door and all); one
         a script made or took away first."""
+        at = self.normal(at)
         if (at, way) in self.changed_exits:
             return self.changed_exits[(at, way)]
         out = Layout.way(self, at, way)
@@ -546,7 +580,7 @@ def copy_area(area: Area) -> Area:
 
 def put_area(g: GameWorld, edited: Area) -> Area:
     """The edited copy put into the world, keeping the tiles in play of the Area it replaces. Whoever and whatever is on
-    a tile it no longer has goes to its destination (or the Void)."""
+    a tile it no longer has (or one beyond where it now wraps) goes to its destination (or the Void)."""
     live = g.areas.get(edited.number)
     before = tile_triggers(live) if live is not None else {}
     if live is None:
@@ -555,7 +589,7 @@ def put_area(g: GameWorld, edited: Area) -> Area:
         for f in dataclasses.fields(Area):
             if f.name not in ("world", "number", "tiles"):
                 setattr(live, f.name, getattr(edited, f.name))
-    gone = [at for at in live.tiles if not live.has_tile(at)]
+    gone = [at for at in live.tiles if live.normal(at) != at or not live.has_tile(at)]
     if gone:
         there = g.tile_at(live.number, live.destination)
         if not there.exists():

@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Annotated, Any, ClassVar, Literal, cast
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, NonNegativeInt, ValidationError
 from pydantic_core import from_json
 
 from dbat.consts import (
@@ -267,6 +267,8 @@ def _as_tuple(v: object) -> object:
 
 
 type Triple = Annotated[tuple[int, int, int], BeforeValidator(_as_tuple)]
+# a Layout's wrap: how wide it is east to west and north to south where it wraps; 0, not that way
+type Wrap = Annotated[tuple[NonNegativeInt, NonNegativeInt], BeforeValidator(_as_tuple)]
 
 
 class ShapeFile(FileModel):
@@ -307,6 +309,7 @@ class AreaFile(FileModel):
     sector: str | None = None  # with one, every coordinate is a tile
     flags: list[str] = []
     destination: Triple = (0, 0, 0)
+    wrap: Wrap = (0, 0)  # (its tiles from 0:0)
     shapes: list[ShapeFile] = []
     overrides: list[OverrideFile] = []
     old_rooms: dict[str, int] = {}  # "x:y:z": the room the tile was made from
@@ -325,6 +328,7 @@ class StructurePrototypeFile(FileModel):
     sector: str | None = None
     flags: list[str] = []
     destination: Triple = (0, 0, 0)  # where it's entered
+    wrap: Wrap = (0, 0)  # (its tiles from 0:0)
     shapes: list[ShapeFile] = []
     overrides: list[OverrideFile] = []  # an exit to "#S:x:y:z": that tile of the Structure it's in
     capsule: int | None = None  # the capsule object deploy makes one from
@@ -646,10 +650,11 @@ def _fill_layout(
     layout.tile_name = f.tile_name
     layout.sector = None if f.sector is None else member_named(Sector, f.sector, "sector")
     layout.flags = _room_flags(f.flags)
-    layout.destination = _at(f.destination)
+    layout.wrap = f.wrap
+    layout.destination = _within_wrap(layout, _at(f.destination), "its destination")
     layout.shapes = [_shape(s) for s in f.shapes]
     for o in f.overrides:
-        at = _at(o.at)
+        at = _within_wrap(layout, _at(o.at), "the tile")
         if at in layout.overrides:
             raise BadDocument(f"the tile at {at} is overridden twice")
         override = layout.overrides[at] = _override(g, o, here)
@@ -663,6 +668,14 @@ def _fill_layout(
                 True,
                 f"SYSERR: dg_read_trigger: Trigger vnum #{n} asked for but non-existent! ({what}'s tile {at})",
             )
+
+
+def _within_wrap(layout: Area | Prototype, at: Coordinates, what: str) -> Coordinates:
+    """Coordinates of a Layout that wraps, which has its tiles from 0:0; BadDocument if they lie beyond."""
+    if layout.normal(at) != at:
+        width, height = layout.wrap
+        raise BadDocument(f"{what} at {at} lies beyond where it wraps (its tiles from 0:0, {width} by {height})")
+    return at
 
 
 def prototype_file_model(kind: GridKind) -> type[StructurePrototypeFile]:
@@ -680,7 +693,7 @@ def prototype_from_document(g: GameWorld, kind: GridKind, f: StructurePrototypeF
     p.capsule = None if f.capsule is None else obj_vnum(f.capsule)
     p.price = f.price
     if isinstance(f, VehiclePrototypeFile):
-        p.controls = None if f.controls is None else _at(f.controls)
+        p.controls = None if f.controls is None else _within_wrap(p, _at(f.controls), "its controls")
         p.fuel = f.fuel
         p.speed = f.speed
         p.warps = f.warps
@@ -926,6 +939,7 @@ def _layout_fields(layout: Area | Prototype) -> dict[str, Any]:
         "sector": None if layout.sector is None else name_of(layout.sector),
         "flags": flag_names(layout.flags),
         "destination": _triple(layout.destination),
+        "wrap": layout.wrap,
         "shapes": [_shape_file(s) for s in layout.shapes],
         "overrides": [_override_file(at, layout.overrides[at]) for at in sorted(layout.overrides)],
     }

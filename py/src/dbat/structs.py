@@ -699,12 +699,15 @@ class GameWorld(WorldEdits):
         return made
 
     def tile_at(self, area: int, at: Coordinates) -> Location:
-        """The place that is the tile at those coordinates of that Area (whether or not there is one)."""
-        return Location(self, None, GridRef(GridKind.AREA, area), at)
+        """The place that is the tile at those coordinates of that Area (whether or not there is one); where it wraps,
+        the coordinates taken back within it."""
+        return self.grid_tile(GridRef(GridKind.AREA, area), at)
 
     def grid_tile(self, grid: GridRef, at: Coordinates) -> Location:
-        """The place that is the tile at those coordinates of that Grid, of any kind (whether or not there is one)."""
-        return Location(self, None, grid, at)
+        """The place that is the tile at those coordinates of that Grid, of any kind (whether or not there is one);
+        where it wraps, the coordinates taken back within it."""
+        found = self.grid(grid)
+        return Location(self, None, grid, found.normal(at) if found is not None else at)
 
     def grid(self, ref: GridRef) -> Grid | None:
         """The Area, Structure or Vehicle of that kind and number, if there is one."""

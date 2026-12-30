@@ -131,10 +131,17 @@ _BUOYS = (("buoy1", "Buoy One", 1), ("buoy2", "Buoy Two", 2), ("buoy3", "Buoy Th
 
 
 def _bearing(origin: Location, target: Location) -> Direction | SearchResult:
-    """The compass way from one tile to another of the same Grid, as the crow flies (tiles aren't searched through
-    yet): straight along an axis within about 22 degrees of it, else the diagonal; up or down above or below."""
+    """The compass way from one tile to another of the same Grid, as the crow flies: straight along an axis within
+    about 22 degrees of it, else the diagonal; up or down above or below. Where the Grid wraps, the shorter way
+    round."""
     a, b = nn(origin.at), nn(target.at)
     dx, dy = b.x - a.x, b.y - a.y
+    grid = origin.world.grid(nn(origin.grid))
+    width, height = grid.wrap if grid is not None else (0, 0)
+    if width:
+        dx = (dx + width // 2) % width - width // 2
+    if height:
+        dy = (dy + height // 2) % height - height // 2
     if dx == 0 and dy == 0:
         return SearchResult.ALREADY_THERE if a.z == b.z else Direction.UP if b.z > a.z else Direction.DOWN
     ns = Direction.NORTH if dy > 0 else Direction.SOUTH

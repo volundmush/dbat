@@ -134,6 +134,14 @@ _NONE = Limits()
 
 _EXIT_FLAGS = _As(Exit, "exit_info")
 
+_WRAP = _As(
+    Area,
+    "wrap",
+    title="Wrap (width, height)",
+    help="How wide it is east to west and north to south where it wraps: a step off one edge comes in at the "
+    "other, its tiles from 0:0. 0: it doesn't wrap that way.",
+)
+
 # What a prototype has as an Area has it (its form is an Area's, without the zone and the old rooms)
 _LAYOUT = {
     "description": _As(Area, "description"),
@@ -141,6 +149,7 @@ _LAYOUT = {
     "sector": _As(Area, "sector", one_of=Sector),
     "flags": _As(Area, "flags", flags=RoomFlag),
     "destination": _As(title="Where it is entered (x, y, z)"),
+    "wrap": _WRAP,
     "shapes": _As(Area, "shapes"),
     "overrides": _As(Area, "overrides"),
 }
@@ -252,6 +261,7 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "sector": _As(Area, "sector", one_of=Sector),
         "flags": _As(Area, "flags", flags=RoomFlag),
         "destination": _As(Area, "destination"),
+        "wrap": _WRAP,
         "shapes": _As(Area, "shapes"),
         "overrides": _As(Area, "overrides"),
         "old_rooms": _As(title="Old rooms"),

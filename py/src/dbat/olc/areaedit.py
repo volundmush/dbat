@@ -67,6 +67,7 @@ fields(
     Field("sector", FieldKind.CHOICE, "Tile type", choices=Sector),
     Field("flags", FieldKind.FLAGS, "Room flags", choices=RoomFlag),
     Field("destination", FieldKind.TEXT, "Destination"),
+    Field("wrap", FieldKind.TEXT, "Wrap"),
     Field("shapes", FieldKind.LIST, "Shapes"),
     Field("overrides", FieldKind.LIST, "Overrides"),
 )
@@ -114,6 +115,19 @@ def _read_coordinates(word: str) -> Coordinates | None:
     if len(parts) != 3 or not all(p.lstrip("-").isdigit() for p in parts):
         return None
     return Coordinates(int(parts[0]), int(parts[1]), int(parts[2]))
+
+
+def _within(at: Coordinates, wrap: tuple[int, int]) -> bool:
+    """Whether coordinates lie within a wrap (from 0:0, as wide and high as it is where it wraps)."""
+    width, height = wrap
+    return (not width or 0 <= at.x < width) and (not height or 0 <= at.y < height)
+
+
+def _wrap_text(wrap: tuple[int, int]) -> str:
+    width, height = wrap
+    if not width and not height:
+        return "None"
+    return f"{width or 'no wrap'} east to west, {height or 'no wrap'} north to south"
 
 
 def _reach_text(shape: Shape) -> str:
@@ -222,6 +236,7 @@ class AreaEditor(Editor):
             f"@g5@n) Tile type   : @c{_sector_name(a.sector, 'None (tiles only in Shapes and overrides)')}@n\r\n"
             f"@g6@n) Room flags  : @c{_flags_name(a.flags, 'None')}@n\r\n"
             f"@g7@n) Destination : @c{a.destination}@n\r\n"
+            f"@g8@n) Wrap        : @c{_wrap_text(a.wrap)}@n\r\n"
             f"@gS@n) Shapes      : @c{len(a.shapes)}@n\r\n"
             f"@gO@n) Overrides   : @c{len(a.overrides)}@n\r\n"
             "@gQ@n) Quit\r\nEnter choice : "
@@ -251,6 +266,9 @@ class AreaEditor(Editor):
                 self.flags.show()
             case "7":
                 self.ask(self.set_destination, "Enter where #A<number> leads, as x:y:z : ")
+            case "8":
+                self.ask(self.set_wrap, "Enter how wide it is east to west and north to south where it wraps, "
+                         "as width height (0 for not that way) : ")  # fmt: skip
             case "s":
                 self.shapes_menu()
             case "o":
@@ -295,7 +313,24 @@ class AreaEditor(Editor):
         if at is None:
             self.send("That isn't x:y:z.\r\n")
         else:
-            self.area.destination = at
+            self.area.destination = self.area.normal(at)
+            self.changed = True
+        self.menu()
+
+    def set_wrap(self, line: str) -> None:
+        parts = line.replace("x", " ").replace(":", " ").split()
+        if len(parts) != 2 or not all(p.isdigit() for p in parts):
+            self.send("That isn't a width and a height.\r\n")
+            self.menu()
+            return
+        wrap = (int(parts[0]), int(parts[1]))
+        outside = [at for at in [*self.area.overrides, self.area.destination] if not _within(at, wrap)]
+        if outside:
+            self.send(f"@RWhere it wraps, its tiles are from 0:0: {', '.join(map(str, outside[:5]))} "
+                      f"{'lies' if len(outside) == 1 else 'lie'} beyond that. Move or delete "
+                      f"{'it' if len(outside) == 1 else 'them'} first.@n\r\n")  # fmt: skip
+        else:
+            self.area.wrap = wrap
             self.changed = True
         self.menu()
 
@@ -556,7 +591,7 @@ class AreaEditor(Editor):
                 self.send("That isn't x:y:z.\r\n")
                 self.overrides_menu()
                 return
-            at = found
+            at = self.area.normal(found)
         if at not in self.area.overrides:
             self.area.overrides[at] = TileOverride()
             self.changed = True
