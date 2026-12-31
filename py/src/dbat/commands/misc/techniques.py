@@ -275,15 +275,15 @@ _ASH_SIZES = (
     (5, 0.05, 4, 3, "@WThe ashes ripple with an intense aftershock of power.@n\r\n"),
 )
 
-# Where shimmer goes by name
+# Where shimmer goes by name: what's typed, and the named place (g.named_place())
 _SHIMMER_PLACES = (
-    ("planet-earth", 300),
-    ("planet-namek", 10222),
-    ("planet-frigid", 4017),
-    ("planet-vegeta", 2200),
-    ("planet-konack", 8006),
-    ("planet-aether", 12024),
-    ("afterlife", 6000),
+    ("planet-earth", "shimmer-earth"),
+    ("planet-namek", "shimmer-namek"),
+    ("planet-frigid", "shimmer-frigid"),
+    ("planet-vegeta", "shimmer-vegeta"),
+    ("planet-konack", "shimmer-konack"),
+    ("planet-aether", "shimmer-aether"),
+    ("afterlife", "shimmer-afterlife"),
 )
 
 
@@ -551,13 +551,13 @@ def _outpaced(ch: Character, vict: Character) -> bool:
     return ch.speed() + rand_number(g, 1, 100) < vict.speed() + rand_number(g, 1, 100)
 
 
-# The seas warp pool reaches: (the planet's key, already there, room)
+# The seas warp pool reaches: (the planet's key, already there, the named place: g.named_place())
 _WARP_SEAS = (
-    ("earth", "You are already on Earth!\r\n", 850),
-    ("frigid", "You are already on Frigid!\r\n", 4609),
-    ("kanassa", "You are already on Kanasssa!\r\n", 15100),
-    ("namek", "You are already on Namek!\r\n", 10904),
-    ("aether", "You are already on Aether!\r\n", 12252),
+    ("earth", "You are already on Earth!\r\n", "warp-pool-earth"),
+    ("frigid", "You are already on Frigid!\r\n", "warp-pool-frigid"),
+    ("kanassa", "You are already on Kanasssa!\r\n", "warp-pool-kanassa"),
+    ("namek", "You are already on Namek!\r\n", "warp-pool-namek"),
+    ("aether", "You are already on Aether!\r\n", "warp-pool-aether"),
 )
 
 
@@ -1350,9 +1350,13 @@ class CmdShimmer(Command):
         perc, skill = axion_dice(g, 0), 100
         to = NOWHERE
         tar: Character | None = None
-        place = next((room for name, room in _SHIMMER_PLACES if arg.lower() == name.lower()), None)
+        place = next((named for name, named in _SHIMMER_PLACES if arg.lower() == name.lower()), None)
         if place is not None:
-            to = g.at(place)
+            found = g.named_place(place)
+            if found is None:
+                ch.send("You can't find your way there.\r\n")
+                return
+            to = found
         else:
             tar = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
             if tar is None:
@@ -1894,9 +1898,13 @@ class CmdWarppool(Command):
                 "kanassa | namek | aether ]\r\n"
             )
             return
-        planet, already, room = sea
+        planet, already, place = sea
         if ch.location.planet == planet:
             ch.send(already)
+            return
+        to = g.named_place(place)
+        if to is None:
+            ch.send("You can't sense that sea.\r\n")
             return
 
         if prob > perc:
@@ -1932,7 +1940,7 @@ class CmdWarppool(Command):
         )
         ch.improve_skill(Skill.WARP_POOL, 1)
         ch.leave()
-        ch.put_at(g.at(room))
+        ch.put_at(to)
         act(
             "@CSuddenly a large whirlpool of flashing water begins to form nearby. After a few seconds @c$n@C pops out "
             "of the center of the pool! The water then return to normal a moment laterr...@n",

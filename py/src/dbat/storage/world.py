@@ -78,6 +78,7 @@ __all__ = [
     "load_content",
     "load_content_files",
     "load_landing_sites",
+    "load_named_places",
     "load_prototype_files",
     "load_prototypes",
     "load_zone_files",
@@ -358,6 +359,15 @@ def load_landing_sites(g: GameWorld) -> None:
         g.landing_sites[site.number] = site
     if g.landing_sites:
         mud_log(f"   {len(g.landing_sites)} landing sites.")
+
+
+def load_named_places(g: GameWorld) -> None:
+    """Every named place, from the database; LoadError if one names no place."""
+    for f in cast("list[world_json.NamedPlaceFile]", g.world_store.all("named_places")):
+        where = g.place_named(str(f.at))
+        if where is None:
+            raise LoadError(f"{DATABASE}: the named place {f.name!r}", 0, f"{f.at!r} isn't a place")
+        g.named_places[f.name] = where
 
 
 def save_landing_site(g: GameWorld, site: LandingSite) -> bool:

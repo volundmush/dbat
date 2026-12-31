@@ -26,7 +26,14 @@ from dbat.storage.rent import clean_all
 from dbat.storage.save_rooms import boot_save_rooms
 from dbat.storage.structures import load_structures
 from dbat.storage.text import load_context_help, load_help, load_levels, load_socials, load_text_pages
-from dbat.storage.world import load_areas, load_content, load_landing_sites, load_prototypes, load_zones
+from dbat.storage.world import (
+    load_areas,
+    load_content,
+    load_landing_sites,
+    load_named_places,
+    load_prototypes,
+    load_zones,
+)
 from dbat.structs import GameWorld
 from dbat.systems.guild import assign_the_guilds
 from dbat.systems.player_index import clean_pfiles
@@ -202,6 +209,7 @@ def boot_world(g: GameWorld) -> None:
     load_zones(g)
     load_areas(g)
     load_landing_sites(g)
+    load_named_places(g)
     load_prototypes(g, GridKind.STRUCTURE)
     load_prototypes(g, GridKind.VEHICLE)
 

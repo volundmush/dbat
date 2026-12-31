@@ -22,12 +22,13 @@ from pydantic import BaseModel, ValidationError
 from dbat.consts import MAP_COLS, MAP_ROWS
 from dbat.olc.cedit import CEDIT_OPTIONS, OptionType
 from dbat.storage.character_json import PlayerIndexDocument
-from dbat.storage.content_json import ShopFile
+from dbat.storage.content_json import ShopFile, TriggerPrototypeFile
 from dbat.storage.kept_json import SavedRoomDocument
 from dbat.storage.world_json import (
     AreaFile,
     ExitFile,
     LandingSiteFile,
+    NamedPlaceFile,
     OverrideFile,
     RoomFile,
     StructurePrototypeFile,
@@ -43,6 +44,7 @@ __all__ = [
     "Planet",
     "RegionArea",
     "Rooms",
+    "ScriptLine",
     "Settled",
     "SpaceArea",
     "Spec",
@@ -117,6 +119,17 @@ class RegionArea:
 
 
 @dataclass(frozen=True)
+class ScriptLine:
+    """A trigger's script line (from 1) changed: it must be `was` (its indentation aside), or the spec is out of date
+    and the migration stops; it becomes `now`, indented as it was."""
+
+    trigger: int
+    line: int
+    was: str
+    now: str
+
+
+@dataclass(frozen=True)
 class Spec:
     zones: Sequence[NewZone] = ()  # the zones to make
     parents: Mapping[ZoneRef, ZoneRef | None] = field(default_factory=dict[ZoneRef, ZoneRef | None])  # zone: its parent
@@ -125,6 +138,7 @@ class Spec:
     )  # zone: its settings to change, by name (world_json.ZoneSettings)
     moved: Mapping[RoomRef, ZoneRef] = field(default_factory=dict[RoomRef, ZoneRef])  # rooms: the zone they go to
     deleted: Sequence[RoomRef] = ()  # the rooms to delete
+    scripts: Sequence[ScriptLine] = ()  # triggers' lines to change, before the rooms are made tiles
     areas: Sequence[RegionArea] = ()  # regions made Areas, after the rest (each in its own zone)
     space: SpaceArea | None = None  # space made an Area, after the rest
 
@@ -139,6 +153,7 @@ class Applied:
     rooms_moved: int = 0
     rooms_deleted: int = 0
     moved: list[str] = field(default_factory=list[str])  # each room moved, and where to
+    scripts: list[str] = field(default_factory=list[str])  # each script line changed
     problems: list[str] = field(default_factory=list[str])  # where the spec is wrong
     deleted: set[int] = field(default_factory=set[int])  # the rooms deleted
 
@@ -193,7 +208,7 @@ def _overrides(what: str, overrides: list[OverrideFile]) -> Iterator[PlaceSlot]:
 
 def place_slots(documents: dict[WorldKind, list[BaseModel]]) -> Iterator[PlaceSlot]:
     """Every place the world's documents hold: the rooms' exits, the zones' orbits, warp points and launches, the
-    Areas' and prototypes' tiles' exits, the landing sites, the shops' rooms and the start rooms."""
+    Areas' and prototypes' tiles' exits, the landing sites, the named places, the shops' rooms and the start rooms."""
     for zone in cast("list[ZoneFile]", documents.get("zones", [])):
         for name in _ZONE_PLACES:
             yield _attribute(f"zone {zone.number}'s {name.replace('_', ' ')}", zone, name)
@@ -206,6 +221,8 @@ def place_slots(documents: dict[WorldKind, list[BaseModel]]) -> Iterator[PlaceSl
             yield from _overrides(f"{kind.replace('_', ' ').removesuffix('s')} {proto.number}", proto.overrides)
     for site in cast("list[LandingSiteFile]", documents.get("landing_sites", [])):
         yield _attribute(f"landing site {site.number} ({site.name})", site, "at")
+    for named in cast("list[NamedPlaceFile]", documents.get("named_places", [])):
+        yield _attribute(f"the named place {named.name}", named, "at")
     for shop in cast("list[ShopFile]", documents.get("shops", [])):
         for i in range(len(shop.rooms)):
             yield _item(f"shop {shop.number}'s rooms", shop.rooms, i)
@@ -367,6 +384,28 @@ def _check_regions(spec: Spec, world: _World, deleted: set[int]) -> None:
                 taken[n] = what
 
 
+def _change_scripts(spec: Spec, documents: dict[WorldKind, list[BaseModel]], applied: Applied) -> None:
+    """Each ScriptLine's line changed, if it is as the rule says it was."""
+    triggers = {t.number: t for t in cast("list[TriggerPrototypeFile]", documents.get("triggers", []))}
+    for rule in spec.scripts:
+        what = f"trigger {rule.trigger}'s line {rule.line}"
+        trigger = triggers.get(rule.trigger)
+        if trigger is None:
+            applied.problems.append(f"{what}: there is no trigger {rule.trigger}")
+            continue
+        lines = trigger.script.split("\n")
+        if not 1 <= rule.line <= len(lines):
+            applied.problems.append(f"{what}: it has {len(lines)} lines")
+            continue
+        line = lines[rule.line - 1]
+        if line.strip() != rule.was.strip():
+            applied.problems.append(f"{what} isn't {rule.was.strip()!r} but {line.strip()!r}: the rule is out of date")
+            continue
+        lines[rule.line - 1] = line[: len(line) - len(line.lstrip())] + rule.now.strip()
+        trigger.script = "\n".join(lines)
+        applied.scripts.append(f"{what} ({trigger.name}): {rule.now.strip()}")
+
+
 def apply_spec(spec: Spec, documents: dict[WorldKind, list[BaseModel]]) -> Applied:
     """The world's documents changed in place by spec, as the module says; what it did, and what was wrong."""
     applied = Applied()
@@ -401,6 +440,7 @@ def apply_spec(spec: Spec, documents: dict[WorldKind, list[BaseModel]]) -> Appli
     deleted = {r.number for ref in spec.deleted for _, r in world.rooms(ref, f"deleting {_show(ref)}")}
     applied.deleted = deleted
     _check_regions(spec, world, deleted)
+    _change_scripts(spec, documents, applied)
     for ref, to in spec.moved.items():
         what = f"moving {_show(ref)}"
         target = world.zone(to, what)

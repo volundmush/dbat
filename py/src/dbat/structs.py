@@ -585,6 +585,7 @@ class GameWorld(WorldEdits):
     areas: dict[int, Area] = field(default_factory=lambda: {})  # by number (entities/areas.py)
     next_area: int = 1  # the next new Area's number: one is never used again
     landing_sites: dict[int, LandingSite] = field(default_factory=lambda: {})  # by number (entities/landing.py)
+    named_places: dict[str, Location] = field(default_factory=lambda: {})  # by name: named_place()
     structure_prototypes: Prototypes = field(default_factory=lambda: Prototypes(GridKind.STRUCTURE))
     vehicle_prototypes: Prototypes = field(default_factory=lambda: Prototypes(GridKind.VEHICLE))
     structures: Instances = field(default_factory=lambda: Instances(GridKind.STRUCTURE))  # (entities/structures.py)
@@ -761,6 +762,14 @@ class GameWorld(WorldEdits):
             return self.grid_tile(ref, Coordinates(*at))
         grid = self.grid(ref)
         return self.grid_tile(ref, grid.destination) if grid is not None else None
+
+    def named_place(self, name: str) -> Location | None:
+        """The place the game sends someone to by that name ("shimmer-namek", world/named_places.json), whether or not
+        there is one there (a room may be made after); None, having logged it, if no place has the name."""
+        where = self.named_places.get(name)
+        if where is None:
+            mud_log(f"SYSERR: no place is named {name!r} (world/named_places.json)")
+        return where
 
     def find_location(self, word: str) -> Location | None:
         """The place a whole word names, as someone typed it: a room, as "300" or "#R300", or a tile of an Area, as

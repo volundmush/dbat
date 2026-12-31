@@ -5,7 +5,8 @@ world as files.
 
 The files are as they were: a zone and its rooms a file (world/zones/<number>.json); each kind of content, which
 belongs to no zone, a file a hundred numbers (world/mobs/<number // 100>.json and the rest, in number order: as a zone
-of a hundred had them; any file is read); an Area or a prototype a file, with index.json for the next number. The
+of a hundred had them; any file is read); an Area or a prototype a file, with index.json for the next number; every
+named place one file, world/named_places.json, by name. The
 game's tables (M1b) are their old files: text/help/help.hlp (read from every file text/help/index lists),
 misc/socials.new (read from the old form if the configuration says), etc/assemblies, etc/config and the text pages
 (text/motd and the rest); and (M2c) etc/levels, text/contexthelp and misc/xnames."""
@@ -29,6 +30,7 @@ from dbat.consts import (
     HLP_PREFIX,
     INDEX_FILE,
     LANDING_FILES,
+    NAMED_PLACES_FILE,
     SOCMESS_FILE,
     SOCMESS_FILE_NEW,
     STRUCTURE_PROTOTYPE_FILES,
@@ -128,6 +130,13 @@ def read_world_files(data: Path) -> tuple[dict[WorldKind, list[BaseModel]], dict
         index = data / folder / "index.json"
         if index.exists():
             following[kind] = world_json.index_loads(str(index), read_file(str(index)))
+    named = data / NAMED_PLACES_FILE
+    if named.exists():
+        places = cast("world_json.NamedPlacesFile", _parsed(world_json.NamedPlacesFile, named)).places
+        if len({p.name for p in places}) < len(places):
+            raise LoadError(str(named), 0, "a name is there twice")
+        ordered: list[world_json.NamedPlaceFile] = sorted(places, key=lambda p: p.name)
+        documents["named_places"] = list[BaseModel](ordered)
     documents |= read_game_files(data, documents["triggers"], documents["objects"])
     return documents, following
 
@@ -163,6 +172,12 @@ def write_world_files(store: WorldStore, data: Path) -> None:
         following = store.counter(kind)
         if following is not None:
             _write(data / folder / "index.json", world_json.index_dumps(following), written)
+    places = cast("list[world_json.NamedPlaceFile]", store.all("named_places"))
+    if places:
+        held = world_json.NamedPlacesFile(format=1, places=sorted(places, key=lambda p: p.name))
+        _write(data / NAMED_PLACES_FILE, world_json.document_text(held), written)
+    elif (data / NAMED_PLACES_FILE).exists():
+        os.remove(data / NAMED_PLACES_FILE)
     for folder in (ZONE_FILES, *(content_folder(k) for k in CONTENT_KINDS), *(f for f, _ in _LAYOUTS.values())):
         for _, path in _numbered(data / folder):
             if path not in written:

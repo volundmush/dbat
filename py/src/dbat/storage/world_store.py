@@ -16,6 +16,7 @@ type WorldKind = Literal[
     "zones",
     "areas",
     "landing_sites",
+    "named_places",
     "structure_prototypes",
     "vehicle_prototypes",
     "triggers",

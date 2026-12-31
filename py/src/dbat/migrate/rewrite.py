@@ -2,11 +2,11 @@
 when it becomes a tile (a pod's or capsule house's room, made one of a Vehicle or Structure); deleted when the spec
 deletes it.
 
-- **Places** (exits, zones' orbits, warp points and launches, landing sites, shops' rooms, a Structure's or Vehicle's
-  standing): a moved room's become its tile, but for a Structure or Vehicle prototype's (each one made of it would
-  lead to the same tile) and the exits of rooms done with (made tiles, or a deleted pod's). The configuration's rooms
-  and an object's values (a portal's destination, a hatch's outside...) hold a room's number only: a moved room's are
-  left, and listed, but for objects taken out of play (the old ships and houses).
+- **Places** (exits, zones' orbits, warp points and launches, landing sites, named places, shops' rooms, a Structure's
+  or Vehicle's standing): a moved room's become its tile, but for a Structure or Vehicle prototype's (each one made of
+  it would lead to the same tile) and the exits of rooms done with (made tiles, or a deleted pod's). The
+  configuration's rooms and an object's values (a portal's destination, a hatch's outside...) hold a room's number
+  only: a moved room's are left, and listed, but for objects taken out of play (the old ships and houses).
 - **Scripts:** a room a command names (at, teleport, goto, zoneecho, door, and load's for a mob, each in its m, o and w
   forms, and all but goto as the owner's own, %teleport%), or a `%findmob.N(...)%` or `%findobj.N(...)%`, becomes the
   tile; a comparison of where someone or something is with a room, `%actor.room.vnum% == N`, becomes one of the place,
@@ -52,8 +52,8 @@ SELF_COMPARED = "a comparison of the room's own number"
 
 # what can name a room, of the world's documents and the state's (but the players', dbat/migrate/rules.py's)
 NAMING: tuple[WorldKind, ...] = (
-    "zones", "areas", "structure_prototypes", "vehicle_prototypes", "landing_sites", "shops", "config", "triggers",
-    "objects", "rents", "saved_rooms", "structures", "vehicles",
+    "zones", "areas", "structure_prototypes", "vehicle_prototypes", "landing_sites", "named_places", "shops", "config",
+    "triggers", "objects", "rents", "saved_rooms", "structures", "vehicles",
 )  # fmt: skip
 
 

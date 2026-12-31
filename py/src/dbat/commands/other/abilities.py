@@ -1722,14 +1722,14 @@ class CmdBarrier(Command):
         ch.con_cooldown = 20
 
 
-# Where instant transmission can take you without a target
+# Where instant transmission can take you without a target: what's typed, and the named place (g.named_place())
 _PLANETS_BY_KI = (
-    ("planet-earth", 300),
-    ("planet-namek", 10222),
-    ("planet-frigid", 4017),
-    ("planet-vegeta", 2200),
-    ("planet-konack", 8006),
-    ("planet-aether", 12024),
+    ("planet-earth", "transmission-earth"),
+    ("planet-namek", "transmission-namek"),
+    ("planet-frigid", "transmission-frigid"),
+    ("planet-vegeta", "transmission-vegeta"),
+    ("planet-konack", "transmission-konack"),
+    ("planet-aether", "transmission-aether"),
 )
 
 _SELF_TRANSMISSION = (
@@ -1812,9 +1812,13 @@ class CmdInstant(Command):
 
         to = NOWHERE
         tar: Character | None = None
-        planet = next((room for name, room in _PLANETS_BY_KI if arg.lower() == name.lower()), None)
+        planet = next((place for name, place in _PLANETS_BY_KI if arg.lower() == name.lower()), None)
         if planet is not None:
-            to = g.at(planet)
+            found = g.named_place(planet)
+            if found is None:
+                ch.send("You can't sense that planet's ki.\r\n")
+                return
+            to = found
         else:
             tar = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
             if tar is None:

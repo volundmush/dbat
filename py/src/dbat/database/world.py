@@ -49,6 +49,7 @@ from dbat.storage.world_json import (
     GiveFile,
     LandingSiteFile,
     MobFile,
+    NamedPlaceFile,
     ObjectFile,
     OverrideFile,
     PutFile,
@@ -145,6 +146,8 @@ KINDS: dict[WorldKind, Spec] = {
     ),
     "areas": _layout("areas", "area", AreaFile, {"zone": Ref("zones")}),
     "landing_sites": Spec("landing_sites", LandingSiteFile, fixed={"format": 1}, places=frozenset({"at"})),
+    # (its place as it's written, not a room's row: a room may be made after, as the drivers' scenes do)
+    "named_places": Spec("named_places", NamedPlaceFile, key="name"),
     "structure_prototypes": _layout(
         "structure_prototypes", "structure_prototype", StructurePrototypeFile, {"capsule": _CAPSULE}
     ),

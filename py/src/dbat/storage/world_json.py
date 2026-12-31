@@ -63,6 +63,8 @@ __all__ = [
     "ExtraFile",
     "FileModel",
     "LandingSiteFile",
+    "NamedPlaceFile",
+    "NamedPlacesFile",
     "RoomDocument",
     "StructurePrototypeFile",
     "VehiclePrototypeFile",
@@ -257,6 +259,21 @@ class LandingSiteFile(FileModel):
     flyers: bool = True
     ships: bool = True
     pad: str | None = None  # a ship's landing pad: landed on by this code, and not listed by name
+
+
+class NamedPlaceFile(FileModel):
+    """A place the game sends someone to by its name (g.named_place()): "shimmer-namek", where shimmer's planet-namek
+    leads. Each way there has its own, as they lead to different places on the same planet."""
+
+    name: str
+    at: int | str  # a room's number (whether or not there is one yet), or a tile as "#A2:59:399:2", or "#A2"
+
+
+class NamedPlacesFile(FileModel):
+    """world/named_places.json: every named place, by name."""
+
+    format: Literal[1]
+    places: list[NamedPlaceFile] = []
 
 
 def _as_tuple(v: object) -> object:

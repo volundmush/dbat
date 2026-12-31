@@ -118,7 +118,8 @@ def report_text(done: Migrated) -> str:
                   "know (" + ", ".join(f"#{n}" for n in done.commoners) + ")", ""]  # fmt: skip
     if done.imported is not None:
         lines += ["The import:", f"  planet flags: {done.imported.planets.text()}"]
-        lines += [f"  landing: {done.imported.landing.text()}", f"  houses: {done.imported.save_rooms.text()}", ""]
+        lines += [f"  landing: {done.imported.landing.text()}", f"  houses: {done.imported.save_rooms.text()}"]
+        lines += [f"  named places: {done.imported.named_places} made from the old code's rooms", ""]
     if done.applied is not None:
         a = done.applied
         lines += [
@@ -127,6 +128,7 @@ def report_text(done: Migrated) -> str:
             "",
         ]
         lines += _listed("Rooms moved", a.moved)
+        lines += _listed("Script lines changed", a.scripts)
         lines += _listed("Wrong in the spec", a.problems)
     if done.settled is not None:
         lines += _listed("In a deleted room, now where mortals start", done.settled.to_start)

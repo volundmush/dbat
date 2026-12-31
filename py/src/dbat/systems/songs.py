@@ -15,6 +15,7 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.location import Location
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum
@@ -44,22 +45,22 @@ UNSKILLED = "You do not possess the skill to play such a song!\r\n"
 
 @dataclass(frozen=True, slots=True)
 class _Destination:
-    """Where each Teleportation Melody takes its listeners"""
+    """Where each Teleportation Melody takes its listeners: the named place (g.named_place())"""
 
     song: Song
     planet: str
-    room: int
+    place: str
 
 
 DESTINATIONS = (
-    _Destination(Song.TELEPORT_EARTH, "Earth", 300),
-    _Destination(Song.TELEPORT_FRIGID, "Frigid", 4047),
-    _Destination(Song.TELEPORT_VEGETA, "Vegeta", 2234),
-    _Destination(Song.TELEPORT_NAMEK, "Namek", 10182),
-    _Destination(Song.TELEPORT_ARLIA, "Arlia", 16087),
-    _Destination(Song.TELEPORT_KANASSA, "Kanassa", 14910),
-    _Destination(Song.TELEPORT_KONACK, "Konack", 8003),
-    _Destination(Song.TELEPORT_AETHER, "Aether", 12025),
+    _Destination(Song.TELEPORT_EARTH, "Earth", "song-teleport-earth"),
+    _Destination(Song.TELEPORT_FRIGID, "Frigid", "song-teleport-frigid"),
+    _Destination(Song.TELEPORT_VEGETA, "Vegeta", "song-teleport-vegeta"),
+    _Destination(Song.TELEPORT_NAMEK, "Namek", "song-teleport-namek"),
+    _Destination(Song.TELEPORT_ARLIA, "Arlia", "song-teleport-arlia"),
+    _Destination(Song.TELEPORT_KANASSA, "Kanassa", "song-teleport-kanassa"),
+    _Destination(Song.TELEPORT_KONACK, "Konack", "song-teleport-konack"),
+    _Destination(Song.TELEPORT_AETHER, "Aether", "song-teleport-aether"),
 )
 
 
@@ -173,7 +174,7 @@ def _play_shielding(ch: Character, vict: Character, skill: int) -> None:
     ch.lose_ki(ch.percent_of_maximum_ki(0.02) + skill, 0)
 
 
-def _teleport_listener(ch: Character, vict: Character, to: _Destination) -> None:
+def _teleport_listener(ch: Character, vict: Character, to: _Destination, where: Location) -> None:
     act_triple(
         ActMessages(
             f"@CYour Teleportation Melody has transported @c$N@C to {to.planet} in a flash!@n",
@@ -186,7 +187,7 @@ def _teleport_listener(ch: Character, vict: Character, to: _Destination) -> None
         vict,
     )
     vict.leave()
-    vict.put_at(vict.world.at(to.room))
+    vict.put_at(where)
 
 
 def _resolve_song(ch: Character) -> None:
@@ -210,6 +211,12 @@ def _resolve_song(ch: Character) -> None:
     act(f"@c$n@C continues playing @y'@Y{_song_name(song)}@y'@C.@n", ch)
 
     teleport = _destination_of(song)
+    where = g.named_place(teleport.place) if teleport is not None else None
+    if teleport is not None and where is None:
+        ch.send(f"Your song can't find its way to {teleport.planet}.\r\n")
+        act(_STOPS, ch)
+        ch.song = None
+        return
     for vict in ch.location.people:
         if song == Song.SAFETY:
             if vict is ch or grouped_with(ch, vict):
@@ -228,14 +235,14 @@ def _resolve_song(ch: Character) -> None:
                 _play_shielding(ch, vict, skill)
             if _out_of_ki(ch):
                 return
-        elif teleport is not None and vict is not ch and grouped_with(ch, vict):
-            _teleport_listener(ch, vict, teleport)
+        elif teleport is not None and where is not None and vict is not ch and grouped_with(ch, vict):
+            _teleport_listener(ch, vict, teleport, where)
 
     # The player goes last
-    if teleport is None:
+    if teleport is None or where is None:
         return
     ch.leave()
-    ch.put_at(g.at(teleport.room))
+    ch.put_at(where)
     ch.song = None
     act(
         (

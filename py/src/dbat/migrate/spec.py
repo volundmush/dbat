@@ -15,6 +15,9 @@ What they can say (dbat/migrate/rules.py):
 - deleted: rooms to delete. Anything that still leads to one (an exit, a landing site, a shop, a start room) stops
   the migration, listed in the report, until the spec or the world changes.
       [Rooms(9900, 9999), 4321]
+- scripts: a trigger's line changed, which must be as the rule says it was (else the migration stops): before the
+  regions are made Areas, for a test the rewriting can't change (a room's number compared by order).
+      ScriptLine(13309, 5, was="if %actor.room.vnum% < 10000", now="if %actor.room.planet% != namek")
 - areas: a region's rooms made one Area of a zone, exactly (dbat/migrate/areas.py): laid out by their compass exits
   from start, put at `at`, within the wrap; an exit that disagrees with the layout stops it, unless fixed to the grid
   (to_grid). The zones left with no rooms, and holding no zone or Area, are deleted.
@@ -31,7 +34,7 @@ every room's resets are checked to run as they did (dbat/migrate/finish.py)."""
 from __future__ import annotations
 
 from dbat.legacy.landing import ORBITS
-from dbat.migrate.rules import NewZone, Planet, RegionArea, Rooms, SpaceArea, Spec
+from dbat.migrate.rules import NewZone, Planet, RegionArea, Rooms, ScriptLine, SpaceArea, Spec
 
 __all__ = ["SPEC"]
 
@@ -50,6 +53,7 @@ SPEC = Spec(
         203: {"name": "Space: spare objects"},
         204: {"name": "Ship windows and controls"},
         206: {"name": "Saiyan pods"},
+        100: {"name": "Namekian Ocean"},  # Namek's surface, its Area (its rooms were "Namek: Miscellaneous")
     },
     moved={
         Rooms(60, 65): BLUE_WORMHOLE,
@@ -57,6 +61,15 @@ SPEC = Spec(
         **{room: (LOW_VEGETA_ORBIT if key == "vegeta" else Planet(key)) for key, room in ORBITS.items()},
     },
     deleted=[],
+    scripts=[
+        # the Ajissa Plant Trigger's test of being on Namek, by its rooms' numbers: false on its tiles
+        ScriptLine(
+            13309,
+            5,
+            was="elseif (%actor.room.vnum% > 11999 || %actor.room.vnum% < 10000)",
+            now="elseif %actor.room.planet% != namek",
+        ),
+    ],
     areas=[
         # Namek's surface: 40 by 40 rooms that wrap every way, in zones 100 to 115 (101 to 115 are deleted, left empty)
         RegionArea(

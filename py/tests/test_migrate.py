@@ -283,6 +283,7 @@ def test_every_place_a_document_holds_is_looked_at() -> None:
         ("ZoneFile", "warp_point"),
         ("ZoneFile", "launch_from"),
         ("LandingSiteFile", "at"),
+        ("NamedPlaceFile", "at"),
         ("ShopFile", "rooms"),
         ("StructureFile", "standing"),  # a Structure's or Vehicle's, which are the game's state, not its world: M8's
         ("StructureFile", "stood"),

@@ -7,7 +7,8 @@ into the database, in place of the world it had:
 The database is dbat.sqlite3 in DATA_DIR, or the one the settings name (dbat/settings.py), or --database's. The whole
 world goes in, or none of it; then each kind is read back and compared with its files. The old world's planet room
 flags go in as planet zones (storage/planets.py), and its tables of where to land, launch and warp as landing sites
-and the planets' settings (storage/landing.py); each room an old house record names (etc/hcontrol) becomes a Save
+and the planets' settings (storage/landing.py), and the places its code named by a room's number as named places
+(storage/named_places.py); each room an old house record names (etc/hcontrol) becomes a Save
 Room (storage/save_rooms.py). The files are left as they are, and it can be run again: the
 accounts and everything else in the database stay. Shut the game down first."""
 
@@ -26,6 +27,7 @@ from dbat.database.world import SqlWorld
 from dbat.load_error import LoadError
 from dbat.settings import SettingsError, load_settings
 from dbat.storage.landing import LandingMade, landing_from_tables
+from dbat.storage.named_places import named_places_from_tables
 from dbat.storage.planets import PlanetsMade, planets_from_flags
 from dbat.storage.save_rooms import SaveRoomsMade, save_rooms_from_houses
 from dbat.storage.world_files import read_world_files
@@ -44,6 +46,7 @@ class Imported:
     planets: PlanetsMade  # what the planet flags made
     landing: LandingMade  # what the old landing tables made
     save_rooms: SaveRoomsMade  # what the old house records made
+    named_places: int = 0  # the old named places made (those the files didn't have)
 
 
 def import_world(data_dir: Path, database: Path | None = None) -> Imported:
@@ -63,10 +66,11 @@ def read_world(data_dir: Path) -> tuple[dict[WorldKind, list[BaseModel]], dict[W
     planets = planets_from_flags(documents)
     landing = landing_from_tables(documents)
     save_rooms = save_rooms_from_houses(documents, data_dir)
+    named = named_places_from_tables(documents)
     return (
         documents,
         following,
-        Imported({kind: len(docs) for kind, docs in documents.items()}, planets, landing, save_rooms),
+        Imported({kind: len(docs) for kind, docs in documents.items()}, planets, landing, save_rooms, named),
     )
 
 
@@ -104,6 +108,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Landing: {imported.landing.text()}.")
     if imported.save_rooms:
         print(f"Houses: {imported.save_rooms.text()}.")
+    if imported.named_places:
+        print(f"Named places: {imported.named_places} made from the old code's rooms.")
     return 0
 
 

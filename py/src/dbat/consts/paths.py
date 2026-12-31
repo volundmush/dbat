@@ -61,6 +61,7 @@ __all__ = [
     "MOB_FILES",
     "MOB_PREFIX",
     "MOTD_FILE",
+    "NAMED_PLACES_FILE",
     "NEWS_FILE",
     "NEW_OBJ_FILES",
     "OBJECT_FILES",
@@ -140,6 +141,7 @@ AREA_FILES: Final = "world/areas/"  # an Area a file, <number>.json, and index.j
 STRUCTURE_PROTOTYPE_FILES: Final = "world/structure_prototypes/"  # as the Areas' (entities/structures.py)
 VEHICLE_PROTOTYPE_FILES: Final = "world/vehicle_prototypes/"
 LANDING_FILES: Final = "world/landing/"  # a landing site a file, <number>.json (entities/landing.py)
+NAMED_PLACES_FILE: Final = "world/named_places.json"  # every named place, by name (g.named_place())
 # the world's content, a file a zone, <zone>.json (storage/content_json.py); the old files are MOB_PREFIX and the rest
 MOB_FILES: Final = "world/mobs/"
 OBJECT_FILES: Final = "world/objects/"
