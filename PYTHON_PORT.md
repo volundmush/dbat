@@ -30,7 +30,9 @@ change the description here and drop its plan; git has the rest. Only Andrew mar
 - **The switch is ready to rehearse:** `dbat.migrate` makes the whole database of the live game's old files in one
   step, re-runnable, with a report and a rehearsal; the players' pods and capsule houses become Vehicles and
   Structures. README.md has the nightly run and switch day. Its rules (`migrate/spec.py`) make space one Area of zone
-  200, "Space", and move the wormholes and Low Orbits to zones of their own; the rest of the world comes over as it is.
+  200, "Space", and move the wormholes and Low Orbits to zones of their own; Namek's surface becomes one Area that
+  wraps, of zone 100, "Namekian Ocean"; the rest of the world comes over as it is. `dbat.migrate.survey` shows what
+  else could be an Area.
 - **Not started:** GMCP and other structured data, the new character creation, permanent ids, and a world that
   persists.
 
@@ -117,8 +119,8 @@ Under `py/src/dbat`:
 - **The JSON files are for import and export:** `dbat.convert_world` and `dbat.convert_content` make them from the old
   files, once; `dbat.import_world` puts them in the database (the whole world replaced, or nothing), and
   `dbat.export` writes the database's world back out as the same files, byte for byte. One file a zone
-  (`world/zones/<number>.json`), each kind of content a file a zone (a zone's range says which), an Area or prototype
-  a file; help, socials, assemblies, the configuration and the text pages in their old files (help all in
+  (`world/zones/<number>.json`), each kind of content a file a hundred numbers (`world/mobs/<n // 100>.json`: they
+  belong to no zone), an Area or prototype a file, the named places one file (`world/named_places.json`); help, socials, assemblies, the configuration and the text pages in their old files (help all in
   `text/help/help.hlp`). The tests' world is converted and imported each time it is used, and the drivers compare it
   as files.
 - **So are the players** (`database/state.py`, `storage/character_json.py`): a player's file is a document with a
@@ -157,8 +159,18 @@ Under `py/src/dbat`:
   controls and ship objects leave the rent files and Save Rooms, and the converted rooms' resets; what names their
   rooms names their tiles (a script's room, as `wteleport %actor% #V1:0:1:0`, and `%actor.room.vnum% == N` as
   `%actor.place% == #V1:0:1:0`); a value or the configuration, holding a room's number only, is listed. The world's
-  other ships (hatches loaded by resets in 15 zones) stay as they are until the grid is converted; so does the spec,
-  empty.
+  other ships (hatches loaded by resets in 15 zones) stay as they are until the grid is converted.
+  - **A region of the spec's** (`RegionArea`: rooms, zone, start, where it goes, wrap, exits fixed to the grid) becomes
+    one Area of its zone, exactly: each tile as its room was, in everything, checked tile by tile (`dbat.convert_area`,
+    by the steps space's goes through too, `migrate/areas.py`). An exit that disagrees with the layout stops it unless
+    fixed; so do a Save Room among the rooms and a room with a special procedure. A `ScriptLine` changes a trigger's
+    line, only if it is as the rule says.
+  - **Last** (`migrate/finish.py`): the search marks come off every room, every empty zone is deleted (a player's OLC
+    zone so deleted is cleared), and every room's resets must run as often as before (the same lifespan and reset
+    mode), or it stops.
+  - **The survey,** `python -m dbat.migrate.survey NEW_FILE`, writes `survey.txt` beside it: clusters of open ground (a
+    look 5 rooms or more have, joined by exits that lead back) and every zone, measured as the Area they would make,
+    ranked by the rooms each override stands for. Picking the next region is a spec change.
 - **So is the rest of `etc/`** (`storage/etc_json.py`): the clock, the toplist, the bans, the disabled commands, the
   mail, the auction and the boards, each a document by name with its lists as rows, read and
   checked the same way (live's all read by name); the logs players write to (`storage/reports.py`), an entry a row, an
@@ -166,8 +178,11 @@ Under `py/src/dbat`:
   the invalid names. The game still reads and writes each as its file's text. The server's logs stay files, and so do
   `etc/clan` and `misc/messages`, which neither the C++ nor the port reads.
 - **A room knows its zone** (`room.zone`, changed with `move_to_zone()`, or in `redit`), whatever its number. A
-  zone's number range is only for its mobs, objects, shops, guilds and triggers, and for new rooms; a zone may have
-  none (`zone.numbers` is None: one that only holds others).
+  zone's number range is only where its new rooms are numbered, and what the list commands list; a zone may have
+  none (`zone.numbers` is None: one that only holds others). A zone holds rooms, Areas and zones; one with none is
+  empty.
+- **Mobs, objects, shops, guilds and triggers belong to no zone:** any Builder may edit any of them
+  (`can_edit_prototype`), each is saved by itself, and they are numbered up to 2147483647.
 - **Zones nest** (`entities/zone.py`): a zone's `parent` (a foreign key in the database, none if the parent is
   deleted), `children()` and `ancestry()`. A zone holds what its parents hold where it says nothing: its flags
   (`zone.flagged(flag, inherit=True)`), its gravity (given at boot to its rooms that have none of their own), and the
@@ -202,7 +217,10 @@ Under `py/src/dbat`:
   are worked out from the tiles next door. A Tile is made when someone or something comes, and forgotten when nothing
   there matters. Areas are `world/areas/<number>.json`, belong to a zone, and are edited with `areaedit` or the admin
   panel. An override's exit to `#A:1:0:0` leads to that tile of the Area it's in, and its resets are run by the zone's
-  reset after its rooms'. A Shape or override may have a map mark (`display`: one character with its colour, `@GE`),
+  reset after its rooms'. A Layout (an Area's, or a Structure's or Vehicle's prototype's) may wrap (`wrap`: width
+  and height, 0 for not that way, its tiles from 0:0): a step off one edge comes in at the other, a place beyond the
+  edge is the tile it wraps to, and the radar, the bearing and tracking go across the seam. A Shape or override may
+  have a map mark (`display`: one character with its colour, `@GE`),
   which the radar draws (`systems/maputils.py`), one character a tile, with fixed stars on plain ones. A place in a zone
   flagged SPACE_MAP, or a zone in one, shows the radar where `look` would show the map.
 - **A tile runs triggers as a room does** (`dg/owners.py` `TileOwner`): its override's, a Structure's or Vehicle's
@@ -211,11 +229,20 @@ Under `py/src/dbat`:
   fire after its zone's reset, a Structure's once as it's made. Its UID is its Location, `#A2:59:399:2`; `%self.vnum%`
   is -1 and `%self.place%` the UID. `wdoor` changes a tile's exit for its own Grid alone, unsaved (`changed_exits`).
 - **`.place` is the Room or the Tile, `.room` only a Room.** Most code asks `.place`. What only a room has (redit,
-  Save Rooms, portals, tracking) asks `.room`, and refuses a tile. Staff are shown
+  Save Rooms, portals) asks `.room`, and refuses a tile. Staff are shown
   `location.shown`: a room's number, or `#A2:59:399:2`.
+- **The pathfinder** (`systems/graph.py`, for `track` and hunting mobs) goes through rooms and tiles alike, by each
+  place's ways, and keeps what it has been to in a set. The BFS_MARK room flag stays for the old files only: a load
+  drops it, and the editors don't offer it.
 - **`g.find_location(word)` reads every place someone types,** in a command, an editor or a script: `300` or `#R300`,
   `#A2` (an Area's destination) or `#A2:59:399:2`. It gives `None` if there's no such place. `str(location)` writes one
   it can read, and the files write a tile so.
+- **Named places** (`world/named_places.json`, `g.named_place(name)`) are where the code sends people: the teleport
+  songs (`song-teleport-namek`), instant transmission (`transmission-namek`), shimmer (`shimmer-namek`,
+  `shimmer-afterlife`) and the warp pool (`warp-pool-namek`), each way its own, as they led to different rooms. The
+  place is kept as written, so a room made later is found; a name that's missing is refused and logged. The import
+  makes the old code's 26 (`legacy/named_places.py`). `tools/check-rooms.py` counts the room numbers still written in
+  the game code (a baseline, 85), each to become a named place or keep a reason.
 - **A Structure or a Vehicle is a Grid that stands in a Location** (`entities/structures.py`), entered through its
   hatch, at its destination tile. Its tiles are its prototype's Layout, shared by every one made from it, unless it has
   a special one of its own. Each kind is numbered on its own, prototypes too: `world/structure_prototypes/<n>.json`
@@ -261,8 +288,8 @@ Under `py/src/dbat`:
   `If-Match`; the history, and undo. A document is the file's own model where there is one (`storage/world_json.py`,
   `storage/content_json.py`), else one made for the panel (`storage/game_json.py`), and its JSON Schema
   (`net/admin_schema.py`) draws the page's form.
-- **Who may** is the zone rule for what a zone holds (rooms, mobs, objects, shops, guilds, triggers), and the
-  telnet editor's level for the rest (help Immortal, socials Builder, assemblies God, text pages tedit's level for each,
+- **Who may** is the zone rule for what a zone holds (rooms, Areas), any staff for mobs, objects, shops, guilds and
+  triggers, and the telnet editor's level for the rest (help Immortal, socials Builder, assemblies God, text pages tedit's level for each,
   the configuration and objects in the game Implementor).
 - **A change is live at once:** it goes through what the editors use (their save steps are shared functions where they
   were long: `install_config`, `write_text_page`, `commit_individual`), is saved as its editor saves it, and is
@@ -352,7 +379,11 @@ are in a room or a Grid.
    spec's `space`): a Box, plain Rounds with map marks for planets, stars and nebulae, overrides for what must match
    its room (exits out, resets, NOMOB), each tile checked against its room. Its rooms are deleted, and what named one
    (exits in, warp points, scripts, players' places and buoys) names its tile; the space zones left owning nothing are
-   deleted. On its own, `dbat.convert_space` only reports.
+   deleted. On its own, `dbat.convert_space` only reports. Namek's surface is a region of the spec, one wrapping Area
+   of zone 100, made exactly (`dbat.convert_area`); zones 101 to 115, left empty, are deleted.
+   - **Still wanted:** the next regions, picked from the survey (Earth's South Ocean, 452 rooms over 9 zones, is the
+     largest cluster); `_SEAS` in `commands/misc/techniques.py` still tests "at sea" by room ranges; named places
+     edited in OLC and the panel (today only their file).
    - **An object's place values** (a portal's destination, a hatch's ship) hold only a room's number, not a tile. A
      portal leading only to rooms is fine for now, but they should take tiles later. The migration lists those it
      can't rewrite.
@@ -412,6 +443,10 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 
 | Date | Decision |
 |---|---|
+| 2026-12-30 | Places the code sends people to are named places, in data: each way of getting there has its own names, as they lead to different places even for the same planet. A "which planet" test in a script asks the planet (`%actor.room.planet% != namek`), not a room range. Zone 100 is "Namekian Ocean". |
+| 2026-12-29 | A large region that becomes an Area is a single zone; Namek's surface first, one 40x40 Area that wraps, with room 10041's exit northeast fixed to the grid. Wrapping is on the Layout, so Structures and Vehicles can wrap too. |
+| 2026-12-29 | Zones own only rooms and Areas: mobs, objects, triggers, shops and guilds belong to no zone, and any Builder or higher may edit any of them. Empty zones may be deleted, and the zones left must run their resets at the same interval. |
+| 2026-12-29 | BFS_MARK is for the running game only: the search keeps no flag. |
 | 2026-12-28 | Space becomes one Area, "Space", of zone 200, at the migration: its rooms are deleted and whatever named one names its tile; every reset, exit in and out, and player's place and buoy is carried over. The wormholes become zones in Space, each Low Orbit room goes to its planet's zone, the space zones left empty are deleted, and those still owning objects are nested in Space. |
 | 2026-12-28 | Planets, stars and nebulae are plain Rounds with a map mark of their own, close to the old rooms, not exact; no room flag marks them for the radar. The radar draws one character a tile (no stretching sideways), and its stars are fixed, as many as before. |
 | 2026-12-28 | Being in space is a flag or sector check, never a room number: the scripts' `%self.room.vnum% >= 20000` becomes `%self.room.roomflag(SPACE)%`, and look's radar goes by the zone flag SPACE_MAP. |

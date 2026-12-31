@@ -62,15 +62,23 @@ rm -rf /tmp/dbat-copy
   time: what the game's boot found wrong; every player loaded as the login loads them, with what they carry; each pod
   and capsule house and what became of it; the keys, hatches and controls taken out; players whose place is now a
   pod's tile, or gone (they enter where mortals start); space made an Area (its tiles, each checked against its room,
-  the exits and resets carried over, the zones deleted or kept, the players' places and buoys moved); and script lines
-  rewritten, or left as they were. It holds players' names, so keep it private.
+  the exits and resets carried over, the zones deleted or kept, the players' places and buoys moved); each region made
+  an Area the same way; the named places and where they lead; the last steps (the empty zones deleted, every room's
+  resets checked to run as often as before); and script lines rewritten or changed by a rule, or left as they were. It holds players' names, so keep it private.
 - **`--rehearse` then plays it:** the real server and Portal on what was migrated, logging in and playing, through a
   copyover, a reboot and a crash, as the tests' `dbat.harness.live` does. It says whether it passed, and the report
   gets what it printed.
 - **The rules for the switch** (new zones and what holds them, rooms moved to other zones or deleted, planets, landing
-  sites, space) go in `py/src/dbat/migrate/spec.py`. Today they make space one Area of zone 200, "Space" (from the old
-  `surface.map`), with the wormholes as its zones, and put each Low Orbit room in its planet's zone; the rest of the
-  world comes over as it is.
+  sites, space, regions, script lines) go in `py/src/dbat/migrate/spec.py`. Today they make space one Area of zone
+  200, "Space" (from the old `surface.map`), with the wormholes as its zones, and put each Low Orbit room in its
+  planet's zone; they make Namek's surface (rooms 10000 to 11599) one Area of zone 100, "Namekian Ocean", that wraps
+  every way, and change one line of a script that tested for Namek by room numbers; the rest of the world comes over
+  as it is.
+- **A region becomes an Area by a rule,** a `RegionArea` in the spec's `areas`: its rooms (a range), the zone it goes
+  in, the room it is laid out from and where that goes, its wrap (width and height, if it wraps), and any compass
+  exits to fix to the grid. Each tile is made exactly as its room was and checked against it; an exit that disagrees
+  with the layout, a Save Room or a room with a special procedure stops it, listed. To pick the next region, survey
+  a migrated database (below).
 - **To look around the result yourself,** make a folder holding it as `dbat.sqlite3`, and start a server on it (`py/.venv/bin/python -m dbat -q -d that/folder`) with ports the live game isn't using.
 
 **Switch day:**
@@ -188,6 +196,22 @@ It takes a few seconds and checks every tile against its room. It counts the Are
 out of space and the resets. It also lists what the Shapes reshaped: planets, stars and nebulae become plain Rounds,
 close to the rooms but not always the same. It goes in the zone with the most space rooms, or the one `--zone` names.
 
+### What else could be an Area: the survey (optional)
+
+On a database the migration made (it is only read):
+
+```sh
+py/.venv/bin/python -m dbat.migrate.survey /tmp/dbat-new.sqlite3
+```
+
+It takes a few seconds and writes `survey.txt` beside the database (or where `--out` says), with world content only.
+It lists the clusters of open ground (rooms whose look 5 or more rooms share, joined by exits that lead both ways, 25
+rooms or more), ranked by how many rooms each override would stand for, and then every zone. For each, it gives the
+size, whether it wraps, whether its room numbers make a regular grid, the exits that disagree with the layout, and
+the Boxes, overrides, exits in and out, resets and triggers its Area would have. A cluster worth making an Area
+becomes a `RegionArea` in the spec. `py/.venv/bin/python -m dbat.convert_area` reports on one region the same way
+(`--help` gives its arguments).
+
 ### Ships and houses as Structures and Vehicles, as a test (optional)
 
 The migration (above) does this for real, with each pod where it stood and its rooms gone. On its own, the players'
@@ -265,8 +289,9 @@ telnet editor does. Each change is live at once, saved as its editor saves it, a
 undone from (the editors' saves are in it too). The telnet editors stay, and characters keep their admin levels: the
 panel goes by the account's own level.
 
-- **Who may:** what a zone holds (its rooms, mobs, objects, shops, guilds, triggers and houses), a Builder, for the
-  zones that name one of the account's characters as a builder, and an Admin or higher, for every zone. Only an Admin
+- **Who may:** what a zone holds (its rooms and Areas), a Builder, for the zones that name one of the account's
+  characters as a builder, and an Admin or higher, for every zone. Mobs, objects, shops, guilds and triggers belong to
+  no zone: any Builder or higher edits them. Only an Admin
   or higher edits the prototypes of Structures and Vehicles and the Structures and Vehicles themselves (their owner,
   authorized players, place and prototype). The rest go by their telnet editor's level: help an Immortal, socials a
   Builder, assemblies a God, each text page tedit's level for it, the configuration and objects in the game an
