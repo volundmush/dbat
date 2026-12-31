@@ -5,7 +5,8 @@ A zone is named by its number, or a planet's zone by its key (Planet("earth")): 
 the old zones. A room is named by its number, or a run of them by Rooms(first, last), both kept.
 
 The spec is applied in this order: the new zones made, the parents set, the zones' settings set, the rooms moved, the
-rooms deleted; space is made an Area last of all, in the new database (dbat/migrate/space.py). A spec that names
+rooms deleted; the regions, then space, are made Areas last of all, in the new database (dbat/migrate/areas.py,
+dbat/migrate/space.py), and the empty zones deleted (dbat/migrate/finish.py). A spec that names
 what isn't there, or a zone in itself, is wrong, and nothing is migrated; and so is a world in which something still
 names a deleted room (an exit, a zone's orbit, a landing site, a shop, a start room, a script:
 dbat/migrate/rewrite.py finds them): each is listed, to be changed in the spec or the world first."""
@@ -40,6 +41,7 @@ __all__ = [
     "NewZone",
     "PlaceSlot",
     "Planet",
+    "RegionArea",
     "Rooms",
     "Settled",
     "SpaceArea",
@@ -99,6 +101,22 @@ class SpaceArea:
 
 
 @dataclass(frozen=True)
+class RegionArea:
+    """A region's rooms made one Area of zone, exactly (dbat.convert_area), its tiles taking their places wherever
+    they're named (dbat/migrate/areas.py). start: the room put at `at` (x, y), the rest laid out from it by their
+    compass exits; wrap: the Area's, east to west and north to south (0: not that way); to_grid: the exits (room, way)
+    that disagree with the layout, fixed to lead next door, as the grid has it."""
+
+    name: str
+    rooms: Rooms
+    zone: int
+    start: int
+    at: tuple[int, int]
+    wrap: tuple[int, int] = (0, 0)
+    to_grid: Sequence[tuple[int, str]] = ()
+
+
+@dataclass(frozen=True)
 class Spec:
     zones: Sequence[NewZone] = ()  # the zones to make
     parents: Mapping[ZoneRef, ZoneRef | None] = field(default_factory=dict[ZoneRef, ZoneRef | None])  # zone: its parent
@@ -107,6 +125,7 @@ class Spec:
     )  # zone: its settings to change, by name (world_json.ZoneSettings)
     moved: Mapping[RoomRef, ZoneRef] = field(default_factory=dict[RoomRef, ZoneRef])  # rooms: the zone they go to
     deleted: Sequence[RoomRef] = ()  # the rooms to delete
+    areas: Sequence[RegionArea] = ()  # regions made Areas, after the rest (each in its own zone)
     space: SpaceArea | None = None  # space made an Area, after the rest
 
 
@@ -323,6 +342,31 @@ class _World:
         return looped
 
 
+def _check_regions(spec: Spec, world: _World, deleted: set[int]) -> None:
+    """Each region's zone and rooms there, its start and fixes among them, no room in two regions or deleted."""
+    from dbat.consts import Direction
+
+    taken: dict[int, str] = {}
+    for region in spec.areas:
+        what = f"the region {region.name!r}"
+        world.zone(region.zone, what)
+        numbers = {r.number for _, r in world.rooms(region.rooms, what)}
+        if numbers and region.start not in numbers:
+            world.applied.problems.append(f"{what}: its start, room {region.start}, isn't one of its rooms")
+        for n, way in region.to_grid:
+            if n not in numbers:
+                world.applied.problems.append(f"{what}: room {n}, whose exit is fixed, isn't one of its rooms")
+            if not any(way.lower() in (d.label, d.abbr) for d in Direction):
+                world.applied.problems.append(f"{what}: {way!r} isn't a way")
+        for n in sorted(numbers):
+            if n in deleted:
+                world.applied.problems.append(f"{what}: room {n} is deleted too")
+            elif n in taken:
+                world.applied.problems.append(f"{what}: room {n} is in {taken[n]} too")
+            else:
+                taken[n] = what
+
+
 def apply_spec(spec: Spec, documents: dict[WorldKind, list[BaseModel]]) -> Applied:
     """The world's documents changed in place by spec, as the module says; what it did, and what was wrong."""
     applied = Applied()
@@ -356,6 +400,7 @@ def apply_spec(spec: Spec, documents: dict[WorldKind, list[BaseModel]]) -> Appli
         world.zone(spec.space.zone, "space's Area")
     deleted = {r.number for ref in spec.deleted for _, r in world.rooms(ref, f"deleting {_show(ref)}")}
     applied.deleted = deleted
+    _check_regions(spec, world, deleted)
     for ref, to in spec.moved.items():
         what = f"moving {_show(ref)}"
         target = world.zone(to, what)

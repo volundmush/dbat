@@ -58,6 +58,7 @@ __all__ = [
     "check",
     "convert_area",
     "disagreements",
+    "exits_in",
     "main",
     "make_area",
     "place",
@@ -398,7 +399,8 @@ def _count(n: int, what: str) -> str:
     return f"{n} {what}{'s' if n != 1 else ''}"
 
 
-def _exits_in(g: GameWorld, members: frozenset[room_vnum]) -> int:
+def exits_in(g: GameWorld, members: frozenset[room_vnum]) -> int:
+    """How many exits of other rooms lead into the region."""
     return sum(
         1
         for n in g.rooms.vnums()
@@ -441,7 +443,7 @@ def _make(g: GameWorld, region: Region, zone: int | None, report: AreaReport) ->
         raise ConvertFailed(f"{len(wrong)} tiles didn't come back as their rooms are: {'; '.join(wrong[:5])}")
     report.name, report.zone, report.tiles, report.shapes = region.name, zone or 0, len(rooms), len(area.shapes)
     report.overrides = len(area.overrides)
-    report.exits_in = _exits_in(g, region.rooms)
+    report.exits_in = exits_in(g, region.rooms)
     report.exits_out = sum(
         1 for o in area.overrides.values() for e in o.exits.values() if e is not None and e.to_room.grid is None
     )

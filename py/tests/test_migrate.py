@@ -23,7 +23,17 @@ from dbat.migrate.__main__ import main
 from dbat.migrate.pipeline import MigrationFailed, migrate
 from dbat.migrate.report import report_text
 from dbat.migrate.rewrite import rewrite
-from dbat.migrate.rules import Applied, NewZone, Planet, Rooms, Spec, apply_spec, place_slots, settle_state
+from dbat.migrate.rules import (
+    Applied,
+    NewZone,
+    Planet,
+    RegionArea,
+    Rooms,
+    Spec,
+    apply_spec,
+    place_slots,
+    settle_state,
+)
 from dbat.storage.kept_json import SavedRoomDocument
 from dbat.storage.state_files import read_state_files
 from dbat.storage.world_json import ZoneFile
@@ -100,6 +110,21 @@ def test_stopped_by_the_spec_writes_nothing_but_the_report(old: Path, tmp_path: 
     assert done.rewritten is not None
     assert any("the configuration's" in b and "room 300" in b for b in done.rewritten.blocked)
     assert "Naming a deleted room (each stops the migration):" in report_text(done)
+
+
+def test_a_region_and_the_last_steps(old: Path, tmp_path: Path) -> None:
+    """A region made an Area in the run, after the spec; then the empty zones deleted, and every room's resets found
+    running as they did."""
+    new = tmp_path / "new.sqlite3"
+    done = migrate(old, new, Spec(areas=[RegionArea("Corner", Rooms(409, 409), zone=4, start=409, at=(0, 0))]))
+    assert done, done.stopped
+    [region] = done.regions
+    assert (region.name, region.tiles, region.rooms_deleted) == ("Corner", 1, 1)
+    assert done.finished is not None and done.finished.resets_checked > 0 and not done.finished.resets_wrong
+    text = report_text(done)
+    assert f"Corner: Area #{region.area} of zone #4, 1 tiles" in text
+    assert "Rooms' resets run as before (as many, in a zone of the same lifespan and reset mode):" in text
+    assert "The search's marks (BFS_MARK) taken off" in text
 
 
 @pytest.fixture
@@ -200,6 +225,25 @@ def test_what_is_wrong_in_a_spec(documents: Documents) -> None:
     assert any("no zone #998" in p for p in problems)
     assert any("no rooms 900000 to 900010" in p for p in problems)
     assert any("room 300 is deleted too" in p for p in problems)
+
+
+def test_what_is_wrong_in_a_region(documents: Documents) -> None:
+    spec = Spec(
+        areas=[
+            RegionArea("A", Rooms(300, 301), zone=998, start=409, at=(0, 0), to_grid=[(409, "sideways")]),
+            RegionArea("B", Rooms(301, 301), zone=3, start=301, at=(0, 0)),
+            RegionArea("C", Rooms(900000, 900001), zone=3, start=900000, at=(0, 0)),
+        ],
+        deleted=[300],
+    )
+    problems = apply_spec(spec, documents).problems
+    assert "the region 'A': there is no zone #998" in problems
+    assert "the region 'A': its start, room 409, isn't one of its rooms" in problems
+    assert "the region 'A': room 409, whose exit is fixed, isn't one of its rooms" in problems
+    assert "the region 'A': 'sideways' isn't a way" in problems
+    assert "the region 'A': room 300 is deleted too" in problems
+    assert "the region 'B': room 301 is in the region 'A' too" in problems
+    assert "the region 'C': there are no rooms 900000 to 900001" in problems
 
 
 def test_what_leads_to_a_deleted_room_blocks(documents: Documents) -> None:

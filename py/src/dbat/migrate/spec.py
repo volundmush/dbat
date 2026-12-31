@@ -15,17 +15,23 @@ What they can say (dbat/migrate/rules.py):
 - deleted: rooms to delete. Anything that still leads to one (an exit, a landing site, a shop, a start room) stops
   the migration, listed in the report, until the spec or the world changes.
       [Rooms(9900, 9999), 4321]
+- areas: a region's rooms made one Area of a zone, exactly (dbat/migrate/areas.py): laid out by their compass exits
+  from start, put at `at`, within the wrap; an exit that disagrees with the layout stops it, unless fixed to the grid
+  (to_grid). The zones left with no rooms, and holding no zone or Area, are deleted.
+      RegionArea("Namek", Rooms(10000, 11599), zone=100, start=10000, at=(0, 39), wrap=(40, 40),
+                 to_grid=[(10041, "northeast")])
 - space: the rooms the old map (surface.map) places made one Area of a zone, after everything else: what names one
   names its tile then (dbat/migrate/space.py); the space zones left with no rooms, and owning nothing, are deleted.
       SpaceArea(zone=200, first=20000)
 
 The import has already made the planets' zones of the old planet flags (storage/planets.py): the report lists every
-zone, with its number and planet."""
+zone, with its number and planet. After every rule, each empty zone is deleted (no rooms, Areas or zones in it), and
+every room's resets are checked to run as they did (dbat/migrate/finish.py)."""
 
 from __future__ import annotations
 
 from dbat.legacy.landing import ORBITS
-from dbat.migrate.rules import NewZone, Planet, Rooms, SpaceArea, Spec
+from dbat.migrate.rules import NewZone, Planet, RegionArea, Rooms, SpaceArea, Spec
 
 __all__ = ["SPEC"]
 
@@ -51,5 +57,17 @@ SPEC = Spec(
         **{room: (LOW_VEGETA_ORBIT if key == "vegeta" else Planet(key)) for key, room in ORBITS.items()},
     },
     deleted=[],
+    areas=[
+        # Namek's surface: 40 by 40 rooms that wrap every way, in zones 100 to 115 (101 to 115 are deleted, left empty)
+        RegionArea(
+            "Namek",
+            Rooms(10000, 11599),
+            zone=100,
+            start=10000,
+            at=(0, 39),
+            wrap=(40, 40),
+            to_grid=[(10041, "northeast")],
+        ),
+    ],
     space=SpaceArea(zone=SPACE, first=20000),
 )

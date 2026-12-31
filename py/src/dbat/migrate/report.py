@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable
 
+from dbat.migrate.areas import AreaMoved, RegionMoved
+from dbat.migrate.finish import Finished
 from dbat.migrate.pipeline import Migrated
 from dbat.migrate.property import Property
 from dbat.migrate.space import SpaceMoved
@@ -62,6 +64,20 @@ def _pods_and_houses(h: Property) -> list[str]:
     return lines
 
 
+def _moved(m: AreaMoved, of: str) -> list[str]:
+    """What became of the rooms made an Area, and of what named them."""
+    lines = _listed(f"Exits out of {of}, on its tiles", m.exits_out)
+    lines += _listed("Resets, on its tiles", m.resets)
+    lines += _listed(f"Zones that held {of}'s rooms, deleted (left with nothing)", [f"#{n}" for n in m.zones_deleted])
+    lines += _listed(f"Zones that held {of}'s rooms, kept", m.zones_kept)
+    lines += _listed(f"Naming a room of {of}, rewritten (exits in, places, scripts)", m.rewritten.rewritten)
+    lines += _listed(f"Naming a room of {of}, left as it was (it can't name a tile)", m.rewritten.left)
+    lines += _listed("Players' places and buoys, and the shadow dragons', now a tile", m.players_moved)
+    lines += _listed(f"A script's random room that can be one of {of}'s (gone)", m.random_rooms)
+    lines += _listed("What the game logged as wrong meanwhile", m.log)
+    return lines
+
+
 def _space(m: SpaceMoved) -> list[str]:
     lines = [
         f"Space: Area #{m.area}, {m.tiles} tiles ({m.shapes} Shapes, {m.overrides} overrides), every one checked "
@@ -69,15 +85,28 @@ def _space(m: SpaceMoved) -> list[str]:
         "",
     ]
     lines += _listed("What the Rounds reshaped (names, descriptions and NEBULA follow them)", m.reshaped)
-    lines += _listed("Exits out of space, on its tiles", m.exits_out)
-    lines += _listed("Resets, on its tiles", m.resets)
-    lines += _listed("Zones that held space's rooms, deleted (left with nothing)", [f"#{n}" for n in m.zones_deleted])
-    lines += _listed("Zones that held space's rooms, kept", m.zones_kept)
-    lines += _listed("Naming a room of space, rewritten (exits in, places, scripts)", m.rewritten.rewritten)
-    lines += _listed("Naming a room of space, left as it was (it can't name a tile)", m.rewritten.left)
-    lines += _listed("Players' places and buoys, and the shadow dragons', now a tile", m.players_moved)
-    lines += _listed("A script's random room that can be one of space's (gone)", m.random_rooms)
-    lines += _listed("What the game logged as wrong meanwhile", m.log)
+    return lines + _moved(m, "space")
+
+
+def _region(m: RegionMoved) -> list[str]:
+    lines = [
+        f"{m.name}: Area #{m.area} of zone #{m.zone}, {m.tiles} tiles ({m.shapes} Shapes, {m.overrides} overrides), "
+        f"every one checked against its room; {m.rooms_deleted} rooms deleted; {m.exits_in} exits in, rewritten; "
+        f"{m.triggers} rooms' triggers on their tiles",
+        "",
+    ]
+    lines += _listed("Exits fixed to the grid", m.fixed)
+    lines += _listed("STAY_ZONE mobs its tiles reset (they may go anywhere in the Area, its zone)", m.stay_zone)
+    return lines + _moved(m, m.name)
+
+
+def _finished(f: Finished, marks: int) -> list[str]:
+    lines = [f"The search's marks (BFS_MARK) taken off {marks} rooms", ""]
+    lines += _listed("Empty zones, deleted (no rooms, Areas or zones in them)", f.zones_deleted)
+    lines += [f"Players whose OLC zone was deleted, and who have none now: {f.olc_zones_cleared or 'none'}", ""]
+    lines += [f"Rooms' resets run as before (as many, in a zone of the same lifespan and reset mode): "
+              f"{f.resets_checked}", ""]  # fmt: skip
+    lines += _listed("Resets not run as before (each stops the migration)", f.resets_wrong)
     return lines
 
 
@@ -126,8 +155,14 @@ def report_text(done: Migrated) -> str:
         lines += _listed("Left out of the accounts", done.accounts.left_out)
     if (h := done.pods_and_houses) is not None:
         lines += _pods_and_houses(h)
+    if done.regions:
+        lines += ["Regions made Areas:", ""]
+        for region in done.regions:
+            lines += _region(region)
     if (m := done.space) is not None:
         lines += _space(m)
+    if (f := done.finished) is not None:
+        lines += _finished(f, done.marks_cleared)
     if not done.stopped:
         lines += _listed("What the game's boot found wrong", done.check)
     if (p := done.players) is not None:

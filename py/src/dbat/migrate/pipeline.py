@@ -46,10 +46,12 @@ from dbat.import_accounts import ImportReport, import_accounts, read_accounts
 from dbat.import_state import store_state
 from dbat.import_world import Imported, ImportFailed, read_world, store_world
 from dbat.load_error import LoadError
+from dbat.migrate.areas import AreaFailed, RegionMoved, move_region
+from dbat.migrate.finish import Finished, clear_marks, finish, resets_of
 from dbat.migrate.property import Property, convert_pods_and_houses
 from dbat.migrate.rewrite import NAMING, Rewritten, rewrite
 from dbat.migrate.rules import Applied, Settled, Spec, apply_spec, room_number, settle_state
-from dbat.migrate.space import SpaceFailed, SpaceMoved, move_space
+from dbat.migrate.space import SpaceMoved, move_space
 from dbat.storage import kept_json
 from dbat.storage.content_json import CONTENT_KINDS
 from dbat.storage.etc import load_config
@@ -124,7 +126,10 @@ class Migrated:
     players: PlayersChecked | None = None
     pods_and_houses: Property | None = None  # what became of the pods and capsule houses
     rewritten: Rewritten | None = None  # what named a deleted room, or one now a tile, and what was done
+    regions: list[RegionMoved] = field(default_factory=list[RegionMoved])  # what became of the spec's RegionAreas
     space: SpaceMoved | None = None  # what became of space (the spec's SpaceArea)
+    marks_cleared: int = 0  # rooms that had BFS_MARK saved (the old search's)
+    finished: Finished | None = None  # the empty zones deleted, and the resets checked
     stopped: str = ""  # why it was stopped, if it was
 
     def __bool__(self) -> bool:
@@ -272,6 +277,8 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
     if done.owned.blocked:
         done.stopped = "a player's account can't be told (the report names them)"
         return
+    done.marks_cleared = clear_marks(documents)
+    resets = resets_of(cast("list[ZoneFile]", documents.get("zones", [])))
     done.applied = apply_spec(spec, documents)
     done.settled = settle_state(done.applied, state, _mortal_start(documents))
     done.zones = _shown(documents)
@@ -307,13 +314,28 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
     except DatabaseError as e:
         done.stopped = f"what names the rooms made into tiles couldn't be rewritten: {e}"
         return
+    for region in spec.areas:
+        try:
+            done.regions.append(move_region(work, database, region))
+        except (AreaFailed, LoadError, DatabaseError) as e:
+            done.stopped = f"{region.name} couldn't be made an Area: {e.text() if isinstance(e, LoadError) else e}"
+            return
     if spec.space is not None:
         try:
             done.space = move_space(work, database, spec.space)
-        except (SpaceFailed, LoadError, DatabaseError) as e:
+        except (AreaFailed, LoadError, DatabaseError) as e:
             done.stopped = f"space couldn't be made an Area: {e.text() if isinstance(e, LoadError) else e}"
             return
-        _recount(database, done)
+    try:
+        done.finished = finish(database, resets, done.applied.deleted | done.pods_and_houses.tiles.keys()
+                               | done.pods_and_houses.done_with)  # fmt: skip
+    except DatabaseError as e:
+        done.stopped = f"the empty zones couldn't be deleted: {e}"
+        return
+    _recount(database, done)
+    if not done.finished:
+        done.stopped = "a room's resets aren't run as they were (the report lists them)"
+        return
     done.check, done.players = _check(work, database)
     _move(database, new)
 
@@ -342,7 +364,7 @@ def _shown(documents: dict[WorldKind, list[BaseModel]]) -> list[ZoneShown]:
 
 
 def _recount(database: Path, done: Migrated) -> None:
-    """The zones and Areas, as a step after the spec (space's) left them."""
+    """The zones and Areas, as the steps after the spec (the Areas made, the empty zones deleted) left them."""
     store = SqlWorld(open_database(str(database)))
     try:
         documents: dict[WorldKind, list[BaseModel]] = {kind: store.all(kind) for kind in ("zones", "areas")}
