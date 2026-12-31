@@ -21,6 +21,7 @@ from dbat.consts import (
     Direction,
     ExitFlag,
     LogLevel,
+    PlaceSpecial,
     RoomFlag,
     ScriptType,
     Sector,
@@ -95,6 +96,7 @@ fields(
     Field("exits", FieldKind.LIST, "Exits"),
     Field("triggers", FieldKind.LIST, "Triggers", ContextHelp.SCRIPT_MAIN_MENU),
     Field("display", FieldKind.TEXT, "Map mark"),
+    Field("special", FieldKind.CHOICE, "Special procedure", choices=PlaceSpecial),
 )
 
 _KINDS = tuple(ShapeKind)
@@ -629,7 +631,9 @@ class AreaEditor(Editor):
                 self.send(f"   {d.label:<9}: {_exit_text(o.exits[d])}\r\n")
         self.send(
             f"@g7@n) Exits\r\n@g8@n) Triggers    : @c{len(o.triggers)}@n\r\n"
-            f"@g9@n) Map mark    : {_mark_text(o.display, under)}\r\n@gQ@n) Back\r\nEnter choice : "
+            f"@g9@n) Map mark    : {_mark_text(o.display, under)}\r\n"
+            f"@gS@n) Special     : @c{o.special.label if o.special is not None else 'None'}@n\r\n"
+            "@gQ@n) Back\r\nEnter choice : "
         )
         self.ask(self.override_choice)
 
@@ -661,6 +665,9 @@ class AreaEditor(Editor):
                 self.script.open(then=self.triggers_done)
             case "9":
                 self.ask(self.set_display(o, self.override_menu), _MARK_PROMPT.replace("none", "the Shape's"))
+            case "s":
+                names = ", ".join(p.name.lower() for p in PlaceSpecial)
+                self.ask(self.set_special, f"Enter its special procedure ({names}; nothing for none) : ")
             case _:
                 self.send("Invalid choice!\r\n")
                 self.override_menu()
@@ -671,6 +678,19 @@ class AreaEditor(Editor):
         if self.script.triggers != o.triggers:
             o.triggers = list(self.script.triggers)
             self.changed = True
+        self.override_menu()
+
+    def set_special(self, line: str) -> None:
+        word = line.strip().lower()
+        if not word:
+            self.override().special = None
+        elif (found := PlaceSpecial.__members__.get(word.upper())) is not None:
+            self.override().special = found
+        else:
+            self.send("There is no such special procedure.\r\n")
+            self.override_menu()
+            return
+        self.changed = True
         self.override_menu()
 
     def set_override_sector(self, line: str) -> None:

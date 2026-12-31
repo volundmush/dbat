@@ -77,7 +77,7 @@ rm -rf /tmp/dbat-copy
 - **A region becomes an Area by a rule,** a `RegionArea` in the spec's `areas`: its rooms (a range), the zone it goes
   in, the room it is laid out from and where that goes, its wrap (width and height, if it wraps), and any compass
   exits to fix to the grid. Each tile is made exactly as its room was and checked against it; an exit that disagrees
-  with the layout, a Save Room or a room with a special procedure stops it, listed. To pick the next region, survey
+  with the layout, a Save Room or a pet shop stops it, listed. To pick the next region, survey
   a migrated database (below).
 - **To look around the result yourself,** make a folder holding it as `dbat.sqlite3`, and start a server on it (`py/.venv/bin/python -m dbat -q -d that/folder`) with ports the live game isn't using.
 

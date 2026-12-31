@@ -123,6 +123,7 @@ from dbat.systems.search import (
     get_player_vis,
 )
 from dbat.systems.shop import show_shops
+from dbat.systems.spec_assign import place_special
 from dbat.systems.spell_parser import skill_name
 from dbat.systems.structures import found_here, named, stat_structure
 from dbat.systems.time import real_time_passed
@@ -323,7 +324,7 @@ def _do_stat_room(ch: Character) -> None:
 
     buf2 = rm.room_flags.label_list() or "None "
     ch.send(f"Room Damage: {rm.dmg}, Room Effect: {rm.geffect}\r\n")
-    ch.send(f"SpecProc: {'None' if room is None or room.func is None else 'Exists'}, Flags: {buf2}\r\n")
+    ch.send(f"SpecProc: {'None' if place_special(here) is None else 'Exists'}, Flags: {buf2}\r\n")
 
     ch.send(f"Description:\r\n{rm.description or '  None.\r\n'}")
 

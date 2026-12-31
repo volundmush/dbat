@@ -13,7 +13,8 @@ The look most of the rooms have (their sector, name, description, flags and grav
 are covered by Boxes, the largest first, each of SMALLEST_BOX tiles or more and none over another of its look (the
 Area's look's, under the others', over rooms of any look; never over a place with no room). A tile that differs from
 its Box in anything (its look, its extra descriptions, its exits: a door, a way out of the region), or that no Box
-gives, has an override with what differs (from the Area, where no Box gives it), and its room's resets and triggers.
+gives, has an override with what differs (from the Area, where no Box gives it), and its room's resets, triggers and
+special procedure (a pet shop stops it).
 Every tile's old room number is kept in the Area's file. Before it is used, the Area is read back from its file and
 every tile is checked against its room (check()). The world must be in the database (dbat.convert_world) first."""
 
@@ -31,7 +32,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from dbat.consts import Direction, RoomFlag, Sector
+from dbat.consts import Direction, PlaceSpecial, RoomFlag, Sector
 from dbat.convert_space import ConvertFailed, exit_fields, plain_exit, read_back, room_exit
 from dbat.entities import Room
 from dbat.entities.areas import Area, Coordinates, Shape, ShapeKind, TileLook, TileOverride
@@ -42,7 +43,7 @@ from dbat.load_error import LoadError
 from dbat.storage.world import NOT_IMPORTED, load_areas, load_content, load_zones
 from dbat.structs import GameWorld
 from dbat.systems.room_layout import COMPASS
-from dbat.systems.spec_assign import assign_rooms
+from dbat.systems.spec_assign import assign_rooms, special_named
 from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum, zone_vnum
 lazy from dbat.database.engine import DATABASE_FILE, DatabaseError, open_database  # lazy: SQLAlchemy
@@ -268,13 +269,23 @@ _NOTHING = TileOverride()
 _LOOK_FIELDS = ("sector", "name", "description", "flags", "gravity")
 
 
+def _special(g: GameWorld, room: Room) -> PlaceSpecial | None:
+    """The room's special procedure, as its tile's override names it: none where it is a death trap's dump, which a
+    tile flagged so has too; ConvertFailed for one a tile can't have (the pet shop's)."""
+    if room.func is None or (RoomFlag.DEATH in room.room_flags and g.config_info.play.dts_are_dumps):
+        return None
+    special = special_named(room.func)
+    if special is None:
+        raise ConvertFailed(f"room {room.number.value}'s special procedure needs a room (a pet shop's pets wait in "
+                            "the room numbered after it)")  # fmt: skip
+    return special
+
+
 def make_area(g: GameWorld, region: Region, rooms: Mapping[Coordinates, room_vnum], number: int,
               zone: zone_vnum | None) -> Area:  # fmt: skip
     """The Area of the region's rooms (as place() put them, disagreements() found none): every tile as its room is.
-    ConvertFailed if a room has a special procedure (a tile has none), or it would take more than MOST_SHAPES."""
-    for n in rooms.values():
-        if _room(g, n).func is not None:
-            raise ConvertFailed(f"room {n.value} has a special procedure, which a tile can't have")
+    ConvertFailed if a room has a special procedure a tile can't have, or it would take more than MOST_SHAPES."""
+    specials = {at: _special(g, _room(g, n)) for at, n in rooms.items()}
     looks = {at: _look(_room(g, n)) for at, n in rooms.items()}
     base = Counter(_body(look) for look in looks.values()).most_common(1)[0][0]
     _, name, description, flags, _ = base  # (the Area's; the Boxes give the sector and gravity)
@@ -331,6 +342,7 @@ def make_area(g: GameWorld, region: Region, rooms: Mapping[Coordinates, room_vnu
                 o.exits[way] = dataclasses.replace(e)
         o.resets = [copy.deepcopy(r) for r in room.resets]
         o.triggers = list(room.proto_script)
+        o.special = specials[at]
         if any(getattr(o, f.name) != getattr(_NOTHING, f.name) for f in dataclasses.fields(o)):
             area.overrides[at] = o
     area.overrides = dict(sorted(area.overrides.items()))
@@ -366,6 +378,8 @@ def check(area: Area, g: GameWorld, region: Region, rooms: Mapping[Coordinates, 
             wrong.append(f"{at} (room {n.value}): its triggers differ")
         if (over.resets if over is not None else []) != room.resets:
             wrong.append(f"{at} (room {n.value}): its resets differ")
+        if (over.special if over is not None else None) != _special(g, room):
+            wrong.append(f"{at} (room {n.value}): its special procedure differs")
         if area.old_rooms.get(at) != n:
             wrong.append(f"{at} (room {n.value}): its old room number is {_number(area.old_rooms.get(at))}")
     wrong += [

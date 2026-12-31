@@ -24,6 +24,7 @@ from dbat.consts import (
     Direction,
     ExitFlag,
     LogLevel,
+    PlaceSpecial,
     RoomFlag,
     Sector,
     WearSlot,
@@ -314,6 +315,7 @@ class OverrideFile(FileModel):
     resets: list[ResetFile] = []
     triggers: list[int] = []  # the tile's, as a room's are
     display: str | None = None  # its mark on a map, as a Shape's
+    special: str | None = None  # its special procedure ("dump", "auction"), as a room's
 
 
 class AreaFile(FileModel):
@@ -621,6 +623,7 @@ def _override(g: GameWorld, f: OverrideFile, here: GridKind | None = None) -> Ti
         resets=_tile_resets(f.resets),
         triggers=[trig_vnum(n) for n in f.triggers],
         display=None if f.display is None else map_mark(f.display),
+        special=None if f.special is None else member_named(PlaceSpecial, f.special, "special procedure"),
     )
 
 
@@ -944,6 +947,7 @@ def _override_file(at: Coordinates, o: TileOverride) -> OverrideFile:
         resets=_reset_files(o.resets),
         triggers=[t.value for t in o.triggers],
         display=o.display,
+        special=None if o.special is None else name_of(o.special),
     )
 
 

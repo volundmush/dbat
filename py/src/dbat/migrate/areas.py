@@ -3,8 +3,9 @@ dbat.convert_area, checked tile by tile against its rooms; and space (dbat/migra
 Then the rooms are deleted, and everything that named one names its tile.
 
 - **The Area:** every tile as its room was, in everything: its look, its exits (a door, a way out of the region), its
-  resets, triggers and extra descriptions (convert_area's make_area and check). An exit that disagrees with the layout
-  stops it, unless the rule fixes it to the grid; and so does a room with a special procedure.
+  resets, triggers, extra descriptions and special procedure (convert_area's make_area and check). An exit that
+  disagrees with the layout stops it, unless the rule fixes it to the grid; and so does a pet shop (its pets wait in
+  the room numbered after it).
 - **What named a room** (dbat/migrate/rewrite.py): the exits into the region, the zones' orbits and warp points, the
   landing sites, a Structure's or Vehicle's standing, the scripts, and the players' places and buoys and the shadow
   dragons'. What can hold a room's number only (an object's values) is left, and listed.

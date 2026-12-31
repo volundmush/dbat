@@ -22,7 +22,7 @@ import enum
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
-from dbat.consts import Direction, RoomFlag, Sector
+from dbat.consts import Direction, PlaceSpecial, RoomFlag, Sector
 from dbat.dg.owners import TileOwner
 from dbat.entities.place import PlaceBehaviour
 from dbat.registry import IdList
@@ -157,6 +157,7 @@ class TileOverride:
     resets: list[Reset] = field(default_factory=lambda: [])
     triggers: list[trig_vnum] = field(default_factory=lambda: [])
     display: str | None = None  # its mark on a map, as a Shape's
+    special: PlaceSpecial | None = None  # its special procedure, as a room's (systems/spec_assign.py place_special)
 
 
 @dataclass(frozen=True, slots=True)

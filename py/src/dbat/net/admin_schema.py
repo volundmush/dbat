@@ -26,6 +26,7 @@ from dbat.consts import (
     ExtraFlag,
     ItemType,
     MobFlag,
+    PlaceSpecial,
     Position,
     RoomFlag,
     ScriptType,
@@ -308,6 +309,7 @@ _PROPERTIES: dict[str, dict[str, _As]] = {
         "extra_descriptions": _As(TileOverride, "extra_descriptions"),
         "exits": _As(TileOverride, "exits", by_way=True),
         "display": _As(TileOverride, "display"),
+        "special": _As(TileOverride, "special", one_of=PlaceSpecial),
     },
     "MobFile": {
         "mob": _As(title="Mob"),

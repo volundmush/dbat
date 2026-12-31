@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from dbat import convert_area as module
-from dbat.consts import Direction, ExitFlag, Sector
+from dbat.consts import Direction, ExitFlag, PlaceSpecial, RoomFlag, Sector
 from dbat.convert_area import (
     ConvertFailed,
     Region,
@@ -33,6 +33,7 @@ from dbat.entities.room import Exit
 from dbat.harness import th
 from dbat.storage.world import save_zone
 from dbat.structs import ExtraDescription, GameWorld
+from dbat.systems.spec_procs import auction, dump, pet_shops
 from dbat.util.asserts import nn
 from dbat.vnum import mob_vnum, room_vnum, trig_vnum, zone_vnum
 
@@ -187,11 +188,31 @@ def test_what_cant_be_made(world: GameWorld, monkeypatch: pytest.MonkeyPatch) ->
     region = _region()
     rooms = place(g, region)
     nn(g.room(_number(C(1, 1)))).func = object()
-    with pytest.raises(ConvertFailed, match="room 90013 has a special procedure"):
+    with pytest.raises(ConvertFailed, match="room 90013's special procedure needs a room"):
         make_area(g, region, rooms, 7, None)
     nn(g.room(_number(C(1, 1)))).func = None
     monkeypatch.setattr(module, "MOST_SHAPES", 1)
     with pytest.raises(ConvertFailed, match="it would take 2 Boxes, more than 1"):
+        make_area(g, region, rooms, 7, None)
+
+
+def test_a_rooms_special_procedure_goes_on_its_tiles_override(world: GameWorld) -> None:
+    g = world
+    region = _region()
+    rooms = place(g, region)
+    auctions, pit = _number(C(1, 1)), _number(C(4, 2))
+    nn(g.room(auctions)).func = auction
+    nn(g.room(pit)).room_flags |= RoomFlag.DEATH
+    nn(g.room(pit)).func = dump
+    g.config_info.play.dts_are_dumps = True  # (the pit's dump is its flag's, which its tile has too)
+    area = read_back(g, make_area(g, region, rooms, 7, None))
+    assert check(area, g, region, rooms) == []
+    assert area.overrides[C(1, 1)].special is PlaceSpecial.AUCTION
+    assert area.overrides[C(4, 2)].special is None
+    area.overrides[C(1, 1)].special = PlaceSpecial.DUMP
+    assert check(area, g, region, rooms) == [f"1:1:0 (room {auctions.value}): its special procedure differs"]
+    nn(g.room(auctions)).func = pet_shops
+    with pytest.raises(ConvertFailed, match=f"room {auctions.value}'s special procedure needs a room"):
         make_area(g, region, rooms, 7, None)
 
 

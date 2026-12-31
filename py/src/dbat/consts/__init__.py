@@ -73,6 +73,7 @@ from dbat.consts.shops import *
 from dbat.consts.sizes import *
 from dbat.consts.skills import *
 from dbat.consts.songs import *
+from dbat.consts.specials import *
 from dbat.consts.spells import *
 from dbat.consts.stats import *
 from dbat.consts.time import *

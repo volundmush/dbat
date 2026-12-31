@@ -21,6 +21,7 @@ from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_space, to_lower
 from dbat.util.rng import rand_number
 lazy from dbat.dg import events
+lazy from dbat.systems.spec_assign import place_special
 
 __all__ = ["command_interpreter", "special"]
 
@@ -81,12 +82,12 @@ def _obj_spec(obj: Object) -> object | None:
 
 
 def special(ch: Character, cmd: Match | None, arg: str) -> bool:
-    """Whether a special procedure took the command: the room's, then those of what ch wears and carries, then the
-    mobs' and objects' in the room."""
+    """Whether a special procedure took the command: the place's (a room's or a tile's), then those of what ch wears
+    and carries, then the mobs' and objects' there."""
     g = ch.world
-    in_a_room = bool(ch.location)  # forced or scripted commands can come from between rooms
-    room = ch.location.room
-    if in_a_room and room is not None and room.func is not None and room.func(ch, room, cmd, arg):  # type: ignore[operator]
+    here = ch.location  # (forced or scripted commands can come from between rooms: nowhere has none)
+    func = place_special(here) if here else None
+    if func is not None and func(ch, here.place, cmd, arg):
         return True
     for j in WearSlot:
         eq = ch.equipment[j]
@@ -100,16 +101,16 @@ def special(ch: Character, cmd: Match | None, arg: str) -> bool:
             func = _obj_spec(i)
             if func is not None and func(ch, i, cmd, arg):  # type: ignore[operator]
                 return True
-    if not in_a_room or room is None:
+    if not here:
         return False
-    for id_ in room.people.ids():
+    for id_ in here.people_ids.ids():
         k = g.characters.find(id_)
         if k is None or has_flag(k, MobFlag.NOTDEADYET):
             continue
         func = k.special_procedure()
         if func is not None and func(ch, k, cmd, arg):  # type: ignore[operator]
             return True
-    for id_ in room.contents.ids():
+    for id_ in here.contents_ids.ids():
         i = g.objects.find(id_)
         if i is not None:
             func = _obj_spec(i)

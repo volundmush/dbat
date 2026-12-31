@@ -12,8 +12,7 @@ players.
 - **Each cluster, and each zone** (its rooms laid out as the admin panel shows them, every piece), is measured as
   dbat.convert_area would make it: the exits that disagree with the layout, the Boxes and the overrides it would
   take, the exits in and out, the resets and triggers on its tiles, and whether its room numbers are a lattice (each
-  the first's and so many a step east and north). A room with a special procedure, which a tile can't have, refuses
-  it.
+  the first's and so many a step east and north). A pet shop, which a tile can't be, refuses it.
 
 The clusters come first, ranked by the rooms each override stands for: the most rooms a tile with nothing of its own
 first. Picking one is a spec change (dbat/migrate/spec.py, a RegionArea)."""
@@ -302,7 +301,7 @@ def survey_text(done: Survey, database: Path) -> str:
         f"{_count(done.rooms, 'room')}, {done.open_ground} of them open ground (a look {REPEATED} rooms or more have).",
         f"A cluster is open ground's rooms joined by compass exits that lead back, {SMALLEST_CLUSTER} rooms or more.",
         f"Each is measured as an Area of it would be made (dbat.convert_area); with over {MOST_SHAPES} Boxes, or a",
-        "room with a special procedure, none can be. Picking one is a spec change (a RegionArea in dbat/migrate/spec).",
+        "pet shop, none can be. Picking one is a spec change (a RegionArea in dbat/migrate/spec).",
         "",
         f"Clusters ({len(done.clusters)}), the most rooms an override first:",
     ]

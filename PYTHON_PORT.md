@@ -163,7 +163,7 @@ Under `py/src/dbat`:
   - **A region of the spec's** (`RegionArea`: rooms, zone, start, where it goes, wrap, exits fixed to the grid) becomes
     one Area of its zone, exactly: each tile as its room was, in everything, checked tile by tile (`dbat.convert_area`,
     by the steps space's goes through too, `migrate/areas.py`). An exit that disagrees with the layout stops it unless
-    fixed; so do a Save Room among the rooms and a room with a special procedure. A `ScriptLine` changes a trigger's
+    fixed; so do a Save Room among the rooms and a pet shop. A `ScriptLine` changes a trigger's
     line, only if it is as the rule says.
   - **Last** (`migrate/finish.py`): the search marks come off every room, every empty zone is deleted (a player's OLC
     zone so deleted is cleared), and every room's resets must run as often as before (the same lifespan and reset
@@ -228,6 +228,10 @@ Under `py/src/dbat`:
   at boot, a Structure as it's made), so random and time triggers fire with nobody there; an Area's reset triggers
   fire after its zone's reset, a Structure's once as it's made. Its UID is its Location, `#A2:59:399:2`; `%self.vnum%`
   is -1 and `%self.place%` the UID. `wdoor` changes a tile's exit for its own Grid alone, unsaved (`changed_exits`).
+- **A tile may have a special procedure,** named by its override (`special`: `dump` or `auction`, `PlaceSpecial`),
+  where a room's is assigned by its number (`systems/spec_assign.py`); a death trap's dump, where they are dumps, is
+  its flag's, as a room's. `place_special()` gives a place's. The pet shop stays a room's: its pets wait in the room
+  numbered after it.
 - **`.place` is the Room or the Tile, `.room` only a Room.** Most code asks `.place`. What only a room has (redit,
   Save Rooms, portals) asks `.room`, and refuses a tile. Staff are shown
   `location.shown`: a room's number, or `#A2:59:399:2`.
