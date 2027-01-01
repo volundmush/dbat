@@ -206,9 +206,12 @@ py/.venv/bin/python -m dbat.migrate.survey /tmp/dbat-new.sqlite3
 
 It takes a few seconds and writes `survey.txt` beside the database (or where `--out` says), with world content only.
 It lists the clusters of open ground (rooms whose look 5 or more rooms share, joined by exits that lead both ways, 25
-rooms or more), ranked by how many rooms each override would stand for, and then every zone. For each, it gives the
-size, whether it wraps, whether its room numbers make a regular grid, the exits that disagree with the layout, and
-the Boxes, overrides, exits in and out, resets and triggers its Area would have. A cluster worth making an Area
+rooms or more), ranked by how many rooms each override would stand for; then the passages (rooms of any look joined
+by such exits with no door, 25 rooms or more: paths, roads and halls), ranked by the exits an Area would drop; and
+then every zone. For each, it gives the size, whether it wraps, whether its room numbers make a regular grid, the
+exits that disagree with the layout, and the Boxes, overrides, exits in and out, resets and triggers its Area would
+have, with the overrides counted by what needs them: what they hold, an exit out or a door, a look no Box gives, or
+only a way blocked (a neighbour on the grid the room didn't lead to). A cluster worth making an Area
 becomes a `RegionArea` in the spec. `py/.venv/bin/python -m dbat.convert_area` reports on one region the same way
 (`--help` gives its arguments).
 

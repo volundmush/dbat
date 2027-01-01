@@ -171,8 +171,9 @@ Under `py/src/dbat`:
     zone so deleted is cleared), and every room's resets must run as often as before (the same lifespan and reset
     mode), or it stops.
   - **The survey,** `python -m dbat.migrate.survey NEW_FILE`, writes `survey.txt` beside it: clusters of open ground (a
-    look 5 rooms or more have, joined by exits that lead back) and every zone, measured as the Area they would make,
-    ranked by the rooms each override stands for. Picking the next region is a spec change.
+    look 5 rooms or more have, joined by exits that lead back), passages (any look, joined so with no door: paths,
+    roads and halls) and every zone, measured as the Area they would make, each override counted by what needs it
+    (what it holds, an exit out, a look, or only a way blocked). Picking the next region is a spec change.
 - **So is the rest of `etc/`** (`storage/etc_json.py`): the clock, the toplist, the bans, the disabled commands, the
   mail, the auction and the boards, each a document by name with its lists as rows, read and
   checked the same way (live's all read by name); the logs players write to (`storage/reports.py`), an entry a row, an
@@ -389,7 +390,8 @@ are in a room or a Grid.
    of zone 100, made exactly (`dbat.convert_area`); zones 101 to 115, left empty, are deleted.
    - **Still wanted:** the next regions, picked from the survey (Earth's South Ocean, 452 rooms over 9 zones, is the
      largest cluster); `_SEAS` in `commands/misc/techniques.py` still tests "at sea" by room ranges; named places
-     edited in OLC and the panel (today only their file).
+     edited in OLC and the panel (today only their file); a Shape along a path (its tiles joined only along it),
+     for the passages' overrides only for a look or a block (2026-12-31 survey: 5,341 of their 10,317).
    - **An object's place values** (a portal's destination, a hatch's ship) hold only a room's number, not a tile. A
      portal leading only to rooms is fine for now, but they should take tiles later. The migration lists those it
      can't rewrite.
