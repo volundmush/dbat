@@ -158,7 +158,9 @@ Under `py/src/dbat`:
   the key holder who logged in last, the others authorized; one with nothing stored inside isn't made; keys, hatches,
   controls and ship objects leave the rent files and Save Rooms, and the converted rooms' resets; what names their
   rooms names their tiles (a script's room, as `wteleport %actor% #V1:0:1:0`, and `%actor.room.vnum% == N` as
-  `%actor.place% == #V1:0:1:0`); a value or the configuration, holding a room's number only, is listed. The world's
+  `%actor.place% == #V1:0:1:0`); a value or the configuration, holding a room's number only, is listed. A command's
+  room that is an exit's number (`ogoto %self.room.east(vnum)%`, the flying ships) becomes its place (`(room)`) in
+  every trigger, as a tile has no number. The world's
   other ships (hatches loaded by resets in 15 zones) stay as they are until the grid is converted.
   - **A region of the spec's** (`RegionArea`: rooms, zone, start, where it goes, wrap, exits fixed to the grid) becomes
     one Area of its zone, exactly: each tile as its room was, in everything, checked tile by tile (`dbat.convert_area`,

@@ -529,6 +529,21 @@ def test_whoever_and_whatever_is_on_a_tile_is_in_its_place(mortal: Character) ->
     assert _global(tile, "hers") == "#A2:1:0:0"
 
 
+def test_a_thing_on_a_tile_goes_through_an_exit_by_its_place(played: GameWorld) -> None:
+    """ogoto %self.room.east(room)%, as the migration writes the ships' ogoto %self.room.east(vnum)% (a tile has no
+    number: -1, no room)."""
+    g = played
+    thing = nn(g.read_object(obj_vnum(nn(next(iter(g.object_prototypes.vnums())).value))))
+    thing.put_at(g.tile_at(2, C(0, 0, 0)))
+    proto = TriggerPrototype(vnum=trig_vnum(393), name="test 393", attach_type=ScriptType.OBJECT)
+    proto.program = lex("set then %self.room.east(vnum)%\nglobal then\nogoto %self.room.east(room)%", "")
+    thing.scripts.attach(proto.spawn())
+    run(g, thing, thing.scripts.triggers()[-1], TRIG_NEW)
+    vd = nn(thing.script).global_vars.find("then")
+    assert vd is not None and vd.value == "-1"
+    assert thing.location.place is _tile(g, C(1, 0, 0))
+
+
 def _builder(g: GameWorld) -> Character:
     ch = th.th_player(g, "Mason", AdminLevel.IMPLEMENTOR)
     ch.leave()

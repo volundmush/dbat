@@ -210,6 +210,30 @@ def test_the_cplusplus_uids_become_todays() -> None:
     assert len(done.rewritten) == 6
 
 
+def test_an_exits_number_as_a_commands_room_becomes_its_place() -> None:
+    """The ships' ogoto %self.room.east(vnum)%: a tile has no number; the exit's place is the same room from a room."""
+    script = (
+        "if (%self.room.east(vnum)% == 224)\n  ogoto %self.room.east(vnum)%\nend\n"
+        "mteleport %actor% %here.NORTH(vnum)%\n"
+        "wdoor %self.west(vnum)% east room %self.west(vnum)%\neval there %self.room.up(vnum)%"
+    )
+    trigger = _trigger(script=script)
+    done, changed = rewrite({"triggers": [trigger]}, {}, set())
+    assert done and changed == {"triggers": [trigger]}
+    assert trigger.script == (
+        "if (%self.room.east(vnum)% == 224)\n  ogoto %self.room.east(room)%\nend\n"
+        "mteleport %actor% %here.NORTH(room)%\n"
+        "wdoor %self.west(vnum)% east room %self.west(room)%\neval there %self.room.up(vnum)%"
+    )
+    assert done.rewritten == [
+        "trigger 7 (pod), line 2: ogoto's room, %self.room.east(room)%",
+        "trigger 7 (pod), line 4: mteleport's room, %here.NORTH(room)%",
+        "trigger 7 (pod), line 5: wdoor's room to lead to, %self.west(room)%",
+    ]
+    again, _ = rewrite({"triggers": [trigger]}, {}, set())
+    assert again.rewritten == []
+
+
 def test_the_owners_own_commands_name_rooms() -> None:
     """%teleport%, %at%, %door%, %load% and %zoneecho% are the m, o or w command of whoever runs them."""
     script = (

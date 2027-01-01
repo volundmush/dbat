@@ -20,6 +20,9 @@ deletes it.
   `!%actor.room.roomflag(SPACE)%`).
 - **Anything naming a deleted room** stops the migration, listed by where it is (a trigger by its number and line), to
   be changed in the spec or the world first; but a comparison by order, which names a number more than a room: listed.
+- **An exit's number as a command's room** (`ogoto %self.room.east(vnum)%`, a ship flying on) becomes the exit's place
+  (`%self.room.east(room)%`) in every trigger, moved or not: the same room from a room, and from a tile (which has no
+  number: -1) the tile it leads to. Listed.
 
 A room's own triggers are its tile's when it is made one (dbat.convert_property puts them on its override): they're
 counted.
@@ -36,7 +39,7 @@ from typing import cast
 
 from pydantic import BaseModel
 
-from dbat.consts import ItemType
+from dbat.consts import Direction, ItemType
 from dbat.dg.uids import todays_uids
 from dbat.item_values import ITEM_VALUES, ValueKind
 from dbat.migrate.rules import PlaceSlot, place_slots, room_number
@@ -288,6 +291,28 @@ def _uids(documents: Mapping[WorldKind, list[BaseModel]], done: Rewritten) -> di
     return changed
 
 
+_EXIT_NUMBER = re.compile(rf"%([A-Za-z_][\w.]*\.(?:{'|'.join(d.label for d in Direction)}))\(vnum\)%", re.IGNORECASE)
+
+
+def _exit_places(triggers: Iterable[TriggerPrototypeFile], done: Rewritten) -> list[BaseModel]:
+    """A command's room that is an exit's number (`ogoto %self.room.east(vnum)%`) made the exit's place
+    (`%self.room.east(room)%`): the same room from a room, and the tile from a tile, which has no number."""
+    changed: list[BaseModel] = []
+    for trigger in triggers:
+        lines = trigger.script.split("\n")
+        for n, line in enumerate(lines):
+            for start, word, what, can in sorted(_room_words(line), reverse=True):
+                if can and (m := _EXIT_NUMBER.fullmatch(word)) is not None:
+                    new = f"%{m[1]}(room)%"
+                    line = line[:start] + new + line[start + len(word) :]
+                    done.rewritten.append(f"trigger {trigger.number} ({trigger.name}), line {n + 1}: {what}, {new}")
+            lines[n] = line
+        if (script := "\n".join(lines)) != trigger.script:
+            trigger.script = script
+            changed.append(trigger)
+    return changed
+
+
 # ---- places and values -----------------------------------------------------------------------------------------
 
 
@@ -381,6 +406,8 @@ def rewrite(documents: Mapping[WorldKind, list[BaseModel]], moved: Mapping[int, 
     changed, by kind."""
     done = Rewritten()
     changed = _uids(documents, done)
+    if exits := _exit_places(cast("list[TriggerPrototypeFile]", documents.get("triggers", [])), done):
+        changed["triggers"] = changed.get("triggers", []) + exits
     for kind, docs in documents.items():
         if kind in ("structures", "vehicles"):
             for doc, slot in _standing(kind, documents):
