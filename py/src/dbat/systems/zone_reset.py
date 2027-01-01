@@ -11,11 +11,7 @@ from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING
 
 from dbat.consts import (
-    BLOCK_NORMAL_RESET,
-    NUM_GAUNTLET_ROOMS,
     PASSES_PER_SEC,
-    PERFORM_NORMAL_RESET,
-    RESET_GAUNTLET,
     AdminLevel,
     ConnectionState,
     ExitFlag,
@@ -44,9 +40,8 @@ from dbat.entities.resets import (
 )
 from dbat.structs import GameWorld
 from dbat.systems.search import get_obj_in_list_num
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
-from dbat.vnum import mob_vnum, room_vnum, zone_vnum
 lazy from dbat.systems.spec_procs import shop_keeper
 
 if TYPE_CHECKING:
@@ -58,8 +53,6 @@ __all__ = [
     "ZO_DEAD",
     "furnish",
     "is_empty",
-    "post_reset",
-    "pre_reset",
     "reset_zone",
     "zone_update",
 ]
@@ -127,60 +120,12 @@ def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:
     return True
 
 
-# ---- before and after a reset ----
-
-
-def pre_reset(g: GameWorld, znum: zone_vnum) -> int:
-    """Called before a zone is reset: BLOCK_NORMAL_RESET prevents its normal reset."""
-    if znum == RESET_GAUNTLET:  # the Gauntlet's reset depends on the players in it
-        return prereset_gauntlet_zone(g)
-    return PERFORM_NORMAL_RESET
-
-
-def post_reset(znum: zone_vnum) -> None:
-    """Called after a normal zone reset: no zone does anything here."""
-
-
-# The mobs in the gauntlet are ALL reset here: (room vnum, mob vnum)
-_GAUNTLET_MOBS = tuple((room_vnum(2403 + 2 * i), mob_vnum(2400 + i)) for i in range(NUM_GAUNTLET_ROOMS))
-
-
-def prereset_gauntlet_zone(g: GameWorld) -> int:
-    """The Gauntlet: a normal reset if no player is in it; otherwise only its empty rooms' mobs come back."""
-    mud_log(f"Special Reset: zone {RESET_GAUNTLET}: Resetting Gauntlet")
-    gauntlet_players = sum(g.at(vroom).playing_count() for vroom, _ in _GAUNTLET_MOBS)
-    if gauntlet_players == 0:
-        mud_log(f"Special Reset: zone {RESET_GAUNTLET}: No players in Gauntlet - executing normal reset")
-        return PERFORM_NORMAL_RESET
-
-    mud_log(f"Special Reset: zone {RESET_GAUNTLET}: {gauntlet_players} players in Gauntlet - special reset only")
-    for vroom, vmob in _GAUNTLET_MOBS:
-        # its mob gone from a room with no players in it: the mob comes back
-        if (
-            not g.at(vroom).has_mob(vmob)
-            and g.at(vroom).playing_count() == 0
-            and vmob != mob_vnum(0)
-            and vroom != room_vnum(0)
-        ):
-            mob = g.read_mobile(vmob)
-            if mob is not None:
-                mob.put_at(g.at(vroom))
-                mud_log(f"Special Reset: zone {RESET_GAUNTLET}: Gauntlet mob reset ({vmob}, {mob.display_name()})")
-    return BLOCK_NORMAL_RESET
-
-
 # ---- a zone's reset ----
 
 
 def reset_zone(zone: Zone) -> None:
-    """Zone.reset(): unless the zone blocks it, its rooms' resets and its Areas' tiles', then its rooms, then its tiles'
-    reset triggers; its age back to 0 either way."""
-    g = zone.world
-    if pre_reset(g, zone.number) != PERFORM_NORMAL_RESET:
-        zone.age = 0  # even if reset is blocked, age should be reset
-        post_reset(zone.number)
-        return
-
+    """Zone.reset(): its rooms' resets and its Areas' tiles', then its rooms, then its tiles' reset triggers; its age
+    back to 0."""
     for room in zone.rooms():
         for reset in room.resets:
             _run_in_room(room, reset)
@@ -194,7 +139,6 @@ def reset_zone(zone: Zone) -> None:
             step(room)
     for tile in _scripted_tiles(zone):
         events.reset(tile)
-    post_reset(zone.number)
 
 
 def _tiles_to_reset(zone: Zone) -> Iterator[tuple[Tile, list[Reset]]]:

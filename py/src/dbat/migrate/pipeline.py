@@ -49,10 +49,12 @@ from dbat.import_world import Imported, ImportFailed, read_world, store_world
 from dbat.load_error import LoadError
 from dbat.migrate.areas import AreaFailed, RegionMoved, move_region
 from dbat.migrate.finish import Finished, clear_marks, finish, resets_of
+from dbat.migrate.layout import Layout
 from dbat.migrate.property import Property, convert_pods_and_houses
 from dbat.migrate.rewrite import NAMING, Rewritten, rewrite
 from dbat.migrate.rules import Applied, Settled, Spec, apply_spec, room_number, settle_state
 from dbat.migrate.space import SpaceMoved, move_space
+from dbat.migrate.zones import Rezoned, rezone
 from dbat.storage import kept_json
 from dbat.storage.content_json import CONTENT_KINDS
 from dbat.storage.etc import load_config
@@ -131,6 +133,7 @@ class Migrated:
     regions: list[RegionMoved] = field(default_factory=list[RegionMoved])  # what became of the spec's RegionAreas
     space: SpaceMoved | None = None  # what became of space (the spec's SpaceArea)
     marks_cleared: int = 0  # rooms that had BFS_MARK saved (the old search's)
+    rezoned: Rezoned | None = None  # what the zone layout did
     finished: Finished | None = None  # the empty zones deleted, and the resets checked
     stopped: str = ""  # why it was stopped, if it was
 
@@ -246,7 +249,7 @@ def _move(database: Path, new: Path) -> None:
     os.replace(database, new)
 
 
-def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
+def _run(old: Path, new: Path, spec: Spec, layout: Layout, work: Path, done: Migrated) -> None:
     _copy(old, work)
     try:
         world = convert_world(work)
@@ -328,9 +331,19 @@ def _run(old: Path, new: Path, spec: Spec, work: Path, done: Migrated) -> None:
         except (AreaFailed, LoadError, DatabaseError) as e:
             done.stopped = f"space couldn't be made an Area: {e.text() if isinstance(e, LoadError) else e}"
             return
+    if layout.zone:
+        try:
+            done.rezoned = rezone(database, layout)
+        except DatabaseError as e:
+            done.stopped = f"the zone layout couldn't be applied: {e}"
+            return
+        if not done.rezoned:
+            done.stopped = "the zone layout is wrong for the world (the report lists why)"
+            return
     try:
         done.finished = finish(database, resets, done.applied.deleted | done.pods_and_houses.tiles.keys()
-                               | done.pods_and_houses.done_with)  # fmt: skip
+                               | done.pods_and_houses.done_with,
+                               set(done.rezoned.retimed) if done.rezoned is not None else set())  # fmt: skip
     except DatabaseError as e:
         done.stopped = f"the empty zones couldn't be deleted: {e}"
         return
@@ -383,9 +396,10 @@ def _mortal_start(documents: dict[WorldKind, list[BaseModel]]) -> int:
     return start if start is not None else 300
 
 
-def migrate(old: Path, new: Path, spec: Spec, *, replace: bool = False) -> Migrated:
-    """The old data folder's world migrated by spec into a new database at new (only if nothing stopped it: see
-    Migrated.stopped); MigrationFailed if it can't be started."""
+def migrate(old: Path, new: Path, spec: Spec, *, replace: bool = False, layout: Layout | None = None) -> Migrated:
+    """The old data folder's world migrated by spec into a new database at new, its zones laid out by the layout if
+    one is given (dbat/migrate/layout.py; only if nothing stopped it: see Migrated.stopped); MigrationFailed if it
+    can't be started."""
     old, new = old.resolve(), new.resolve()
     if not (old / ZON_PREFIX / INDEX_FILE).is_file():
         raise MigrationFailed(f"{old} has no {ZON_PREFIX}{INDEX_FILE}: it isn't a data folder with an old world")
@@ -397,5 +411,5 @@ def migrate(old: Path, new: Path, spec: Spec, *, replace: bool = False) -> Migra
         raise MigrationFailed(f"{new.parent} isn't a folder")
     done = Migrated(old, new)
     with tempfile.TemporaryDirectory(prefix="dbat-migrate.", dir=new.parent) as work:
-        _run(old, new, spec, Path(work) / "data", done)
+        _run(old, new, spec, layout or Layout(), Path(work) / "data", done)
     return done

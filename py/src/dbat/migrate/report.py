@@ -10,6 +10,7 @@ from dbat.migrate.finish import Finished
 from dbat.migrate.pipeline import Migrated
 from dbat.migrate.property import Property
 from dbat.migrate.space import SpaceMoved
+from dbat.migrate.zones import zones_text
 
 __all__ = ["report_text", "summary"]
 
@@ -163,6 +164,8 @@ def report_text(done: Migrated) -> str:
             lines += _region(region)
     if (m := done.space) is not None:
         lines += _space(m)
+    if (z := done.rezoned) is not None:
+        lines += zones_text(z)
     if (f := done.finished) is not None:
         lines += _finished(f, done.marks_cleared)
     if not done.stopped:

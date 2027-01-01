@@ -3,6 +3,11 @@
 // room next door; one that doesn't lead back, orange, with an arrowhead; one that disagrees (to a room of the zone that
 // isn't next door that way), red, straight to that room; one out of the zone, a short blue stroke; up and down, a small
 // triangle. It zooms (the wheel, or + and −) and pans (dragging); clicking a room opens it.
+//
+// The zone studio (web/zones_studio/) gives it more, each optional: paint (a room's colour, else its sector's),
+// outlines (lines between rooms next door to each other that are of different groups: [{ of, colour }], of(room)
+// giving the group), isPicked (the rooms drawn picked), onBox (a shift-drag draws a box, and gives the rooms of this
+// level in it), describe (what the status line says of the room under the pointer) and the canvas's size.
 
 import { COLOURS } from "./map.js";
 
@@ -20,12 +25,13 @@ const LINES = {
 };
 
 export class RoomsMap {
-  constructor({ onPick }) {
-    this.onPick = onPick;
+  constructor({ onPick, paint = null, outlines = [], isPicked = null, onBox = null, describe = null, width = 900,
+    height = 560 }) {
+    Object.assign(this, { onPick, paint, outlines, isPicked, onBox, describe });
     this.canvas = document.createElement("canvas");
     this.canvas.className = "rooms-map";
-    this.canvas.width = 900;
-    this.canvas.height = 560;
+    this.canvas.width = width;
+    this.canvas.height = height;
     this.level = document.createElement("input");
     Object.assign(this.level, { type: "number", step: 1, value: 0, title: "The level shown (z)" });
     this.level.className = "level";
@@ -56,11 +62,15 @@ export class RoomsMap {
     this.listen();
   }
 
-  // Shows a layout: its first room's level, all of it in view.
-  setLayout(layout) {
+  // Shows a layout: its first room's level, all of it in view (or, keepView, the level and view as they are).
+  setLayout(layout, { keepView = false } = {}) {
     this.layout = layout;
     this.byNumber = new Map(layout.rooms.map((r) => [r.number, r]));
     this.byPlace = new Map(layout.rooms.map((r) => [r.at.join(":"), r]));
+    if (keepView && this.scale) {
+      this.draw();
+      return;
+    }
     this.z = layout.rooms.length ? layout.rooms[0].at[2] : 0;
     this.level.value = this.z;
     this.fit();
@@ -171,12 +181,14 @@ export class RoomsMap {
       c.stroke(path);
     }
     for (const [ax, ay, bx, by, colour] of arrows) this.arrowhead(c, ax, ay, bx, by, size / 2, colour);
-    for (const r of this.onLevel()) {
+    const level = this.onLevel();
+    for (const r of level) {
       const [px, py] = this.screen(r.at[0], r.at[1]);
-      c.fillStyle = colourOf(r.sector);
+      c.fillStyle = this.paint ? this.paint(r) : colourOf(r.sector);
       c.fillRect(px - size / 2, py - size / 2, size, size);
-      c.strokeStyle = r.number === this.selected ? "#ff2d95" : "#000";
-      c.lineWidth = r.number === this.selected ? Math.max(2, s / 8) : 1;
+      const picked = this.isPicked?.(r);
+      c.strokeStyle = r.number === this.selected ? "#ff2d95" : picked ? "#00e5ff" : "#000";
+      c.lineWidth = r.number === this.selected || picked ? Math.max(2, s / 8) : 1;
       c.strokeRect(px - size / 2, py - size / 2, size, size);
       if (s >= 40) {
         c.fillStyle = "#000";
@@ -185,6 +197,34 @@ export class RoomsMap {
         c.textBaseline = "middle";
         c.fillText(String(r.number), px, py);
       }
+    }
+    for (const { of, colour } of this.outlines) { // (between rooms next door of different groups)
+      const path = new Path2D();
+      for (const r of level) {
+        const [px, py] = this.screen(r.at[0], r.at[1]);
+        const mine = of(r);
+        const east = this.byPlace.get(`${r.at[0] + 1}:${r.at[1]}:${this.z}`);
+        const north = this.byPlace.get(`${r.at[0]}:${r.at[1] + 1}:${this.z}`);
+        if (east && of(east) !== mine) {
+          path.moveTo(px + s / 2, py - s / 2);
+          path.lineTo(px + s / 2, py + s / 2);
+        }
+        if (north && of(north) !== mine) {
+          path.moveTo(px - s / 2, py - s / 2);
+          path.lineTo(px + s / 2, py - s / 2);
+        }
+      }
+      c.strokeStyle = colour;
+      c.lineWidth = Math.max(2, s / 6);
+      c.stroke(path);
+    }
+    if (this.box) {
+      const [x0, y0, x1, y1] = this.box;
+      c.strokeStyle = "#00e5ff";
+      c.lineWidth = 2;
+      c.setLineDash([6, 4]);
+      c.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+      c.setLineDash([]);
     }
     const r = size / 5;
     for (const [ax, ay, up, colour] of marks) {
@@ -224,14 +264,17 @@ export class RoomsMap {
     };
     c.addEventListener("pointerdown", (e) => {
       const [px, py] = where(e);
-      down = { px, py, cx: this.cx, cy: this.cy, moved: false };
+      down = { px, py, cx: this.cx, cy: this.cy, moved: false, boxing: Boolean(e.shiftKey && this.onBox) };
       c.setPointerCapture(e.pointerId);
     });
     c.addEventListener("pointermove", (e) => {
       const [px, py] = where(e);
       if (down) {
         if (Math.abs(px - down.px) + Math.abs(py - down.py) > 4) down.moved = true;
-        if (down.moved) {
+        if (down.moved && down.boxing) {
+          this.box = [down.px, down.py, px, py];
+          this.draw();
+        } else if (down.moved) {
           this.cx = down.cx - (px - down.px) / this.scale;
           this.cy = down.cy + (py - down.py) / this.scale;
           this.draw();
@@ -240,13 +283,25 @@ export class RoomsMap {
       if (!this.layout) return;
       const [x, y] = this.placeAt(px, py);
       const r = this.roomAt(px, py);
-      this.status.textContent = `${x}, ${y}, ${this.z}` + (r ? `: ${r.number} ${r.name}` : "");
+      this.status.textContent = `${x}, ${y}, ${this.z}`
+        + (r ? `: ${this.describe ? this.describe(r) : `${r.number} ${r.name}`}` : "");
     });
     c.addEventListener("pointerup", (e) => {
       const [px, py] = where(e);
-      const r = down && !down.moved && this.layout ? this.roomAt(px, py) : null;
+      const was = down;
       down = null;
-      if (r) this.onPick?.(r.number);
+      if (was?.boxing && was.moved && this.layout) {
+        this.box = null;
+        const [xa, ya] = this.placeAt(was.px, was.py);
+        const [xb, yb] = this.placeAt(px, py);
+        const [x0, x1, y0, y1] = [Math.min(xa, xb), Math.max(xa, xb), Math.min(ya, yb), Math.max(ya, yb)];
+        const inside = this.onLevel().filter((r) => r.at[0] >= x0 && r.at[0] <= x1 && r.at[1] >= y0 && r.at[1] <= y1);
+        this.draw();
+        this.onBox(inside, e);
+        return;
+      }
+      const r = was && !was.moved && this.layout ? this.roomAt(px, py) : null;
+      if (r) this.onPick?.(r.number, e);
     });
     c.addEventListener("wheel", (e) => {
       e.preventDefault();

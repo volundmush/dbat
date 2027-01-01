@@ -22,6 +22,7 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.1.10",
     "telnetlib3>=5.0.3",
     "tenacity>=9.2.1",
+    "tomlkit>=0.15.3",
     "uvloop>=0.24.0",
     "websockets>=17.4",
     "weft-server>=0.2.0",
@@ -58,6 +59,8 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 "src/dbat/storage/game_json.py" = ["RUF012"]
 "src/dbat/storage/kept_json.py" = ["RUF012"]
 "src/dbat/storage/etc_json.py" = ["RUF012"]
+"src/dbat/migrate/layout.py" = ["RUF012"]
+"src/dbat/migrate/layout_edit.py" = ["RUF012"]
 # generated from the tables: a CHECK's condition is one string
 "src/dbat/database/migrations/versions/0005_world.py" = ["E501"]
 

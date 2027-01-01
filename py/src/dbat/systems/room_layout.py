@@ -8,7 +8,8 @@ its place taken) starts a piece of its own beyond the others."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections import deque
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -18,7 +19,7 @@ from dbat.entities.areas import STEPS, Coordinates
 from dbat.structs import GameWorld
 from dbat.vnum import room_vnum
 
-__all__ = ["COMPASS", "ExitFit", "Laid", "LaidExit", "Layout", "lay_out", "packed", "placed", "study"]
+__all__ = ["COMPASS", "ExitFit", "Laid", "LaidExit", "Layout", "lay_out", "lay_out_by", "packed", "placed", "study"]
 
 COMPASS = tuple(STEPS)  # the ways that lead to the place next door
 
@@ -37,29 +38,47 @@ class Layout:
 def lay_out(g: GameWorld, start: room_vnum, members: set[room_vnum]) -> Layout:
     """The members laid out from start, at 0:0:0; each further piece starts two east of the furthest east, at y and z
     0, from the lowest-numbered room not yet placed."""
+
+    def exits_of(n: room_vnum) -> Mapping[Direction, room_vnum | None]:
+        room = g.room(n)
+        assert room is not None
+        return {way: e.to_room.vnum for way, e in room.exits.items()}
+
+    return lay_out_by(exits_of, start, members)
+
+
+def lay_out_by(
+    exits_of: Callable[[room_vnum], Mapping[Direction, room_vnum | None]], start: room_vnum, members: set[room_vnum]
+) -> Layout:
+    """As lay_out, with each room's exits (each way: the room it leads to, None if no room) from exits_of: for rooms
+    that aren't a booted world's (the zone studio's, from documents)."""
     laid = Layout()
     taken: dict[Coordinates, room_vnum] = {}
+    furthest = 0  # the furthest east a room is
 
     def spread(first: room_vnum, c: Coordinates, piece: int) -> None:
+        nonlocal furthest
         laid.at[first], laid.piece[first], taken[c] = c, piece, first
-        queue = [first]
+        furthest = max(furthest, c.x)
+        queue = deque([first])
         while queue:
-            n = queue.pop(0)
-            room = g.room(n)
-            assert room is not None
+            n = queue.popleft()
+            exits = exits_of(n)
             for way in COMPASS:
-                e = room.exits.get(way)
-                to = e.to_room.vnum if e is not None else None
+                to = exits.get(way)
                 step = laid.at[n].step(way)
                 if to is None or to not in members or to in laid.at or step is None or step in taken:
                     continue
                 laid.at[to], laid.piece[to], taken[step] = step, piece, to
+                furthest = max(furthest, step.x)
                 queue.append(to)
 
     spread(start, Coordinates(), 0)
+    pieces = 1
     for n in sorted(members, key=lambda r: r.value):
         if n not in laid.at:
-            spread(n, Coordinates(max(c.x for c in taken) + 2, 0, 0), max(laid.piece.values()) + 1)
+            spread(n, Coordinates(furthest + 2, 0, 0), pieces)
+            pieces += 1
     return laid
 
 

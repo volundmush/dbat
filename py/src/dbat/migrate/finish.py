@@ -9,7 +9,8 @@
   room's of the old world must be where its room is now, a room or the tile made of it, as many as it had, and in a
   zone with the lifespan and reset mode its zone had (a merged region's zones had the same). One that isn't stops the
   migration, listed; but for the rooms deleted on purpose (the spec's, and the pods' and capsule houses', whose
-  resets their prototypes have)."""
+  resets their prototypes have), and the rooms the zone layout put in a zone of another timing (dbat/migrate/zones.py
+  lists them: the layout said so)."""
 
 from __future__ import annotations
 
@@ -76,7 +77,7 @@ def _resets_now(zones: list[ZoneFile], areas: list[AreaFile]) -> dict[int, tuple
 
 
 def _check_resets(before: Mapping[int, Interval], now: Mapping[int, tuple[str, Interval]], gone: Set[int],
-                  done: Finished) -> None:  # fmt: skip
+                  done: Finished, retimed: Set[int] = frozenset()) -> None:  # fmt: skip
     for room, (resets, lifespan, mode) in sorted(before.items()):
         if room in gone:
             continue
@@ -86,7 +87,7 @@ def _check_resets(before: Mapping[int, Interval], now: Mapping[int, tuple[str, I
         where, (resets_now, lifespan_now, mode_now) = now[room]
         if resets_now != resets:
             done.resets_wrong.append(f"room {room} had {resets} resets: {where} has {resets_now}")
-        elif (lifespan_now, mode_now) != (lifespan, mode):
+        elif (lifespan_now, mode_now) != (lifespan, mode) and room not in retimed:
             done.resets_wrong.append(
                 f"room {room}'s resets ran every {lifespan} minutes, reset mode {mode}: {where}'s run every "
                 f"{lifespan_now}, reset mode {mode_now}"
@@ -109,9 +110,10 @@ def _empty(zones: list[ZoneFile], areas: list[AreaFile]) -> list[ZoneFile]:
         left = [z for z in left if z not in empty]
 
 
-def finish(database: Path, before: Mapping[int, Interval], gone: Set[int]) -> Finished:
+def finish(database: Path, before: Mapping[int, Interval], gone: Set[int], retimed: Set[int] = frozenset()
+           ) -> Finished:  # fmt: skip
     """The last steps, as the module says, in the new database; before: the old world's resets (resets_of); gone: the
-    rooms deleted on purpose."""
+    rooms deleted on purpose; retimed: the rooms the zone layout put in a zone of another timing."""
     done = Finished()
     store = SqlWorld(open_database(str(database)))
     try:
@@ -132,7 +134,7 @@ def finish(database: Path, before: Mapping[int, Interval], gone: Set[int]) -> Fi
             store.save("characters", changed)
         done.olc_zones_cleared = len(changed)
         kept = [z for z in zones if z.number not in numbers]
-        _check_resets(before, _resets_now(kept, areas), gone, done)
+        _check_resets(before, _resets_now(kept, areas), gone, done, retimed)
     finally:
         store.close()
     return done

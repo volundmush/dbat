@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from dbat.migrate import __doc__ as about
+from dbat.migrate.layout import LAYOUT_FILE, Layout, LayoutError, read_layout
 from dbat.migrate.pipeline import MigrationFailed, migrate
 from dbat.migrate.rehearse import rehearse
 from dbat.migrate.report import report_text, summary
@@ -24,10 +25,18 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="then play the new database with dbat.harness.live (the real server and Portal, on a copy): minutes",
     )
+    parser.add_argument("--layout", type=Path, default=LAYOUT_FILE, help="the zone layout (dbat/migrate/zones.toml)")
+    parser.add_argument("--no-layout", action="store_true", help="keep the zones as they are (to draw a layout from)")
     args = parser.parse_args(argv)
+    try:
+        layout = Layout() if args.no_layout else read_layout(args.layout)
+    except LayoutError as e:
+        print("Nothing was migrated: the zone layout is wrong:\n" + "\n".join(f"  {p}" for p in e.problems),
+              file=sys.stderr)  # fmt: skip
+        return 1
     report = args.report or args.new_file.with_name(f"{args.new_file.name}.report.txt")
     try:
-        done = migrate(args.old_data, args.new_file, SPEC, replace=args.replace)
+        done = migrate(args.old_data, args.new_file, SPEC, replace=args.replace, layout=layout)
     except MigrationFailed as e:
         print(f"Nothing was migrated: {e}.", file=sys.stderr)
         return 1

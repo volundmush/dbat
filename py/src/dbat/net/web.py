@@ -31,7 +31,7 @@ from dbat.net.rest import API, OPENAPI, RestApi, plain_address
 from dbat.net.web_port import GameSide, WebOptions, WebPortError
 from dbat.util.log import mud_log
 
-__all__ = ["ADMIN_PAGE", "GOODBYE_TIME", "MAX_ADMIN_BODY", "MAX_BODY", "STALL_TIME", "WebServer"]
+__all__ = ["ADMIN_PAGE", "GOODBYE_TIME", "MAX_ADMIN_BODY", "MAX_BODY", "STALL_TIME", "WebServer", "page_policy"]
 
 STALL_TIME = 5.0  # the seconds one message may take to go before the client is cut off: it has stopped reading
 MAX_BODY = 16 * 1024  # the bytes a request may send: far more than any the API takes...
@@ -90,7 +90,7 @@ def _limiting_bodies(app: ASGIApp) -> ASGIApp:
     return limited
 
 
-def _page_policy(app: ASGIApp) -> ASGIApp:
+def page_policy(app: ASGIApp) -> ASGIApp:
     """app (the admin page's files), its answers sent with the page's security policy."""
 
     async def with_policy(scope: Scope, receive: Receive, send: Send) -> None:
@@ -248,7 +248,7 @@ class WebServer:
         RestApi(game).add_to(app)
         app.add_api_route("/health", self._health)
         app.add_api_websocket_route("/play", self._play)
-        app.mount("/admin", _page_policy(StaticFiles(directory=ADMIN_PAGE, html=True)), name="admin")
+        app.mount("/admin", page_policy(StaticFiles(directory=ADMIN_PAGE, html=True)), name="admin")
         return app
 
     async def _health(self) -> dict[str, str]:

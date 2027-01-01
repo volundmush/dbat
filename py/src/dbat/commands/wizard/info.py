@@ -127,6 +127,7 @@ from dbat.systems.spec_assign import place_special
 from dbat.systems.spell_parser import skill_name
 from dbat.systems.structures import found_here, named, stat_structure
 from dbat.systems.time import real_time_passed
+from dbat.systems.zone_tree import tree_text, zone_contents
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.cscan import scan_ints, scan_range
@@ -1045,42 +1046,45 @@ class CmdLast(Command):
         vict.free()  # refused or not
 
 
-def _zone_summary(zone: Zone, listall: bool) -> str:
+def _zone_summary(zone: Zone) -> str:
     """single zone printing fn used by "show zone" so it's not repeated in the code 3 times ... -je, 4/6/93"""
     g = zone.world
     span = zone.numbers
     shown = f"{span.bot:>5}-{span.top:>5}" if span is not None else f"{'none':>11}"
-    if listall:
-        text = (
-            f"{zone.number.value:>3} {zone.name:<30.30} By: {zone.builders:<10.10} Age: {zone.age:>3}; Reset: "
-            f"{zone.lifespan:>3} ({zone.reset_mode:>1}); Range: {shown}\r\n"
-        )
-
-        rooms = len(zone.room_vnums)
-        areas = sum(1 for a in g.areas.values() if a.zone_number == zone.number)  # (mobs and the rest are no zone's)
-        counts = (("Rooms:", rooms), ("Areas:", areas))
-        text += "       Zone stats:\r\n       ---------------\r\n"
-        text += "".join(f"         {label:<10}{count:>2}\r\n" for label, count in counts)
-        return text
-
-    return f"{zone.number.value:>3} {pad_coloured(zone.name, 30)} By: {zone.builders:<10.10} Range: {shown}\r\n"
+    text = (
+        f"{zone.number.value:>3} {zone.name:<30.30} By: {zone.builders:<10.10} Age: {zone.age:>3}; Reset: "
+        f"{zone.lifespan:>3} ({zone.reset_mode:>1}); Range: {shown}\r\n"
+    )
+    rooms = len(zone.room_vnums)
+    areas = sum(1 for a in g.areas.values() if a.zone_number == zone.number)  # (mobs and the rest are no zone's)
+    counts = (("Rooms:", rooms), ("Areas:", areas))
+    text += "       Zone stats:\r\n       ---------------\r\n"
+    text += "".join(f"         {label:<10}{count:>2}\r\n" for label, count in counts)
+    return text
 
 
 def _show_zones(ch: Character, value: str) -> None:
+    """game zones: the tree of zones; game zones <n> (or ., here): the zone and what it holds; game zones <n> tree: its
+    own subtree."""
     g = ch.world
-    buf = ""
-    if value == ".":
-        buf = _zone_summary(nn(ch.location.zone), True)
-    elif value and is_number(value):
-        zone = g.zone(zone_vnum(parse_int(value)))
+    word, rest = take_arg(value)
+    zone: Zone | None = None
+    if word == ".":
+        zone = ch.location.zone
+        if zone is None:
+            ch.send("You aren't in a zone.\r\n")
+            return
+    elif word and is_number(word):
+        zone = g.zone(zone_vnum(parse_int(word)))
         if zone is None:
             ch.send("That is not a valid zone.\r\n")
             return
-        buf = _zone_summary(zone, True)
+    if zone is None:
+        ch.send(f"Zones ({len(g.zones)}), each under the zone it is in:\r\n{tree_text(g)}")
+    elif take_arg(rest)[0].lower() == "tree":
+        ch.send(tree_text(g, zone))
     else:
-        for zone in g.zones.all():
-            buf += _zone_summary(zone, False)
-    ch.send(buf)
+        ch.send(_zone_summary(zone) + zone_contents(g, zone))
 
 
 def _show_player(ch: Character, value: str) -> None:
@@ -1295,6 +1299,8 @@ class CmdGame(Command):
 
         field, rest = take_arg(rest)
         value, _ = take_arg(rest)
+        if "zones".startswith(field):
+            value = rest.strip()  # (its zone and what to show of it)
 
         it = next((f for f in _SHOW_FIELDS if f[0].startswith(field)), None)
         if it is not None and ch.admlevel < it[1]:

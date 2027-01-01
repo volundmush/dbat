@@ -25,7 +25,7 @@ from dbat.consts.colors import COLOR_NORMAL, NUM_COLOR
 from dbat.util.ctype import is_digit
 from dbat.util.rng import HasRng, rand_number
 
-__all__ = ["CLEAR_SCREEN", "Colourized", "colourize", "finish_codes", "resolve_choices"]
+__all__ = ["CLEAR_SCREEN", "Colourized", "colourize", "finish_codes", "resolve_choices", "uncoloured"]
 
 # The only ANSI in the port (tests/test_no_ansi.py): the game's text has colour codes, and this makes them escapes.
 ANSISTART: Final = "\x1b["
@@ -202,6 +202,14 @@ _PLAIN = {inside: f"@{code}" for code, inside in _CODES.items() if code != "@"} 
 _UNFINISHED = re.compile(r"(?<!@)((?:@@)*@)(\[[0-9]*)?\Z")
 # A code: "@[num]" (what ends its digits, "]" or not, is part of it), "@" and a character, or "@" ending the text
 _A_CODE = re.compile(r"@(?:\[([0-9]*)(.?)|(.?))", re.DOTALL)
+
+
+def uncoloured(txt: str) -> str:
+    """txt with its colour codes taken out ("@@" kept as "@"), as colourize(parse=False) does, but rolling no dice for
+    "@x": for reading names, not for showing them."""
+    if "@" not in txt:
+        return txt
+    return _A_CODE.sub(lambda m: "@" if m[3] in ("@", "") else "", txt)  # ("@" ending the text is kept, as there)
 
 
 def _as_codes(inside: str) -> str:

@@ -1,0 +1,45 @@
+/* The zone studio (studio.js): the admin page's look, three columns: the tree, the map, the tabs. */
+main, body { max-width: none; }
+header { gap: 1rem; }
+header .actions { margin: 0 0 0 auto; }
+.unsaved { color: var(--bad); font-weight: 600; }
+.studio { display: grid; grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr) minmax(18rem, 26rem); gap: 1rem;
+  padding: .6rem 1rem 2rem; align-items: start; }
+.studio h2 { margin-top: .2rem; }
+.studio .actions { margin: .5rem 0; gap: .5rem; }
+.left, .right { position: sticky; top: .5rem; max-height: calc(100vh - 5rem); overflow: auto; }
+.map canvas.rooms-map { max-width: 100%; }
+/* the room under the pointer on a line of its own, one line high: a long name mustn't rewrap the row above the map and
+   move the map under the pointer (a click then lands on the room below) */
+.map .map-status { flex: 0 0 100%; min-width: 0; height: 1.4em; line-height: 1.4em; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+
+#tree ul { list-style: none; margin: 0; padding-left: 1rem; }
+#tree > ul { padding-left: 0; }
+#tree .zone { padding: .1rem .2rem; border-radius: 3px; cursor: pointer; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+#tree .zone:hover { background: var(--soft); }
+#tree .zone[draggable] { cursor: grab; }
+#tree .zone.drop-here, #tree-top.drop-here { outline: 2px dashed var(--accent); background: var(--soft); }
+#tree .zone.picked { outline: 2px solid var(--accent); background: var(--soft); }
+#tree .zone.leftover { opacity: .6; font-style: italic; }
+#tree .zone i { display: inline-block; width: .8em; height: .8em; margin-right: .3rem; vertical-align: -.05em;
+  border: 1px solid var(--line); }
+#tree .zone .number { font-variant-numeric: tabular-nums; }
+#tree .area { padding: .05rem .2rem .05rem 2.4rem; cursor: grab; font-size: .9em; }
+#tree .area:hover { background: var(--soft); }
+.drop { border: 1px dashed var(--line); padding: .3rem .5rem; font-size: .85em; }
+
+.pick { border-top: 1px solid var(--line); margin-top: .4rem; }
+#picked { font-variant-numeric: tabular-nums; margin: .5rem 0; }
+.help { font-size: .85em; margin: .3rem 0; }
+
+#tabs button.on { background: var(--accent); border-color: var(--accent); color: white; }
+#tabs button.warn:not(.on) { border-color: var(--bad); color: var(--bad); }
+.tab pre, .tab { font-size: .9em; }
+.tab pre { white-space: pre-wrap; font-family: ui-monospace, monospace; }
+.tab li { margin: .3rem 0; }
+.tab li button { margin-left: .4rem; }
+
+dialog.ask { border: 1px solid var(--line); border-radius: 6px; min-width: 24rem; }
+dialog.ask label { display: grid; grid-template-columns: 12rem 1fr; gap: .6rem; margin: .4rem 0; align-items: center; }

@@ -167,9 +167,20 @@ Under `py/src/dbat`:
     by the steps space's goes through too, `migrate/areas.py`). An exit that disagrees with the layout stops it unless
     fixed; so do a Save Room among the rooms and a pet shop. A `ScriptLine` changes a trigger's
     line, only if it is as the rule says.
+  - **The zone layout** (`migrate/zones.toml`, read by `migrate/layout.py`, applied by `migrate/zones.py`), after
+    space: every zone renumbered and replaced by the layout's tree. A zone takes rooms by hand (`rooms`, by number,
+    first), by place (a room's name before
+    its first colon; `{ place, room }` takes one group of a place whose rooms come in separate groups) and by
+    connection (through door-free two-way exits, to the nearest named place, never across a planet's edge), and Areas
+    by name; the rest are left over by old zone ("Unsorted: ..."). A zone's timing may differ (listed, not stopped);
+    players' OLC zones are cleared. The report lists every zoneecho before and after, messages now heard twice, planets
+    changed and the zones grown around STAY_ZONE mobs. `--no-layout` keeps the old zones; `migrate.zones_draft` draws a
+    first layout from such a database, `migrate.zones_try` tries one on it in seconds, and `migrate.zones_studio` lays
+    it out by hand on a map in a browser (web/zones_studio/; each change a tomlkit edit of the file, in
+    `migrate/layout_edit.py`, comments kept, in the most lasting form: a place, a pick, else numbers).
   - **Last** (`migrate/finish.py`): the search marks come off every room, every empty zone is deleted (a player's OLC
     zone so deleted is cleared), and every room's resets must run as often as before (the same lifespan and reset
-    mode), or it stops.
+    mode, but for the layout's changes), or it stops.
   - **The survey,** `python -m dbat.migrate.survey NEW_FILE`, writes `survey.txt` beside it: clusters of open ground (a
     look 5 rooms or more have, joined by exits that lead back), passages (any look, joined so with no door: paths,
     roads and halls) and every zone, measured as the Area they would make, each override counted by what needs it
@@ -451,6 +462,8 @@ Earlier ones are in the [history's log](PORT_HISTORY.md#decision-log).
 
 | Date | Decision |
 |---|---|
+| 2027-01-01 | The zones are reorganised before more Areas: a layout file the migration reads (`migrate/zones.toml`), rooms picked by place name and by connection, every zone renumbered, each zone giving its own reset timing (the rooms whose timing changes are listed). Players' OLC zones are cleared. The Gauntlet's special zone reset (zone 328, not in the data) is gone. `game zones` shows the tree. Connection never crosses a planet's edge; a place in separate groups (Gero's Lab) is picked a group at a time, by a room. |
+| 2027-01-01 | The layout needs a human touch: the zone studio, a local page on a database migrated without a layout, shows the rooms laid out by exits (a planet at once), the zone tree, Areas' maps and old zones' borders; rooms picked by click, box, flood, place, old zone, numbers, sector or flag. Its work is kept in the layout file, replayed by each migration; rooms moved by hand are saved by number (only those: a whole place stays a name, a group a pick). tomlkit (a new dependency) keeps the file's comments. |
 | 2026-12-30 | Places the code sends people to are named places, in data: each way of getting there has its own names, as they lead to different places even for the same planet. A "which planet" test in a script asks the planet (`%actor.room.planet% != namek`), not a room range. Zone 100 is "Namekian Ocean". |
 | 2026-12-29 | A large region that becomes an Area is a single zone; Namek's surface first, one 40x40 Area that wraps, with room 10041's exit northeast fixed to the grid. Wrapping is on the Layout, so Structures and Vehicles can wrap too. |
 | 2026-12-29 | Zones own only rooms and Areas: mobs, objects, triggers, shops and guilds belong to no zone, and any Builder or higher may edit any of them. Empty zones may be deleted, and the zones left must run their resets at the same interval. |

@@ -196,6 +196,56 @@ It takes a few seconds and checks every tile against its room. It counts the Are
 out of space and the resets. It also lists what the Shapes reshaped: planets, stars and nebulae become plain Rounds,
 close to the rooms but not always the same. It goes in the zone with the most space rooms, or the one `--zone` names.
 
+### Reorganising the zones: the layout (optional until the switch)
+
+The migration can replace the old zones (blocks of 100 numbers) with a tree of its own: the layout,
+`py/src/dbat/migrate/zones.toml`. Each zone there has a number and a name, may be a planet's, may hold zones, and
+takes rooms by their place (the part of a room's name before its first colon, `"Heaven's Gate Dojo"`) and, with
+`connected = true`, the unnamed rooms reached from them without going through a door (never across a planet's edge).
+A place whose rooms come in separate groups (three Gero's Labs: the old one, the Redux, the holodeck's) is picked a
+group at a time, by one of its rooms: `{ place = "Gero's Lab", room = 7701 }`. It may name Areas, and give a
+reset timing, builders, flags, gravity and levels; what it doesn't give comes from the old zone most of its rooms came
+from. Rooms can also be given to a zone by number, `rooms = [1716, "1720-1729"]`: these go first, before places and
+connection (the studio below writes them). The rooms no zone takes stay together by old zone, as "Unsorted: ..."
+zones. The file's head says it all.
+
+To make one, on a copy of the data as above:
+
+```sh
+py/.venv/bin/python -m dbat.migrate /tmp/dbat-copy /tmp/dbat-base.sqlite3 --replace --no-layout
+py/.venv/bin/python -m dbat.migrate.zones_draft /tmp/dbat-base.sqlite3      # writes /tmp/zones_draft.toml
+py/.venv/bin/python -m dbat.migrate.zones_try /tmp/dbat-base.sqlite3 /tmp/zones_draft.toml   # /tmp/zones_try.txt
+```
+
+To lay it out by hand, on a map, open the zone studio on that database and the layout (the draft, or
+`py/src/dbat/migrate/zones.toml`; it needn't exist yet):
+
+```sh
+py/.venv/bin/python -m dbat.migrate.zones_studio /tmp/dbat-base.sqlite3 /tmp/zones_draft.toml
+```
+
+It prints an address on 127.0.0.1 (with a key; open it in a browser) and serves a page: the new zones' tree on the
+left, the rooms laid out by their exits in the middle (a planet, an old zone, a new zone, a place, or everything; by
+new zone's colour, or old zone's, sector's, place's, or how each was placed; old and new zones' borders if you like),
+and the room or Area clicked, what's wrong, the try's report and the file on the right. Pick rooms by clicking
+(shift-click adds), a shift-dragged box, a flood from a room (stopping at doors, other zones, a planet's edge, one-way
+exits, as you tick), or Select (a place or one group of it, an old zone, numbers, a sector, a room flag); then give
+them to a zone or make a new zone of them. Click a zone in the tree to see what it holds (double-click to show it on
+the map); zones are made, dragged into other zones, renumbered, set up and deleted there, and an Area is dragged onto
+its zone. A grey zone is a leftover (what no zone takes of an old zone): change it in any of those ways and it is
+written into the layout first, with its rooms by number. Each change edits the file as you would (your comments stay; a whole place
+goes in as its name, a group of one as a pick, other rooms by number) and the page shows at once where everything
+goes. Undo and Redo work while it runs; Save writes the file and keeps the last one as `.bak`. The database is never
+written.
+
+Edit the draft and try it again as often as you like; each try takes seconds and changes nothing. `zones_try.txt` has
+the new tree, how every room got where it is, the leftovers, the rooms whose resets or planet change, every
+`zoneecho` (which zone hears it before and after: a message once echoed into each of several old zones may now be
+heard several times in one, and a `ScriptLine` in the spec can drop the repeats), and the zones that grew around
+STAY_ZONE mobs. When it's right, copy it to `py/src/dbat/migrate/zones.toml`: the migration then applies it (or
+`--layout FILE` names another). In the game, `game zones` shows the tree, `game zones <n>` a zone's rooms by place,
+its Areas and its zones, and `game zones <n> tree` its part of the tree.
+
 ### What else could be an Area: the survey (optional)
 
 On a database the migration made (it is only read):

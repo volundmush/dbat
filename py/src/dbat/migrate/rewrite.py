@@ -49,7 +49,7 @@ from dbat.storage.kept_json import KeptObjectFile, KeptStructureDocument, RentDo
 from dbat.storage.world_json import ZoneFile
 from dbat.storage.world_store import WorldKind
 
-__all__ = ["IN_SPACE", "NAMING", "SELF_COMPARED", "Rewritten", "rewrite", "script_rooms"]
+__all__ = ["IN_SPACE", "NAMING", "SELF_COMPARED", "Rewritten", "rewrite", "room_words", "script_rooms"]
 
 SELF_COMPARED = "a comparison of the room's own number"
 
@@ -131,7 +131,7 @@ def _door_field(word: str) -> str | None:
     return next((f for f in _DOOR_FIELDS if w and f.startswith(w)), None)
 
 
-def _room_words(line: str) -> Iterator[tuple[int, str, str, bool]]:
+def room_words(line: str) -> Iterator[tuple[int, str, str, bool]]:
     """The words of a command's line naming a room: where each starts, the word, what it is, and whether a tile can be
     named there (a tile has no doors of a room's)."""
     stripped = line.lstrip()
@@ -151,7 +151,7 @@ def _room_words(line: str) -> Iterator[tuple[int, str, str, bool]]:
 
 
 def _commanded(n: int, line: str) -> Iterator[ScriptRoom]:
-    for start, word, what, can in _room_words(line):
+    for start, word, what, can in room_words(line):
         if (m := _ROOM_WORD.fullmatch(word)) is not None:
             yield ScriptRoom(n, start, start + len(word), int(m[1]), what, (lambda tile: tile) if can else None)
 
@@ -197,7 +197,7 @@ def _variables(lines: list[str]) -> dict[str, bool | None]:
     uses: dict[str, int] = {}
     shared: set[str] = set()
     for line in lines:
-        for _, word, _, _ in _room_words(line):
+        for _, word, _, _ in room_words(line):
             if (m := _VARIABLE_WORD.fullmatch(word)) is not None:
                 places[m[1]] = places.get(m[1], 0) + 1
         for m in _FIND_VARIABLE.finditer(line):
@@ -301,7 +301,7 @@ def _exit_places(triggers: Iterable[TriggerPrototypeFile], done: Rewritten) -> l
     for trigger in triggers:
         lines = trigger.script.split("\n")
         for n, line in enumerate(lines):
-            for start, word, what, can in sorted(_room_words(line), reverse=True):
+            for start, word, what, can in sorted(room_words(line), reverse=True):
                 if can and (m := _EXIT_NUMBER.fullmatch(word)) is not None:
                     new = f"%{m[1]}(room)%"
                     line = line[:start] + new + line[start + len(word) :]

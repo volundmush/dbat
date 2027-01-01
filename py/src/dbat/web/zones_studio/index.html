@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The zone studio</title>
+  <link rel="stylesheet" href="../admin/admin.css">
+  <link rel="stylesheet" href="studio.css">
+  <script type="module" src="studio.js"></script>
+</head>
+<body>
+  <header>
+    <span class="title">The zone studio</span>
+    <span id="file" class="muted"></span>
+    <span id="unsaved" class="unsaved" hidden>● unsaved</span>
+    <span class="actions">
+      <button type="button" id="undo" title="Undo (Ctrl-Z)" disabled>Undo</button>
+      <button type="button" id="redo" title="Redo (Ctrl-Shift-Z)" disabled>Redo</button>
+      <button type="button" id="save" class="primary">Save</button>
+    </span>
+  </header>
+  <div id="notice" role="status" hidden></div>
+  <div class="studio">
+    <aside class="left">
+      <h2>The new zones</h2>
+      <div class="actions">
+        <button type="button" id="new-zone" title="A zone in the one picked (or at the top)">New</button>
+        <button type="button" id="settings">Settings</button>
+        <button type="button" id="renumber">Renumber</button>
+        <button type="button" id="delete" class="danger">Delete</button>
+        <button type="button" id="keep" title="A leftover zone (grey) made a zone of the layout">Keep</button>
+      </div>
+      <p id="tree-top" class="muted drop">Click a zone to see what it holds (double-click: on the map). Drag a zone
+        onto another to put it in it, or here for the top; drag an Area (▣) onto a zone to move it. A grey zone is a
+        leftover: changing it writes it into the layout.</p>
+      <div id="tree"></div>
+    </aside>
+    <section class="middle">
+      <div class="actions">
+        <label>Show <select id="scope"></select></label>
+        <input id="scope-what" type="text" list="places" placeholder="old zone number, or place" hidden>
+        <span id="scope-count" class="muted"></span>
+        <label>Colour by <select id="colour-by">
+          <option value="new">new zone</option>
+          <option value="old">old zone</option>
+          <option value="sector">sector</option>
+          <option value="place">place</option>
+          <option value="how">how it was placed</option>
+        </select></label>
+        <label><input type="checkbox" id="outline-old"> old zones' borders</label>
+        <label><input type="checkbox" id="outline-new"> new zones' borders</label>
+      </div>
+      <div id="map"></div>
+      <p class="muted help">Click a room to pick it (shift-click: add or take it away); shift-drag a box to add the
+        rooms in it; drag to move about; the wheel zooms. Escape forgets the picks.</p>
+      <div class="pick">
+        <p id="picked"></p>
+        <div class="actions">
+          <button type="button" id="flood">Flood from the room clicked</button>
+          <label><input type="checkbox" id="flood-doors" checked> stop at doors</label>
+          <label><input type="checkbox" id="flood-zones"> stop at other zones</label>
+          <label><input type="checkbox" id="flood-planet" checked> stop at the planet's edge</label>
+          <label><input type="checkbox" id="flood-oneway" checked> stop at one-way exits</label>
+        </div>
+        <div class="actions">
+          <select id="select-kind">
+            <option value="place">a place</option>
+            <option value="group">the group of the place of the room clicked</option>
+            <option value="old">an old zone (number)</option>
+            <option value="zone">a new zone (number)</option>
+            <option value="numbers">numbers (1716-1899, 1950)</option>
+            <option value="sector">a sector</option>
+            <option value="flag">a room flag</option>
+          </select>
+          <input id="select-value" type="text" list="places">
+          <select id="pick-mode">
+            <option value="replace">in place of the picks</option>
+            <option value="add">added to them</option>
+            <option value="remove">taken from them</option>
+          </select>
+          <label><input type="checkbox" id="select-scope"> only on this map</label>
+          <button type="button" id="select">Select</button>
+          <button type="button" id="clear">Forget the picks</button>
+        </div>
+        <div class="actions">
+          <label>Give them to <select id="give-to"></select></label>
+          <button type="button" id="give" class="primary">Give</button>
+          <button type="button" id="new-from">New zone from them</button>
+        </div>
+      </div>
+      <datalist id="places"></datalist>
+    </section>
+    <aside class="right">
+      <div id="tabs" class="actions">
+        <button type="button" data-tab="zone">Zone</button>
+        <button type="button" data-tab="room">Room</button>
+        <button type="button" data-tab="area">Area</button>
+        <button type="button" data-tab="problems">Problems<span id="problem-count"></span></button>
+        <button type="button" data-tab="report">Report</button>
+        <button type="button" data-tab="file">File</button>
+      </div>
+      <div id="tab-zone" class="tab"><p class="muted">Click a zone in the tree.</p></div>
+      <div id="tab-room" class="tab" hidden><p class="muted">Click a room on the map.</p></div>
+      <div id="tab-area" class="tab" hidden><p class="muted">Click an Area (▣) in the tree.</p></div>
+      <div id="tab-problems" class="tab" hidden></div>
+      <div id="tab-report" class="tab" hidden><pre id="report"></pre></div>
+      <div id="tab-file" class="tab" hidden>
+        <p class="muted">The layout's file as it stands (Save writes it).</p>
+        <pre id="file-text"></pre>
+      </div>
+    </aside>
+  </div>
+</body>
+</html>
